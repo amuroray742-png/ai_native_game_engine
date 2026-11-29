@@ -19,15 +19,18 @@ namespace AiNative.Server.Protocol.Serialization
             ArgumentNullException.ThrowIfNull(context);
             message = null;
             error = ServerMessageError.InvalidMessage;
-            if (bytes.Length == 0 || bytes.Length > MaximumBytes) { return false; }
+            if (bytes.Length == 0 || bytes.Length > MaximumBytes)
+            { return false; }
             try
             {
                 StrictUtf8.GetCharCount(bytes.Span);
                 using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 32 });
                 JsonElement root = document.RootElement;
-                if (!JsonFields.Unique(root) || !JsonFields.Exact(root, "serverProtocolVersion", "type", "operationId", "sourceServiceId", "sourceBootId", "targetServiceId", "targetBootId", "controlEpoch", "payload")) { return false; }
+                if (!JsonFields.Unique(root) || !JsonFields.Exact(root, "serverProtocolVersion", "type", "operationId", "sourceServiceId", "sourceBootId", "targetServiceId", "targetBootId", "controlEpoch", "payload"))
+                { return false; }
                 JsonElement version = root.GetProperty("serverProtocolVersion");
-                if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number)) { return false; }
+                if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
+                { return false; }
                 if (number != Version)
                 {
                     error = ServerMessageError.UnsupportedProtocolVersion;
@@ -36,7 +39,8 @@ namespace AiNative.Server.Protocol.Serialization
                 if (!JsonFields.Text(root.GetProperty("type")) || !JsonFields.Uuid(root.GetProperty("operationId")) ||
                     !JsonFields.Text(root.GetProperty("sourceServiceId")) || !JsonFields.Text(root.GetProperty("targetServiceId")) ||
                     !JsonFields.Uuid(root.GetProperty("sourceBootId")) || !JsonFields.Uuid(root.GetProperty("targetBootId")) ||
-                    !JsonFields.Nullable(root.GetProperty("controlEpoch"), JsonFields.Uuid)) { return false; }
+                    !JsonFields.Nullable(root.GetProperty("controlEpoch"), JsonFields.Uuid))
+                { return false; }
                 string type = root.GetProperty("type").GetString()!;
                 if (root.GetProperty("sourceServiceId").GetString() != context.Remote.ServiceId ||
                     root.GetProperty("sourceBootId").GetGuid() != context.Remote.BootId ||
@@ -60,7 +64,8 @@ namespace AiNative.Server.Protocol.Serialization
                     return false;
                 }
                 JsonElement payload = root.GetProperty("payload");
-                if (!ServerPayloads.Validate(type, payload)) { return false; }
+                if (!ServerPayloads.Validate(type, payload))
+                { return false; }
                 if (!ServerRouteValidation.MatchesEnvelope(payload, context))
                 {
                     error = ServerMessageError.StaleRoute;
@@ -89,8 +94,10 @@ namespace AiNative.Server.Protocol.Serialization
                 writer.WriteString("sourceBootId", source.BootId);
                 writer.WriteString("targetServiceId", target.ServiceId);
                 writer.WriteString("targetBootId", target.BootId);
-                if (epoch.HasValue) { writer.WriteString("controlEpoch", epoch.Value); }
-                else { writer.WriteNull("controlEpoch"); }
+                if (epoch.HasValue)
+                { writer.WriteString("controlEpoch", epoch.Value); }
+                else
+                { writer.WriteNull("controlEpoch"); }
                 writer.WritePropertyName("payload");
                 payload.WriteTo(writer);
                 writer.WriteEndObject();

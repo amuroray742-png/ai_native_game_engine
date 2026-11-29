@@ -30,10 +30,12 @@ namespace AiNative.Server.Lifecycle
             ArgumentNullException.ThrowIfNull(stop);
             lock (_gate)
             {
-                if (_state != RoleState.Starting || _resources.Count >= 1024) { throw new InvalidOperationException("只能在启动阶段登记有界资源组。"); }
+                if (_state != RoleState.Starting || _resources.Count >= 1024)
+                { throw new InvalidOperationException("只能在启动阶段登记有界资源组。"); }
                 foreach (var resource in _resources)
                 {
-                    if (resource.Name == name) { throw new ArgumentException("资源名称重复。", nameof(name)); }
+                    if (resource.Name == name)
+                    { throw new ArgumentException("资源名称重复。", nameof(name)); }
                 }
                 _resources.Add((name, stop));
             }
@@ -46,7 +48,8 @@ namespace AiNative.Server.Lifecycle
         {
             lock (_gate)
             {
-                if (_state == RoleState.Live || _state == RoleState.Ready) { _state = RoleState.Draining; }
+                if (_state == RoleState.Live || _state == RoleState.Ready)
+                { _state = RoleState.Draining; }
             }
         }
 
@@ -62,11 +65,13 @@ namespace AiNative.Server.Lifecycle
         /// <summary>幂等：第一个调用确定关闭宽限。返回不干净结果时部署层仍须终止未退出资源。</summary>
         public Task<RoleStopResult> StopAsync(TimeSpan grace)
         {
-            if (grace <= TimeSpan.Zero || grace > TimeSpan.FromMinutes(5)) { throw new ArgumentOutOfRangeException(nameof(grace)); }
+            if (grace <= TimeSpan.Zero || grace > TimeSpan.FromMinutes(5))
+            { throw new ArgumentOutOfRangeException(nameof(grace)); }
             TaskCompletionSource<RoleStopResult> completion;
             lock (_gate)
             {
-                if (_stop != null) { return _stop; }
+                if (_stop != null)
+                { return _stop; }
                 _state = RoleState.Stopping;
                 completion = new TaskCompletionSource<RoleStopResult>(TaskCreationOptions.RunContinuationsAsynchronously);
                 _stop = completion.Task;
@@ -79,7 +84,8 @@ namespace AiNative.Server.Lifecycle
         {
             lock (_gate)
             {
-                if (_state != expected) { throw new InvalidOperationException("非法角色生命周期转换。"); }
+                if (_state != expected)
+                { throw new InvalidOperationException("非法角色生命周期转换。"); }
                 _state = next;
             }
         }
@@ -100,7 +106,8 @@ namespace AiNative.Server.Lifecycle
                 catch (Exception)
                 {
                     failures.Add(new RoleStopFailure(resource.Name, deadline.IsCancellationRequested));
-                    if (stopping != null) { _ = ObserveLateAsync(stopping); }
+                    if (stopping != null)
+                    { _ = ObserveLateAsync(stopping); }
                 }
             }
             lock (_gate)
@@ -113,7 +120,8 @@ namespace AiNative.Server.Lifecycle
 
         private static async Task ObserveLateAsync(Task stopping)
         {
-            try { await stopping.ConfigureAwait(false); }
+            try
+            { await stopping.ConfigureAwait(false); }
             catch (Exception) { /* 超时资源已记录失败；只观察迟到异常，不改写为正常退出。 */ }
         }
     }

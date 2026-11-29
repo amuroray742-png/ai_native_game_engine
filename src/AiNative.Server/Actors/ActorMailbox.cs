@@ -49,7 +49,8 @@ namespace AiNative.Server.Actors
                     return PostResult.Full;
                 }
                 _queue.Enqueue((message, byteCount, isControl));
-                if (!isControl) { _regularMessages++; _regularBytes += byteCount; }
+                if (!isControl)
+                { _regularMessages++; _regularBytes += byteCount; }
                 _messages++;
                 _bytes += byteCount;
             }
@@ -69,7 +70,8 @@ namespace AiNative.Server.Actors
         {
             lock (_gate)
             {
-                if (!isControl) { _regularMessages--; _regularBytes -= bytes; }
+                if (!isControl)
+                { _regularMessages--; _regularBytes -= bytes; }
                 _messages--;
                 _bytes -= bytes;
             }
@@ -106,7 +108,8 @@ namespace AiNative.Server.Actors
                 {
                     while (_queue.TryDequeue(out var entry))
                     {
-                        if (!entry.IsControl) { _regularMessages--; _regularBytes -= entry.Bytes; }
+                        if (!entry.IsControl)
+                        { _regularMessages--; _regularBytes -= entry.Bytes; }
                         _messages--;
                         _bytes -= entry.Bytes;
                     }

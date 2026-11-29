@@ -42,7 +42,8 @@ namespace AiNative.Server.Transport
         /// </summary>
         public async ValueTask<ReceivedFrame?> ReadAsync(CancellationToken cancellationToken = default, TimeSpan? firstByteTimeout = null, TimeSpan? frameTimeout = null)
         {
-            if (firstByteTimeout <= TimeSpan.Zero || frameTimeout <= TimeSpan.Zero) { throw new ArgumentOutOfRangeException(nameof(frameTimeout)); }
+            if (firstByteTimeout <= TimeSpan.Zero || frameTimeout <= TimeSpan.Zero)
+            { throw new ArgumentOutOfRangeException(nameof(frameTimeout)); }
             Enter(ref _reading);
             int reservedBytes = 0;
             bool reservedFrame = false;
@@ -52,14 +53,16 @@ namespace AiNative.Server.Transport
                 reservedFrame = true;
                 var header = new byte[4];
                 using var firstDeadline = firstByteTimeout.HasValue ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
-                if (firstDeadline != null) { firstDeadline.CancelAfter(firstByteTimeout!.Value); }
+                if (firstDeadline != null)
+                { firstDeadline.CancelAfter(firstByteTimeout!.Value); }
                 int first = await _stream.ReadAsync(header.AsMemory(), firstDeadline?.Token ?? cancellationToken).ConfigureAwait(false);
                 if (first == 0)
                 {
                     return null;
                 }
                 using var frameDeadline = frameTimeout.HasValue ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
-                if (frameDeadline != null) { frameDeadline.CancelAfter(frameTimeout!.Value); }
+                if (frameDeadline != null)
+                { frameDeadline.CancelAfter(frameTimeout!.Value); }
                 CancellationToken frameToken = frameDeadline?.Token ?? cancellationToken;
                 await _stream.ReadExactlyAsync(header.AsMemory(first), frameToken).ConfigureAwait(false);
                 int length = BinaryPrimitives.ReadInt32BigEndian(header);

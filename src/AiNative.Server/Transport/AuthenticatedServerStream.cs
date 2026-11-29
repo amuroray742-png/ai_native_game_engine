@@ -52,7 +52,8 @@ namespace AiNative.Server.Transport
             });
             try
             {
-                if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromMinutes(1)) { throw new ArgumentOutOfRangeException(nameof(timeout)); }
+                if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromMinutes(1))
+                { throw new ArgumentOutOfRangeException(nameof(timeout)); }
                 byte[] hello = ServerHelloCodec.Encode(local);
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 deadline.CancelAfter(timeout);
@@ -103,10 +104,12 @@ namespace AiNative.Server.Transport
         private static ServerCertificateIdentity? FindIdentity(X509Certificate? certificate,
             List<ServerCertificateIdentity> identities, bool remoteIsClient)
         {
-            if (certificate == null) { return null; }
+            if (certificate == null)
+            { return null; }
             using var copy = new X509Certificate2(certificate);
             DateTime now = DateTime.UtcNow;
-            if (now < copy.NotBefore.ToUniversalTime() || now > copy.NotAfter.ToUniversalTime()) { return null; }
+            if (now < copy.NotBefore.ToUniversalTime() || now > copy.NotAfter.ToUniversalTime())
+            { return null; }
             string requiredUsage = remoteIsClient ? "1.3.6.1.5.5.7.3.2" : "1.3.6.1.5.5.7.3.1";
             bool usageAllowed = false;
             foreach (X509Extension extension in copy.Extensions)
@@ -115,18 +118,21 @@ namespace AiNative.Server.Transport
                 {
                     foreach (Oid oid in usage.EnhancedKeyUsages)
                     {
-                        if (oid.Value == requiredUsage) { usageAllowed = true; }
+                        if (oid.Value == requiredUsage)
+                        { usageAllowed = true; }
                     }
                 }
             }
-            if (!usageAllowed) { return null; }
+            if (!usageAllowed)
+            { return null; }
             string fingerprint = copy.GetCertHashString(HashAlgorithmName.SHA256);
             ServerCertificateIdentity? match = null;
             foreach (ServerCertificateIdentity identity in identities)
             {
                 if (string.Equals(identity.Sha256Fingerprint, fingerprint, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (match != null) { return null; }
+                    if (match != null)
+                    { return null; }
                     match = identity;
                 }
             }

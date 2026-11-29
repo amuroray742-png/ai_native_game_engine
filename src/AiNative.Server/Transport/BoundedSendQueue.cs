@@ -72,10 +72,12 @@ namespace AiNative.Server.Transport
         public async Task RunAsync(FramedStream stream, CancellationToken cancellationToken = default, TimeSpan? writeTimeout = null)
         {
             ArgumentNullException.ThrowIfNull(stream);
-            if (writeTimeout.HasValue && writeTimeout.Value <= TimeSpan.Zero) { throw new ArgumentOutOfRangeException(nameof(writeTimeout)); }
+            if (writeTimeout.HasValue && writeTimeout.Value <= TimeSpan.Zero)
+            { throw new ArgumentOutOfRangeException(nameof(writeTimeout)); }
             lock (_gate)
             {
-                if (_started) { throw new InvalidOperationException("只能启动一个发送循环。"); }
+                if (_started)
+                { throw new InvalidOperationException("只能启动一个发送循环。"); }
                 _started = true;
             }
             Entry? current = null;
@@ -91,7 +93,8 @@ namespace AiNative.Server.Transport
                         (current, route) = Take();
                         if (current == null)
                         {
-                            if (_stopped) { return; }
+                            if (_stopped)
+                            { return; }
                             _changed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                             wait = _changed.Task;
                         }
@@ -102,9 +105,11 @@ namespace AiNative.Server.Transport
                         continue;
                     }
                     using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                    if (writeTimeout.HasValue) { deadline.CancelAfter(writeTimeout.Value); }
+                    if (writeTimeout.HasValue)
+                    { deadline.CancelAfter(writeTimeout.Value); }
                     await stream.WriteAsync(current!.Body, deadline.Token).ConfigureAwait(false);
-                    lock (_gate) { Release(current, route); }
+                    lock (_gate)
+                    { Release(current, route); }
                     current.Written.TrySetResult();
                     current = null;
                 }
@@ -119,10 +124,12 @@ namespace AiNative.Server.Transport
                         Release(current, route);
                         current.Written.TrySetException(error);
                     }
-                    while (_control.TryDequeue(out Entry? pending)) { Release(pending, null); pending.Written.TrySetException(error); }
+                    while (_control.TryDequeue(out Entry? pending))
+                    { Release(pending, null); pending.Written.TrySetException(error); }
                     foreach (Route pendingRoute in _routes.Values)
                     {
-                        while (pendingRoute.Entries.TryDequeue(out Entry? pending)) { pending.Written.TrySetException(error); }
+                        while (pendingRoute.Entries.TryDequeue(out Entry? pending))
+                        { pending.Written.TrySetException(error); }
                     }
                     _routes.Clear();
                     _ready.Clear();
@@ -135,12 +142,14 @@ namespace AiNative.Server.Transport
 
         private SendAdmission Enqueue(Guid? routeId, ReadOnlySpan<byte> body, out Task? written)
         {
-            if (body.Length == 0) { throw new ArgumentException("发送正文不能为空。", nameof(body)); }
+            if (body.Length == 0)
+            { throw new ArgumentException("发送正文不能为空。", nameof(body)); }
             written = null;
             TaskCompletionSource? changed;
             lock (_gate)
             {
-                if (_stopped) { return SendAdmission.Stopped; }
+                if (_stopped)
+                { return SendAdmission.Stopped; }
                 Route? route = null;
                 if (routeId.HasValue)
                 {
@@ -149,12 +158,15 @@ namespace AiNative.Server.Transport
                         (route != null && (route.Frames >= _limits.RouteFrames || body.Length > _limits.RouteBytes - route.Bytes)) || body.Length > _limits.RouteBytes)
                     { return SendAdmission.Full; }
                 }
-                else if (_controlFrames >= _limits.ControlFrames || body.Length > _limits.ControlBytes - _controlBytes) { return SendAdmission.Full; }
+                else if (_controlFrames >= _limits.ControlFrames || body.Length > _limits.ControlBytes - _controlBytes)
+                { return SendAdmission.Full; }
                 var entry = new Entry(body.ToArray());
                 if (routeId.HasValue)
                 {
-                    if (route == null) { route = new Route(routeId.Value); _routes.Add(route.Id, route); }
-                    if (route.Entries.Count == 0) { _ready.AddLast(route); }
+                    if (route == null)
+                    { route = new Route(routeId.Value); _routes.Add(route.Id, route); }
+                    if (route.Entries.Count == 0)
+                    { _ready.AddLast(route); }
                     route.Entries.Enqueue(entry);
                     route.Frames++;
                     route.Bytes += body.Length;
@@ -179,7 +191,8 @@ namespace AiNative.Server.Transport
         {
             if (_control.Count > 0 && (_controlRun < _limits.ControlBurst || _ready.Count == 0))
             {
-                if (_controlRun < _limits.ControlBurst) { _controlRun++; }
+                if (_controlRun < _limits.ControlBurst)
+                { _controlRun++; }
                 return (_control.Dequeue(), null);
             }
             while (_ready.First != null)
@@ -201,10 +214,13 @@ namespace AiNative.Server.Transport
                 _ready.RemoveFirst();
                 if (route.Entries.Count > 0)
                 {
-                    if (route.Deficit >= route.Entries.Peek().Body.Length) { _ready.AddFirst(route); }
-                    else { _ready.AddLast(route); }
+                    if (route.Deficit >= route.Entries.Peek().Body.Length)
+                    { _ready.AddFirst(route); }
+                    else
+                    { _ready.AddLast(route); }
                 }
-                else { route.Deficit = 0; }
+                else
+                { route.Deficit = 0; }
                 _controlRun = 0;
                 return (entry, route);
             }
@@ -213,12 +229,14 @@ namespace AiNative.Server.Transport
 
         private void Release(Entry entry, Route? route)
         {
-            if (route == null) { _controlFrames--; _controlBytes -= entry.Body.Length; return; }
+            if (route == null)
+            { _controlFrames--; _controlBytes -= entry.Body.Length; return; }
             route.Frames--;
             route.Bytes -= entry.Body.Length;
             _dataFrames--;
             _dataBytes -= entry.Body.Length;
-            if (route.Frames == 0) { _routes.Remove(route.Id); }
+            if (route.Frames == 0)
+            { _routes.Remove(route.Id); }
         }
     }
 }

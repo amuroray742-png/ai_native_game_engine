@@ -42,17 +42,20 @@ namespace AiNative.Server.Configuration
         public ServiceConfiguration Select(string serviceId, string role)
         {
             ServerRole requestedRole = ParseRole(role);
-            if (requestedRole == ServerRole.Game) { throw new ArgumentException("Game 角色只能由显式装配游戏的 GameServer 入口启动。"); }
+            if (requestedRole == ServerRole.Game)
+            { throw new ArgumentException("Game 角色只能由显式装配游戏的 GameServer 入口启动。"); }
             foreach (ServiceConfiguration service in Services)
             {
-                if (service.ServiceId == serviceId && service.Role == requestedRole) { return service; }
+                if (service.ServiceId == serviceId && service.Role == requestedRole)
+                { return service; }
             }
             throw new ArgumentException("serviceId 与角色不匹配部署清单。");
         }
 
         public static DeploymentConfiguration Parse(ReadOnlyMemory<byte> utf8)
         {
-            if (utf8.Length == 0 || utf8.Length > 1024 * 1024) { throw new ArgumentException("部署清单大小无效。"); }
+            if (utf8.Length == 0 || utf8.Length > 1024 * 1024)
+            { throw new ArgumentException("部署清单大小无效。"); }
             DeploymentInput input;
             try
             {
@@ -81,13 +84,20 @@ namespace AiNative.Server.Configuration
                     !IPAddress.TryParse(item.Address, out IPAddress? address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any))
                 { throw new ArgumentException("服务标识、证书身份或监听地址无效/重复。"); }
                 ServerRole role = ParseRole(item.Role);
-                if ((role != ServerRole.Gateway) != item.InternalPort.HasValue) { throw new ArgumentException("Auth/Lobby/Game 必须配置内部监听；Gateway 仅主动建立内部链路。"); }
-                if (address.IsIPv4MappedToIPv6) { address = address.MapToIPv4(); }
-                if (address.Equals(IPAddress.Any)) { throw new ArgumentException("监听必须指定明确地址。"); }
-                if (item.InternalPort.HasValue) { CheckEndpoint(address, item.InternalPort.Value, endpoints); }
-                if ((role == ServerRole.Gateway) != item.ClientPort.HasValue) { throw new ArgumentException("只有 Gateway 必须配置客户端端口。"); }
-                if (item.ClientPort.HasValue) { CheckEndpoint(address, item.ClientPort.Value, endpoints); }
-                if (item.Budgets == null) { throw new ArgumentException("预算不能为空。"); }
+                if ((role != ServerRole.Gateway) != item.InternalPort.HasValue)
+                { throw new ArgumentException("Auth/Lobby/Game 必须配置内部监听；Gateway 仅主动建立内部链路。"); }
+                if (address.IsIPv4MappedToIPv6)
+                { address = address.MapToIPv4(); }
+                if (address.Equals(IPAddress.Any))
+                { throw new ArgumentException("监听必须指定明确地址。"); }
+                if (item.InternalPort.HasValue)
+                { CheckEndpoint(address, item.InternalPort.Value, endpoints); }
+                if ((role == ServerRole.Gateway) != item.ClientPort.HasValue)
+                { throw new ArgumentException("只有 Gateway 必须配置客户端端口。"); }
+                if (item.ClientPort.HasValue)
+                { CheckEndpoint(address, item.ClientPort.Value, endpoints); }
+                if (item.Budgets == null)
+                { throw new ArgumentException("预算不能为空。"); }
                 item.Budgets.Validate();
                 bool hasGame = Identifier(item.GameId) && Identifier(item.GameVersion) && Hex(item.ConfigurationDigest) &&
                     item.ConfigurationDigest == item.ConfigurationDigest!.ToLowerInvariant();
@@ -96,41 +106,54 @@ namespace AiNative.Server.Configuration
                 var service = new ServiceConfiguration(item.ServiceId, role, address, item.InternalPort, item.ClientPort,
                     item.CertificateSha256, item.GameId, item.GameVersion, item.ConfigurationDigest, item.Budgets);
                 services.Add(service);
-                if (role == ServerRole.Auth) { authCount++; }
-                if (role == ServerRole.Lobby) { lobbyCount++; lobby = service; }
-                if (role == ServerRole.Gateway) { gatewayCount++; }
-                if (role == ServerRole.Game) { rooms += item.Budgets.MaxRooms; }
+                if (role == ServerRole.Auth)
+                { authCount++; }
+                if (role == ServerRole.Lobby)
+                { lobbyCount++; lobby = service; }
+                if (role == ServerRole.Gateway)
+                { gatewayCount++; }
+                if (role == ServerRole.Game)
+                { rooms += item.Budgets.MaxRooms; }
             }
             if (authCount != 1 || lobbyCount != 1 || gatewayCount == 0 || rooms == 0 || lobby!.Budgets.MaxDirectoryEntries < rooms)
             { throw new ArgumentException("首期必须有唯一 Auth/Lobby、Gateway 和 Game，目录预算须覆盖 Worker 房间总量。"); }
             int workerCount = 0;
-            foreach (ServiceConfiguration service in services) { if (service.Role == ServerRole.Game) { workerCount++; } }
+            foreach (ServiceConfiguration service in services)
+            { if (service.Role == ServerRole.Game) { workerCount++; } }
             foreach (ServiceConfiguration service in services)
             {
                 int outgoing = service.Role == ServerRole.Gateway ? workerCount + 2 : service.Role == ServerRole.Auth ? workerCount + 1 : 0;
-                if (service.Budgets.MaxConnections < outgoing) { throw new ArgumentException("连接额度必须容纳静态部署的全部主动链路。"); }
+                if (service.Budgets.MaxConnections < outgoing)
+                { throw new ArgumentException("连接额度必须容纳静态部署的全部主动链路。"); }
             }
             return new DeploymentConfiguration(services);
         }
 
         private static ServerRole ParseRole(string? role) => role switch
         {
-            "gateway" => ServerRole.Gateway, "auth" => ServerRole.Auth, "lobby" => ServerRole.Lobby, "game" => ServerRole.Game,
+            "gateway" => ServerRole.Gateway,
+            "auth" => ServerRole.Auth,
+            "lobby" => ServerRole.Lobby,
+            "game" => ServerRole.Game,
             _ => throw new ArgumentException("角色只能为 gateway/auth/lobby/game。")
         };
         private static bool Identifier(string? value)
         {
-            if (string.IsNullOrEmpty(value) || value.Length > 128) { return false; }
+            if (string.IsNullOrEmpty(value) || value.Length > 128)
+            { return false; }
             foreach (char character in value)
             {
-                if (!char.IsAsciiLetterOrDigit(character) && character != '-' && character != '_' && character != '.') { return false; }
+                if (!char.IsAsciiLetterOrDigit(character) && character != '-' && character != '_' && character != '.')
+                { return false; }
             }
             return true;
         }
         private static bool Hex(string? value)
         {
-            if (value == null || value.Length != 64) { return false; }
-            foreach (char character in value) { if (!Uri.IsHexDigit(character)) { return false; } }
+            if (value == null || value.Length != 64)
+            { return false; }
+            foreach (char character in value)
+            { if (!Uri.IsHexDigit(character)) { return false; } }
             return true;
         }
         private static void CheckEndpoint(IPAddress address, int port, HashSet<string> endpoints)
@@ -145,15 +168,18 @@ namespace AiNative.Server.Configuration
                 var names = new HashSet<string>(StringComparer.Ordinal);
                 foreach (JsonProperty property in value.EnumerateObject())
                 {
-                    if (!names.Add(property.Name)) { throw new ArgumentException("部署清单包含重复字段。"); }
+                    if (!names.Add(property.Name))
+                    { throw new ArgumentException("部署清单包含重复字段。"); }
                     CheckUnique(property.Value);
                 }
             }
             else if (value.ValueKind == JsonValueKind.Array)
             {
-                foreach (JsonElement item in value.EnumerateArray()) { CheckUnique(item); }
+                foreach (JsonElement item in value.EnumerateArray())
+                { CheckUnique(item); }
             }
-            else if (value.ValueKind == JsonValueKind.String) { _ = value.GetString(); }
+            else if (value.ValueKind == JsonValueKind.String)
+            { _ = value.GetString(); }
         }
     }
 }

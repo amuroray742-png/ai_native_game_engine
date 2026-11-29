@@ -45,7 +45,8 @@ namespace AiNative.Server.Lifecycle
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(certificate);
             ArgumentNullException.ThrowIfNull(report);
-            if (service.Role == ServerRole.Game || !deployment.Services.Contains(service)) { throw new ArgumentException("通用 Host 仅启动清单中的 gateway/auth/lobby。"); }
+            if (service.Role == ServerRole.Game || !deployment.Services.Contains(service))
+            { throw new ArgumentException("通用 Host 仅启动清单中的 gateway/auth/lobby。"); }
             if (!certificate.HasPrivateKey || !string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), service.Certificate.Sha256Fingerprint, StringComparison.OrdinalIgnoreCase))
             { throw new ArgumentException("本地证书必须含私钥且匹配部署身份。"); }
             _deployment = deployment;
@@ -53,22 +54,26 @@ namespace AiNative.Server.Lifecycle
             _certificate = certificate;
             _report = report;
             _local = new ServerPeer(service.ServiceId, Guid.NewGuid(), service.Role);
-            if (service.Role == ServerRole.Lobby) { _epoch = Guid.NewGuid(); }
+            if (service.Role == ServerRole.Lobby)
+            { _epoch = Guid.NewGuid(); }
         }
 
         public RoleState State => _lifetime.State;
         public void BeginDrain()
         {
             _lifetime.BeginDrain();
-            lock (_admissionGate) { _admissionStop?.Cancel(); }
+            lock (_admissionGate)
+            { _admissionStop?.Cancel(); }
             Report("draining");
         }
 
         public async Task<RoleStopResult> RunAsync(CancellationToken stop)
         {
-            if (Interlocked.Exchange(ref _started, 1) != 0) { throw new InvalidOperationException("角色宿主只能启动一次。"); }
+            if (Interlocked.Exchange(ref _started, 1) != 0)
+            { throw new InvalidOperationException("角色宿主只能启动一次。"); }
             using var admission = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            lock (_admissionGate) { _admissionStop = admission; }
+            lock (_admissionGate)
+            { _admissionStop = admission; }
             using var connections = new CancellationTokenSource();
             using var capacity = new SemaphoreSlim(_service.Budgets.MaxConnections);
             using var handshakes = new SemaphoreSlim(_service.Budgets.MaxHandshakes);
@@ -77,11 +82,13 @@ namespace AiNative.Server.Lifecycle
             _lifetime.Register("connections", async deadline =>
             {
                 Interlocked.Exchange(ref _stopping, 1);
-                foreach (ServerLink link in _links.Values) { link.CompleteSending(); }
+                foreach (ServerLink link in _links.Values)
+                { link.CompleteSending(); }
                 using CancellationTokenRegistration abort = deadline.Register(() =>
                 {
                     connections.Cancel();
-                    foreach (ServerLink link in _links.Values) { link.Dispose(); }
+                    foreach (ServerLink link in _links.Values)
+                    { link.Dispose(); }
                 });
                 await Task.WhenAll(_connections.Values).WaitAsync(deadline).ConfigureAwait(false);
                 connections.Cancel();
@@ -90,7 +97,8 @@ namespace AiNative.Server.Lifecycle
             {
                 admission.Cancel();
                 listener?.Stop();
-                try { await accepting.WaitAsync(deadline).ConfigureAwait(false); }
+                try
+                { await accepting.WaitAsync(deadline).ConfigureAwait(false); }
                 catch (OperationCanceledException) when (admission.IsCancellationRequested) { }
             });
             try
@@ -106,7 +114,8 @@ namespace AiNative.Server.Lifecycle
                         await client.ConnectAsync(peer.InternalEndpoint!, deadline.Token).ConfigureAwait(false);
                         AuthenticatedServerStream stream = await AuthenticatedServerStream.ConnectAsync(client.GetStream(), _certificate,
                             new ServerHello(_local, _epoch), peer.Certificate, TimeSpan.FromSeconds(_service.Budgets.HandshakeSeconds), deadline.Token).ConfigureAwait(false);
-                        if (peer.Role == ServerRole.Lobby && _epoch == null) { _epoch = stream.Remote.ControlEpoch; }
+                        if (peer.Role == ServerRole.Lobby && _epoch == null)
+                        { _epoch = stream.Remote.ControlEpoch; }
                         Track(client, stream, capacity, connections.Token);
                     }
                     catch { client.Dispose(); capacity.Release(); throw; }
@@ -124,8 +133,10 @@ namespace AiNative.Server.Lifecycle
                 _lifetime.MarkLive();
                 Report("live");
                 Task stopping = Task.Delay(Timeout.Infinite, admission.Token);
-                if (listener == null) { await stopping.ConfigureAwait(false); }
-                else { await await Task.WhenAny(accepting, stopping).ConfigureAwait(false); }
+                if (listener == null)
+                { await stopping.ConfigureAwait(false); }
+                else
+                { await await Task.WhenAny(accepting, stopping).ConfigureAwait(false); }
             }
             catch (OperationCanceledException) when (admission.IsCancellationRequested) { }
             catch (Exception)
@@ -136,13 +147,15 @@ namespace AiNative.Server.Lifecycle
             finally { BeginDrain(); }
             RoleStopResult result = await _lifetime.StopAsync(TimeSpan.FromSeconds(_service.Budgets.ShutdownSeconds)).ConfigureAwait(false);
             Report(result.Clean ? "stopped" : "unclean-stop");
-            lock (_admissionGate) { _admissionStop = null; }
+            lock (_admissionGate)
+            { _admissionStop = null; }
             return result;
         }
 
         private IEnumerable<ServiceConfiguration> Outgoing()
         {
-            if (_service.Role == ServerRole.Lobby) { return Array.Empty<ServiceConfiguration>(); }
+            if (_service.Role == ServerRole.Lobby)
+            { return Array.Empty<ServiceConfiguration>(); }
             return _deployment.Services.Where(peer => peer.Role == ServerRole.Lobby || peer.Role == ServerRole.Game ||
                 (_service.Role == ServerRole.Gateway && peer.Role == ServerRole.Auth)).OrderBy(peer => peer.Role == ServerRole.Lobby ? 0 : 1).ThenBy(peer => peer.ServiceId, StringComparer.Ordinal);
         }
@@ -203,8 +216,10 @@ namespace AiNative.Server.Lifecycle
             {
                 TcpClient client = await listener.AcceptTcpClientAsync(admission).ConfigureAwait(false);
                 client.NoDelay = true;
-                if (!capacity.Wait(0)) { client.Dispose(); continue; }
-                if (!handshakes.Wait(0)) { capacity.Release(); client.Dispose(); continue; }
+                if (!capacity.Wait(0))
+                { client.Dispose(); continue; }
+                if (!handshakes.Wait(0))
+                { capacity.Release(); client.Dispose(); continue; }
                 long id = Interlocked.Increment(ref _connectionSequence);
                 var begin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Task task = AuthenticateIncomingAsync(begin.Task, id, client, capacity, handshakes, connections);
@@ -247,11 +262,14 @@ namespace AiNative.Server.Lifecycle
             SemaphoreSlim capacity, CancellationToken cancellationToken)
         {
             await begin.ConfigureAwait(false);
-            try { await RunConnectionAsync(id, stream, cancellationToken).ConfigureAwait(false); }
+            try
+            { await RunConnectionAsync(id, stream, cancellationToken).ConfigureAwait(false); }
             catch (Exception) { Report("connection-closed"); }
             finally
             {
-                client.Dispose(); capacity.Release(); _connections.TryRemove(id, out _);
+                client.Dispose();
+                capacity.Release();
+                _connections.TryRemove(id, out _);
                 if (!cancellationToken.IsCancellationRequested && Volatile.Read(ref _stopping) == 0 && stream.Remote.Peer.Role == ServerRole.Lobby)
                 {
                     _lifetime.ReportCriticalFailure();
@@ -264,11 +282,13 @@ namespace AiNative.Server.Lifecycle
         {
             using (stream)
             {
-                if (Volatile.Read(ref _stopping) != 0) { return; }
+                if (Volatile.Read(ref _stopping) != 0)
+                { return; }
                 if (_epoch == null || (stream.Remote.ControlEpoch != null && stream.Remote.ControlEpoch != _epoch))
                 { throw new AuthenticationException("控制 epoch 不一致。"); }
                 using var link = new ServerLink(stream, new ServerReceiveContext(_local, stream.Remote.Peer, _epoch), _service.Budgets);
-                if (!_peerLinks.TryAdd(stream.Remote.Peer.ServiceId, link)) { throw new AuthenticationException("同一对端已有活动链路。"); }
+                if (!_peerLinks.TryAdd(stream.Remote.Peer.ServiceId, link))
+                { throw new AuthenticationException("同一对端已有活动链路。"); }
                 _links[id] = link;
                 using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 Task run = link.RunAsync(message =>
@@ -276,17 +296,21 @@ namespace AiNative.Server.Lifecycle
                     if (message.Type == "LinkPing")
                     {
                         SendAdmission result = link.TrySend("LinkPong", message.OperationId, message.Payload, out Task? written);
-                        if (written != null) { _ = ObserveSendAsync(written); }
+                        if (written != null)
+                        { _ = ObserveSendAsync(written); }
                         return result == SendAdmission.Accepted ? PostResult.Accepted : PostResult.Stopped;
                     }
                     return message.Type == "LinkPong" ? PostResult.Accepted : PostResult.Stopped;
                 }, (_, _) => Report("business-not-ready"), heartbeatStop.Token);
                 Task heartbeat = HeartbeatAsync(link, heartbeatStop.Token);
-                try { await run.ConfigureAwait(false); }
+                try
+                { await run.ConfigureAwait(false); }
                 finally
                 {
                     heartbeatStop.Cancel();
-                    try { await heartbeat.ConfigureAwait(false); } catch (Exception) { }
+                    try
+                    { await heartbeat.ConfigureAwait(false); }
+                    catch (Exception) { }
                     _links.TryRemove(id, out _);
                     _peerLinks.TryRemove(stream.Remote.Peer.ServiceId, out _);
                 }
@@ -300,14 +324,16 @@ namespace AiNative.Server.Lifecycle
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
                 JsonElement payload = JsonSerializer.SerializeToElement(new { nonce = checked(++sequence).ToString(System.Globalization.CultureInfo.InvariantCulture) });
-                if (link.TrySend("LinkPing", Guid.NewGuid(), payload, out Task? written) != SendAdmission.Accepted) { return; }
+                if (link.TrySend("LinkPing", Guid.NewGuid(), payload, out Task? written) != SendAdmission.Accepted)
+                { return; }
                 await written!.ConfigureAwait(false);
             }
         }
         private static async Task ObserveSendAsync(Task written) { try { await written.ConfigureAwait(false); } catch (Exception) { } }
         private void Report(string name)
         {
-            try { _report(new HostStatus(_local.ServiceId, _local.BootId, _lifetime.State, false, name)); }
+            try
+            { _report(new HostStatus(_local.ServiceId, _local.BootId, _lifetime.State, false, name)); }
             catch (Exception) { _lifetime.ReportCriticalFailure(); }
         }
     }

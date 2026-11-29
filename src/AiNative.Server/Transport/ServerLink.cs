@@ -37,7 +37,8 @@ namespace AiNative.Server.Transport
             {
                 throw new ArgumentException("ServerLink 必须在宿主确认控制 epoch 后建立，不保留空 epoch 注册例外。");
             }
-            if (connection.Remote.Peer != context.Remote) { throw new ArgumentException("接收上下文必须使用认证对端身份。"); }
+            if (connection.Remote.Peer != context.Remote)
+            { throw new ArgumentException("接收上下文必须使用认证对端身份。"); }
             _connection = connection;
             _context = context;
             _budgets = budgets;
@@ -51,17 +52,20 @@ namespace AiNative.Server.Transport
         public SendAdmission TrySend(string type, Guid operationId, JsonElement payload, out Task? written)
         {
             written = null;
-            if (Volatile.Read(ref _started) == 0 || Volatile.Read(ref _disposed) != 0) { return SendAdmission.Stopped; }
+            if (Volatile.Read(ref _started) == 0 || Volatile.Read(ref _disposed) != 0)
+            { return SendAdmission.Stopped; }
             byte[] bytes = ServerCodec.Encode(type, operationId, _context.Local, _context.Remote,
                 _context.ControlEpoch, payload, _context.ControlEpoch);
-            if (bytes.Length > _budgets.MaxFrameBytes) { throw new ArgumentException("消息超出本连接配置的帧上限。"); }
+            if (bytes.Length > _budgets.MaxFrameBytes)
+            { throw new ArgumentException("消息超出本连接配置的帧上限。"); }
             if (payload.TryGetProperty("route", out JsonElement route) && route.ValueKind == JsonValueKind.Object)
             {
                 return _send.TryEnqueueRoute(route.GetProperty("roomId").GetGuid(), bytes, out written);
             }
             SendAdmission result = _send.TryEnqueueControl(bytes, out written);
             // 控制额度失败不能静默丢失监督/心跳；故障交给进程监督者。
-            if (result == SendAdmission.Full) { Dispose(); }
+            if (result == SendAdmission.Full)
+            { Dispose(); }
             return result;
         }
 
@@ -74,30 +78,36 @@ namespace AiNative.Server.Transport
             ArgumentNullException.ThrowIfNull(deliver);
             ArgumentNullException.ThrowIfNull(rejected);
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-            if (Interlocked.CompareExchange(ref _started, 1, 0) != 0) { throw new InvalidOperationException("ServerLink 只能运行一次。"); }
+            if (Interlocked.CompareExchange(ref _started, 1, 0) != 0)
+            { throw new InvalidOperationException("ServerLink 只能运行一次。"); }
             using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _abortToken);
             Task reader = ReadLoopAsync(deliver, rejected, lifetime.Token);
             Task writer = _send.RunAsync(_frames, lifetime.Token, TimeSpan.FromSeconds(_budgets.WriteSeconds));
             Exception? failure = null;
             Task first = await Task.WhenAny(reader, writer).ConfigureAwait(false);
-            try { await first.ConfigureAwait(false); }
+            try
+            { await first.ConfigureAwait(false); }
             catch (Exception error) { failure = error; }
             finally
             {
                 lifetime.Cancel();
                 Dispose();
-                try { await Task.WhenAll(reader, writer).ConfigureAwait(false); }
+                try
+                { await Task.WhenAll(reader, writer).ConfigureAwait(false); }
                 catch (Exception error)
                 {
-                    if (failure == null && error is not OperationCanceledException) { failure = error; }
+                    if (failure == null && error is not OperationCanceledException)
+                    { failure = error; }
                 }
             }
-            if (failure != null) { ExceptionDispatchInfo.Capture(failure).Throw(); }
+            if (failure != null)
+            { ExceptionDispatchInfo.Capture(failure).Throw(); }
         }
 
         public void Dispose()
         {
-            if (Interlocked.Exchange(ref _disposed, 1) != 0) { return; }
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            { return; }
             _send.Complete();
             _abort.Cancel();
             _connection.Dispose();
@@ -113,13 +123,15 @@ namespace AiNative.Server.Transport
             {
                 using ReceivedFrame? frame = await _frames.ReadAsync(cancellationToken,
                     TimeSpan.FromSeconds(_budgets.ReadSeconds), TimeSpan.FromSeconds(_budgets.FrameSeconds)).ConfigureAwait(false);
-                if (frame == null) { return; }
+                if (frame == null)
+                { return; }
                 if (!ServerCodec.TryDecode(frame.Body, _context, out ServerMessage? message, out ServerMessageError error))
                 {
                     throw new InvalidDataException($"内部消息拒绝：{error}。");
                 }
                 PostResult admission = deliver(message!);
-                if (admission != PostResult.Accepted) { rejected(message!, admission); }
+                if (admission != PostResult.Accepted)
+                { rejected(message!, admission); }
                 turnFrames++;
                 turnBytes += frame.Body.Length;
                 if (turnFrames >= 32 || turnBytes >= 64 * 1024)

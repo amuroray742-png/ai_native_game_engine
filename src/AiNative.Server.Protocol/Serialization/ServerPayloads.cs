@@ -45,7 +45,8 @@ namespace AiNative.Server.Protocol.Serialization
                         JsonFields.Counter(payload.GetProperty("activeThreads")) && JsonFields.Counter(payload.GetProperty("reservedThreads")) && JsonFields.Boolean(payload.GetProperty("draining"));
                 case "RegisterWorkerResult":
                     return JsonFields.Exact(payload, "code") && Code(payload.GetProperty("code"));
-                case "LinkPing": case "LinkPong":
+                case "LinkPing":
+                case "LinkPong":
                 case "ControlHeartbeatResult":
                 case "ControlHeartbeat":
                     return JsonFields.Exact(payload, "nonce") && JsonFields.Counter(payload.GetProperty("nonce"));
@@ -63,7 +64,8 @@ namespace AiNative.Server.Protocol.Serialization
                 case "ReserveMembership":
                     return JsonFields.Exact(payload, "membershipOperationId", "playerId", "intent") &&
                         MemberIdentity(payload) && MembershipIntent(payload.GetProperty("intent"));
-                case "AdmitPlayer": case "QueryMembership":
+                case "AdmitPlayer":
+                case "QueryMembership":
                     return JsonFields.Exact(payload, "membershipOperationId", "playerId", "route") && MemberIdentity(payload) && RoomRoute(payload.GetProperty("route"));
                 case "MembershipResult":
                     return JsonFields.Exact(payload, "membershipOperationId", "playerId", "route", "code", "seat") && MemberIdentity(payload) &&
@@ -88,10 +90,12 @@ namespace AiNative.Server.Protocol.Serialization
                 case "WorkerClosed":
                     return JsonFields.Exact(payload, "workerId", "workerBootId", "reason") && JsonFields.Text(payload.GetProperty("workerId")) &&
                         JsonFields.Uuid(payload.GetProperty("workerBootId")) && Reason(payload.GetProperty("reason"));
-                case "PrepareBinding": case "BindPlayer":
+                case "PrepareBinding":
+                case "BindPlayer":
                     return JsonFields.Exact(payload, "playerId", "route", "connection") && JsonFields.Uuid(payload.GetProperty("playerId")) &&
                         RoomRoute(payload.GetProperty("route")) && ConnectionRoute(payload.GetProperty("connection"));
-                case "PrepareBindingResult": case "BindingResult":
+                case "PrepareBindingResult":
+                case "BindingResult":
                     return JsonFields.Exact(payload, "playerId", "route", "connection", "code") && JsonFields.Uuid(payload.GetProperty("playerId")) &&
                         RoomRoute(payload.GetProperty("route")) && ConnectionRoute(payload.GetProperty("connection")) && Code(payload.GetProperty("code"));
                 case "RoomRequest":
@@ -110,7 +114,8 @@ namespace AiNative.Server.Protocol.Serialization
                     return JsonFields.Exact(payload, "route", "connection") && RoomRoute(payload.GetProperty("route")) && ConnectionRoute(payload.GetProperty("connection"));
                 case "RoomClosed":
                     return JsonFields.Exact(payload, "route", "reason") && RoomRoute(payload.GetProperty("route")) && Reason(payload.GetProperty("reason"));
-                default: return false;
+                default:
+                    return false;
             }
         }
 
@@ -129,7 +134,8 @@ namespace AiNative.Server.Protocol.Serialization
         private static bool RoomMessageMatchesRoute(JsonElement payload)
         {
             JsonElement message = payload.GetProperty("message");
-            if (!JsonFields.OneOf(message.GetProperty("type"), "RoomSnapshot", "CommandResult", "StateUpdate", "RoomStatus", "RoomLeft", "Error")) { return false; }
+            if (!JsonFields.OneOf(message.GetProperty("type"), "RoomSnapshot", "CommandResult", "StateUpdate", "RoomStatus", "RoomLeft", "Error"))
+            { return false; }
             JsonElement match = message.GetProperty("payload").GetProperty("match");
             JsonElement route = payload.GetProperty("route");
             return match.ValueKind == JsonValueKind.Object &&
@@ -139,11 +145,13 @@ namespace AiNative.Server.Protocol.Serialization
 
         private static bool RequestId(JsonElement value)
         {
-            if (!JsonFields.Text(value, 64)) { return false; }
+            if (!JsonFields.Text(value, 64))
+            { return false; }
             foreach (char character in value.GetString()!)
             {
                 if (!(character >= 'A' && character <= 'Z') && !(character >= 'a' && character <= 'z') &&
-                    !(character >= '0' && character <= '9') && character != '-') { return false; }
+                    !(character >= '0' && character <= '9') && character != '-')
+                { return false; }
             }
             return true;
         }
@@ -168,10 +176,12 @@ namespace AiNative.Server.Protocol.Serialization
 
         private static bool Digest(JsonElement value)
         {
-            if (!JsonFields.Text(value, 64) || value.GetString()!.Length != 64) { return false; }
+            if (!JsonFields.Text(value, 64) || value.GetString()!.Length != 64)
+            { return false; }
             foreach (char character in value.GetString()!)
             {
-                if (!(character >= '0' && character <= '9') && !(character >= 'a' && character <= 'f')) { return false; }
+                if (!(character >= '0' && character <= '9') && !(character >= 'a' && character <= 'f'))
+                { return false; }
             }
             return true;
         }

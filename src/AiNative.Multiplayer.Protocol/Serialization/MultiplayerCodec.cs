@@ -18,25 +18,30 @@ namespace AiNative.Multiplayer.Protocol.Serialization
         {
             message = null;
             error = MessageError.InvalidMessage;
-            if ((direction != MessageDirection.ClientToServer && direction != MessageDirection.ServerToClient) || bytes.Length == 0 || bytes.Length > MaximumBytes) { return false; }
+            if ((direction != MessageDirection.ClientToServer && direction != MessageDirection.ServerToClient) || bytes.Length == 0 || bytes.Length > MaximumBytes)
+            { return false; }
             try
             {
                 StrictUtf8.GetCharCount(bytes.Span);
                 using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 16 });
                 JsonElement root = document.RootElement;
-                if (!JsonFields.Unique(root) || !JsonFields.Exact(root, "protocolVersion", "type", "requestId", "payload")) { return false; }
+                if (!JsonFields.Unique(root) || !JsonFields.Exact(root, "protocolVersion", "type", "requestId", "payload"))
+                { return false; }
                 JsonElement version = root.GetProperty("protocolVersion");
-                if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number)) { return false; }
+                if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
+                { return false; }
                 if (number != Version)
                 {
                     error = MessageError.UnsupportedProtocolVersion;
                     return false;
                 }
-                if (!JsonFields.Text(root.GetProperty("type"))) { return false; }
+                if (!JsonFields.Text(root.GetProperty("type")))
+                { return false; }
                 string type = root.GetProperty("type").GetString()!;
                 JsonElement requestId = root.GetProperty("requestId");
                 JsonElement payload = root.GetProperty("payload");
-                if (!ValidDirection(type, direction) || !ValidRequestId(type, direction, requestId) || !ValidPayload(type, payload)) { return false; }
+                if (!ValidDirection(type, direction) || !ValidRequestId(type, direction, requestId) || !ValidPayload(type, payload))
+                { return false; }
                 message = new MultiplayerMessage(type, requestId.GetString(), payload);
                 error = MessageError.None;
                 return true;
@@ -60,19 +65,22 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                 writer.WriteEndObject();
             }
             byte[] bytes = stream.ToArray();
-            if (!TryDecode(bytes, direction, out _, out _)) { throw new ArgumentException("联机消息不符合 v1 契约。"); }
+            if (!TryDecode(bytes, direction, out _, out _))
+            { throw new ArgumentException("联机消息不符合 v1 契约。"); }
             return bytes;
         }
 
         private static bool ValidDirection(string type, MessageDirection direction)
         {
-            if (type == "Ping" || type == "Pong") { return true; }
+            if (type == "Ping" || type == "Pong")
+            { return true; }
             if (direction == MessageDirection.ClientToServer)
             {
                 return type == "Hello" || type == "CreateRoom" || type == "JoinRoom" || type == "ResumeRoom" ||
                     type == "GetRoom" || type == "LeaveRoom" || type == "SubmitCommand";
             }
-            if (direction != MessageDirection.ServerToClient) { return false; }
+            if (direction != MessageDirection.ServerToClient)
+            { return false; }
             return type == "Welcome" || type == "RoomSnapshot" || type == "RoomLeft" || type == "CommandResult" ||
                 type == "StateUpdate" || type == "RoomStatus" || type == "ServiceStatus" || type == "Error";
         }
@@ -80,16 +88,19 @@ namespace AiNative.Multiplayer.Protocol.Serialization
         private static bool ValidRequestId(string type, MessageDirection direction, JsonElement value)
         {
             bool push = type == "StateUpdate" || type == "RoomStatus" || type == "ServiceStatus";
-            if (push) { return value.ValueKind == JsonValueKind.Null; }
+            if (push)
+            { return value.ValueKind == JsonValueKind.Null; }
             if (value.ValueKind == JsonValueKind.Null)
             {
                 return direction == MessageDirection.ServerToClient && (type == "RoomSnapshot" || type == "Error" || type == "Ping" || type == "Pong");
             }
-            if (!JsonFields.Text(value, 64)) { return false; }
+            if (!JsonFields.Text(value, 64))
+            { return false; }
             foreach (char character in value.GetString()!)
             {
                 if (!(character >= 'A' && character <= 'Z') && !(character >= 'a' && character <= 'z') &&
-                    !(character >= '0' && character <= '9') && character != '-') { return false; }
+                    !(character >= '0' && character <= '9') && character != '-')
+                { return false; }
             }
             return true;
         }
@@ -107,13 +118,18 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                         JsonFields.Nullable(payload.GetProperty("activeMatch"), JsonFields.Match);
                 case "CreateRoom":
                     return JsonFields.Exact(payload, "gameId", "gameVersion") && JsonFields.Text(payload.GetProperty("gameId")) && JsonFields.Text(payload.GetProperty("gameVersion"));
-                case "JoinRoom": case "ResumeRoom": case "GetRoom": case "LeaveRoom": case "RoomLeft":
+                case "JoinRoom":
+                case "ResumeRoom":
+                case "GetRoom":
+                case "LeaveRoom":
+                case "RoomLeft":
                     return JsonFields.Exact(payload, "match") && JsonFields.Match(payload.GetProperty("match"));
                 case "SubmitCommand":
                     return JsonFields.Exact(payload, "match", "requestSequence", "expectedTick", "command") &&
                         JsonFields.Match(payload.GetProperty("match")) && JsonFields.Counter(payload.GetProperty("requestSequence")) &&
                         JsonFields.Counter(payload.GetProperty("expectedTick")) && JsonFields.Object(payload.GetProperty("command"));
-                case "Ping": case "Pong":
+                case "Ping":
+                case "Pong":
                     return JsonFields.Exact(payload, "nonce") && JsonFields.Counter(payload.GetProperty("nonce"));
                 case "Error":
                     bool fields = JsonFields.Exact(payload, "code", "match") || JsonFields.Exact(payload, "code", "match", "message");
@@ -121,7 +137,8 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                         (!payload.TryGetProperty("message", out JsonElement diagnostic) || JsonFields.Text(diagnostic, 1024));
                 case "ServiceStatus":
                     return JsonFields.Exact(payload, "code", "match") && JsonFields.Text(payload.GetProperty("code")) && JsonFields.Nullable(payload.GetProperty("match"), JsonFields.Match);
-                case "CommandResult": return CommandResult(payload);
+                case "CommandResult":
+                    return CommandResult(payload);
                 case "RoomStatus":
                     return JsonFields.Exact(payload, "match", "revision", "status", "players", "endReason") &&
                         RoomIdentity(payload) && Players(payload.GetProperty("players"));
@@ -137,7 +154,8 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                         JsonFields.Seat(payload.GetProperty("actorSeat")) && JsonFields.Counter(payload.GetProperty("requestSequence")) &&
                         JsonFields.Boolean(payload.GetProperty("accepted")) && JsonFields.Nullable(payload.GetProperty("ruleError"), RuleError) &&
                         payload.GetProperty("events").ValueKind == JsonValueKind.Array && JsonFields.Object(payload.GetProperty("observation"));
-                default: return false;
+                default:
+                    return false;
             }
         }
 
@@ -159,16 +177,19 @@ namespace AiNative.Multiplayer.Protocol.Serialization
 
         private static bool Players(JsonElement value)
         {
-            if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > 2) { return false; }
+            if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > 2)
+            { return false; }
             int lastSeat = -1;
             string? firstPlayer = null;
             foreach (JsonElement player in value.EnumerateArray())
             {
                 if (!JsonFields.Exact(player, "playerId", "seat", "online") || !JsonFields.Uuid(player.GetProperty("playerId")) ||
-                    !JsonFields.Seat(player.GetProperty("seat")) || !JsonFields.Boolean(player.GetProperty("online"))) { return false; }
+                    !JsonFields.Seat(player.GetProperty("seat")) || !JsonFields.Boolean(player.GetProperty("online")))
+                { return false; }
                 int seat = player.GetProperty("seat").GetInt32();
                 string id = player.GetProperty("playerId").GetString()!;
-                if (seat <= lastSeat || string.Equals(firstPlayer, id, StringComparison.OrdinalIgnoreCase)) { return false; }
+                if (seat <= lastSeat || string.Equals(firstPlayer, id, StringComparison.OrdinalIgnoreCase))
+                { return false; }
                 lastSeat = seat;
                 firstPlayer = id;
             }

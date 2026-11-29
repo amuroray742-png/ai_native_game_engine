@@ -9,7 +9,8 @@ namespace AiNative.Multiplayer.Protocol.Serialization
     {
         internal static bool Unique(JsonElement value)
         {
-            try { return UniqueAndDecodable(value); }
+            try
+            { return UniqueAndDecodable(value); }
             catch (InvalidOperationException) { return false; }
         }
 
@@ -21,14 +22,16 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                 var names = new HashSet<string>(StringComparer.Ordinal);
                 foreach (JsonProperty property in value.EnumerateObject())
                 {
-                    if (!names.Add(property.Name) || !UniqueAndDecodable(property.Value)) { return false; }
+                    if (!names.Add(property.Name) || !UniqueAndDecodable(property.Value))
+                    { return false; }
                 }
             }
             else if (value.ValueKind == JsonValueKind.Array)
             {
                 foreach (JsonElement item in value.EnumerateArray())
                 {
-                    if (!UniqueAndDecodable(item)) { return false; }
+                    if (!UniqueAndDecodable(item))
+                    { return false; }
                 }
             }
             else if (value.ValueKind == JsonValueKind.String)
@@ -40,11 +43,13 @@ namespace AiNative.Multiplayer.Protocol.Serialization
 
         internal static bool Exact(JsonElement value, params string[] names)
         {
-            if (value.ValueKind != JsonValueKind.Object) { return false; }
+            if (value.ValueKind != JsonValueKind.Object)
+            { return false; }
             int count = 0;
             foreach (JsonProperty property in value.EnumerateObject())
             {
-                if (Array.IndexOf(names, property.Name) < 0) { return false; }
+                if (Array.IndexOf(names, property.Name) < 0)
+                { return false; }
                 count++;
             }
             return count == names.Length;
@@ -58,12 +63,15 @@ namespace AiNative.Multiplayer.Protocol.Serialization
 
         internal static bool Counter(JsonElement value)
         {
-            if (value.ValueKind != JsonValueKind.String) { return false; }
+            if (value.ValueKind != JsonValueKind.String)
+            { return false; }
             string text = value.GetString()!;
-            if (text.Length == 0 || (text.Length > 1 && text[0] == '0')) { return false; }
+            if (text.Length == 0 || (text.Length > 1 && text[0] == '0'))
+            { return false; }
             foreach (char character in text)
             {
-                if (character < '0' || character > '9') { return false; }
+                if (character < '0' || character > '9')
+                { return false; }
             }
             return long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out _);
         }
