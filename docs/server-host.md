@@ -1,6 +1,30 @@
 # S1 角色 Host 与部署配置
 
-`AiNative.Server.Host` 是实际 .NET 10 入口，同一可执行文件每次只启动 gateway、auth 或 lobby。game 必须由后续显式装配玩法的 Examples.GameServer 启动。本入口当前只提供传输、认证、生命周期与健康状态；**始终 ready=false，不接受游戏客户端，不提供账号、匹配或房间业务**。这些业务按 S3/S4 实施，不用基础链路连通冒充服务器可玩。
+`AiNative.Server.Host` 每次启动 gateway、auth 或 lobby 的 S1 基础进程，其 Ready 为 false。game 使用独立的 [.NET 10 GameServer 入口](../examples/AiNative.Examples.GameServer/Program.cs)，装配 GridGame 和每进程一份的房间目录。
+
+## S2 GridGame Worker
+
+服务端指定场景、种子、部署身份和证书。部署条目的 gameId、gameVersion 与 configurationDigest 必须匹配场景。摘要使用 `JsonData.Hash(module.ReadConfiguration(configuration))`。启动示例中的清单和 PFX 路径由部署环境提供。
+
+```powershell
+dotnet run --project examples/AiNative.Examples.GameServer -- --role game --service worker-1 --deployment deployment.json --certificate worker-1.pfx --scenario examples/data/grid.scenario.json --seed 42 --control-stdin
+```
+
+Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，并发送 RegisterWorker。只有原 Lobby 对同一 operationId 回复 Ok，进程才报告 Ready。Auth 和 Gateway 通过经过认证的内部连接发送绑定、基线和命令请求。Worker 将 JSON 命令转换成 C# 请求，再交给房间线程。stop、Ctrl+C 或标准输入结束会停止接纳、关闭房间并释放连接。当前版本遇到 Lobby 链路丢失会停止 Worker，同 epoch 重连对账是后续工作。
+
+启用 --control-stdin 后，向 Worker 输入 drain 会停止新分配并向 Lobby 报告容量。现有房间可继续，最后一个房间结束后进程退出。自然排空期限为 30 分钟，stop 可提前进入关闭阶段。
+
+受控验收时可加 `--evidence-dir <目录>`。每个房间以 roomId 为目录，保存 replay.json 和 network-trace.json。使用相同 Worker 构建执行严格回放：
+
+```powershell
+dotnet run --project examples/AiNative.Examples.GameServer -- replay --input <房间目录/replay.json>
+```
+
+本机复验入口会启动真实 Worker 子进程并创建临时证书，由测试对端承担 Lobby、Auth、Gateway 的协议交互。复验无需独立部署这些业务服务。
+
+```powershell
+dotnet test tests/AiNative.Server.Tests/AiNative.Server.Tests.csproj --filter FullyQualifiedName~GameWorkerProcessTests
+```
 
 ## 配置与运行
 

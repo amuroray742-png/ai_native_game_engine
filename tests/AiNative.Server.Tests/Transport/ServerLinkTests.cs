@@ -18,6 +18,83 @@ namespace AiNative.Server.Tests.Transport
 {
     public sealed class ServerLinkTests
     {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task StalledWorkerRequestPreservesItsOrderWhileAnotherRoomCompletes(bool allocation)
+        {
+            using Pair pair = await Pair.Create();
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var worker = new ServerLink(pair.Client, new ServerReceiveContext(pair.Worker, pair.Lobby, pair.Epoch),
+                new ServerBudgets { ReceiveFrames = 3 });
+            var wire = new FramedStream(pair.Server.Stream, 4096, new FrameBudget(1, 4096), new FrameBudget(1, 4096));
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var sameKey = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var otherKey = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Guid roomA = Guid.NewGuid(), roomB = Guid.NewGuid();
+            Guid first = Guid.NewGuid(), second = Guid.NewGuid(), third = Guid.NewGuid();
+            Task running = worker.RunWorkerAsync(async (message, token) =>
+            {
+                if (message.OperationId == first)
+                {
+                    entered.SetResult();
+                    await release.Task.WaitAsync(token);
+                }
+                else if (message.OperationId == second)
+                { sameKey.SetResult(); }
+                else if (message.OperationId == third)
+                { otherKey.SetResult(); }
+            }, () => true, deadline.Token);
+            try
+            {
+                await Send(roomA, first);
+                await entered.Task.WaitAsync(deadline.Token);
+                await Send(roomA, second);
+                await Send(roomB, third);
+                await otherKey.Task.WaitAsync(deadline.Token);
+                Assert.False(sameKey.Task.IsCompleted);
+                Task drain = worker.DrainWorkerRequestsAsync();
+                Assert.False(drain.IsCompleted);
+                release.SetResult();
+                await drain.WaitAsync(deadline.Token);
+                Assert.True(sameKey.Task.IsCompletedSuccessfully);
+            }
+            finally
+            {
+                release.TrySetResult();
+                worker.CompleteSending();
+                await running.WaitAsync(deadline.Token);
+            }
+
+            async Task Send(Guid key, Guid operation)
+            {
+                string type;
+                object payload;
+                if (allocation)
+                {
+                    type = operation == first ? "AllocateRoom" : "QueryAllocation";
+                    payload = operation == first ? new { allocationId = key, roomId = roomA, gameId = "grid", gameVersion = "1", configurationDigest = new string('a', 64) }
+                        : new { allocationId = key };
+                }
+                else
+                {
+                    type = "QueryMembership";
+                    var route = new
+                    {
+                        controlEpoch = pair.Epoch,
+                        roomId = key,
+                        workerId = pair.Worker.ServiceId,
+                        workerBootId = pair.Worker.BootId,
+                        roomIncarnation = key
+                    };
+                    payload = new { membershipOperationId = operation, playerId = operation, route };
+                }
+                byte[] body = ServerCodec.Encode(type, operation, pair.Lobby, pair.Worker, pair.Epoch, JsonSerializer.SerializeToElement(payload), pair.Epoch);
+                await wire.WriteAsync(body, deadline.Token);
+            }
+        }
+
         [Fact]
         public async Task FullMailboxDoesNotBlockNextMessageAndBothDirectionsDrain()
         {

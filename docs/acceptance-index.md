@@ -25,6 +25,8 @@
 
 2026-11-26 服务器 **S1 完成**，本机全量 181 项测试及独立退出审计通过，覆盖协议、Actor、TLS/ServerLink、配置、生命周期和 Host 真实启动停止。[逐项验收](server-s1-acceptance.md) · [实施记录](server-implementation.md)。S2–S6 的业务服务、六进程完整对局、性能、重连和 Unity 尚未验收，不扩大既有 Network 或模拟宿主的历史证据。
 
+2026-11-29 S2 专项覆盖独立 GameWorker 子进程，通过双向 TLS 测试对端执行 GridGame 建房、投递、去重和关闭。另测进程停止时向 Lobby 通知活动房间关闭。复现命令与本次服务器回归结果见 [S2 逐项验收](server-s2-acceptance.md)。六进程联机和 Unity 客户端仍待单独验收。
+
 UnityCore Network 的小缓冲回收和批量写通过 58 次 Editor 测试及 Windows x64 IL2CPP Player 回环。接收队列按双进程对照结果保留现有实现。[功能和性能验收](v2-acceptance.md#tcp-小缓冲回收批量写与接收队列对照2026-11-25)
 
 UnityCore Network 的无硬上限发送、持续积压告警与池化接收经过 52 次 Editor 测试和 Windows x64 IL2CPP Player 回环，另有同机收发性能与分配对照。[告警、缓冲所有权与性能验收](v2-acceptance.md#tcp-积压告警与缓冲池2026-11-25)

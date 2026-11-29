@@ -41,11 +41,22 @@ namespace AiNative.GridGame.Hosting
 
         public JsonElement ReadCommand(JsonElement value)
         {
-            GridCommand command = GridData.ReadCommand(value, "$.command");
+            return EncodePlayCommand(GridData.ReadCommand(value, "$.command"));
+        }
+
+        /// <summary>把已赋予阵营的领域输入编码为 v2 命令。</summary>
+        public static JsonElement EncodePlayCommand(GridCommand command)
+        {
             return JsonData.Write(writer =>
             {
                 writer.WriteStartObject();
-                writer.WriteString("type", command.GetType().Name);
+                writer.WriteString("type", command switch
+                {
+                    Move => "Move",
+                    Attack => "Attack",
+                    EndTurn => "EndTurn",
+                    _ => throw new ArgumentOutOfRangeException(nameof(command))
+                });
                 writer.WriteString("side", command.Side.ToString());
                 if (command is Move move)
                 {

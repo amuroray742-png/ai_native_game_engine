@@ -22,7 +22,9 @@ namespace AiNative.Server.Transport
         private readonly ServerBudgets _budgets;
         private readonly FramedStream _frames;
         private readonly BoundedSendQueue _send;
+        private readonly WorkerReceiveQueue? _workerReceive;
         private readonly CancellationTokenSource _abort = new CancellationTokenSource();
+        private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly CancellationToken _abortToken;
         private int _started;
         private int _disposed;
@@ -46,6 +48,8 @@ namespace AiNative.Server.Transport
             _frames = new FramedStream(connection.Stream, budgets.MaxFrameBytes,
                 new FrameBudget(budgets.ReceiveFrames, budgets.ReceiveBytes), new FrameBudget(1, budgets.MaxFrameBytes));
             _send = new BoundedSendQueue(budgets.Send);
+            if (_context.Local.Role == ServerRole.Game)
+            { _workerReceive = new WorkerReceiveQueue(Dispose); }
         }
 
         /// <summary>只在循环已启动后接纳。route 消息沿同一 roomId 队列，路由无关消息走控制额度。</summary>
@@ -72,16 +76,49 @@ namespace AiNative.Server.Transport
         /// <summary>停止发送接纳，排空后关闭整条连接；调用方等待 RunAsync，期限到则 Dispose 中断。</summary>
         public void CompleteSending() => _send.Complete();
 
-        public async Task RunAsync(Func<ServerMessage, PostResult> deliver,
+        public ServerPeer Remote => _context.Remote;
+
+        /// <summary>收发已经终止；已在执行的房间回调可能仍在退出。</summary>
+        internal Task Closed => _closed.Task;
+
+        /// <summary>停止接纳新的房间请求，等待已接纳的房间队列排空。</summary>
+        public Task DrainWorkerRequestsAsync() => _workerReceive?.StopAsync() ?? Task.CompletedTask;
+
+        public Task RunAsync(Func<ServerMessage, PostResult> deliver,
             Action<ServerMessage, PostResult> rejected, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(deliver);
             ArgumentNullException.ThrowIfNull(rejected);
+            return RunAsync((message, _) =>
+            {
+                PostResult admission = deliver(message);
+                if (admission != PostResult.Accepted)
+                { rejected(message, admission); }
+                return Task.CompletedTask;
+            }, cancellationToken);
+        }
+
+        /// <summary>每条链路最多保留一个在途处理，等待业务接纳或完成后才读取下一帧。</summary>
+        public Task RunAsync(Func<ServerMessage, CancellationToken, Task> handle, CancellationToken cancellationToken) =>
+            RunCoreAsync(handle, null, cancellationToken);
+
+        /// <summary>已注册 Worker 按房间并发处理；分配和分配查询按 allocationId 排队。</summary>
+        public Task RunWorkerAsync(Func<ServerMessage, CancellationToken, Task> handle, Func<bool> registered, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(registered);
+            if (_workerReceive == null)
+            { throw new InvalidOperationException("仅 Game 角色可以分派房间请求。"); }
+            return RunCoreAsync(handle, registered, cancellationToken);
+        }
+
+        private async Task RunCoreAsync(Func<ServerMessage, CancellationToken, Task> handle, Func<bool>? registered, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(handle);
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             if (Interlocked.CompareExchange(ref _started, 1, 0) != 0)
             { throw new InvalidOperationException("ServerLink 只能运行一次。"); }
             using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _abortToken);
-            Task reader = ReadLoopAsync(deliver, rejected, lifetime.Token);
+            Task reader = ReadLoopAsync(handle, registered, lifetime.Token);
             Task writer = _send.RunAsync(_frames, lifetime.Token, TimeSpan.FromSeconds(_budgets.WriteSeconds));
             Exception? failure = null;
             Task first = await Task.WhenAny(reader, writer).ConfigureAwait(false);
@@ -90,6 +127,7 @@ namespace AiNative.Server.Transport
             catch (Exception error) { failure = error; }
             finally
             {
+                _closed.TrySetResult();
                 lifetime.Cancel();
                 Dispose();
                 try
@@ -99,6 +137,9 @@ namespace AiNative.Server.Transport
                     if (failure == null && error is not OperationCanceledException)
                     { failure = error; }
                 }
+                try
+                { await DrainWorkerRequestsAsync().ConfigureAwait(false); }
+                catch (Exception error) { failure = error; }
             }
             if (failure != null)
             { ExceptionDispatchInfo.Capture(failure).Throw(); }
@@ -114,26 +155,28 @@ namespace AiNative.Server.Transport
             _abort.Dispose();
         }
 
-        private async Task ReadLoopAsync(Func<ServerMessage, PostResult> deliver,
-            Action<ServerMessage, PostResult> rejected, CancellationToken cancellationToken)
+        private async Task ReadLoopAsync(Func<ServerMessage, CancellationToken, Task> handle, Func<bool>? registered, CancellationToken cancellationToken)
         {
             int turnFrames = 0;
             int turnBytes = 0;
             while (true)
             {
-                using ReceivedFrame? frame = await _frames.ReadAsync(cancellationToken,
+                ReceivedFrame? frame = await _frames.ReadAsync(cancellationToken,
                     TimeSpan.FromSeconds(_budgets.ReadSeconds), TimeSpan.FromSeconds(_budgets.FrameSeconds)).ConfigureAwait(false);
                 if (frame == null)
                 { return; }
-                if (!ServerCodec.TryDecode(frame.Body, _context, out ServerMessage? message, out ServerMessageError error))
+                try
                 {
-                    throw new InvalidDataException($"内部消息拒绝：{error}。");
+                    if (!ServerCodec.TryDecode(frame.Body, _context, out ServerMessage? message, out ServerMessageError error))
+                    { throw new InvalidDataException($"内部消息拒绝：{error}。"); }
+                    turnFrames++;
+                    turnBytes += frame.Body.Length;
+                    if (registered?.Invoke() == true && _workerReceive!.TryDispatch(message!, frame, handle, cancellationToken))
+                    { frame = null; }
+                    else
+                    { await handle(message!, cancellationToken).ConfigureAwait(false); }
                 }
-                PostResult admission = deliver(message!);
-                if (admission != PostResult.Accepted)
-                { rejected(message!, admission); }
-                turnFrames++;
-                turnBytes += frame.Body.Length;
+                finally { frame?.Dispose(); }
                 if (turnFrames >= 32 || turnBytes >= 64 * 1024)
                 {
                     turnFrames = 0;

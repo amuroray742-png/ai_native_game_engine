@@ -93,6 +93,35 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "ainative.core": {
+        "type": "Project"
+      },
+      "ainative.gridgame": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Core": "[1.0.0, )"
+        }
+      },
+      "ainative.gridgame.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.GridGame": "[1.0.0, )",
+          "AiNative.Hosting": "[1.0.0, )"
+        }
+      },
+      "ainative.gridgame.server": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.GridGame.Hosting": "[1.0.0, )",
+          "AiNative.Server": "[1.0.0, )"
+        }
+      },
+      "ainative.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Core": "[1.0.0, )"
+        }
+      },
       "ainative.multiplayer.protocol": {
         "type": "Project"
       },

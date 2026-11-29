@@ -1,6 +1,33 @@
 # 服务器实施记录
 
-当前状态（2026-11-26）：**S1 已完成**，181 项测试通过，最终独立审计通过。逐项交付见[S1 验收](server-s1-acceptance.md)、[线协议](server-protocol.md)与[Host](server-host.md)。以下各批保留当时状态，早期“尚未完成”不代表最终状态；S2–S6 尚未实施。
+当前进度（2026-11-29）：**S1 已完成，S2 单 Worker 已完成逐项验收。** S1 的 181 项测试及独立审计见[S1 验收](server-s1-acceptance.md)。
+
+## S2 退出验收
+
+Game 和 Diagnostics 已接入独立 Worker，验收项、测试入口和适用范围见 [S2 逐项验收](server-s2-acceptance.md)。
+
+## S2 第二批：独立进程和房间目录
+
+[GameServer](../examples/AiNative.Examples.GameServer/Program.cs) 根据部署配置校验场景，以 Game 身份向 Lobby 注册。[进程内目录](../examples/AiNative.GridGame.Server/GridRoomDirectory.cs) 按 allocationId 返回创建结果，在房间线程实际退出后归还名额，并短期保留原成员可查的关闭摘要。[Worker 消息入口](../examples/AiNative.GridGame.Server/GridWorkerService.cs) 复用 S1 的内部 JSON 协议，向房间提交 C# 请求，发回命令结果并向已同步的玩家推送状态。
+
+进程测试启动真实 Worker，使用临时证书建立双向 TLS 连接。复现见 [Worker 启动与进程测试](server-host.md#s2-gridgame-worker)。当前验证范围限于单 Worker，Lobby、Auth、Gateway 的业务进程和 Unity 联机对局属于后续验收。
+
+独立审查后，用仓库指定的 .NET SDK 10.0.202 锁定恢复依赖，本机服务器测试 **240 项通过，0 失败、0 跳过**。其中 5 项为[真实 Worker 子进程测试](../tests/AiNative.Server.Tests/Integration/GameWorkerProcessTests.cs)。另复跑目录、链路、故障隔离和子进程专项，24 项通过。本地记录为 `TestResults/server/s2-worker/s2-worker-final.trx` 和 `s2-worker-repeat.trx`。
+
+## S2 首批：GridGame 房间与请求去重
+
+1. 通过 [GridGameRoom.Create](../examples/AiNative.GridGame.Server/GridGameRoom.cs) 传入服务器选定的房间路由、GridGame 配置和种子。第二位玩家入席时，房间在自己的线程上创建 GridHost，双方同步初始状态后开始接收玩法命令。
+2. 收包方用现有 ServerCodec 校验 JSON 中继信封，再用 [GridRoomRequest.FromRelay](../examples/AiNative.GridGame.Server/GridRoomRequest.cs) 转成不可变请求，调用 `room.SubmitAsync(request)`。房间按当前席位设置阵营。以后新增线格式时，入口适配须产生相同的操作意图和规范摘要。
+3. 每个席位保存最近消费的请求序号、摘要和结果。重发只返回原结果并回显本次 requestId；同序号换内容会断开该席位。准入拒绝与玩法拒绝对 Tick 的影响见[房间契约](server-architecture.md#82-房间是唯一去重权威)。
+
+首批验证覆盖内存房间及其 JSON 入口。
+
+2026-11-29 独立审查后，使用仓库指定的 .NET SDK 10.0.202 锁定恢复依赖，服务器测试 220 项通过，0 失败、0 跳过。其中 [39 项房间测试](../tests/AiNative.Server.Tests/Game/) 覆盖重复与冲突请求、玩法拒绝、换绑、初始同步、超时、公开棋盘和房间释放。本地结果为 `TestResults/server/s2-room/s2-room-final.trx`。
+
+```powershell
+dotnet restore tests/AiNative.Server.Tests/AiNative.Server.Tests.csproj --locked-mode
+dotnet test tests/AiNative.Server.Tests/AiNative.Server.Tests.csproj --no-restore
+```
 
 ## S1 首批：Actor 执行器与分帧基础（2026-11-26）
 
