@@ -1,6 +1,6 @@
 # 服务器端架构设计
 
-状态：多进程设计基线，S1 基础实施与独立验收已完成，整体服务器尚未完成、尚未运行联机验收。日期：2026-11-26。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。本文替换此前的单进程首期方案，不据此宣称已有联机、跨进程部署、高可用或性能能力。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
+状态：多进程设计基线，S1 基础及 S2 单 Worker 已实现，证据见 [S2 验收](server-s2-acceptance.md)，整体服务器尚未完成、尚未运行联机验收。日期：2026-11-26。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。本文替换此前的单进程首期方案，不据此宣称已有联机、跨进程部署、高可用或性能能力。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
 
 采用独立权威服务器、Actor 状态隔离和多进程部署。首期双人 GridGame 验证客户端断线与跨网关重连；每个 Game 进程承载多个 Room Actor，每个房间独占一条线程。最近的线程评估未改变该约定，未来调整执行策略须另行修订。**房间 Actor、房间线程和 Game 进程是三个不同层级，不采用每房间一个进程。**
 
@@ -373,9 +373,11 @@ GameWorker 显式装配服务器场景和种子，客户端不能上传存档、
 
 每条新命令最多一次 Submit 和一次 Advance。准入拒绝不调用模拟；玩法拒绝沿当前契约仍消耗输入并完成 Tick。首期不执行空输入 Tick，不按网络或 Unity 帧率推进，EndTurn 才改变玩法回合。
 
-拟议 `IMultiplayerGameAdapter` 由 AiNative.Server 定义：`Module` 返回借用的 IGameModule；`PrepareCommand(int seat, JsonElement intent)` 返回已规范化命令或拒绝；`ProjectConfiguration(JsonElement configuration)` 返回独立持有的公开配置；`ReadOutcome(JsonElement observation)` 只读取终局及胜方席位。服务器拥有 Module.Create 的完整运行时，适配不访问 I/O 或私自推进。
+S2 使用现有 JSON 线协议。Worker 收到已校验的 RelayCommand 后，在投递前提取玩家、房间与连接路由、请求序号、预期 Tick 和不含阵营的 C# 操作意图，并按 8.2 计算摘要。房间只收不可变 C# 消息。结构合法但玩法意图无效时，仍携带原意图的摘要入房间，由房间决定是否消费序号。重发结果使用本次请求的 requestId 回包。
 
-GridGame 网络意图不包含 side，适配按席位 0/1 注入 A/B，再交给模块校验。客户端发送 side 为 InvalidCommand；单位归属、行动方和目标合法性仍由 GridGameRules 裁定，不复制规则。公开配置包含 width、height、obstacles；观察及事件沿用 GridHost/GridData 编码，包含单位、行动点、回合与 winner，不包含随机内部状态。
+GridGame 房间在专用线程上根据当前绑定确定席位，将有效意图转换成 Move、Attack 或 EndTurn，通过现有 GridHost 的强类型入口提交并推进。以后接入 Protobuf，在连接入口增加收发映射，生成相同的 C# 请求与规范摘要；房间接口和去重顺序保持一致。
+
+GridGame 的 JSON 入口校验操作名称和参数。客户端发送 side 会得到 InvalidCommand。单位归属、行动方和目标合法性由 GridGameRules 裁定。公开配置包含 width、height、obstacles。观察及事件沿用 GridHost/GridData 编码，包含单位、行动点、回合与 winner。
 
 ### 7.2 房间状态
 
@@ -397,7 +399,7 @@ stateDiagram-v2
     Faulted --> Closed: 清理
 ```
 
-第二名玩家被接纳时在房间线程创建模拟，初始 Tick 为 0；双方绑定并完成初始同步前不接纳玩法。每个离线席位独立拥有 120 秒期限，任一到期中断全局，不推断玩法败北。LeaveRoom 明确中断，不等同断线或认输。Finished 保留结果 120 秒，允许查询与重连，双方离开可提前关闭。
+建房后等待第二名玩家的期限为 300 秒。第二名玩家被接纳时，房间线程创建 Tick 0 的模拟，并从此次接纳起给双方 300 秒完成初始同步。首次进入 Running 后，初始同步期限结束。当前连接尚未完成同步时，房间在去重前返回 RoomNotRunning（consumed=false）；只有双方都同步后才推进玩法。每个离线席位独立拥有 120 秒期限，任一到期中断全局，不推断玩法败北。LeaveRoom 明确中断，不等同断线或认输。Finished 保留结果 120 秒，允许查询与重连，双方离开可提前关闭。
 
 创建模拟时向已绑定的第一名玩家发送新的 Tick 0 RoomSnapshot，第二名玩家在绑定后取得同一初始状态；不能让第一名玩家从无模拟的等待界面直接收到 Tick 1。最后一名玩家初始同步后，向先前已同步的一方发送 Running 的 RoomStatus。Finished 时 LeaveRoom 只解除对应成员，不改写 winner；RoomClosed 由 Lobby 按原 membershipOperationId 解除关联。每名玩家最近一次 LeaveRoom 的幂等确认保留 120 秒，重复离开不能影响其后来加入的对局。
 
@@ -450,7 +452,7 @@ Gateway 按 Worker 给出的同一房间顺序交付，提交者先 CommandResul
 
 每个席位维护请求高水位 H（初始 0）、最近请求规范摘要和最终结果，跨 Gateway 或内部链路重连不清零。摘要包含 match、expectedTick、command，排除 requestId、连接代次及 Gateway 身份。使用现有规范 JSON 哈希规则，不能用原始空白判断等价。
 
-房间内顺序：验证控制门禁与路由／代次 → 检查结构和成员 → 查询去重 → 新请求准入。H 相同且摘要相同返回缓存，不推进；同 H 不同正文 SequenceConflict 并断开该玩家连接；小于 H 返回 SequenceTooOld，大于 H+1 返回 SequenceGap，均不修改 H。
+房间内顺序：验证控制门禁与路由／代次 → 检查成员和当前连接是否已同步 → 查询去重 → 新请求准入。当前连接尚未同步时返回 RoomNotRunning，保留序号。H 相同且摘要相同返回缓存，不推进；同 H 不同正文 SequenceConflict 并断开该玩家连接；小于 H 返回 SequenceTooOld，大于 H+1 返回 SequenceGap，均不修改 H。
 
 H+1 的有效新请求进入房间后，RoomNotRunning、InvalidCommand、StaleTick 拒绝也消费序号并缓存，但不推进模拟。准入成功后执行 Submit／Advance，玩法拒绝同样消费序号并完成 Tick。结果 code=Ok 或 RuleRejected，后者携带原有 ruleError。意外模拟／权威编码异常终止该局，保留最后可信前缀，不重试可能已部分执行的操作。
 
@@ -501,7 +503,7 @@ H+1 的有效新请求进入房间后，RoomNotRunning、InvalidCommand、StaleT
 | 内部心跳／失联探测 | 2 秒／10 秒 | 标记链路不可用，进入对应角色故障流程 |
 | Worker 控制恢复期／Lobby Lost 期限 | 15 秒／30 秒 | 首次检测断链起单调计时，不被反复连接延长；Worker 自行终止，Lobby 拒绝旧 bootId |
 | 客户端握手／心跳／空闲 | 5 秒／10 秒／30 秒 | 超时断线；Ping 不刷新玩法空闲 |
-| 席位恢复／等待第二名玩家 | 120 秒／300 秒 | 中断而不判玩法败北 |
+| 席位恢复／等待第二名玩家／两人初始同步 | 120 秒／300 秒／300 秒 | 初始同步从第二名玩家入席计时；超时中断而不判玩法败北 |
 | Running 无成功玩法操作 | 1800 秒 | 中断关闭；拒绝／Ping 不续期 |
 | Finished／Closed／终止操作结果保留 | 各 120 秒 | 释放对应资源；不无限缓存重试记录 |
 | Auth 无房间关联身份空闲 | 300 秒 | 解除凭证，身份失效 |
@@ -680,7 +682,7 @@ ServerLink 在不同房间路由之间按字节额度轮转，同一路由保持
 
 ## 12. 实施顺序与验收
 
-S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。下表 S2–S6 仍为目标交付，不是已实现能力。
+S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
 
 | 阶段 | 交付 | 退出条件 |
 | --- | --- | --- |
@@ -692,7 +694,7 @@ S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-accepta
 | S5 多进程运维与故障 | examples/server/local 的配置与说明；scripts/server 三个脚本；Integration／Fixtures 的六进程故障夹具；Performance 场景与 Diagnostics 分段指标 | 单 Worker 故障隔离、旧 epoch 隔离、满容量、网络公平性、重连风暴和退出证据；建立第 10.1、11.5 节测量基线，记录未达目标；只清理本次运行，输出归档到约定目录 |
 | S6 Unity 与交付 | 现有 GridGame Unity 示例中的远程控制器，对 Multiplayer.Protocol 的客户端引用；独立审查、最终验证与验收索引 | 双客户端完整对局、重连画面与 CLI 轨迹一致，单机不回归，记录未验范围 |
 
-S1 已完成两个协议、Actor、传输、配置、生命周期与显式角色 Host，通过阶段退出条件，详见[S1 验收](server-s1-acceptance.md)。S2–S6 尚未实施。代码交付由独立 Reviewer 审查，审查后的最终改动重跑受影响检查。以下矩阵仍是完整服务器待建设的测试层，不是本批基础测试的通过声明。
+代码交付由独立 Reviewer 审查，审查后的最终改动重跑受影响检查。以下矩阵列出完整服务器的测试目标。
 
 后续生产阶段依赖已批准的质量目标与独立设计，不能以首期验收替代：
 

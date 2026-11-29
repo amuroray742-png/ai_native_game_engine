@@ -11,7 +11,9 @@ namespace AiNative.Headless
 {
     public static class BuildEnvironment
     {
-        public static HostEnvironment Current(IGameModule module)
+        public static HostEnvironment Current(IGameModule module) => Current(module, Array.Empty<Assembly>());
+
+        public static HostEnvironment Current(IGameModule module, params Assembly[] hostComponents)
         {
             try
             {
@@ -27,6 +29,7 @@ namespace AiNative.Headless
                     assemblies.Add(entry);
                 }
                 assemblies.AddRange(module.CodeTypes.Select(type => type.Assembly));
+                assemblies.AddRange(hostComponents);
                 var components = new SortedDictionary<string, string>(StringComparer.Ordinal);
                 foreach (Assembly assembly in assemblies.Distinct())
                 {

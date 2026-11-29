@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 
 namespace AiNative.Hosting
@@ -77,11 +78,26 @@ namespace AiNative.Hosting
         public RecordedRun Finish()
         {
             JsonElement snapshot = StateCodec.Encode(_module, _configuration, _game, _environment);
-            JsonElement last = Count == 0 ? InitialCheckpoint : _checkpoints[Count - 1];
+            JsonElement last = LastCheckpoint;
             JsonData.Require(snapshot.GetProperty("stateHash").GetString() == last.GetProperty("stateHash").GetString(),
                 "UnrecordedOperation", "$.runtime");
-            JsonElement commands = CommandFile.Encode(_operations);
-            JsonElement replay = JsonData.Write(writer =>
+            return new RecordedRun(EncodeReplay(Count), snapshot, _game.Observe(), Accepted, Rejected);
+        }
+
+        /// <summary>最后一个通过相邻操作校验的检查点，含尚未推进的提交。</summary>
+        public JsonElement LastCheckpoint => Count == 0 ? InitialCheckpoint : _checkpoints[Count - 1];
+
+        /// <summary>导出到最后一次已记录推进的可回放前缀。故障后不访问会话，未推进的提交保留在 LastCheckpoint。</summary>
+        public JsonElement CaptureReplayPrefix()
+        {
+            int length = _operations.FindLastIndex(operation => !operation.Command.HasValue) + 1;
+            return EncodeReplay(length);
+        }
+
+        private JsonElement EncodeReplay(int length)
+        {
+            JsonElement commands = CommandFile.Encode(_operations.Take(length));
+            return JsonData.Write(writer =>
             {
                 writer.WriteStartObject();
                 writer.WriteNumber("formatVersion", 2);
@@ -92,14 +108,13 @@ namespace AiNative.Hosting
                 writer.WritePropertyName("initialCheckpoint");
                 InitialCheckpoint.WriteTo(writer);
                 writer.WriteStartArray("checkpoints");
-                foreach (JsonElement checkpoint in _checkpoints)
+                foreach (JsonElement checkpoint in _checkpoints.Take(length))
                 {
                     checkpoint.WriteTo(writer);
                 }
                 writer.WriteEndArray();
                 writer.WriteEndObject();
             });
-            return new RecordedRun(replay, snapshot, _game.Observe(), Accepted, Rejected);
         }
 
         private JsonElement Capture(int? index, JsonElement result)

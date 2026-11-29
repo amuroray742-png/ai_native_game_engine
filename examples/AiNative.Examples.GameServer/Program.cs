@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using AiNative.GridGame.Hosting;
+using AiNative.GridGame.Server;
+using AiNative.Headless;
+using AiNative.Hosting;
+using AiNative.Server.Configuration;
+using AiNative.Server.Diagnostics;
+using AiNative.Server.Lifecycle;
+using AiNative.Server.Protocol.Messages;
+
+namespace AiNative.Examples.GameServer
+{
+    internal static class Program
+    {
+        private static async Task<int> Main(string[] args)
+        {
+            try
+            {
+                var registry = new GameRegistry(new GridGameModule());
+                if (args.Length > 0 && args[0] is "replay" or "compare")
+                {
+                    return new CliRunner(registry, WorkerEnvironment).Run(args, Console.Out, Console.Error);
+                }
+                var options = Parse(args);
+                if (options["--role"] != "game" || !ulong.TryParse(options["--seed"], NumberStyles.None, CultureInfo.InvariantCulture, out ulong seed))
+                { throw new ArgumentException("需要 game 角色与服务器提供的无符号 64 位种子。"); }
+                DeploymentConfiguration deployment = DeploymentConfiguration.Parse(await ReadFileAsync(options["--deployment"]));
+                ServiceConfiguration service = deployment.Services.Single(item => item.ServiceId == options["--service"] && item.Role == ServerRole.Game);
+                var (module, configuration) = registry.ReadScenario(JsonData.Parse(await ReadFileAsync(options["--scenario"])));
+                if (module.Id != service.GameId || module.Version.ToString(CultureInfo.InvariantCulture) != service.GameVersion ||
+                    JsonData.Hash(configuration) != service.ConfigurationDigest)
+                { throw new ArgumentException("服务器场景与部署游戏身份、版本或配置摘要不匹配。"); }
+
+                string? password = options.TryGetValue("--password-env", out string? variable) ?
+                    Environment.GetEnvironmentVariable(variable) ?? throw new ArgumentException("证书密码环境变量未设置。") : null;
+                using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12FromFile(options["--certificate"], password);
+                RoomEvidenceWriter? evidence = null;
+                var host = new RoleHost(deployment, service, certificate, status => Console.WriteLine(JsonSerializer.Serialize(status)),
+                    (local, epoch, lobby, send) =>
+                    {
+                        GridRoomTraceOptions? trace = options.TryGetValue("--evidence-dir", out string? path)
+                            ? new GridRoomTraceOptions(WorkerEnvironment(module), evidence = new RoomEvidenceWriter(path)) : null;
+                        return new GridWorkerService(local, epoch, lobby, send, service, configuration, seed, trace);
+                    });
+                using var stop = new CancellationTokenSource();
+                ConsoleCancelEventHandler cancel = (_, eventArgs) => { eventArgs.Cancel = true; stop.Cancel(); };
+                Console.CancelKeyPress += cancel;
+                try
+                {
+                    Task<RoleStopResult> running = host.RunAsync(stop.Token);
+                    if (options.ContainsKey("--control-stdin"))
+                    {
+                        // Console.In 在某些平台使用同步读取。独立后台读取不能阻塞控制链路丢失后的进程退出。
+                        _ = Task.Run(() => ReadControl(host, stop));
+                    }
+                    RoleStopResult result = await running;
+                    if (evidence?.IncompleteCount > 0)
+                    {
+                        Console.Error.WriteLine(JsonSerializer.Serialize(new { error = "EvidenceIncomplete", count = evidence.IncompleteCount }));
+                        return 1;
+                    }
+                    return result.Clean ? 0 : 1;
+                }
+                finally { Console.CancelKeyPress -= cancel; }
+            }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine(JsonSerializer.Serialize(new { error = "GameServerFailed", category = error.GetType().Name }));
+                return 2;
+            }
+        }
+
+        private static HostEnvironment WorkerEnvironment(IGameModule module) =>
+            BuildEnvironment.Current(module, typeof(GridWorkerService).Assembly, typeof(RoleHost).Assembly,
+                typeof(ServerPeer).Assembly, typeof(AiNative.Multiplayer.Protocol.Serialization.MultiplayerCodec).Assembly);
+
+        private static async Task<byte[]> ReadFileAsync(string path)
+        {
+            using var file = File.OpenRead(path);
+            if (file.Length is <= 0 or > 1024 * 1024)
+            { throw new ArgumentException("清单或场景大小无效。"); }
+            var bytes = new byte[(int)file.Length];
+            await file.ReadExactlyAsync(bytes);
+            return bytes;
+        }
+
+        private static void ReadControl(RoleHost host, CancellationTokenSource stop)
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                string? command = Console.ReadLine();
+                if (command == null || command == "stop")
+                { host.BeginDrain(); return; }
+                if (command == "drain")
+                { host.RequestRoomDrain(); }
+                if (command == "status")
+                {
+                    RoleState state = host.State;
+                    Console.WriteLine(JsonSerializer.Serialize(new { state = state.ToString(), ready = state == RoleState.Ready }));
+                }
+            }
+        }
+
+        private static Dictionary<string, string> Parse(string[] args)
+        {
+            var options = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int index = 0; index < args.Length; index++)
+            {
+                string key = args[index];
+                string value = "true";
+                if (key != "--control-stdin")
+                {
+                    if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--certificate" or "--password-env" or "--evidence-dir"))
+                    { throw new ArgumentException("未知参数。"); }
+                    index++;
+                    if (index == args.Length)
+                    { throw new ArgumentException("参数缺少值。"); }
+                    value = args[index];
+                }
+                if (!options.TryAdd(key, value))
+                { throw new ArgumentException("参数重复。"); }
+            }
+            return options;
+        }
+    }
+}

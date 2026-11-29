@@ -10,8 +10,8 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AiNative.Server.Actors;
 using AiNative.Server.Configuration;
+using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Transport;
@@ -20,7 +20,7 @@ namespace AiNative.Server.Lifecycle
 {
     public sealed record HostStatus(string ServiceId, Guid BootId, RoleState State, bool Ready, string Event);
 
-    /// <summary>S1 角色传输宿主。建立真实认证链路与心跳；业务 Actor 在 S3/S4 装配前始终不报告 Ready。</summary>
+    /// <summary>角色传输宿主。仅显式装配的 GameWorker 在 Lobby 确认注册后报告 Ready。</summary>
     public sealed class RoleHost
     {
         private readonly DeploymentConfiguration _deployment;
@@ -38,29 +38,40 @@ namespace AiNative.Server.Lifecycle
         private int _stopping;
         private readonly object _admissionGate = new object();
         private CancellationTokenSource? _admissionStop;
+        private readonly Func<ServerPeer, Guid, ServerPeer, SendWorkerMessage, IGameWorkerService>? _createWorker;
+        private GameWorkerSession? _worker;
+        private readonly TaskCompletionSource _lobbyConnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _roomDrainRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public RoleHost(DeploymentConfiguration deployment, ServiceConfiguration service, X509Certificate2 certificate, Action<HostStatus> report)
+        public RoleHost(DeploymentConfiguration deployment, ServiceConfiguration service, X509Certificate2 certificate, Action<HostStatus> report,
+            Func<ServerPeer, Guid, ServerPeer, SendWorkerMessage, IGameWorkerService>? createWorker = null)
         {
             ArgumentNullException.ThrowIfNull(deployment);
             ArgumentNullException.ThrowIfNull(service);
             ArgumentNullException.ThrowIfNull(certificate);
             ArgumentNullException.ThrowIfNull(report);
-            if (service.Role == ServerRole.Game || !deployment.Services.Contains(service))
-            { throw new ArgumentException("通用 Host 仅启动清单中的 gateway/auth/lobby。"); }
+            if ((service.Role == ServerRole.Game) != (createWorker != null) || !deployment.Services.Contains(service))
+            { throw new ArgumentException("角色必须匹配清单，且只有 Game 必须装配 Worker。"); }
             if (!certificate.HasPrivateKey || !string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), service.Certificate.Sha256Fingerprint, StringComparison.OrdinalIgnoreCase))
             { throw new ArgumentException("本地证书必须含私钥且匹配部署身份。"); }
             _deployment = deployment;
             _service = service;
             _certificate = certificate;
             _report = report;
+            _createWorker = createWorker;
             _local = new ServerPeer(service.ServiceId, Guid.NewGuid(), service.Role);
             if (service.Role == ServerRole.Lobby)
             { _epoch = Guid.NewGuid(); }
         }
 
         public RoleState State => _lifetime.State;
+        public void RequestRoomDrain() => _roomDrainRequested.TrySetResult();
         public void BeginDrain()
         {
+            if (Interlocked.Exchange(ref _stopping, 1) != 0)
+            { return; }
+            foreach (ServerLink link in _links.Values)
+            { _ = link.DrainWorkerRequestsAsync(); }
             _lifetime.BeginDrain();
             lock (_admissionGate)
             { _admissionStop?.Cancel(); }
@@ -73,7 +84,11 @@ namespace AiNative.Server.Lifecycle
             { throw new InvalidOperationException("角色宿主只能启动一次。"); }
             using var admission = CancellationTokenSource.CreateLinkedTokenSource(stop);
             lock (_admissionGate)
-            { _admissionStop = admission; }
+            {
+                _admissionStop = admission;
+                if (Volatile.Read(ref _stopping) != 0)
+                { admission.Cancel(); }
+            }
             using var connections = new CancellationTokenSource();
             using var capacity = new SemaphoreSlim(_service.Budgets.MaxConnections);
             using var handshakes = new SemaphoreSlim(_service.Budgets.MaxHandshakes);
@@ -93,6 +108,19 @@ namespace AiNative.Server.Lifecycle
                 await Task.WhenAll(_connections.Values).WaitAsync(deadline).ConfigureAwait(false);
                 connections.Cancel();
             });
+            if (_createWorker != null)
+            {
+                _lifetime.Register("worker", async deadline =>
+                {
+                    try
+                    { await Task.WhenAll(_links.Values.Select(link => link.DrainWorkerRequestsAsync())).WaitAsync(deadline).ConfigureAwait(false); }
+                    finally
+                    {
+                        if (_worker != null)
+                        { await _worker.StopAsync(deadline).ConfigureAwait(false); }
+                    }
+                });
+            }
             _lifetime.Register("admission", async deadline =>
             {
                 admission.Cancel();
@@ -114,8 +142,14 @@ namespace AiNative.Server.Lifecycle
                         await client.ConnectAsync(peer.InternalEndpoint!, deadline.Token).ConfigureAwait(false);
                         AuthenticatedServerStream stream = await AuthenticatedServerStream.ConnectAsync(client.GetStream(), _certificate,
                             new ServerHello(_local, _epoch), peer.Certificate, TimeSpan.FromSeconds(_service.Budgets.HandshakeSeconds), deadline.Token).ConfigureAwait(false);
-                        if (peer.Role == ServerRole.Lobby && _epoch == null)
-                        { _epoch = stream.Remote.ControlEpoch; }
+                        _epoch = stream.Remote.ControlEpoch;
+                        if (_epoch == null || _epoch == Guid.Empty)
+                        { stream.Dispose(); throw new AuthenticationException("Lobby 未提供有效 epoch。"); }
+                        if (_createWorker != null)
+                        {
+                            IGameWorkerService worker = _createWorker(_local, _epoch.Value, stream.Remote.Peer, TrySendWorkerMessage);
+                            _worker = new GameWorkerSession(worker, stream.Remote.Peer, TrySendWorkerMessage, _service);
+                        }
                         Track(client, stream, capacity, connections.Token);
                     }
                     catch { client.Dispose(); capacity.Release(); throw; }
@@ -132,7 +166,13 @@ namespace AiNative.Server.Lifecycle
                 }
                 _lifetime.MarkLive();
                 Report("live");
-                Task stopping = Task.Delay(Timeout.Infinite, admission.Token);
+                if (_worker != null)
+                {
+                    await _lobbyConnected.Task.WaitAsync(admission.Token).ConfigureAwait(false);
+                    await _worker.RegisterAsync(admission.Token).ConfigureAwait(false);
+                }
+                Task stopping = _worker == null ? Task.Delay(Timeout.Infinite, admission.Token)
+                    : WaitForRoomDrainAsync(_worker, admission.Token);
                 if (listener == null)
                 { await stopping.ConfigureAwait(false); }
                 else
@@ -152,11 +192,24 @@ namespace AiNative.Server.Lifecycle
             return result;
         }
 
+        private async Task WaitForRoomDrainAsync(GameWorkerSession worker, CancellationToken stop)
+        {
+            await Task.WhenAny(_roomDrainRequested.Task, worker.RetirementRequested).WaitAsync(stop).ConfigureAwait(false);
+            _lifetime.BeginDrain();
+            Report("room-draining");
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            deadline.CancelAfter(TimeSpan.FromMinutes(30));
+            try
+            { await worker.DrainRoomsAsync(deadline.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (!stop.IsCancellationRequested && deadline.IsCancellationRequested)
+            { Report("room-drain-deadline"); }
+        }
+
         private IEnumerable<ServiceConfiguration> Outgoing()
         {
             if (_service.Role == ServerRole.Lobby)
             { return Array.Empty<ServiceConfiguration>(); }
-            return _deployment.Services.Where(peer => peer.Role == ServerRole.Lobby || peer.Role == ServerRole.Game ||
+            return _deployment.Services.Where(peer => peer.Role == ServerRole.Lobby || (_service.Role != ServerRole.Game && peer.Role == ServerRole.Game) ||
                 (_service.Role == ServerRole.Gateway && peer.Role == ServerRole.Auth)).OrderBy(peer => peer.Role == ServerRole.Lobby ? 0 : 1).ThenBy(peer => peer.ServiceId, StringComparer.Ordinal);
         }
 
@@ -222,28 +275,29 @@ namespace AiNative.Server.Lifecycle
                 { capacity.Release(); client.Dispose(); continue; }
                 long id = Interlocked.Increment(ref _connectionSequence);
                 var begin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                Task task = AuthenticateIncomingAsync(begin.Task, id, client, capacity, handshakes, connections);
+                Task task = AuthenticateIncomingAsync(begin.Task, id, client, capacity, handshakes, admission, connections);
                 _connections[id] = task;
                 begin.SetResult();
             }
         }
 
         private async Task AuthenticateIncomingAsync(Task begin, long id, TcpClient client, SemaphoreSlim capacity,
-            SemaphoreSlim handshakes, CancellationToken cancellationToken)
+            SemaphoreSlim handshakes, CancellationToken admission, CancellationToken connections)
         {
             await begin.ConfigureAwait(false);
             try
             {
                 ServerCertificateIdentity[] allowed = _deployment.Services.Where(peer =>
-                    _service.Role == ServerRole.Lobby ? peer.Role != ServerRole.Lobby : peer.Role == ServerRole.Gateway).Select(peer => peer.Certificate).ToArray();
+                    _service.Role == ServerRole.Lobby ? peer.Role != ServerRole.Lobby :
+                    peer.Role == ServerRole.Gateway || (_service.Role == ServerRole.Game && peer.Role == ServerRole.Auth)).Select(peer => peer.Certificate).ToArray();
                 AuthenticatedServerStream stream;
                 try
                 {
                     stream = await AuthenticatedServerStream.AcceptAsync(client.GetStream(), _certificate, new ServerHello(_local, _epoch),
-                        allowed, TimeSpan.FromSeconds(_service.Budgets.HandshakeSeconds), cancellationToken).ConfigureAwait(false);
+                        allowed, TimeSpan.FromSeconds(_service.Budgets.HandshakeSeconds), admission).ConfigureAwait(false);
                 }
                 finally { handshakes.Release(); }
-                await RunConnectionAsync(id, stream, cancellationToken).ConfigureAwait(false);
+                await RunConnectionAsync(id, stream, connections).ConfigureAwait(false);
             }
             catch (Exception) { Report("connection-closed"); }
             finally { client.Dispose(); capacity.Release(); _connections.TryRemove(id, out _); }
@@ -284,37 +338,100 @@ namespace AiNative.Server.Lifecycle
             {
                 if (Volatile.Read(ref _stopping) != 0)
                 { return; }
-                if (_epoch == null || (stream.Remote.ControlEpoch != null && stream.Remote.ControlEpoch != _epoch))
+                if (_epoch == null || ((_worker != null || stream.Remote.ControlEpoch != null) && stream.Remote.ControlEpoch != _epoch))
                 { throw new AuthenticationException("控制 epoch 不一致。"); }
                 using var link = new ServerLink(stream, new ServerReceiveContext(_local, stream.Remote.Peer, _epoch), _service.Budgets);
                 if (!_peerLinks.TryAdd(stream.Remote.Peer.ServiceId, link))
                 { throw new AuthenticationException("同一对端已有活动链路。"); }
                 _links[id] = link;
+                if (Volatile.Read(ref _stopping) != 0)
+                {
+                    _peerLinks.TryRemove(stream.Remote.Peer.ServiceId, out _);
+                    _links.TryRemove(id, out _);
+                    return;
+                }
                 using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                Task run = link.RunAsync(message =>
+                Task Deliver(ServerMessage message, CancellationToken token)
                 {
                     if (message.Type == "LinkPing")
                     {
                         SendAdmission result = link.TrySend("LinkPong", message.OperationId, message.Payload, out Task? written);
                         if (written != null)
                         { _ = ObserveSendAsync(written); }
-                        return result == SendAdmission.Accepted ? PostResult.Accepted : PostResult.Stopped;
+                        if (result != SendAdmission.Accepted)
+                        { throw new IOException("心跳应答未获接纳。"); }
+                        return Task.CompletedTask;
                     }
-                    return message.Type == "LinkPong" ? PostResult.Accepted : PostResult.Stopped;
-                }, (_, _) => Report("business-not-ready"), heartbeatStop.Token);
+                    if (message.Type == "LinkPong")
+                    { return Task.CompletedTask; }
+                    if (_worker != null)
+                    {
+                        if (message.Type == "RegisterWorkerResult" && Volatile.Read(ref _stopping) != 0)
+                        { return Task.CompletedTask; }
+                        return _worker.DeliverAsync(message, () => { _lifetime.MarkReady(); Report("ready"); }, token);
+                    }
+                    Report("business-not-ready");
+                    return Task.CompletedTask;
+                }
+                Task run = _worker == null ? link.RunAsync(Deliver, heartbeatStop.Token) :
+                    link.RunWorkerAsync(Deliver, () => _worker.Registered, heartbeatStop.Token);
+                if (stream.Remote.Peer.Role == ServerRole.Lobby)
+                { _lobbyConnected.TrySetResult(); }
                 Task heartbeat = HeartbeatAsync(link, heartbeatStop.Token);
                 try
-                { await run.ConfigureAwait(false); }
+                {
+                    if (_worker != null && stream.Remote.Peer.Role == ServerRole.Lobby)
+                    {
+                        await Task.WhenAny(link.Closed, run).ConfigureAwait(false);
+                        if (!cancellationToken.IsCancellationRequested && Volatile.Read(ref _stopping) == 0)
+                        {
+                            // 控制链路失效即封住玩法入口，无须等待该链路的慢房间回调退出。
+                            _worker.BeginDrain();
+                            _lifetime.ReportCriticalFailure();
+                            BeginDrain();
+                        }
+                    }
+                    await run.ConfigureAwait(false);
+                }
                 finally
                 {
                     heartbeatStop.Cancel();
                     try
                     { await heartbeat.ConfigureAwait(false); }
                     catch (Exception) { }
-                    _links.TryRemove(id, out _);
-                    _peerLinks.TryRemove(stream.Remote.Peer.ServiceId, out _);
+                    try
+                    {
+                        if (_worker != null)
+                        { await _worker.DisconnectAsync(stream.Remote.Peer, cancellationToken).ConfigureAwait(false); }
+                    }
+                    finally
+                    {
+                        _links.TryRemove(id, out _);
+                        _peerLinks.TryRemove(stream.Remote.Peer.ServiceId, out _);
+                    }
                 }
             }
+        }
+
+        private bool TrySendWorkerMessage(ServerPeer target, string type, Guid operationId, JsonElement payload)
+        {
+            if (!_peerLinks.TryGetValue(target.ServiceId, out ServerLink? link) || link.Remote != target)
+            { return false; }
+            SendAdmission admission;
+            Task? written;
+            try
+            { admission = link.TrySend(type, operationId, payload, out written); }
+            catch (ArgumentException) when (target.Role == ServerRole.Lobby)
+            {
+                link.Dispose();
+                return false;
+            }
+            if (written != null)
+            { _ = ObserveSendAsync(written); }
+            // Lobby 必须获知房间关闭。控制事实无法交付时，沿控制链路丢失流程排空 Worker。
+            if (admission != SendAdmission.Accepted && target.Role == ServerRole.Lobby)
+            { link.Dispose(); }
+            return admission == SendAdmission.Accepted;
         }
 
         private static async Task HeartbeatAsync(ServerLink link, CancellationToken cancellationToken)
@@ -333,7 +450,10 @@ namespace AiNative.Server.Lifecycle
         private void Report(string name)
         {
             try
-            { _report(new HostStatus(_local.ServiceId, _local.BootId, _lifetime.State, false, name)); }
+            {
+                RoleState state = _lifetime.State;
+                _report(new HostStatus(_local.ServiceId, _local.BootId, state, state == RoleState.Ready, name));
+            }
             catch (Exception) { _lifetime.ReportCriticalFailure(); }
         }
     }
