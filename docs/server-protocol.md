@@ -1,6 +1,6 @@
-# S1 联机与内部线协议
+# 联机与内部线协议
 
-本文记录当前协议源码对应的边界，配合[架构](server-architecture.md)与[实施记录](server-implementation.md)。协议、TLS、基础 ServerLink 与配置校验已实施；Host 和生命周期基础已完成，角色业务待 S2–S4，不能据此启动六进程或声明 S1 退出。
+本文记录当前协议源码对应的边界，配合[架构](server-architecture.md)与[实施记录](server-implementation.md)。S3 已实现 Auth、Lobby 和 GridGame Worker 的内部消息处理。Gateway 在 S3 集成夹具中由认证协议对端承担。[S3 验收](server-s3-acceptance.md)
 
 ## 项目与所有权
 
@@ -27,7 +27,7 @@ TLS 完成后双方各发送一条 `LinkHello`，使用同一 TCP 帧格式，�
 | role | Gateway、Auth、Lobby、Game，与证书映射一致 |
 | controlEpoch | UUID 或 null，尚未确认控制 epoch 时为 null |
 
-握手只确认对端进程身份，不代表 Worker 注册成功、控制服务 Ready 或可接纳玩法。只有受信 Lobby 的控制协调才能确认 epoch；不能直接采用任意对端 Hello 的 epoch。Host 已从可信 Lobby 确认 epoch 后构造 ServerLink，业务注册状态机仍由 S3 实施。业务信封的 targetBootId 必填：应用握手完成后双方已知对端 bootId，不需要空目标代次。
+握手只确认对端进程身份，不代表 Worker 注册成功、控制服务 Ready 或可接纳玩法。只有受信 Lobby 的控制协调才能确认 epoch；不能直接采用任意对端 Hello 的 epoch。Host 已从可信 Lobby 确认 epoch 后构造 ServerLink，Lobby 按清单校验 Worker 注册，Worker 收到同一操作的 Ok 后进入 Ready。业务信封的 targetBootId 必填：应用握手完成后双方已知对端 bootId，不需要空目标代次。
 
 ## 内部信封与路由
 
@@ -60,6 +60,8 @@ RoomEnvelope 的 message 必须通过客户端 codec，只允许 RoomSnapshot、
 | AuthenticateResult | Auth → Gateway | code、connection、playerId、resumeToken、activeMatch；Ok 的 playerId/token 必有且代次正数，失败三者为 null |
 | ResolveMembership | Auth/Gateway → Lobby | playerId |
 | ResolveMembershipResult | Lobby → Auth/Gateway | code、playerId、membershipOperationId、route；最后两者同时存在或同时 null |
+| ExpireIdleIdentity | Auth → Lobby | playerId。空闲身份的最后一次检查与成员预留在同一目录内串行执行。 |
+| ExpireIdleIdentityResult | Lobby → Auth | playerId、code。Ok 表示目录已封住该身份的新预留，Busy 表示保留凭证。按 operationId 重试得到原决定。 |
 | ReserveMembership | Gateway → Lobby | membershipOperationId、playerId、intent |
 | ReserveMembershipResult | Lobby → Gateway | code、membershipOperationId、playerId、route（Ok 必有，其他码为 null） |
 | AdmitPlayer / QueryMembership | Lobby → Game | membershipOperationId、playerId、route |
@@ -80,8 +82,14 @@ intent 两种严格形状：`{type:"Create",gameId,gameVersion}` 或 `{type:"Joi
 
 DrainWorker/StopRole 属于本地运维入口到 Supervisor 的生命周期命令，不授予任何远端角色通过内部业务信封停止另一进程的能力；后续 Host 负责本地入口。分配/成员/绑定的未知结果查询与幂等执行、WorkerClosed 的可信丢失判定属于 S2/S3 业务实现，本文的 DTO 并不实现它们。
 
+### S3 查询与重试
+
+分配或入席超过 5 秒未收到结果，Lobby 向原 workerBootId 查询同一 allocationId 或 membershipOperationId。查询使用单独的信封 operationId。查询自身的 Busy 保留预留，Worker 对此前已记录的 Busy 分配或入席分别返回 NotAllocated、NotAdmitted。收到终止事实后忽略迟到的成功回复。控制进程每秒检查单调时钟。
+
+登录请求的 connectionGeneration 为字符串 `"0"`，Auth 生成正代次。活动房间由权威目录返回，绑定在原 Worker 确认后对 Gateway 生效。Auth 持有凭证摘要及本进程随机签发密钥，支持同一登录操作重发原令牌。空闲身份先查询目录，再通过 ExpireIdleIdentity 与并发入席确定先后。S3 角色须使用同一套内部消息实现。
+
 ## 验证边界
 
 协议测试覆盖客户端所有消息、内部字段表的成功编码与未知/缺失字段反例、源/目标 bootId 和 epoch 过期、Gateway 命令角色授权、嵌套路由与房间代次、内外 match 不一致。TLS 测试使用运行时临时证书和真实回环 TCP，覆盖双向身份、错误证书、过期/用途错误、冒用身份、TLS/应用握手超时及加密分帧数据。证据索引见实施记录。
 
-尚需接入的验证包括角色启动配置、完整 ServerLink 有界收发、下游背压、发送公平性、控制预留、连接关闭/排空与进程入口；协议单元测试和回环 TLS 不代表六进程、性能或公网验收。
+角色启动、传输与单 Worker 的历史验证见 [S1](server-s1-acceptance.md) 和 [S2](server-s2-acceptance.md)。六进程及 Unity 客户端另行验收。

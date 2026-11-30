@@ -68,7 +68,10 @@ namespace AiNative.Server.Host
                 if (command == "drain")
                 { host.BeginDrain(); stop.Cancel(); return; }
                 if (command == "status")
-                { Console.WriteLine(JsonSerializer.Serialize(new { state = host.State.ToString(), ready = false })); }
+                {
+                    RoleState state = host.State;
+                    Console.WriteLine(JsonSerializer.Serialize(new { state = state.ToString(), ready = state == RoleState.Ready }));
+                }
             }
         }
 

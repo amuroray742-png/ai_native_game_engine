@@ -10,8 +10,10 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Server.Auth;
 using AiNative.Server.Configuration;
 using AiNative.Server.Game;
+using AiNative.Server.Lobby;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Transport;
@@ -20,7 +22,7 @@ namespace AiNative.Server.Lifecycle
 {
     public sealed record HostStatus(string ServiceId, Guid BootId, RoleState State, bool Ready, string Event);
 
-    /// <summary>角色传输宿主。仅显式装配的 GameWorker 在 Lobby 确认注册后报告 Ready。</summary>
+    /// <summary>角色传输宿主。按部署角色装配控制服务；GameWorker 由示例入口显式提供。</summary>
     public sealed class RoleHost
     {
         private readonly DeploymentConfiguration _deployment;
@@ -40,6 +42,7 @@ namespace AiNative.Server.Lifecycle
         private CancellationTokenSource? _admissionStop;
         private readonly Func<ServerPeer, Guid, ServerPeer, SendWorkerMessage, IGameWorkerService>? _createWorker;
         private GameWorkerSession? _worker;
+        private ControlMailbox? _control;
         private readonly TaskCompletionSource _lobbyConnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _roomDrainRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -108,6 +111,15 @@ namespace AiNative.Server.Lifecycle
                 await Task.WhenAll(_connections.Values).WaitAsync(deadline).ConfigureAwait(false);
                 connections.Cancel();
             });
+            if (_service.Role is ServerRole.Auth or ServerRole.Lobby)
+            {
+                _lifetime.Register("control", token => _control?.StopAsync(token) ?? Task.CompletedTask);
+                if (_service.Role == ServerRole.Lobby)
+                {
+                    _control = new ControlMailbox(_local.ServiceId,
+                        new LobbyDirectory(_deployment, _service.Budgets, TrySendWorkerMessage, TimeProvider.System, ControlFailed), ControlFailed);
+                }
+            }
             if (_createWorker != null)
             {
                 _lifetime.Register("worker", async deadline =>
@@ -145,6 +157,11 @@ namespace AiNative.Server.Lifecycle
                         _epoch = stream.Remote.ControlEpoch;
                         if (_epoch == null || _epoch == Guid.Empty)
                         { stream.Dispose(); throw new AuthenticationException("Lobby 未提供有效 epoch。"); }
+                        if (_service.Role == ServerRole.Auth)
+                        {
+                            _control = new ControlMailbox(_local.ServiceId, new AuthSessions(_epoch.Value, stream.Remote.Peer,
+                                _service.Budgets, TrySendWorkerMessage, TimeProvider.System, ControlFailed), ControlFailed);
+                        }
                         if (_createWorker != null)
                         {
                             IGameWorkerService worker = _createWorker(_local, _epoch.Value, stream.Remote.Peer, TrySendWorkerMessage);
@@ -166,6 +183,8 @@ namespace AiNative.Server.Lifecycle
                 }
                 _lifetime.MarkLive();
                 Report("live");
+                if (_control != null && !admission.IsCancellationRequested)
+                { _lifetime.MarkReady(); Report("ready"); }
                 if (_worker != null)
                 {
                     await _lobbyConnected.Task.WaitAsync(admission.Token).ConfigureAwait(false);
@@ -190,6 +209,12 @@ namespace AiNative.Server.Lifecycle
             lock (_admissionGate)
             { _admissionStop = null; }
             return result;
+        }
+
+        private void ControlFailed()
+        {
+            _lifetime.ReportCriticalFailure();
+            BeginDrain();
         }
 
         private async Task WaitForRoomDrainAsync(GameWorkerSession worker, CancellationToken stop)
@@ -350,6 +375,7 @@ namespace AiNative.Server.Lifecycle
                     _links.TryRemove(id, out _);
                     return;
                 }
+                _control?.Connected(stream.Remote.Peer);
                 using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 Task Deliver(ServerMessage message, CancellationToken token)
                 {
@@ -370,7 +396,10 @@ namespace AiNative.Server.Lifecycle
                         { return Task.CompletedTask; }
                         return _worker.DeliverAsync(message, () => { _lifetime.MarkReady(); Report("ready"); }, token);
                     }
-                    Report("business-not-ready");
+                    if (_control != null)
+                    { _control.Deliver(message); }
+                    else
+                    { Report("business-not-ready"); }
                     return Task.CompletedTask;
                 }
                 Task run = _worker == null ? link.RunAsync(Deliver, heartbeatStop.Token) :
@@ -406,6 +435,7 @@ namespace AiNative.Server.Lifecycle
                     }
                     finally
                     {
+                        _control?.Disconnected(stream.Remote.Peer);
                         _links.TryRemove(id, out _);
                         _peerLinks.TryRemove(stream.Remote.Peer.ServiceId, out _);
                     }

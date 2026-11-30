@@ -44,7 +44,7 @@ namespace AiNative.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task LobbyListensReportsNotReadyAndStopsOwnedProcessCleanly()
+        public async Task LobbyStartsLiveThenReportsReadyAndStopsOwnedProcessCleanly()
         {
             string directory = RunDirectory();
             using X509Certificate2 certificate = AuthenticatedServerStreamTests.Certificate("lobby-1");
@@ -68,6 +68,8 @@ namespace AiNative.Server.Tests.Integration
                 using JsonDocument status = JsonDocument.Parse(Assert.IsType<string>(live));
                 Assert.Equal("live", status.RootElement.GetProperty("Event").GetString());
                 Assert.False(status.RootElement.GetProperty("Ready").GetBoolean());
+                using var ready = JsonDocument.Parse((await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)))!);
+                Assert.True(ready.RootElement.GetProperty("Ready").GetBoolean());
                 using var probe = new TcpClient();
                 await probe.ConnectAsync(IPAddress.Loopback, port);
                 probe.Dispose();
@@ -113,14 +115,14 @@ namespace AiNative.Server.Tests.Integration
             var lobby = new RoleHost(configuration, configuration.Select("lobby-1", "lobby"), lobbyCertificate,
                 status => { if (status.Event == "live") { lobbyLive.TrySetResult(); } });
             var auth = new RoleHost(configuration, configuration.Select("auth-1", "auth"), authCertificate,
-                status => { if (status.Event == "live") { authLive.TrySetResult(); } });
+                status => { if (status.Event == "ready") { authLive.TrySetResult(); } });
             Task<RoleStopResult> lobbyRun = lobby.RunAsync(stop.Token);
             await lobbyLive.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Task<RoleStopResult> authRun = auth.RunAsync(stop.Token);
             try
             {
                 await authLive.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                Assert.Equal(RoleState.Live, auth.State);
+                Assert.Equal(RoleState.Ready, auth.State);
                 auth.BeginDrain();
                 Assert.True((await authRun.WaitAsync(TimeSpan.FromSeconds(5))).Clean);
                 using var probe = new TcpClient();
@@ -140,7 +142,7 @@ namespace AiNative.Server.Tests.Integration
             return ((IPEndPoint)listener.LocalEndpoint).Port;
         }
 
-        private static Process Start(string deployment, string service, string role, params string[] extra)
+        internal static Process Start(string deployment, string service, string role, params string[] extra)
         {
             string root = Root();
             string build = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
@@ -158,7 +160,7 @@ namespace AiNative.Server.Tests.Integration
             Directory.CreateDirectory(path);
             return path;
         }
-        private static string Root()
+        internal static string Root()
         {
             DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
             while (directory != null && !File.Exists(Path.Combine(directory.FullName, "AiNative.sln")))

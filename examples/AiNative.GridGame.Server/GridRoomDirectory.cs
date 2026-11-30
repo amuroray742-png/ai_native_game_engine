@@ -146,7 +146,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
                 if (body != null && previous.Body != null && body != previous.Body)
                 { return new("OperationConflict"); }
                 if (!_starting.TryGetValue(id, out response!))
-                { return previous.Result; }
+                { return body == null && previous.Result.Code == "Busy" ? new("NotAllocated") : previous.Result; }
             }
             else
             {
@@ -280,7 +280,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
                 if (previous.Player != player || previous.Route != route)
                 { return new("OperationConflict"); }
                 if (!_pendingAdmissions.TryGetValue(id, out response!))
-                { return previous.Result; }
+                { return query && previous.Result.Code == "Busy" ? new("NotAdmitted") : previous.Result; }
             }
             else
             {

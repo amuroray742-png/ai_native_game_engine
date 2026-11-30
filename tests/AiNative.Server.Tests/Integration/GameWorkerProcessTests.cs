@@ -226,7 +226,7 @@ public sealed class GameWorkerProcessTests
         return route;
     }
 
-    private static async Task WaitForReady(Process process, CancellationToken deadline)
+    internal static async Task WaitForReady(Process process, CancellationToken deadline)
     {
         while (await process.StandardOutput.ReadLineAsync(deadline) is string line)
         {
@@ -384,7 +384,7 @@ public sealed class GameWorkerProcessTests
         }
     }
 
-    private static ProcessStartInfo WorkerCommand(string root, params string[] args)
+    internal static ProcessStartInfo WorkerCommand(string root, params string[] args)
     {
         string build = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
         string dll = Path.Combine(root, "examples", "AiNative.Examples.GameServer", "bin", build, "net10.0", "AiNative.Examples.GameServer.dll");
