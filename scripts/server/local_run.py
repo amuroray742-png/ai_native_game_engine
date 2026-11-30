@@ -102,7 +102,7 @@ def provision(run, dynamic_ports, ports):
 
 
 class Child:
-    def __init__(self, run, service, dotnet):
+    def __init__(self, run, service, dotnet, room_evidence=False):
         self.name = service["serviceId"]
         role = service["role"]
         assembly = dll("AiNative.Examples.GameServer" if role == "game" else "AiNative.Server.Host")
@@ -111,6 +111,8 @@ class Child:
                 str(run / (self.name + ".pfx")), "--control-stdin"]
         if role == "game":
             args += ["--scenario", str(ROOT / "examples/data/grid.scenario.json"), "--seed", "42"]
+            if room_evidence:
+                args += ["--evidence-dir", str(run / "rooms" / self.name)]
         self.log = run / (self.name + ".jsonl")
         with self.log.open("xb") as stdout, (run / (self.name + ".stderr")).open("xb") as stderr:
             self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=stdout, stderr=stderr,

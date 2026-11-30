@@ -26,6 +26,16 @@
         "com.unity.scriptablebuildpipeline": "2.6.2"
       }
     },
+    "com.ainative.unitycore.network": {
+      "version": "file:../../../../packages/com.ainative.unitycore.network",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.ainative.unitycore": "0.1.0",
+        "com.cysharp.unitask": "2.5.11",
+        "com.unity.modules.unitywebrequest": "1.0.0"
+      }
+    },
     "com.ainative.unitycore.ui": {
       "version": "file:../../../../packages/com.ainative.unitycore.ui",
       "depth": 0,
@@ -87,9 +97,25 @@
       "dependencies": {},
       "url": "https://packages.unity.com"
     },
+    "com.unity.multiplayer.playmode": {
+      "version": "2.0.2",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.nuget.newtonsoft-json": "2.0.2"
+      },
+      "url": "https://packages.unity.com"
+    },
     "com.unity.nuget.mono-cecil": {
       "version": "1.11.6",
       "depth": 3,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://packages.unity.com"
+    },
+    "com.unity.nuget.newtonsoft-json": {
+      "version": "3.2.2",
+      "depth": 1,
       "source": "registry",
       "dependencies": {},
       "url": "https://packages.unity.com"
@@ -234,6 +260,12 @@
     "com.unity.modules.ui": {
       "version": "1.0.0",
       "depth": 0,
+      "source": "builtin",
+      "dependencies": {}
+    },
+    "com.unity.modules.unitywebrequest": {
+      "version": "1.0.0",
+      "depth": 1,
       "source": "builtin",
       "dependencies": {}
     }

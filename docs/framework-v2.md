@@ -2,7 +2,7 @@
 
 本文件是当前契约，验证状态单列在[v2 验收索引](v2-acceptance.md)。v1 文档及材料仅保留历史证据，执行入口统一 v2，不静默迁移。
 
-联机扩展的拟议边界见[服务器端架构设计](server-architecture.md)：服务器按 Gateway、AuthSession、LobbyCoordinator、GameWorker 分为独立进程，采用 Actor 状态隔离，只有 GameWorker 中的房间在独占线程上通过现有 IGameModule/IHostedGame 装配、推进与释放，网络协议使用独立版本，客户端通过公开观察重同步。当前 S1 协议、Actor、传输、配置、生命周期与 Host 基础已完成，详见[S1 验收](server-s1-acceptance.md)，S2 已接入独立 GridGame Worker，见 [S2 逐项验收](server-s2-acceptance.md)。S3 已验证 Auth、Lobby 与双 Worker，见 [S3 验收](server-s3-acceptance.md)。S4 已验证命令行客户端跨真实网关恢复同一局，见 [S4 验收](server-s4-acceptance.md)。S5 已在本机核对 Worker 故障隔离、控制链路恢复和短时负载，见 [S5 验收](server-s5-acceptance.md)。Unity 联机留待 S6 验收；不改变本文件的现有接口、v2 文件格式、本地 PlayHost 推进权及同环境恢复承诺。
+联机扩展的拟议边界见[服务器端架构设计](server-architecture.md)：服务器按 Gateway、AuthSession、LobbyCoordinator、GameWorker 分为独立进程，采用 Actor 状态隔离，只有 GameWorker 中的房间在独占线程上通过现有 IGameModule/IHostedGame 装配、推进与释放，网络协议使用独立版本，客户端通过公开观察重同步。当前 S1 协议、Actor、传输、配置、生命周期与 Host 基础已完成，详见[S1 验收](server-s1-acceptance.md)，S2 已接入独立 GridGame Worker，见 [S2 逐项验收](server-s2-acceptance.md)。S3 已验证 Auth、Lobby 与双 Worker，见 [S3 验收](server-s3-acceptance.md)。S4 已验证命令行客户端跨真实网关恢复同一局，见 [S4 验收](server-s4-acceptance.md)。S5 已在本机核对 Worker 故障隔离、控制链路恢复和短时负载，见 [S5 验收](server-s5-acceptance.md)。S6 在 Windows Editor 验证了双客户端对局与换网关后的画面。远程场景只提交意图，由 Worker 推进权威 Tick，单机场景仍由 PlayHost 推进。[S6 验收](server-s6-acceptance.md)
 
 ## 公共边界
 

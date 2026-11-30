@@ -86,7 +86,7 @@ namespace AiNative.Examples.GridGame.Play
             camera.orthographicSize = Mathf.Max((view.Height + .6f) / 1.4f, (view.Width + 1f) / (2 * camera.aspect));
         }
 
-        internal void Draw(GridGameView view, int? selected, TickResult<GridGameView>? frame, float progress)
+        internal void Draw(GridGameView view, int? selected, IReadOnlyList<GameEvent>? events, float progress)
         {
             foreach (var unit in view.Units)
             {
@@ -94,16 +94,16 @@ namespace AiNative.Examples.GridGame.Play
                 piece.enabled = unit.Health > 0;
                 var pos = new Vector2(unit.Position.X, unit.Position.Y);
                 bool hit = false;
-                if (frame != null)
+                if (events != null)
                 {
-                    float cursor = progress * frame.Events.Count;
-                    for (int i = 0; i < frame.Events.Count && i <= cursor; i++)
+                    float cursor = progress * events.Count;
+                    for (int i = 0; i < events.Count && i <= cursor; i++)
                     {
-                        if (frame.Events[i] is UnitMoved move && move.UnitId == unit.Id)
+                        if (events[i] is UnitMoved move && move.UnitId == unit.Id)
                         {
                             pos = Vector2.Lerp(new Vector2(move.From.X, move.From.Y), new Vector2(move.To.X, move.To.Y), cursor - i);
                         }
-                        if (frame.Events[i] is UnitDamaged damage && damage.UnitId == unit.Id && cursor < i + 1)
+                        if (events[i] is UnitDamaged damage && damage.UnitId == unit.Id && cursor < i + 1)
                         {
                             hit = true;
                         }

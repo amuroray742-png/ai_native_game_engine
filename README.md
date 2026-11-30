@@ -10,7 +10,7 @@ GridGame 和 PhysicsSandbox 各有一个独立 Unity 工程，均已在 Windows 
 
 能力状态、分模块历史验收、未覆盖范围及复现入口统一见 [当前验收总索引](docs/acceptance-index.md)。索引不代表当前 HEAD 已重新通过全部验证。
 
-联机扩展已推进到 S5。本机六进程可按运行清单启停，已验证 Worker 崩溃隔离、控制链路恢复、满容量拒绝和批量跨网关重连。S6 将接入 Unity 客户端。[S5 验收与复现](docs/server-s5-acceptance.md) · [角色启动](docs/server-host.md)
+GridGame 支持 Unity 双人联机。两个客户端可以建房、移动、攻击、结束回合，也能在换网关后恢复原局。Windows Editor 的棋盘已与六进程服务器和 CLI 回放逐 Tick 核对。[S6 验收与复现](docs/server-s6-acceptance.md) · [服务器故障与容量验收](docs/server-s5-acceptance.md)
 
 ## 运行
 

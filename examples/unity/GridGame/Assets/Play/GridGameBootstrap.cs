@@ -166,7 +166,7 @@ namespace AiNative.Examples.GridGame.Play
         private void Draw(float progress)
         {
             _display!.Fit(Frames.Presented.State, boardCamera);
-            _display.Draw(Frames.Presented.State, _selected, _active, progress);
+            _display.Draw(Frames.Presented.State, _selected, _active?.Events, progress);
             _hud.Show(Frames.Presented, _selected, _feedback, Frames.PendingCount == 0);
         }
 
@@ -180,36 +180,13 @@ namespace AiNative.Examples.GridGame.Play
             Vector3 local = board.transform.InverseTransformPoint(world);
             GridPosition cell = new GridPosition(Mathf.FloorToInt(local.x + 0.5f), Mathf.FloorToInt(local.y + 0.5f));
             var view = Frames.Presented.State;
-            if (cell.X < 0 || cell.Y < 0 || cell.X >= view.Width || cell.Y >= view.Height)
+            var input = GridBoardInput.Choose(view, cell, _selected);
+            if (input.SelectedUnit.HasValue)
             {
-                return;
-            }
-            var target = view.Units.FirstOrDefault(u => u.Position.Equals(cell) && u.Health > 0);
-            if (target != null && target.Side == view.ActiveSide)
-            {
-                _selected = target.Id;
+                _selected = input.SelectedUnit;
                 _feedback = "Choose an adjacent tile or an enemy";
-                return;
             }
-            var unit = view.Units.FirstOrDefault(u => u.Id == _selected && u.Side == view.ActiveSide);
-            if (unit == null)
-            {
-                return;
-            }
-            if (target != null)
-            {
-                Act(new Attack(view.ActiveSide, unit.Id, target.Id));
-                return;
-            }
-            MoveDirection? direction = (cell.X - unit.Position.X, cell.Y - unit.Position.Y) switch
-            {
-                (1, 0) => MoveDirection.Right, (-1, 0) => MoveDirection.Left,
-                (0, 1) => MoveDirection.Up, (0, -1) => MoveDirection.Down, _ => null
-            };
-            if (direction.HasValue)
-            {
-                Act(new Move(view.ActiveSide, unit.Id, direction.Value));
-            }
+            if (input.Command != null) { Act(input.Command); }
         }
 
         private void EndTurn()

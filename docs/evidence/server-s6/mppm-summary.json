@@ -1,0 +1,51 @@
+{
+  "runId": "mppm-live",
+  "platform": "Windows x64",
+  "unity": "6000.3.23f1",
+  "multiplayerPlayMode": "2.0.2",
+  "players": [
+    {
+      "client": "A",
+      "pid": 22052,
+      "role": "MainEditor",
+      "seat": 0,
+      "roomId": "872f07ca-5ee1-425b-a82b-d278600402f8",
+      "isMainEditor": true,
+      "playerId": "13de8bc9-27c7-4012-b6d6-fc765e351c2c",
+      "initialGeneration": 1,
+      "resumedGeneration": 2,
+      "tick": 6,
+      "winner": "A"
+    },
+    {
+      "client": "B",
+      "pid": 54616,
+      "role": "VirtualPlayer",
+      "seat": 1,
+      "roomId": "872f07ca-5ee1-425b-a82b-d278600402f8",
+      "isMainEditor": false,
+      "playerId": "cf3d44e5-635a-4d52-acbe-033be7a653d2",
+      "initialGeneration": 1,
+      "resumedGeneration": 1,
+      "tick": 6,
+      "winner": "A"
+    }
+  ],
+  "boards": {
+    "frames": 16,
+    "resumed": [
+      [
+        "A",
+        1
+      ],
+      [
+        "B",
+        1
+      ]
+    ],
+    "winner": "A"
+  },
+  "workerReplay": "ReplayMatched",
+  "workerCheckpoints": 13,
+  "servicesStopped": 6
+}

@@ -214,7 +214,7 @@ namespace AiNative.GridGame.Hosting
 
         internal static void ValidateError(string error) => Require(Array.IndexOf(RuleErrors, error) >= 0, "$.error");
 
-        internal static void ReadEvent(JsonElement item, string path)
+        internal static GameEvent ReadEvent(JsonElement item, string path)
         {
             if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("type", out JsonElement type))
             {
@@ -224,25 +224,25 @@ namespace AiNative.GridGame.Hosting
             {
                 case "UnitMoved":
                     ProtocolJson.Object(item, path, "type", "unitId", "from", "to");
-                    ProtocolJson.Int32(item.GetProperty("unitId"), path + ".unitId");
-                    GridData.ReadPosition(item.GetProperty("from"), path + ".from");
-                    GridData.ReadPosition(item.GetProperty("to"), path + ".to");
-                    break;
+                    return new UnitMoved(ProtocolJson.Int32(item.GetProperty("unitId"), path + ".unitId"),
+                        ReadPosition(item.GetProperty("from"), path + ".from"), ReadPosition(item.GetProperty("to"), path + ".to"));
                 case "UnitDamaged":
                     ProtocolJson.Object(item, path, "type", "unitId", "damage", "health");
-                    ProtocolJson.Int32(item.GetProperty("unitId"), path + ".unitId");
-                    Require(ProtocolJson.Int32(item.GetProperty("damage"), path + ".damage") >= 0, path + ".damage");
-                    Require(ProtocolJson.Int32(item.GetProperty("health"), path + ".health") >= 0, path + ".health");
-                    break;
+                    int damagedUnit = ProtocolJson.Int32(item.GetProperty("unitId"), path + ".unitId");
+                    int damage = ProtocolJson.Int32(item.GetProperty("damage"), path + ".damage");
+                    int health = ProtocolJson.Int32(item.GetProperty("health"), path + ".health");
+                    Require(damage >= 0, path + ".damage");
+                    Require(health >= 0, path + ".health");
+                    return new UnitDamaged(damagedUnit, damage, health);
                 case "TurnChanged":
                     ProtocolJson.Object(item, path, "type", "side", "turnIndex");
-                    SideValue(item.GetProperty("side"), path + ".side");
-                    Require(ProtocolJson.Int64(item.GetProperty("turnIndex"), path + ".turnIndex") > 0, path + ".turnIndex");
-                    break;
+                    Side side = SideValue(item.GetProperty("side"), path + ".side");
+                    long turn = ProtocolJson.Int64(item.GetProperty("turnIndex"), path + ".turnIndex");
+                    Require(turn > 0, path + ".turnIndex");
+                    return new TurnChanged(side, turn);
                 case "GameEnded":
                     ProtocolJson.Object(item, path, "type", "winner");
-                    SideValue(item.GetProperty("winner"), path + ".winner");
-                    break;
+                    return new GameEnded(SideValue(item.GetProperty("winner"), path + ".winner"));
                 default:
                     throw Invalid(path + ".type", "未知事件类型。");
             }

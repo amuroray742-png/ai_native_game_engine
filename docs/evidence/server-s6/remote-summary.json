@@ -1,0 +1,75 @@
+{
+  "runId": "s6-final",
+  "comparisons": {
+    "reload-on": {
+      "frames": 16,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "roomId": "68876cdf-ad05-41e4-bc31-8a36c0686b25",
+      "workerCheckpoints": 13
+    },
+    "reload-off": {
+      "frames": 16,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "roomId": "e9f221be-45d2-4ef5-9a6b-1139f932d136",
+      "workerCheckpoints": 13
+    }
+  },
+  "shutdown": [
+    {
+      "serviceId": "worker-1",
+      "exitCode": 0,
+      "forced": false,
+      "clean": true
+    },
+    {
+      "serviceId": "worker-2",
+      "exitCode": 0,
+      "forced": false,
+      "clean": true
+    },
+    {
+      "serviceId": "gateway-1",
+      "exitCode": 0,
+      "forced": false,
+      "clean": true
+    },
+    {
+      "serviceId": "gateway-2",
+      "exitCode": 0,
+      "forced": false,
+      "clean": true
+    },
+    {
+      "serviceId": "auth-1",
+      "exitCode": 0,
+      "forced": false,
+      "clean": true
+    },
+    {
+      "serviceId": "lobby-1",
+      "exitCode": 0,
+      "forced": false,
+      "clean": true
+    }
+  ]
+}

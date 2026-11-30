@@ -6,7 +6,7 @@ namespace AiNative.GridGame
     /// <summary>一个已完成逻辑步的隔离视图；集合与元素均不允许修改。</summary>
     public sealed class GridGameView
     {
-        internal GridGameView(int width, int height, GridPosition[] obstacles, UnitDefinition[] units,
+        public GridGameView(int width, int height, GridPosition[] obstacles, UnitDefinition[] units,
             Side activeSide, int actionPoints, long turnIndex, Side? winner)
         {
             Width = width;

@@ -12,7 +12,7 @@ from local_run import Child, ORDER, ROOT, build, load, new_id, provision, run_pa
 from stop_local import stop
 
 
-def supervise(run, dynamic_ports):
+def supervise(run, dynamic_ports, room_evidence=False):
     # A run directory and its supervisor claim are single-use, even after failure.
     (run / "supervisor.lock").touch(exist_ok=False)
     children = {}
@@ -32,7 +32,7 @@ def supervise(run, dynamic_ports):
             if (run / "cancel-start").exists():
                 raise RuntimeError("Startup cancelled")
             ports.pop(name).close()
-            child = Child(run, services[name], dotnet)
+            child = Child(run, services[name], dotnet, room_evidence)
             children[name] = child
             publish()
             child.wait_event("ready", 30)
@@ -96,7 +96,7 @@ def supervise(run, dynamic_ports):
     return 0 if ok else 1
 
 
-def start(run_id, dynamic_ports=False, no_build=False):
+def start(run_id, dynamic_ports=False, no_build=False, room_evidence=False):
     run = run_path(run_id)
     run.mkdir(mode=0o700, parents=True, exist_ok=False)
     if not no_build:
@@ -104,6 +104,8 @@ def start(run_id, dynamic_ports=False, no_build=False):
     args = [sys.executable, str(Path(__file__).resolve()), "--supervise", "--run-id", run.name]
     if dynamic_ports:
         args.append("--dynamic-ports")
+    if room_evidence:
+        args.append("--room-evidence")
     flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
     with (run / "supervisor.log").open("xb") as log:
         manager = subprocess.Popen(args, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
@@ -143,8 +145,9 @@ if __name__ == "__main__":
     parser.add_argument("--run-id", default=new_id())
     parser.add_argument("--dynamic-ports", action="store_true", help="reserve isolated loopback ports")
     parser.add_argument("--no-build", action="store_true", help="use existing Debug/net10.0 assemblies")
+    parser.add_argument("--room-evidence", action="store_true", help="record Worker replay and network trace for each room")
     parser.add_argument("--supervise", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.supervise:
-        sys.exit(supervise(run_path(args.run_id), args.dynamic_ports))
-    print(start(args.run_id, args.dynamic_ports, args.no_build))
+        sys.exit(supervise(run_path(args.run_id), args.dynamic_ports, args.room_evidence))
+    print(start(args.run_id, args.dynamic_ports, args.no_build, args.room_evidence))
