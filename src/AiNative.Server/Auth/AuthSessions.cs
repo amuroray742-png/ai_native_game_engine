@@ -94,6 +94,8 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
             if (op.Gateway != previous.Gateway || op.Login != previous.Login || op.Input != previous.Input ||
                 op.RequestedPlayer != previous.RequestedPlayer || op.TokenDigest != previous.TokenDigest || op.Requested != previous.Requested)
             { Reply(op, "OperationConflict"); }
+            else if (previous.Result == "Ok" && previous.Session?.Current != previous.Candidate)
+            { Reply(previous, "StaleConnection"); }
             else
             { Reply(previous, previous.Result ?? "Pending"); }
             return;
@@ -142,7 +144,11 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
     private void Query(Operation op)
     {
         op.Updated = Clock.GetTimestamp();
-        if (op.Binding == null)
+        if (op.Binding == null && op.Login)
+        {
+            Send(lobby, "ClaimSession", op.Id, new { playerId = op.Session!.Player, connection = Wire(op.Candidate) });
+        }
+        else if (op.Binding == null)
         { Send(lobby, "ResolveMembership", op.Id, new { playerId = op.Session!.Player }); }
         else
         {
@@ -213,6 +219,7 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
     {
         op.Result = code;
         op.Updated = Clock.GetTimestamp();
+        var previous = op.Session?.Current;
         if (op.Session != null)
         {
             op.Session.Pending = null;
@@ -221,6 +228,11 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
             { op.Session.Current = op.Candidate; }
         }
         Reply(op, code);
+        if (code == "Ok" && op.Login && previous != null && previous != op.Candidate)
+        {
+            var oldGateway = new ServerPeer(previous.GatewayId, previous.GatewayBootId, ServerRole.Gateway);
+            Send(oldGateway, "SessionReplaced", op.Id, new { playerId = op.Session!.Player, connection = Wire(previous) });
+        }
     }
 
     private static object Wire(ConnectionRoute route) => new
@@ -242,6 +254,7 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
                 connection = Wire(ok ? op.Candidate : op.Input),
                 playerId = ok ? (Guid?)op.Session!.Player : null,
                 resumeToken = ok ? Token(op.Session!.Player) : null,
+                route = ok ? op.Binding : null,
                 activeMatch = ok && op.Binding != null ? new { op.Binding.ControlEpoch, op.Binding.RoomId } : null
             });
         }

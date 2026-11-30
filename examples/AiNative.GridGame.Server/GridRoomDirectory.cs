@@ -260,6 +260,20 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
+    internal async Task<Guid> MemberOperationAsync(RoomRoute route, Guid player)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (RouteError(route) is string error)
+            { throw new RoomAdmissionException(error); }
+            if (!_active[route.RoomId].Members.TryGetValue(player, out Guid membership))
+            { throw new RoomAdmissionException("NotRoomMember"); }
+            return membership;
+        }
+        finally { _gate.Release(); }
+    }
+
     public Task<GridMembershipResult> AdmitAsync(Guid operationId, Guid playerId, RoomRoute route) =>
         MembershipAsync(operationId, playerId, route, false);
 

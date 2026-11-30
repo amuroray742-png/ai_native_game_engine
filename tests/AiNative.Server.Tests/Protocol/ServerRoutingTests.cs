@@ -27,6 +27,15 @@ namespace AiNative.Server.Tests.Protocol
 
         public static IEnumerable<object[]> Messages()
         {
+            yield return Row("AbandonMembership", Gateway, Lobby, new { membershipOperationId = Member, playerId = Player, connection = Link });
+            yield return Row("AbandonSeat", Lobby, Worker, new { membershipOperationId = Member, playerId = Player, connection = Link, route = Route });
+            yield return Row("SeatAbandoned", Worker, Lobby, new { membershipOperationId = Member, playerId = Player, connection = Link, route = Route, code = "Ok" });
+            yield return Row("MembershipLeft", Worker, Lobby, new { membershipOperationId = Member, playerId = Player, route = Route });
+            yield return Row("MembershipLeftAck", Lobby, Worker, new { membershipOperationId = Member, playerId = Player, route = Route });
+            yield return Row("ClaimSession", Auth, Lobby, new { playerId = Player, connection = Link });
+            yield return Row("SessionReplaced", Auth, Gateway, new { playerId = Player, connection = Link });
+            yield return Row("GatewayReadyQuery", Gateway, Lobby, new { nonce = "1" });
+            yield return Row("GatewayReadyResult", Lobby, Gateway, new { nonce = "1", workers = new[] { new { workerId = Worker.ServiceId, workerBootId = Worker.BootId } } });
             yield return Row("RegisterWorker", Worker, Lobby, new { gameId = "grid", gameVersion = "1", configurationDigest = new string('a', 64), maxRoomThreads = "100" });
             yield return Row("RegisterWorkerResult", Lobby, Worker, new { code = "Ok" });
             yield return Row("CapacityReport", Worker, Lobby, new { activeThreads = "1", reservedThreads = "0", draining = false });
@@ -39,14 +48,14 @@ namespace AiNative.Server.Tests.Protocol
             yield return Row("ExpireIdleIdentityResult", Lobby, Auth, new { playerId = Player, code = "Busy" });
             yield return Row("ResolveMembership", Auth, Lobby, new { playerId = Player });
             yield return Row("ResolveMembershipResult", Lobby, Auth, new { playerId = Player, code = "Ok", membershipOperationId = Member, route = Route });
-            yield return Row("ReserveMembership", Gateway, Lobby, new { membershipOperationId = Member, playerId = Player, intent = new { type = "Join", match = Match } });
-            yield return Row("ReserveMembership", Gateway, Lobby, new { membershipOperationId = Member, playerId = Player, intent = new { type = "Create", gameId = "grid", gameVersion = "1" } });
+            yield return Row("ReserveMembership", Gateway, Lobby, new { membershipOperationId = Member, playerId = Player, connection = Link, intent = new { type = "Join", match = Match } });
+            yield return Row("ReserveMembership", Gateway, Lobby, new { membershipOperationId = Member, playerId = Player, connection = Link, intent = new { type = "Create", gameId = "grid", gameVersion = "1" } });
             yield return Row("ReserveMembershipResult", Lobby, Gateway, new { membershipOperationId = Member, playerId = Player, code = "Ok", route = Route });
             yield return Row("AdmitPlayer", Lobby, Worker, new { membershipOperationId = Member, playerId = Player, route = Route });
             yield return Row("QueryMembership", Lobby, Worker, new { membershipOperationId = Member, playerId = Player, route = Route });
             yield return Row("MembershipResult", Worker, Lobby, new { membershipOperationId = Member, playerId = Player, route = Route, code = "Ok", seat = 0 });
             yield return Row("Authenticate", Gateway, Auth, new { connection = Link, resumeToken = (string?)null });
-            yield return Row("AuthenticateResult", Auth, Gateway, new { connection = Link, code = "Ok", playerId = Player, resumeToken = "opaque", activeMatch = Match });
+            yield return Row("AuthenticateResult", Auth, Gateway, new { connection = Link, code = "Ok", playerId = Player, resumeToken = "opaque", activeMatch = Match, route = Route });
             yield return Row("PrepareBinding", Gateway, Auth, new { playerId = Player, route = Route, connection = Link });
             yield return Row("BindPlayer", Auth, Worker, new { playerId = Player, route = Route, connection = Link });
             yield return Row("PrepareBindingResult", Auth, Gateway, new { playerId = Player, route = Route, connection = Link, code = "Ok" });
@@ -78,6 +87,31 @@ namespace AiNative.Server.Tests.Protocol
             root["payload"]!.AsObject().Remove(first);
             Assert.False(ServerCodec.TryDecode(JsonSerializer.SerializeToUtf8Bytes(root), context, out _, out error));
             Assert.Equal(ServerMessageError.InvalidMessage, error);
+        }
+
+        [Fact]
+        public void OnlyAuthCanClaimSessionsAndReadyListsRequireDistinctWorkerIdentities()
+        {
+            JsonElement claim = JsonSerializer.SerializeToElement(new { playerId = Player, connection = Link });
+            Assert.Throws<ArgumentException>(() => ServerCodec.Encode("ClaimSession", Guid.NewGuid(), Gateway, Lobby, Epoch, claim, Epoch));
+            var worker = new { workerId = Worker.ServiceId, workerBootId = Worker.BootId };
+            JsonElement duplicates = JsonSerializer.SerializeToElement(new { nonce = "1", workers = new[] { worker, worker } });
+            Assert.Throws<ArgumentException>(() => ServerCodec.Encode("GatewayReadyResult", Guid.NewGuid(), Lobby, Gateway, Epoch, duplicates, Epoch));
+        }
+
+        [Fact]
+        public void WelcomeInternalRouteMustMatchPublicMatchExactly()
+        {
+            var payload = JsonSerializer.SerializeToElement(new
+            {
+                connection = Link,
+                code = "Ok",
+                playerId = Player,
+                resumeToken = "opaque",
+                activeMatch = new { controlEpoch = Epoch, roomId = Guid.NewGuid() },
+                route = Route
+            });
+            Assert.Throws<ArgumentException>(() => ServerCodec.Encode("AuthenticateResult", Guid.NewGuid(), Auth, Gateway, Epoch, payload, Epoch));
         }
 
         [Theory]

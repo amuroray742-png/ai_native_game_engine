@@ -10,7 +10,8 @@ using AiNative.Server.Protocol.Messages;
 namespace AiNative.GridGame.Server;
 
 /// <summary>按房间串行提交操作和发布回复。这里的连接表只用于投递，准入由房间裁定。</summary>
-internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendWorkerMessage send)
+internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendWorkerMessage send,
+    GridRoomDirectory directory, GridDepartureOutbox departures)
 {
     private sealed record Recipient(Guid Player, ConnectionRoute Connection, bool Synchronized, bool HasBoard);
 
@@ -100,9 +101,13 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
                 { await BroadcastAsync("RoomStatus", GridWorkerWire.Status(route, baseline), except: player); }
                 break;
             case "LeaveRoom":
+                Guid membership = await directory.MemberOperationAsync(route, player);
                 GridRoomSnapshot left = await room.LeaveAsync(player, connection);
                 bool firstDeparture = _recipients.Remove(player);
-                await SendAsync(connection, "RoomLeft", id, new { match = GridWorkerWire.Match(route) }, message.OperationId);
+                if (left.Status == "Finished")
+                { departures.Publish(membership, player, route, connection, message); }
+                else
+                { await SendAsync(connection, "RoomLeft", id, new { match = GridWorkerWire.Match(route) }, message.OperationId); }
                 if (firstDeparture && left.Status != "Closed")
                 { await BroadcastAsync("RoomStatus", GridWorkerWire.Status(route, left)); }
                 break;
@@ -177,6 +182,20 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
             await BroadcastAsync("RoomStatus", GridWorkerWire.Status(route, snapshot));
         }
         catch (RoomAdmissionException error) when (error.Code is "RoomLost" or "StaleConnection" or "NotRoomMember") { }
+    }
+
+    internal async Task AbandonAdmissionAsync(Guid player, ConnectionRoute connection, CancellationToken token)
+    {
+        await _order.WaitAsync(token);
+        try
+        {
+            var (snapshot, changed) = await room.AbandonAdmissionAsync(player, connection);
+            if (_recipients.TryGetValue(player, out var recipient) && recipient.Connection == connection)
+            { _recipients.Remove(player); }
+            if (changed)
+            { await BroadcastAsync("RoomStatus", GridWorkerWire.Status(route, snapshot)); }
+        }
+        finally { _order.Release(); }
     }
 
     internal async Task GatewayLostAsync(ServerPeer gateway, CancellationToken token)

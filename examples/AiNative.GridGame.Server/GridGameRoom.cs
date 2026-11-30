@@ -84,6 +84,8 @@ namespace AiNative.GridGame.Server
         public Task<GridRoomSnapshot> AdmitAsync(Guid playerId) => _actor.Ask(room => room.Admit(playerId));
         public Task<GridRoomSnapshot> BindAsync(Guid playerId, ConnectionRoute connection) => _actor.Ask(room => room.Bind(playerId, connection));
         public Task<GridRoomSnapshot> SynchronizeAsync(Guid playerId, ConnectionRoute connection) => _actor.Ask(room => room.Synchronize(playerId, connection));
+        internal Task<(GridRoomSnapshot Snapshot, bool Changed)> AbandonAdmissionAsync(Guid playerId, ConnectionRoute connection) =>
+            _actor.Ask(room => room.AbandonAdmission(playerId, connection));
         public Task<GridRoomSnapshot> DisconnectAsync(Guid playerId, ConnectionRoute connection) => _actor.Ask(room => room.Disconnect(playerId, connection));
         public Task<GridRoomSnapshot> LeaveAsync(Guid playerId, ConnectionRoute connection) => _actor.Ask(room => room.Leave(playerId, connection));
         public Task<GridRoomSnapshot> SnapshotAsync(Guid playerId) => _actor.Ask(room => room.MemberSnapshot(playerId), control: false);
