@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
 using AiNative.Multiplayer.Protocol.Messages;
@@ -13,19 +15,22 @@ namespace AiNative.Server.Protocol.Serialization
             return type switch
             {
                 "LinkPing" or "LinkPong" => source != target && System.Enum.IsDefined(source) && System.Enum.IsDefined(target),
+                "AbandonMembership" => source == ServerRole.Gateway && target == ServerRole.Lobby,
+                "AbandonSeat" or "MembershipLeftAck" => source == ServerRole.Lobby && target == ServerRole.Game,
+                "SeatAbandoned" or "MembershipLeft" => source == ServerRole.Game && target == ServerRole.Lobby,
                 "RegisterWorker" or "CapacityReport" or "ControlHeartbeat" or "RoomClosed" => source == ServerRole.Game && target == ServerRole.Lobby,
                 "AllocateRoom" or "QueryAllocation" or "AdmitPlayer" or "QueryMembership" => source == ServerRole.Lobby && target == ServerRole.Game,
                 "RegisterWorkerResult" or "ControlHeartbeatResult" => source == ServerRole.Lobby && target == ServerRole.Game,
-                "AuthenticateResult" or "PrepareBindingResult" => source == ServerRole.Auth && target == ServerRole.Gateway,
+                "AuthenticateResult" or "SessionReplaced" or "PrepareBindingResult" => source == ServerRole.Auth && target == ServerRole.Gateway,
                 "ResolveMembershipResult" => source == ServerRole.Lobby && (target == ServerRole.Auth || target == ServerRole.Gateway),
-                "ReserveMembershipResult" => source == ServerRole.Lobby && target == ServerRole.Gateway,
+                "ReserveMembershipResult" or "GatewayReadyResult" => source == ServerRole.Lobby && target == ServerRole.Gateway,
                 "WorkerClosed" => source == ServerRole.Lobby && (target == ServerRole.Auth || target == ServerRole.Gateway),
                 "AllocationResult" or "MembershipResult" => source == ServerRole.Game && target == ServerRole.Lobby,
                 "Authenticate" or "PrepareBinding" => source == ServerRole.Gateway && target == ServerRole.Auth,
                 "ResolveMembership" => (source == ServerRole.Auth || source == ServerRole.Gateway) && target == ServerRole.Lobby,
-                "ExpireIdleIdentity" => source == ServerRole.Auth && target == ServerRole.Lobby,
+                "ExpireIdleIdentity" or "ClaimSession" => source == ServerRole.Auth && target == ServerRole.Lobby,
                 "ExpireIdleIdentityResult" => source == ServerRole.Lobby && target == ServerRole.Auth,
-                "ReserveMembership" => source == ServerRole.Gateway && target == ServerRole.Lobby,
+                "ReserveMembership" or "GatewayReadyQuery" => source == ServerRole.Gateway && target == ServerRole.Lobby,
                 "BindPlayer" => source == ServerRole.Auth && target == ServerRole.Game,
                 "BindingResult" => source == ServerRole.Game && target == ServerRole.Auth,
                 "RelayCommand" or "RoomRequest" or "GatewayRouteLost" => source == ServerRole.Gateway && target == ServerRole.Game,
@@ -47,6 +52,10 @@ namespace AiNative.Server.Protocol.Serialization
                         JsonFields.Counter(payload.GetProperty("activeThreads")) && JsonFields.Counter(payload.GetProperty("reservedThreads")) && JsonFields.Boolean(payload.GetProperty("draining"));
                 case "RegisterWorkerResult":
                     return JsonFields.Exact(payload, "code") && Code(payload.GetProperty("code"));
+                case "GatewayReadyResult":
+                    return JsonFields.Exact(payload, "nonce", "workers") && JsonFields.Counter(payload.GetProperty("nonce")) &&
+                        WorkerList(payload.GetProperty("workers"));
+                case "GatewayReadyQuery":
                 case "LinkPing":
                 case "LinkPong":
                 case "ControlHeartbeatResult":
@@ -61,6 +70,20 @@ namespace AiNative.Server.Protocol.Serialization
                 case "AllocationResult":
                     return JsonFields.Exact(payload, "allocationId", "code", "route") && JsonFields.Uuid(payload.GetProperty("allocationId")) &&
                         Code(payload.GetProperty("code")) && ResultRoute(payload);
+                case "ClaimSession":
+                case "SessionReplaced":
+                    return JsonFields.Exact(payload, "playerId", "connection") && JsonFields.Uuid(payload.GetProperty("playerId")) &&
+                        PositiveConnection(payload.GetProperty("connection"));
+                case "AbandonMembership":
+                    return JsonFields.Exact(payload, "membershipOperationId", "playerId", "connection") &&
+                        MemberIdentity(payload) && PositiveConnection(payload.GetProperty("connection"));
+                case "AbandonSeat":
+                    return JsonFields.Exact(payload, "membershipOperationId", "playerId", "connection", "route") &&
+                        MemberIdentity(payload) && PositiveConnection(payload.GetProperty("connection")) && RoomRoute(payload.GetProperty("route"));
+                case "SeatAbandoned":
+                    return JsonFields.Exact(payload, "membershipOperationId", "playerId", "connection", "route", "code") &&
+                        MemberIdentity(payload) && PositiveConnection(payload.GetProperty("connection")) && RoomRoute(payload.GetProperty("route")) &&
+                        Code(payload.GetProperty("code"));
                 case "ExpireIdleIdentity":
                 case "ResolveMembership":
                     return JsonFields.Exact(payload, "playerId") && JsonFields.Uuid(payload.GetProperty("playerId"));
@@ -68,8 +91,10 @@ namespace AiNative.Server.Protocol.Serialization
                     return JsonFields.Exact(payload, "playerId", "code") && JsonFields.Uuid(payload.GetProperty("playerId")) &&
                         JsonFields.OneOf(payload.GetProperty("code"), "Ok", "Busy", "OperationConflict");
                 case "ReserveMembership":
-                    return JsonFields.Exact(payload, "membershipOperationId", "playerId", "intent") &&
+                    return JsonFields.Exact(payload, "membershipOperationId", "playerId", "intent", "connection") && PositiveConnection(payload.GetProperty("connection")) &&
                         MemberIdentity(payload) && MembershipIntent(payload.GetProperty("intent"));
+                case "MembershipLeft":
+                case "MembershipLeftAck":
                 case "AdmitPlayer":
                 case "QueryMembership":
                     return JsonFields.Exact(payload, "membershipOperationId", "playerId", "route") && MemberIdentity(payload) && RoomRoute(payload.GetProperty("route"));
@@ -81,7 +106,7 @@ namespace AiNative.Server.Protocol.Serialization
                     return JsonFields.Exact(payload, "connection", "resumeToken") && ConnectionRoute(payload.GetProperty("connection")) &&
                         JsonFields.Nullable(payload.GetProperty("resumeToken"), Token);
                 case "AuthenticateResult":
-                    return JsonFields.Exact(payload, "code", "connection", "playerId", "resumeToken", "activeMatch") &&
+                    return JsonFields.Exact(payload, "code", "connection", "playerId", "resumeToken", "activeMatch", "route") && JsonFields.Nullable(payload.GetProperty("route"), RoomRoute) &&
                         Code(payload.GetProperty("code")) && ConnectionRoute(payload.GetProperty("connection")) &&
                         JsonFields.Nullable(payload.GetProperty("playerId"), JsonFields.Uuid) && JsonFields.Nullable(payload.GetProperty("resumeToken"), Token) &&
                         JsonFields.Nullable(payload.GetProperty("activeMatch"), JsonFields.Match) && AuthenticationResult(payload);
@@ -169,6 +194,12 @@ namespace AiNative.Server.Protocol.Serialization
         private static bool ResultRoute(JsonElement payload) => IsOk(payload) ? RoomRoute(payload.GetProperty("route")) : payload.GetProperty("route").ValueKind == JsonValueKind.Null;
         private static bool AuthenticationResult(JsonElement payload)
         {
+            JsonElement route = payload.GetProperty("route");
+            JsonElement match = payload.GetProperty("activeMatch");
+            if ((route.ValueKind == JsonValueKind.Null) != (match.ValueKind == JsonValueKind.Null) ||
+                (route.ValueKind != JsonValueKind.Null && (route.GetProperty("controlEpoch").GetGuid() != match.GetProperty("controlEpoch").GetGuid() ||
+                route.GetProperty("roomId").GetGuid() != match.GetProperty("roomId").GetGuid())))
+            { return false; }
             if (IsOk(payload))
             {
                 return JsonFields.Uuid(payload.GetProperty("playerId")) && Token(payload.GetProperty("resumeToken")) &&
@@ -196,6 +227,23 @@ namespace AiNative.Server.Protocol.Serialization
             JsonFields.Exact(value, "controlEpoch", "roomId", "workerId", "workerBootId", "roomIncarnation") &&
             JsonFields.Uuid(value.GetProperty("controlEpoch")) && JsonFields.Uuid(value.GetProperty("roomId")) &&
             JsonFields.Text(value.GetProperty("workerId")) && JsonFields.Uuid(value.GetProperty("workerBootId")) && JsonFields.Uuid(value.GetProperty("roomIncarnation"));
+
+        private static bool WorkerList(JsonElement value)
+        {
+            if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > 256)
+            { return false; }
+            var services = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var worker in value.EnumerateArray())
+            {
+                if (!JsonFields.Exact(worker, "workerId", "workerBootId") || !JsonFields.Text(worker.GetProperty("workerId")) ||
+                    !JsonFields.Uuid(worker.GetProperty("workerBootId")) || !services.Add(worker.GetProperty("workerId").GetString()!))
+                { return false; }
+            }
+            return true;
+        }
+
+        private static bool PositiveConnection(JsonElement value) =>
+            ConnectionRoute(value) && PositiveCounter(value.GetProperty("connectionGeneration"));
 
         private static bool ConnectionRoute(JsonElement value) =>
             JsonFields.Exact(value, "gatewayId", "gatewayBootId", "connectionId", "connectionGeneration") &&

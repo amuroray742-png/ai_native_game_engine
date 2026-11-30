@@ -88,7 +88,7 @@ public sealed class AuthSessionTests
     private JsonElement Login(object connection, Guid id, string? token = null)
     {
         Begin(connection, id, token);
-        Guid player = _f.Last("ResolveMembership").Payload.GetProperty("playerId").GetGuid();
+        Guid player = _f.Last("ClaimSession").Payload.GetProperty("playerId").GetGuid();
         EmptyMembership(player, id);
         Assert.Equal("Ok", Result());
         return _f.Last("AuthenticateResult").Payload;

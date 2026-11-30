@@ -57,14 +57,14 @@ internal sealed class GameWorkerTestPeer : IDisposable
         return id;
     }
 
-    internal async Task<ServerMessage> Receive(string type)
+    internal async Task<ServerMessage> Receive(string type, string? alternateType = null)
     {
         while (true)
         {
             using var frame = Assert.IsType<ReceivedFrame>(await _frames.ReadAsync(_deadline));
             Assert.True(ServerCodec.TryDecode(frame.Body, new ServerReceiveContext(Local, Worker, _epoch),
                 out var message, out var error), error.ToString());
-            if (message!.Type == type)
+            if (message!.Type == type || message.Type == alternateType)
             { return message; }
             if (message.Type == "LinkPing")
             {

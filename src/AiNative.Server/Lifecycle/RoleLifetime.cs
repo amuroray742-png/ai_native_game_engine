@@ -44,6 +44,18 @@ namespace AiNative.Server.Lifecycle
         public void MarkLive() => Transition(RoleState.Starting, RoleState.Live);
         public void MarkReady() => Transition(RoleState.Live, RoleState.Ready);
 
+        internal bool SetAvailability(bool ready)
+        {
+            lock (_gate)
+            {
+                RoleState next = ready ? RoleState.Ready : RoleState.Live;
+                if (_state is not (RoleState.Live or RoleState.Ready) || _state == next)
+                { return false; }
+                _state = next;
+                return true;
+            }
+        }
+
         public void BeginDrain()
         {
             lock (_gate)

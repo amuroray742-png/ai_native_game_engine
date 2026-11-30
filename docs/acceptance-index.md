@@ -25,6 +25,8 @@
 
 2026-11-26 服务器 **S1 完成**，本机全量 181 项测试及独立退出审计通过，覆盖协议、Actor、TLS/ServerLink、配置、生命周期和 Host 真实启动停止。[逐项验收](server-s1-acceptance.md) · [实施记录](server-implementation.md)。S2–S6 的业务服务、六进程完整对局、性能、重连和 Unity 尚未验收，不扩大既有 Network 或模拟宿主的历史证据。
 
+2026-11-30 S4 已通过双 Gateway、Auth、Lobby、双 Worker 的本机联调。两个 CLI 客户端验证了丢回包后的重连去重、完整对局、终局离房和排空期间的原局恢复。[S4 验收与复现](server-s4-acceptance.md)
+
 2026-11-30 S3 已在本机验证一个 Auth、一个 Lobby 和两个真实 Worker 的 GridGame 房间分配与绑定。未知结果通过可控时钟与消息次序单独验证。[S3 逐项验收](server-s3-acceptance.md)
 
 2026-11-29 S2 专项覆盖独立 GameWorker 子进程，通过双向 TLS 测试对端执行 GridGame 建房、投递、去重和关闭。另测进程停止时向 Lobby 通知活动房间关闭。复现命令与本次服务器回归结果见 [S2 逐项验收](server-s2-acceptance.md)。六进程联机和 Unity 客户端仍待单独验收。

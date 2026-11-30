@@ -19,6 +19,9 @@ public sealed class GridWorkerService : IGameWorkerService
     private readonly GridRoomDirectory _directory;
     private readonly ConditionalWeakTable<GridGameRoom, GridRoomDelivery> _deliveries = new();
     private readonly Task _closures;
+    private readonly GridDepartureOutbox _departures;
+    private readonly CancellationTokenSource _retryStop = new();
+    private readonly Task _retry;
     private readonly GridRoomTraceOptions? _trace;
 
     public GridWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
@@ -27,14 +30,16 @@ public sealed class GridWorkerService : IGameWorkerService
         _trace = trace;
         _lobby = lobby;
         _send = send;
+        _departures = new GridDepartureOutbox(lobby, send);
         _directory = new GridRoomDirectory(epoch, local.ServiceId, local.BootId, service.GameId!, service.GameVersion!,
             service.ConfigurationDigest!, service.Budgets.MaxRoomThreads, route =>
             {
                 GridGameRoom room = GridGameRoom.Create(route, configuration, seed, trace: trace);
-                _deliveries.Add(room, new GridRoomDelivery(route, room, send));
+                _deliveries.Add(room, new GridRoomDelivery(route, room, send, _directory!, _departures));
                 return room;
             }, maxRooms: service.Budgets.MaxRooms);
         _closures = DeliverClosuresAsync();
+        _retry = _departures.RetryAsync(_retryStop.Token);
     }
 
     public async Task HandleAsync(ServerMessage message, CancellationToken token)
@@ -54,6 +59,35 @@ public sealed class GridWorkerService : IGameWorkerService
         if (message.Type == "ControlHeartbeatResult")
         { return; }
         RoomRoute route = RoomRoute.Read(payload.GetProperty("route"));
+        if (message.Type == "MembershipLeftAck")
+        { _departures.Confirm(message); return; }
+        if (message.Type == "AbandonSeat")
+        {
+            Guid membership = payload.GetProperty("membershipOperationId").GetGuid();
+            Guid player = payload.GetProperty("playerId").GetGuid();
+            var lost = ConnectionRoute.Read(payload.GetProperty("connection"));
+            string code = "Ok";
+            try
+            {
+                if (await _directory.MemberOperationAsync(route, player) != membership)
+                { code = "NotRoomMember"; }
+                else
+                {
+                    var delivery = Delivery(await _directory.ResolveAsync(route));
+                    await delivery.AbandonAdmissionAsync(player, lost, token);
+                }
+            }
+            catch (RoomAdmissionException e) { code = e.Code; }
+            Reply(message, "SeatAbandoned", new
+            {
+                membershipOperationId = membership,
+                playerId = player,
+                route,
+                connection = GridWorkerWire.Connection(lost),
+                code
+            });
+            return;
+        }
         if (message.Type is "AdmitPlayer" or "QueryMembership")
         {
             Guid operation = payload.GetProperty("membershipOperationId").GetGuid();
@@ -169,6 +203,8 @@ public sealed class GridWorkerService : IGameWorkerService
         }
         finally
         {
+            _retryStop.Cancel();
+            await _retry.WaitAsync(token);
             if (_trace != null)
             { await _trace.Writer.CompleteAsync().WaitAsync(token); }
         }

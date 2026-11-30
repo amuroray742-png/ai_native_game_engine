@@ -23,6 +23,10 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         internal long Reported;
     }
 
+    // 每位已知玩家只保留最新一次认领结果；新代次阻止旧认领和旧网关预留迟到后生效。
+    private sealed record Claim(Guid Operation, ConnectionRoute Attempt, ConnectionRoute? Active,
+        string Code, Guid? Membership, RoomRoute? Route);
+
     private sealed class Reservation(Guid id, Guid player, JsonElement intent, ServerMessage request, long now)
     {
         internal Guid Id { get; } = id;
@@ -37,8 +41,13 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         internal string? Result;
         internal long Updated = now;
         internal Guid QueryId;
+        internal ConnectionRoute OriginalConnection { get; } = ConnectionRoute.Read(request.Payload.GetProperty("connection"));
+        internal Guid? Abandoned;
+        internal long? AbandonSent;
     }
 
+    private readonly int _maxClaims = deployment.Services.Single(service => service.Role == ServerRole.Auth).Budgets.MaxSessions;
+    private readonly Dictionary<Guid, Claim> _claims = new();
     private readonly Dictionary<string, Worker> _workers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ServerPeer> _subscribers = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, (Guid Membership, ServerPeer Gateway)> _envelopes = new();
@@ -60,6 +69,46 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         {
             case "RegisterWorker":
                 Register(message);
+                break;
+            case "GatewayReadyQuery":
+                var workers = _workers.Values.Where(w => !w.Draining && w.LostSince == null)
+                    .OrderBy(w => w.Peer.ServiceId, StringComparer.Ordinal)
+                    .Select(w => new { workerId = w.Peer.ServiceId, workerBootId = w.Peer.BootId }).ToArray();
+                Send(message.Source, "GatewayReadyResult", message.OperationId, new { nonce = p.GetProperty("nonce"), workers });
+                break;
+            case "AbandonMembership":
+                {
+                    var id = p.GetProperty("membershipOperationId").GetGuid();
+                    if (_operations.TryGetValue(id, out var op) && op.Caller == message.Source &&
+                        op.Player == p.GetProperty("playerId").GetGuid() && op.OriginalConnection == ConnectionRoute.Read(p.GetProperty("connection")))
+                    { MarkAbandoned(op); }
+                    break;
+                }
+            case "SeatAbandoned":
+                {
+                    Guid id = p.GetProperty("membershipOperationId").GetGuid();
+                    if (_operations.TryGetValue(id, out var op) && op.Abandoned == message.OperationId &&
+                        MatchesMember(op, message) && ConnectionRoute.Read(p.GetProperty("connection")) == op.OriginalConnection &&
+                        p.GetProperty("code").GetString() is "Ok" or "StaleConnection" or "RoomLost" or "NotRoomMember")
+                    { op.Abandoned = null; op.AbandonSent = null; }
+                    break;
+                }
+            case "MembershipLeft":
+                {
+                    Guid id = p.GetProperty("membershipOperationId").GetGuid();
+                    if (_operations.TryGetValue(id, out var op) && MatchesMember(op, message) &&
+                        _members.GetValueOrDefault(op.Player) == op)
+                    {
+                        _members.Remove(op.Player);
+                        op.Result = "NotRoomMember";
+                        op.Updated = Clock.GetTimestamp();
+                    }
+                    // 重复事实即使遇到已关闭房间或新关联也可确认，不解除别的席位。
+                    Send(message.Source, "MembershipLeftAck", message.OperationId, p);
+                    break;
+                }
+            case "ClaimSession":
+                ClaimSession(message);
                 break;
             case "CapacityReport":
                 if (Registered(message.Source, out var worker))
@@ -126,6 +175,37 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         Send(peer, "RegisterWorkerResult", message.OperationId, new { code = accepted ? "Ok" : "Rejected" });
     }
 
+    private void ClaimSession(ServerMessage message)
+    {
+        Guid player = message.Payload.GetProperty("playerId").GetGuid();
+        var candidate = ConnectionRoute.Read(message.Payload.GetProperty("connection"));
+        _claims.TryGetValue(player, out var previous);
+        if (_retiredPlayers.Contains(player))
+        { ClaimReply(message, player, "SessionExpired"); return; }
+        if (previous == null && _claims.Count >= _maxClaims)
+        { ClaimReply(message, player, "Busy"); return; }
+        if (previous?.Operation == message.OperationId && previous.Attempt != candidate)
+        { ClaimReply(message, player, "OperationConflict"); return; }
+        if (previous != null && candidate.ConnectionGeneration <= previous.Attempt.ConnectionGeneration)
+        {
+            if (previous.Operation == message.OperationId && previous.Attempt == candidate)
+            { ClaimReply(message, player, previous.Code, previous.Membership, previous.Route); }
+            else
+            { ClaimReply(message, player, "StaleConnection"); }
+            return;
+        }
+
+        _members.TryGetValue(player, out var member);
+        bool pending = member != null && member.Result == null;
+        var claim = new Claim(message.OperationId, candidate, pending ? previous?.Active : candidate,
+            pending ? "Pending" : "Ok", pending ? null : member?.Id, pending ? null : member?.Route);
+        _claims[player] = claim;
+        ClaimReply(message, player, claim.Code, claim.Membership, claim.Route);
+    }
+
+    private void ClaimReply(ServerMessage message, Guid playerId, string code, Guid? membershipOperationId = null, RoomRoute? route = null) =>
+        Send(message.Source, "ResolveMembershipResult", message.OperationId, new { playerId, code, membershipOperationId, route });
+
     // 和新入席共用目录的串行顺序，避免认证服务先读到空目录、随后误删刚入席玩家的凭证。
     private void ExpireIdentity(ServerMessage message)
     {
@@ -139,7 +219,7 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         {
             code = _members.ContainsKey(playerId) ? "Busy" : "Ok";
             if (code == "Ok")
-            { _retiredPlayers.Add(playerId); }
+            { _retiredPlayers.Add(playerId); _claims.Remove(playerId); }
             _idleDecisions.Add(message.OperationId, (playerId, code));
         }
         Send(message.Source, "ExpireIdleIdentityResult", message.OperationId, new { playerId, code });
@@ -151,6 +231,10 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         Guid id = p.GetProperty("membershipOperationId").GetGuid();
         Guid player = p.GetProperty("playerId").GetGuid();
         JsonElement intent = p.GetProperty("intent");
+        if (_retiredPlayers.Contains(player))
+        { Reply(message.Source, message.OperationId, id, player, "SessionExpired", null); return; }
+        if (!_claims.TryGetValue(player, out var claim) || claim.Active != ConnectionRoute.Read(p.GetProperty("connection")))
+        { Reply(message.Source, message.OperationId, id, player, "StaleConnection", null); return; }
         if (_envelopes.TryGetValue(message.OperationId, out var prior))
         {
             if (prior.Membership != id || prior.Gateway != message.Source)
@@ -175,8 +259,6 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         { Reply(message.Source, message.OperationId, id, player, "Busy", null); Retire(); return; }
         var op = new Reservation(id, player, intent, message, Clock.GetTimestamp());
         _operations.Add(id, op);
-        if (_retiredPlayers.Contains(player))
-        { Finish(op, "SessionExpired"); return; }
         if (_members.TryGetValue(player, out var current))
         { Finish(op, current.Result == "Ok" ? "AlreadyInRoom" : "Busy"); return; }
         if (_members.Values.Count(r => r.Result == null) >= 1024)
@@ -279,6 +361,38 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         Transmit(op, query: false);
     }
 
+    private static bool MatchesMember(Reservation op, ServerMessage message) =>
+        op.Owner?.Peer == message.Source && op.Player == message.Payload.GetProperty("playerId").GetGuid() &&
+        op.Route == RoomRoute.Read(message.Payload.GetProperty("route"));
+
+    private void MarkAbandoned(Reservation op)
+    {
+        if (_members.GetValueOrDefault(op.Player) != op || op.Abandoned.HasValue)
+        { return; }
+        op.Abandoned = Guid.NewGuid();
+        if (op.Result == "Ok")
+        { SendAbandon(op); }
+    }
+
+    private void SendAbandon(Reservation op)
+    {
+        var connection = op.OriginalConnection;
+        op.AbandonSent = Clock.GetTimestamp();
+        Send(op.Owner!.Peer, "AbandonSeat", op.Abandoned!.Value, new
+        {
+            membershipOperationId = op.Id,
+            playerId = op.Player,
+            route = op.Route,
+            connection = new
+            {
+                connection.GatewayId,
+                connection.GatewayBootId,
+                connection.ConnectionId,
+                connectionGeneration = connection.ConnectionGeneration.ToString(CultureInfo.InvariantCulture)
+            }
+        });
+    }
+
     private void MembershipResult(ServerMessage message)
     {
         JsonElement p = message.Payload;
@@ -293,6 +407,8 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         if (code == "Ok")
         { _joinable.Add(op.RoomId); }
         Finish(op, code);
+        if (code == "Ok" && op.Abandoned.HasValue)
+        { SendAbandon(op); }
     }
 
     private static bool Uncertain(string code) => code is "Pending" or "OutcomeUnknown" or "ControlUnavailable" or "ServiceUnavailable";
@@ -342,12 +458,19 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
     {
         if (_subscribers.GetValueOrDefault(peer.ServiceId) == peer)
         { _subscribers.Remove(peer.ServiceId); }
+        if (peer.Role == ServerRole.Gateway)
+        {
+            foreach (var op in _members.Values.Where(member => member.Caller == peer))
+            { MarkAbandoned(op); }
+        }
         if (Registered(peer, out var worker))
         { worker.LostSince = Clock.GetTimestamp(); }
     }
 
     internal override void Maintain()
     {
+        foreach (var member in _members.Values.Where(o => o.Result == "Ok" && o.Abandoned.HasValue && o.AbandonSent is long at && Elapsed(at, 5)))
+        { SendAbandon(member); }
         foreach (var item in _closed.Where(p => Elapsed(p.Value.At, 120)).ToArray())
         { _closed.Remove(item.Key); }
         foreach (var op in _members.Values.Where(o => o.Result == null && Elapsed(o.Updated, 5)).ToArray())

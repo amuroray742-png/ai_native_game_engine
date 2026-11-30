@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using AiNative.Multiplayer.Protocol.Messages;
+using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Server.Configuration;
+using AiNative.Server.Game;
+using AiNative.Server.Gateway;
+using AiNative.Server.Protocol.Messages;
+using Xunit;
+
+namespace AiNative.Server.Tests.Gateway;
+
+public sealed class GatewaySessionTests : IAsyncLifetime
+{
+    private sealed class Client : IGatewayClient
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        internal bool Authenticated, Closing;
+        internal readonly List<MultiplayerMessage> Messages = new();
+        public void MarkAuthenticated() => Authenticated = true;
+        public void CloseAfterFlush() => Closing = true;
+        public void Close() => Closing = true;
+        public bool TrySend(byte[] bytes)
+        {
+            Assert.True(MultiplayerCodec.TryDecode(bytes, MessageDirection.ServerToClient, out var message, out _));
+            Messages.Add(message!);
+            return true;
+        }
+    }
+
+    private readonly Client _client = new();
+    private readonly Guid _player = Guid.NewGuid(), _epoch = Guid.NewGuid();
+    private readonly ServerPeer _auth = new("auth", Guid.NewGuid(), ServerRole.Auth);
+    private readonly ServerPeer _lobby = new("lobby", Guid.NewGuid(), ServerRole.Lobby);
+    private readonly ServerPeer _worker = new("worker", Guid.NewGuid(), ServerRole.Game);
+    private readonly ServerPeer _gateway = new("gateway", Guid.NewGuid(), ServerRole.Gateway);
+    private readonly GatewaySession _session;
+    private readonly GatewayService _service;
+    private readonly RoomRoute _room;
+    private readonly List<(string Type, Guid Id, JsonElement Payload)> _sent = new();
+    private bool _accept = true;
+
+    public GatewaySessionTests()
+    {
+        _room = new(_epoch, Guid.NewGuid(), _worker.ServiceId, _worker.BootId, Guid.NewGuid());
+        _service = new GatewayService(new ServiceConfiguration("gateway", ServerRole.Gateway, IPAddress.Loopback, null, 0,
+            new string('a', 64), null, null, null, new ServerBudgets()), _gateway, _epoch, _lobby,
+            (_, type, id, payload) => { _sent.Add((type, id, payload)); return _accept; }, _ => { }, _ => Assert.Fail());
+        _service.Connected(_auth);
+        _service.Connected(_worker);
+        _session = new(_service, _client);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+    public Task DisposeAsync() => _service.StopAsync(CancellationToken.None);
+
+    [Fact]
+    public void ReplacedBeforeAuthReplyCannotPublishWelcomeAndLateBindingGoesOffline()
+    {
+        Request("Hello", new { resumeToken = "original" });
+        var reply = LoginResult(_room);
+        _session.Handle(Message("SessionReplaced", _auth, Guid.NewGuid(), new { playerId = _player, connection = Connection() }));
+        _session.Handle(reply);
+        Assert.True(_client.Closing);
+        Assert.False(_client.Authenticated);
+        Assert.Equal("Error", Assert.Single(_client.Messages).Type);
+        var loss = Assert.Single(_sent, s => s.Type == "GatewayRouteLost");
+        Assert.Equal(_room, RoomRoute.Read(loss.Payload.GetProperty("route")));
+    }
+
+    [Fact]
+    public void NewGenerationRequiresOwnBaselineAndIgnoresStaleOrUnsolicitedResponses()
+    {
+        Request("Hello", new { resumeToken = "original" });
+        _session.Handle(LoginResult(_room));
+        Request("SubmitCommand", new { match = Match(), requestSequence = "1", expectedTick = "0", command = new { type = "EndTurn" } });
+        Assert.Equal("RoomNotRunning", _client.Messages.Last().Payload.GetProperty("code").GetString());
+        Assert.DoesNotContain(_sent, s => s.Type == "RelayCommand");
+        Request("ResumeRoom", new { match = Match() });
+        Guid current = _sent.Last().Id;
+        var payload = new { code = "StaleConnection", match = Match() };
+        void WorkerError(Guid op, object connection) => _session.Handle(Message("RoomEnvelope", _worker, op, new
+        {
+            route = _room,
+            connection,
+            message = new { protocolVersion = 1, type = "Error", requestId = "request", payload }
+        }));
+        WorkerError(Guid.NewGuid(), Connection());
+        WorkerError(current, Connection(2));
+        Assert.False(_client.Closing);
+        WorkerError(current, Connection());
+        Assert.True(_client.Closing);
+        Assert.Equal("StaleConnection", _client.Messages.Last().Payload.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public void BackpressuredOfflineNoticeRetriesOnlyOriginalConnection()
+    {
+        Request("Hello", new { resumeToken = "original" });
+        _session.Handle(LoginResult(_room));
+        _accept = false;
+        _session.Stop();
+        _accept = true;
+        _service.RetryDepartures();
+        _service.RetryDepartures();
+        var lost = _sent.Where(m => m.Type == "GatewayRouteLost").ToArray();
+        Assert.Equal(2, lost.Length);
+        Assert.True(JsonElement.DeepEquals(lost[0].Payload, lost[1].Payload));
+    }
+
+    [Fact]
+    public void DisconnectDuringReservationAbandonsOnlyThatOperationAndConnection()
+    {
+        Request("Hello", new { resumeToken = "original" });
+        _session.Handle(LoginResult(null));
+        Request("CreateRoom", new { gameId = "grid-game", gameVersion = "1" });
+        var reservation = _sent.Last(m => m.Type == "ReserveMembership");
+        _session.Stop();
+        var lost = _sent.Last(m => m.Type == "AbandonMembership").Payload;
+        Assert.Equal(reservation.Id, lost.GetProperty("membershipOperationId").GetGuid());
+        Assert.Equal(_player, lost.GetProperty("playerId").GetGuid());
+        Assert.True(JsonElement.DeepEquals(reservation.Payload.GetProperty("connection"), lost.GetProperty("connection")));
+    }
+
+    [Fact]
+    public async Task WorkerFinishesAcceptedBindsBeforeReportingGatewayLoss()
+    {
+        var window = new GatewayBindingWindow();
+        Assert.True(window.TryEnter());
+        Task finished = window.End();
+        Assert.False(finished.IsCompleted);
+        Assert.False(window.TryEnter());
+        window.Exit();
+        await finished.WaitAsync(TimeSpan.FromSeconds(1));
+    }
+
+    private object Connection(int generation = 3) => GatewaySession.Wire(new(_gateway.ServiceId, _gateway.BootId, _client.Id, generation));
+    private object Match() => new { controlEpoch = _epoch, roomId = _room.RoomId };
+
+    private ServerMessage LoginResult(RoomRoute? route) => Message("AuthenticateResult", _auth, _sent.Last(s => s.Type == "Authenticate").Id,
+        new { code = "Ok", connection = Connection(), playerId = _player, resumeToken = "original", activeMatch = route == null ? null : Match(), route });
+
+    private ServerMessage Message(string type, ServerPeer source, Guid operation, object body)
+    {
+        var bytes = AiNative.Server.Protocol.Serialization.ServerCodec.Encode(type, operation, source, _gateway, _epoch,
+            JsonSerializer.SerializeToElement(body, JsonSerializerOptions.Web), _epoch);
+        Assert.True(AiNative.Server.Protocol.Serialization.ServerCodec.TryDecode(bytes, new(_gateway, source, _epoch), out var message, out _));
+        return message!;
+    }
+
+    private void Request(string type, object body)
+    {
+        var bytes = MultiplayerCodec.Encode(type, "request", JsonSerializer.SerializeToElement(body), MessageDirection.ClientToServer);
+        Assert.True(MultiplayerCodec.TryDecode(bytes, MessageDirection.ClientToServer, out var message, out _));
+        _session.Receive(message!);
+    }
+}

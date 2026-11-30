@@ -1,13 +1,38 @@
 # 角色 Host 与部署配置
 
-先启动 Lobby，再启动 Auth，最后启动两个 GameWorker。Auth 与 Lobby 建立认证链路并开始内部监听后即可处理登录。单个角色的 Ready 表示其业务入口可用。示例路径由部署环境提供，以下两个命令分别在各自终端中运行。
+本机六进程联调依次启动 Lobby、Auth、两个 GameWorker 和两个 Gateway。Auth 与 Lobby 建立认证链路并开始内部监听后即可处理登录。单个角色的 Ready 表示其业务入口可用。示例路径由部署环境提供，以下两个命令分别在各自终端中运行。
 
 ```powershell
 dotnet run --project src/AiNative.Server.Host -- --role lobby --service lobby-1 --deployment deployment.json --certificate lobby-1.pfx --control-stdin
 dotnet run --project src/AiNative.Server.Host -- --role auth --service auth-1 --deployment deployment.json --certificate auth-1.pfx --control-stdin
 ```
 
-Auth 的部署预算 `maxSessions` 默认 512。Lobby 按部署清单核对 Worker 的服务身份、版本、配置摘要和线程上限。Gateway 的客户端监听留给 S4。可用生成临时证书的[四进程验收](server-s3-acceptance.md)复现。
+Auth 的部署预算 `maxSessions` 默认 512。Lobby 按部署清单核对 Worker 的服务身份、版本、配置摘要和线程上限。Gateway 的客户端监听使用部署清单中的 clientPort。测试夹具自动生成临时证书和清单。[六进程验收与复现](server-s4-acceptance.md)
+
+## S4 Gateway 和命令行客户端
+
+每个网关在独立终端运行，第二个网关使用自己的 serviceId 和证书。
+
+```powershell
+dotnet run --project src/AiNative.Server.Host -- --role gateway --service gateway-1 --deployment deployment.json --certificate gateway-1.pfx --control-stdin
+dotnet run --project src/AiNative.Server.Host -- --role gateway --service gateway-2 --deployment deployment.json --certificate gateway-2.pfx --control-stdin
+```
+
+Gateway 在收到 Lobby 的可分配 Worker 清单、连上其中至少一个匹配的 Worker 进程并连通 Auth 后报告 Ready。所有 Worker 排空时拒绝新身份。持原令牌的玩家在原房间仍可达时可以恢复，包括刚重启的 Gateway。对网关输入 `drain` 后停止接受新连接，已连接客户端收到 GatewayDraining。最后一个客户端断开或等待满 120 秒后进程退出。
+
+启动一个测试客户端，每行输入一条 JSON。下面假设 gateway-1 的 clientPort 为 7001，实际值取自部署清单。
+
+```powershell
+dotnet run --project tests/AiNative.Server.TestClient
+```
+
+```jsonl
+{"op":"connect","host":"127.0.0.1","port":7001}
+{"op":"hello","requestId":"first","resume":false}
+{"op":"receive"}
+```
+
+收到 Welcome 后，令牌保存在此客户端进程中。用 `disconnect` 断开后可用 `connect` 连接另一网关，再用 `hello` 并设置 `resume` 为 true。若 Welcome 带有 activeMatch，发送 ResumeRoom 并等待 RoomSnapshot 后再发玩法命令。
 
 ## S2 GridGame Worker
 
@@ -44,7 +69,7 @@ dotnet test tests/AiNative.Server.Tests/AiNative.Server.Tests.csproj --filter Fu
 | address | 明确 IP 地址，禁止通配；IPv4 映射地址归一后检查冲突 |
 | certificateSha256 | 唯一叶证书 SHA-256 指纹，64 位 hex |
 | internalPort | Auth/Lobby/Game 必填，Gateway 不配置 |
-| clientPort | 仅 Gateway 必填；S1 不打开游戏监听 |
+| clientPort | 仅 Gateway 必填，供客户端连接 |
 | gameId/gameVersion/configurationDigest | 仅 Game 必填，摘要严格为小写 SHA-256 |
 | budgets | 可省略，使用 ServerBudgets 待测初值；可以覆盖其中字段 |
 

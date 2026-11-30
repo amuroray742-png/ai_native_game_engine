@@ -292,6 +292,23 @@ namespace AiNative.GridGame.Server
             return Snapshot(seat);
         }
 
+        internal (GridRoomSnapshot Snapshot, bool Changed) AbandonAdmission(Guid player, ConnectionRoute connection)
+        {
+            if (Terminal)
+            { throw new RoomAdmissionException("RoomLost"); }
+            Seat seat = Member(player);
+            if (seat.Binding != null && seat.Binding != connection)
+            { throw new RoomAdmissionException("StaleConnection"); }
+            bool changed = seat.Binding == null || seat.Connected;
+            if (changed)
+            {
+                // 入席已提交，但 Auth 的初次 Bind 可能仍在途中。保留断开代次以拒绝其迟到绑定。
+                seat.Binding = connection;
+                Disconnect(seat);
+            }
+            return (Snapshot(seat), changed);
+        }
+
         internal GridRoomSnapshot Disconnect(Guid player, ConnectionRoute connection)
         {
             Seat seat = Bound(player, connection);

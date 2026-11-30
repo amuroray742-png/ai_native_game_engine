@@ -1,6 +1,6 @@
 # 联机与内部线协议
 
-本文记录当前协议源码对应的边界，配合[架构](server-architecture.md)与[实施记录](server-implementation.md)。S3 已实现 Auth、Lobby 和 GridGame Worker 的内部消息处理。Gateway 在 S3 集成夹具中由认证协议对端承担。[S3 验收](server-s3-acceptance.md)
+本文记录当前协议源码对应的边界，配合[架构](server-architecture.md)与[实施记录](server-implementation.md)。Gateway、Auth、Lobby 和 GridGame Worker 均已接入。客户端继续使用公开 v1 协议。部署时各角色须使用同一版 S4 内部协议，旧角色缺少必填字段。[S4 验收](server-s4-acceptance.md)
 
 ## 项目与所有权
 
@@ -56,14 +56,20 @@ RoomEnvelope 的 message 必须通过客户端 codec，只允许 RoomSnapshot、
 | AllocateRoom | Lobby → Game | allocationId、roomId、gameId、gameVersion、configurationDigest |
 | QueryAllocation | Lobby → Game | allocationId |
 | AllocationResult | Game → Lobby | allocationId、code、route（Ok 必有，其他码为 null） |
+| GatewayReadyQuery / GatewayReadyResult | Gateway → Lobby / Lobby → Gateway | 请求含 nonce，回复回显 nonce 和 workers。每项含 workerId、workerBootId，只列已注册且未排空的活动进程 |
+| ClaimSession | Auth → Lobby | playerId、connection。Lobby 按连接代次认领，并用 ResolveMembershipResult 返回成员状态 |
+| SessionReplaced | Auth → Gateway | playerId、connection。旧网关按原连接代次关闭被替换的会话 |
 | Authenticate | Gateway → Auth | connection、resumeToken（可空） |
-| AuthenticateResult | Auth → Gateway | code、connection、playerId、resumeToken、activeMatch；Ok 的 playerId/token 必有且代次正数，失败三者为 null |
+| AuthenticateResult | Auth → Gateway | code、connection、playerId、resumeToken、activeMatch、route。Ok 时身份和令牌必有，代次为正。活动房间的公开标识与内部路由须对应，空闲时两者为 null，失败时身份、令牌及房间均为 null |
 | ResolveMembership | Auth/Gateway → Lobby | playerId |
 | ResolveMembershipResult | Lobby → Auth/Gateway | code、playerId、membershipOperationId、route；最后两者同时存在或同时 null |
 | ExpireIdleIdentity | Auth → Lobby | playerId。空闲身份的最后一次检查与成员预留在同一目录内串行执行。 |
 | ExpireIdleIdentityResult | Lobby → Auth | playerId、code。Ok 表示目录已封住该身份的新预留，Busy 表示保留凭证。按 operationId 重试得到原决定。 |
-| ReserveMembership | Gateway → Lobby | membershipOperationId、playerId、intent |
+| ReserveMembership | Gateway → Lobby | membershipOperationId、playerId、intent、connection。须匹配 Lobby 已确认的连接代次 |
 | ReserveMembershipResult | Lobby → Gateway | code、membershipOperationId、playerId、route（Ok 必有，其他码为 null） |
+| AbandonMembership | Gateway → Lobby | membershipOperationId、playerId、connection。预留期间断线，标记原连接 |
+| AbandonSeat / SeatAbandoned | Lobby → Game / Game → Lobby | membershipOperationId、playerId、connection、route。回复另含 code。Lobby 在入席确认后通知原 Worker，直至确认 |
+| MembershipLeft / MembershipLeftAck | Game → Lobby / Lobby → Game | membershipOperationId、playerId、route。终局单方离席由 Lobby 解除成员关联，Worker 收到确认后向客户端发送 RoomLeft |
 | AdmitPlayer / QueryMembership | Lobby → Game | membershipOperationId、playerId、route |
 | MembershipResult | Game → Lobby | membershipOperationId、playerId、route、code、seat（Ok 为 0/1，其他码 null） |
 | PrepareBinding | Gateway → Auth | playerId、route、connection |
@@ -92,4 +98,4 @@ DrainWorker/StopRole 属于本地运维入口到 Supervisor 的生命周期命�
 
 协议测试覆盖客户端所有消息、内部字段表的成功编码与未知/缺失字段反例、源/目标 bootId 和 epoch 过期、Gateway 命令角色授权、嵌套路由与房间代次、内外 match 不一致。TLS 测试使用运行时临时证书和真实回环 TCP，覆盖双向身份、错误证书、过期/用途错误、冒用身份、TLS/应用握手超时及加密分帧数据。证据索引见实施记录。
 
-角色启动、传输与单 Worker 的历史验证见 [S1](server-s1-acceptance.md) 和 [S2](server-s2-acceptance.md)。六进程及 Unity 客户端另行验收。
+角色启动、传输与单 Worker 的历史验证见 [S1](server-s1-acceptance.md) 和 [S2](server-s2-acceptance.md)。双网关与六进程复现见 [S4 验收](server-s4-acceptance.md)。Unity 联机客户端留待 S6。

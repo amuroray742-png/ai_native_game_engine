@@ -37,15 +37,11 @@ namespace AiNative.Server.Host
                 try
                 {
                     Task<RoleStopResult> running = host.RunAsync(stop.Token);
-                    Task control = options.ContainsKey("--control-stdin") && !running.IsCompleted ? ControlAsync(host, stop) : Task.CompletedTask;
+                    // Windows 重定向 stdin 的同步 reader 可能一直等下一行。后台读者不能阻止已排空的角色退出。
+                    if (options.ContainsKey("--control-stdin") && !running.IsCompleted)
+                    { _ = Task.Run(() => ReadControlsAsync(host, stop)); }
                     RoleStopResult result = await running;
                     stop.Cancel();
-                    if (options.ContainsKey("--control-stdin"))
-                    {
-                        try
-                        { await control; }
-                        catch (OperationCanceledException) { }
-                    }
                     return result.Clean ? 0 : 1;
                 }
                 finally { Console.CancelKeyPress -= cancel; }
@@ -58,6 +54,15 @@ namespace AiNative.Server.Host
             }
         }
 
+        private static async Task ReadControlsAsync(RoleHost host, CancellationTokenSource stop)
+        {
+            try
+            { await ControlAsync(host, stop).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+            catch (IOException) { host.BeginDrain(); }
+            catch (ObjectDisposedException) { }
+        }
+
         private static async Task ControlAsync(RoleHost host, CancellationTokenSource stop)
         {
             while (!stop.IsCancellationRequested)
@@ -66,7 +71,13 @@ namespace AiNative.Server.Host
                 if (command == null || command == "stop")
                 { stop.Cancel(); return; }
                 if (command == "drain")
-                { host.BeginDrain(); stop.Cancel(); return; }
+                {
+                    if (host.IsGateway)
+                    { host.RequestRoomDrain(); continue; }
+                    host.BeginDrain();
+                    stop.Cancel();
+                    return;
+                }
                 if (command == "status")
                 {
                     RoleState state = host.State;

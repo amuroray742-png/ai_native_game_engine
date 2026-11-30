@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using AiNative.Server.Auth;
 using AiNative.Server.Configuration;
 using AiNative.Server.Game;
+using AiNative.Server.Gateway;
 using AiNative.Server.Lobby;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
@@ -34,6 +35,7 @@ namespace AiNative.Server.Lifecycle
         private readonly ConcurrentDictionary<long, ServerLink> _links = new ConcurrentDictionary<long, ServerLink>();
         private readonly ConcurrentDictionary<long, Task> _connections = new ConcurrentDictionary<long, Task>();
         private readonly ConcurrentDictionary<string, ServerLink> _peerLinks = new ConcurrentDictionary<string, ServerLink>(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<ServerPeer, GatewayBindingWindow> _bindingWindows = new();
         private long _connectionSequence;
         private Guid? _epoch;
         private int _started;
@@ -43,6 +45,7 @@ namespace AiNative.Server.Lifecycle
         private readonly Func<ServerPeer, Guid, ServerPeer, SendWorkerMessage, IGameWorkerService>? _createWorker;
         private GameWorkerSession? _worker;
         private ControlMailbox? _control;
+        private GatewayService? _gateway;
         private readonly TaskCompletionSource _lobbyConnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _roomDrainRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -68,6 +71,7 @@ namespace AiNative.Server.Lifecycle
         }
 
         public RoleState State => _lifetime.State;
+        public bool IsGateway => _service.Role == ServerRole.Gateway;
         public void RequestRoomDrain() => _roomDrainRequested.TrySetResult();
         public void BeginDrain()
         {
@@ -111,6 +115,8 @@ namespace AiNative.Server.Lifecycle
                 await Task.WhenAll(_connections.Values).WaitAsync(deadline).ConfigureAwait(false);
                 connections.Cancel();
             });
+            if (_service.Role == ServerRole.Gateway)
+            { _lifetime.Register("gateway-clients", token => _gateway?.StopAsync(token) ?? Task.CompletedTask); }
             if (_service.Role is ServerRole.Auth or ServerRole.Lobby)
             {
                 _lifetime.Register("control", token => _control?.StopAsync(token) ?? Task.CompletedTask);
@@ -157,6 +163,15 @@ namespace AiNative.Server.Lifecycle
                         _epoch = stream.Remote.ControlEpoch;
                         if (_epoch == null || _epoch == Guid.Empty)
                         { stream.Dispose(); throw new AuthenticationException("Lobby 未提供有效 epoch。"); }
+                        if (_service.Role == ServerRole.Gateway)
+                        {
+                            _gateway = new GatewayService(_service, _local, _epoch.Value, stream.Remote.Peer,
+                                TrySendWorkerMessage, ready =>
+                                {
+                                    if (_lifetime.SetAvailability(ready))
+                                    { Report(ready ? "ready" : "unavailable"); }
+                                }, ResetPeerLink);
+                        }
                         if (_service.Role == ServerRole.Auth)
                         {
                             _control = new ControlMailbox(_local.ServiceId, new AuthSessions(_epoch.Value, stream.Remote.Peer,
@@ -183,6 +198,7 @@ namespace AiNative.Server.Lifecycle
                 }
                 _lifetime.MarkLive();
                 Report("live");
+                _gateway?.Start();
                 if (_control != null && !admission.IsCancellationRequested)
                 { _lifetime.MarkReady(); Report("ready"); }
                 if (_worker != null)
@@ -192,7 +208,9 @@ namespace AiNative.Server.Lifecycle
                 }
                 Task stopping = _worker == null ? Task.Delay(Timeout.Infinite, admission.Token)
                     : WaitForRoomDrainAsync(_worker, admission.Token);
-                if (listener == null)
+                if (_gateway != null)
+                { await RunGatewayAsync(_gateway, admission.Token).ConfigureAwait(false); }
+                else if (listener == null)
                 { await stopping.ConfigureAwait(false); }
                 else
                 { await await Task.WhenAny(accepting, stopping).ConfigureAwait(false); }
@@ -209,6 +227,20 @@ namespace AiNative.Server.Lifecycle
             lock (_admissionGate)
             { _admissionStop = null; }
             return result;
+        }
+
+        private async Task RunGatewayAsync(GatewayService gateway, CancellationToken stop)
+        {
+            Task completion = gateway.Completion;
+            Task first = await Task.WhenAny(_roomDrainRequested.Task, completion).WaitAsync(stop).ConfigureAwait(false);
+            if (first == completion)
+            { await completion.ConfigureAwait(false); return; }
+            _lifetime.BeginDrain();
+            gateway.BeginDrain();
+            Report("client-draining");
+            try
+            { await gateway.Drained.WaitAsync(TimeSpan.FromSeconds(120), stop).ConfigureAwait(false); }
+            catch (TimeoutException) { Report("client-drain-deadline"); }
         }
 
         private void ControlFailed()
@@ -375,6 +407,12 @@ namespace AiNative.Server.Lifecycle
                     _links.TryRemove(id, out _);
                     return;
                 }
+                GatewayBindingWindow? bindings = null;
+                if (_worker != null && stream.Remote.Peer.Role == ServerRole.Gateway)
+                {
+                    bindings = new GatewayBindingWindow();
+                    _bindingWindows[stream.Remote.Peer] = bindings;
+                }
                 _control?.Connected(stream.Remote.Peer);
                 using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 Task Deliver(ServerMessage message, CancellationToken token)
@@ -394,9 +432,13 @@ namespace AiNative.Server.Lifecycle
                     {
                         if (message.Type == "RegisterWorkerResult" && Volatile.Read(ref _stopping) != 0)
                         { return Task.CompletedTask; }
+                        if (message.Type == "BindPlayer" && _worker.Registered)
+                        { return DeliverBindingAsync(message, _worker, token); }
                         return _worker.DeliverAsync(message, () => { _lifetime.MarkReady(); Report("ready"); }, token);
                     }
-                    if (_control != null)
+                    if (_gateway != null)
+                    { _gateway.Deliver(message); }
+                    else if (_control != null)
                     { _control.Deliver(message); }
                     else
                     { Report("business-not-ready"); }
@@ -404,6 +446,7 @@ namespace AiNative.Server.Lifecycle
                 }
                 Task run = _worker == null ? link.RunAsync(Deliver, heartbeatStop.Token) :
                     link.RunWorkerAsync(Deliver, () => _worker.Registered, heartbeatStop.Token);
+                _gateway?.Connected(stream.Remote.Peer);
                 if (stream.Remote.Peer.Role == ServerRole.Lobby)
                 { _lobbyConnected.TrySetResult(); }
                 Task heartbeat = HeartbeatAsync(link, heartbeatStop.Token);
@@ -430,17 +473,46 @@ namespace AiNative.Server.Lifecycle
                     catch (Exception) { }
                     try
                     {
+                        if (bindings != null)
+                        {
+                            _bindingWindows.TryRemove(stream.Remote.Peer, out _);
+                            await bindings.End().WaitAsync(cancellationToken).ConfigureAwait(false);
+                        }
                         if (_worker != null)
                         { await _worker.DisconnectAsync(stream.Remote.Peer, cancellationToken).ConfigureAwait(false); }
                     }
                     finally
                     {
+                        _gateway?.Disconnected(stream.Remote.Peer);
                         _control?.Disconnected(stream.Remote.Peer);
                         _links.TryRemove(id, out _);
                         _peerLinks.TryRemove(stream.Remote.Peer.ServiceId, out _);
                     }
                 }
             }
+        }
+
+        private async Task DeliverBindingAsync(ServerMessage request, GameWorkerSession worker, CancellationToken token)
+        {
+            JsonElement p = request.Payload;
+            var connection = ConnectionRoute.Read(p.GetProperty("connection"));
+            var target = new ServerPeer(connection.GatewayId, connection.GatewayBootId, ServerRole.Gateway);
+            if (!_bindingWindows.TryGetValue(target, out var bindings) || !bindings.TryEnter())
+            {
+                var result = JsonSerializer.SerializeToElement(new
+                { code = "StaleConnection", playerId = p.GetProperty("playerId"), route = p.GetProperty("route"), connection = p.GetProperty("connection") });
+                TrySendWorkerMessage(request.Source, "BindingResult", request.OperationId, result);
+                return;
+            }
+            try
+            { await worker.DeliverAsync(request, () => throw new InvalidOperationException(), token).ConfigureAwait(false); }
+            finally { bindings.Exit(); }
+        }
+
+        private void ResetPeerLink(ServerPeer peer)
+        {
+            if (_peerLinks.TryGetValue(peer.ServiceId, out var link) && link.Remote == peer)
+            { link.Dispose(); }
         }
 
         private bool TrySendWorkerMessage(ServerPeer target, string type, Guid operationId, JsonElement payload)

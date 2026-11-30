@@ -16,6 +16,41 @@ public sealed class GridRoomLifecycleTests
     private readonly GridRoomFixture _match = new();
     private readonly ManualClock _clock = new();
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AbandonedUnboundSeatFencesLateBindAndKeepsOriginalRecoveryDeadline(bool reconnect)
+    {
+        await using var room = new GridGameRoom(_match.Route, ScenarioConfiguration, CreateHost, _clock);
+        var player = _match.A;
+        await room.AdmitAsync(player.PlayerId);
+        var (offline, changed) = await room.AbandonAdmissionAsync(player.PlayerId, player.Connection);
+        Assert.True(changed);
+        Assert.Equal("WaitingForReconnect", offline.Status);
+        Assert.Equal("StaleConnection", (await Assert.ThrowsAsync<RoomAdmissionException>(() =>
+            room.BindAsync(player.PlayerId, player.Connection))).Code);
+        _clock.Advance(100);
+        var duplicate = await room.AbandonAdmissionAsync(player.PlayerId, player.Connection);
+        Assert.False(duplicate.Changed);
+        Assert.Equal(offline.Revision, duplicate.Snapshot.Revision);
+        if (reconnect)
+        {
+            var fresh = player.Connection with { ConnectionGeneration = 2 };
+            await room.BindAsync(player.PlayerId, fresh);
+            await room.SynchronizeAsync(player.PlayerId, fresh);
+            Assert.Equal("StaleConnection", (await Assert.ThrowsAsync<RoomAdmissionException>(() =>
+                room.AbandonAdmissionAsync(player.PlayerId, player.Connection))).Code);
+            _clock.Advance(21);
+            Assert.Equal("WaitingForPlayers", (await room.CheckTimeoutsAsync()).Status);
+        }
+        else
+        {
+            _clock.Advance(20);
+            await room.CheckTimeoutsAsync();
+            await AssertClosed(room, "ReconnectTimeout");
+        }
+    }
+
     [Fact]
     public async Task FullDataMailboxPreservesSequenceAndCriticalOverflowClosesOnlyThatRoom()
     {

@@ -1,6 +1,6 @@
 # 服务器端架构设计
 
-当前进度（2026-11-30）为 S3。Auth、Lobby 和两个 Worker 的四进程联调见 [S3 验收](server-s3-acceptance.md)。Gateway、六进程故障与 Unity 联机仍待 S4–S6 验收。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。本文替换此前的单进程首期方案，不据此宣称已有联机、跨进程部署、高可用或性能能力。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
+当前进度（2026-11-30）为 S4。双 Gateway、Auth、Lobby 和双 Worker 已在本机完成断线重连和命令去重联调。S5 验证故障隔离与容量，S6 接入 Unity 客户端。[S4 验收](server-s4-acceptance.md)。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。本文替换此前的单进程首期方案，不据此宣称已有联机、跨进程部署、高可用或性能能力。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
 
 采用独立权威服务器、Actor 状态隔离和多进程部署。首期双人 GridGame 验证客户端断线与跨网关重连；每个 Game 进程承载多个 Room Actor，每个房间独占一条线程。最近的线程评估未改变该约定，未来调整执行策略须另行修订。**房间 Actor、房间线程和 Game 进程是三个不同层级，不采用每房间一个进程。**
 
@@ -682,7 +682,7 @@ ServerLink 在不同房间路由之间按字节额度轮转，同一路由保持
 
 ## 12. 实施顺序与验收
 
-S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。S3 的身份、大厅和双 Worker 分配见 [S3 逐项验收](server-s3-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
+S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。S3 的身份、大厅和双 Worker 分配见 [S3 逐项验收](server-s3-acceptance.md)。S4 的双网关重连与丢回包复验见 [S4 验收](server-s4-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
 
 | 阶段 | 交付 | 退出条件 |
 | --- | --- | --- |

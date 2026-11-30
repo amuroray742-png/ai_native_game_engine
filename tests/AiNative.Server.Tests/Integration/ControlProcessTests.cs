@@ -83,8 +83,9 @@ public sealed class ControlProcessTests
             using var lobby = new GameWorkerTestPeer(tls, gateway, epoch, token);
             using var auth = await GameWorkerTestPeer.ConnectAsync(Port(2), gateway, epoch, certificates[0],
                 GameWorkerTestPeer.Identity("auth-1", ServerRole.Auth, certificates[2]), token);
-            JsonElement first = await Login(null);
-            JsonElement second = await Login(null);
+            var connections = new Dictionary<Guid, JsonElement>();
+            JsonElement first = await Login();
+            JsonElement second = await Login();
             Guid player = first.GetProperty("playerId").GetGuid();
             var create = new { type = "Create", gameId = "grid-game", gameVersion = "1" };
             Guid member = Guid.NewGuid();
@@ -102,33 +103,61 @@ public sealed class ControlProcessTests
 
             var join = new { type = "Join", match = new { controlEpoch = epoch, roomId = route.GetProperty("roomId").GetGuid() } };
             Assert.Equal("OperationConflict", Code(await Reserve(player, member, join)));
-            JsonElement third = await Login(null);
-            JsonElement fourth = await Login(null);
-            Guid opA = await lobby.Send("ReserveMembership", new { membershipOperationId = Guid.NewGuid(), playerId = third.GetProperty("playerId"), intent = join });
-            Guid opB = await lobby.Send("ReserveMembership", new { membershipOperationId = Guid.NewGuid(), playerId = fourth.GetProperty("playerId"), intent = join });
+            JsonElement third = await Login();
+            JsonElement fourth = await Login();
+            Guid opA = await lobby.Send("ReserveMembership", new { membershipOperationId = Guid.NewGuid(), playerId = third.GetProperty("playerId"), connection = third.GetProperty("connection"), intent = join });
+            Guid opB = await lobby.Send("ReserveMembership", new { membershipOperationId = Guid.NewGuid(), playerId = fourth.GetProperty("playerId"), connection = fourth.GetProperty("connection"), intent = join });
             var replies = new[] { await lobby.Receive("ReserveMembershipResult"), await lobby.Receive("ReserveMembershipResult") };
             Assert.Equal(new[] { opA, opB }.Order(), replies.Select(r => r.OperationId).Order());
             Assert.Equal(new[] { "Ok", "RoomFull" }, replies.Select(r => Code(r.Payload)).Order());
 
+            using var gatewayWorkerLink = await GameWorkerTestPeer.ConnectAsync(Port(4), gateway, epoch, certificates[0],
+                GameWorkerTestPeer.Identity("worker-1", ServerRole.Game, certificates[4]), token);
+            // 同一链路上的 Ping 确认 Worker 已完成接入，再让 Auth 绑定到这个 Gateway。
+            await gatewayWorkerLink.Exchange("LinkPing", new { nonce = "1" }, "LinkPong");
             var bind = await auth.Exchange("PrepareBinding", new { playerId = player, route, connection = first.GetProperty("connection") }, "PrepareBindingResult");
             Assert.Equal("Ok", Code(bind));
-            var resumed = await Login(first.GetProperty("resumeToken").GetString());
+            var newConnectionId = Guid.NewGuid();
+            var loginId = await auth.Send("Authenticate", LoginRequest(newConnectionId, first.GetProperty("resumeToken").GetString()));
+            // 登录回复与旧连接撤销通知走不同队列，两者必须各收到一次。
+            var loginMessages = new[]
+            {
+                await auth.Receive("AuthenticateResult", "SessionReplaced"),
+                await auth.Receive("AuthenticateResult", "SessionReplaced")
+            };
+            Assert.All(loginMessages, message => Assert.Equal(loginId, message.OperationId));
+            var resumed = Assert.Single(loginMessages, message => message.Type == "AuthenticateResult").Payload;
+            var revoked = Assert.Single(loginMessages, message => message.Type == "SessionReplaced").Payload;
+            Assert.Equal("Ok", Code(resumed));
+            Assert.Equal(newConnectionId, resumed.GetProperty("connection").GetProperty("connectionId").GetGuid());
             Assert.Equal(player, resumed.GetProperty("playerId").GetGuid());
+            Assert.Equal(player, revoked.GetProperty("playerId").GetGuid());
+            Assert.True(JsonElement.DeepEquals(first.GetProperty("connection"), revoked.GetProperty("connection")));
+            Assert.True(JsonElement.DeepEquals(route, resumed.GetProperty("route")));
+            var staleReserve = await lobby.Exchange("ReserveMembership", new
+            { playerId = player, membershipOperationId = Guid.NewGuid(), connection = first.GetProperty("connection"), intent = create }, "ReserveMembershipResult");
+            Assert.Equal("StaleConnection", Code(staleReserve));
             Assert.Equal("2", resumed.GetProperty("connection").GetProperty("connectionGeneration").GetString());
             Assert.Equal(route.GetProperty("roomId").GetGuid(), resumed.GetProperty("activeMatch").GetProperty("roomId").GetGuid());
             Assert.Equal("StaleConnection", Code(await auth.Exchange("PrepareBinding",
                 new { playerId = player, route, connection = first.GetProperty("connection") }, "PrepareBindingResult")));
 
-            async Task<JsonElement> Login(string? resumeToken)
+            object LoginRequest(Guid connectionId, string? resumeToken) => new
             {
-                var connection = new { gatewayId = gateway.ServiceId, gatewayBootId = gateway.BootId, connectionId = Guid.NewGuid(), connectionGeneration = "0" };
-                var reply = await auth.Exchange("Authenticate", new { connection, resumeToken }, "AuthenticateResult");
+                connection = new { gatewayId = gateway.ServiceId, gatewayBootId = gateway.BootId, connectionId, connectionGeneration = "0" },
+                resumeToken
+            };
+
+            async Task<JsonElement> Login()
+            {
+                var reply = await auth.Exchange("Authenticate", LoginRequest(Guid.NewGuid(), null), "AuthenticateResult");
                 Assert.Equal("Ok", Code(reply));
+                connections[reply.GetProperty("playerId").GetGuid()] = reply.GetProperty("connection");
                 return reply;
             }
 
             Task<JsonElement> Reserve(Guid playerId, Guid membershipOperationId, object intent) =>
-                lobby.Exchange("ReserveMembership", new { playerId, membershipOperationId, intent }, "ReserveMembershipResult");
+                lobby.Exchange("ReserveMembership", new { playerId, membershipOperationId, connection = connections[playerId], intent }, "ReserveMembershipResult");
             int Port(int index) => services[index]!["internalPort"]!.GetValue<int>();
         }
         finally
