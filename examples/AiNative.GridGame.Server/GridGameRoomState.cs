@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Core;
 using AiNative.GridGame.Hosting;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
 
@@ -428,7 +429,9 @@ namespace AiNative.GridGame.Server
             GridHost host = _host!;
             long sequence = host.Submit(command);
             _trace?.Submitted(request, command, sequence, _revision);
+            long start = ServerMetrics.Start(ServerMetrics.Simulation);
             TickResult<GridGameView> frame = host.AdvanceTick();
+            ServerMetrics.Finish(ServerMetrics.Simulation, start);
             JsonElement events;
             JsonElement observation;
             try

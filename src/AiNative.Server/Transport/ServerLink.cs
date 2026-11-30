@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Actors;
 using AiNative.Server.Configuration;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 
@@ -58,8 +59,10 @@ namespace AiNative.Server.Transport
             written = null;
             if (Volatile.Read(ref _started) == 0 || Volatile.Read(ref _disposed) != 0)
             { return SendAdmission.Stopped; }
+            long encoding = ServerMetrics.Start(ServerMetrics.Encode);
             byte[] bytes = ServerCodec.Encode(type, operationId, _context.Local, _context.Remote,
                 _context.ControlEpoch, payload, _context.ControlEpoch);
+            ServerMetrics.Finish(ServerMetrics.Encode, encoding);
             if (bytes.Length > _budgets.MaxFrameBytes)
             { throw new ArgumentException("消息超出本连接配置的帧上限。"); }
             if (payload.TryGetProperty("route", out JsonElement route) && route.ValueKind == JsonValueKind.Object)

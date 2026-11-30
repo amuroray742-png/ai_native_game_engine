@@ -34,6 +34,10 @@ dotnet run --project tests/AiNative.Server.TestClient
 
 收到 Welcome 后，令牌保存在此客户端进程中。用 `disconnect` 断开后可用 `connect` 连接另一网关，再用 `hello` 并设置 `resume` 为 true。若 Welcome 带有 activeMatch，发送 ResumeRoom 并等待 RoomSnapshot 后再发玩法命令。
 
+## S5 本机运维
+
+运行 `python scripts/server/start_local.py` 启动六个角色，用输出的运行清单调用 `python scripts/server/stop_local.py <清单>`。整组停止时，网关先停止接入，大厅通过本地 `quiesce` 命令停止新分配并报告 allocation-draining。先停止 Worker，再退出其余服务。预置端口、依赖、独立运行及证据命令见[本机部署说明](../examples/server/local/README.md)。
+
 ## S2 GridGame Worker
 
 服务端指定场景、种子、部署身份和证书。部署条目的 gameId、gameVersion 与 configurationDigest 必须匹配场景。摘要使用 `JsonData.Hash(module.ReadConfiguration(configuration))`。启动示例中的清单和 PFX 路径由部署环境提供。
@@ -42,7 +46,7 @@ dotnet run --project tests/AiNative.Server.TestClient
 dotnet run --project examples/AiNative.Examples.GameServer -- --role game --service worker-1 --deployment deployment.json --certificate worker-1.pfx --scenario examples/data/grid.scenario.json --seed 42 --control-stdin
 ```
 
-Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，并发送 RegisterWorker。只有原 Lobby 对同一 operationId 回复 Ok，进程才报告 Ready。Auth 和 Gateway 通过经过认证的内部连接发送绑定、基线和命令请求。Worker 将 JSON 命令转换成 C# 请求，再交给房间线程。stop、Ctrl+C 或标准输入结束会停止接纳、关闭房间并释放连接。当前版本遇到 Lobby 链路丢失会停止 Worker，同 epoch 重连对账是后续工作。
+Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，并发送 RegisterWorker。只有原 Lobby 对同一 operationId 回复 Ok，进程才报告 Ready。Auth 和 Gateway 通过经过认证的内部连接发送绑定、基线和命令请求。Worker 将 JSON 命令转换成 C# 请求，再交给房间线程。stop、Ctrl+C 或标准输入结束会停止接纳、关闭房间并释放连接。与 Lobby 断链后，Worker 暂停玩法和新入席。原进程在 15 秒内完成原 epoch 的清单对账和双方确认即可继续，超时退出。
 
 启用 --control-stdin 后，向 Worker 输入 drain 会停止新分配并向 Lobby 报告容量。现有房间可继续，最后一个房间结束后进程退出。自然排空期限为 30 分钟，stop 可提前进入关闭阶段。
 
@@ -88,7 +92,7 @@ dotnet run --project src/AiNative.Server.Host -- --deployment <deployment.json> 
 
 RoleLifetime 区分 Starting、Live、Ready、Draining、Stopping、Stopped、Faulted。S1 Host 只进入 Live，不调用 MarkReady。资源在启动时显式登记，逆序清理，所有清理共享一个角色级截止时间。回调必须非阻塞并返回 Task，不能在监督线程同步 Join 房间。超时记录资源名、返回不干净结果并观察迟到异常；不把强杀当正常释放。
 
-Lobby 产生随机控制 epoch 并监听内部端点。Auth/Gateway 首先认证连接 Lobby，取得可信 epoch，然后才启动其他内部链路；Auth 先监听，不等待尚未启动的 Worker。其他对端连接在后台按有上限的随机退避重试，不重放已发业务。静态拓扑与角色授权见[架构](server-architecture.md)。同一对端只保留一条活动链路，旧连接尚未清理时拒绝第二条，避免并行路径破坏顺序。Lobby 失联使依赖角色故障并排空，不把新 epoch 静默接到旧进程状态上。
+Lobby 产生随机控制 epoch 并监听内部端点。Auth/Gateway 首先认证连接 Lobby，取得可信 epoch，然后才启动其他内部链路；Auth 先监听，不等待尚未启动的 Worker。其他对端连接在后台按有上限的随机退避重试，不重放已发业务。静态拓扑与角色授权见[架构](server-architecture.md)。同一对端只保留一条活动链路，旧连接尚未清理时拒绝第二条，避免并行路径破坏顺序。Worker 按上述期限尝试控制恢复。控制服务重启时，运维入口先停整组旧进程，再启动新 epoch。
 
 内部 Socket 显式 NoDelay=true。接纳前取得总连接与 TLS 握手额度，失败即关闭本次 Socket；认证成功后释放握手额度，连接真正收尾后释放连接额度。接入内部 LinkHello 和 ServerLink；新增 LinkPing/LinkPong 只做进程传输心跳，不代表玩家在线、业务提交或 Worker 注册成功。业务消息返回本地 Stopped 并记录 business-not-ready，不接纳玩法。
 

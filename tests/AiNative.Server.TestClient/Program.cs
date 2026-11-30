@@ -12,7 +12,7 @@ using AiNative.Multiplayer.Protocol.Serialization;
 namespace AiNative.Server.TestClient;
 
 /// <summary>一行 JSON 对应一次操作。恢复凭证只保存在进程内存，断开 TCP 后可继续使用。</summary>
-internal sealed class Program : IDisposable
+internal sealed partial class Program : IDisposable
 {
     private TcpClient? _socket;
     private string? _resumeToken;
@@ -63,6 +63,8 @@ internal sealed class Program : IDisposable
                 await SendAsync(request.GetProperty("type").GetString()!, request.GetProperty("requestId").GetString()!,
                     request.GetProperty("payload"), stop);
                 break;
+            case "load":
+                return await RunLoadAsync(request, stop);
             case "receive":
                 return await ReceiveAsync(stop);
             default:
@@ -73,16 +75,22 @@ internal sealed class Program : IDisposable
 
     private NetworkStream Stream => (_socket ?? throw new InvalidOperationException("尚未连接。")).GetStream();
 
-    private async Task SendAsync(string type, string requestId, JsonElement payload, CancellationToken stop)
+    private async Task SendAsync(string type, string requestId, JsonElement payload, CancellationToken stop, int minimumBytes = 0)
     {
         byte[] body = MultiplayerCodec.Encode(type, requestId, payload, MessageDirection.ClientToServer);
+        if (minimumBytes > body.Length)
+        {
+            int used = body.Length;
+            Array.Resize(ref body, minimumBytes);
+            body.AsSpan(used).Fill((byte)' ');
+        }
         byte[] header = new byte[sizeof(int)];
         BinaryPrimitives.WriteInt32BigEndian(header, body.Length);
         await Stream.WriteAsync(header, stop);
         await Stream.WriteAsync(body, stop);
     }
 
-    private async Task<object> ReceiveAsync(CancellationToken stop)
+    private async Task<MultiplayerMessage> ReadMessageAsync(CancellationToken stop)
     {
         byte[] header = new byte[sizeof(int)];
         while (true)
@@ -100,14 +108,20 @@ internal sealed class Program : IDisposable
                 await SendAsync("Pong", reply.RequestId ?? "heartbeat", reply.Payload, stop);
                 continue;
             }
-            var payload = JsonObject.Create(reply.Payload)!;
-            if (reply.Type == "Welcome")
-            {
-                _resumeToken = reply.Payload.GetProperty("resumeToken").GetString();
-                payload.Remove("resumeToken");
-            }
-            return new { type = reply.Type, requestId = reply.RequestId, payload };
+            return reply;
         }
+    }
+
+    private async Task<object> ReceiveAsync(CancellationToken stop)
+    {
+        MultiplayerMessage reply = await ReadMessageAsync(stop);
+        var payload = JsonObject.Create(reply.Payload)!;
+        if (reply.Type == "Welcome")
+        {
+            _resumeToken = reply.Payload.GetProperty("resumeToken").GetString();
+            payload.Remove("resumeToken");
+        }
+        return new { type = reply.Type, requestId = reply.RequestId, payload };
     }
 
     private void Disconnect()

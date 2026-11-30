@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Server.Diagnostics;
 
 namespace AiNative.Server.Transport
 {
@@ -113,9 +114,12 @@ namespace AiNative.Server.Transport
                 var header = new byte[4];
                 BinaryPrimitives.WriteInt32BigEndian(header, body.Length);
                 writeStarted = true;
+                long start = ServerMetrics.Start(ServerMetrics.FrameWrite);
                 // Stream.WriteAsync 成功时写完整个 Memory；Socket.SendAsync 的短写循环属于 Socket 适配。
                 await _stream.WriteAsync(header, cancellationToken).ConfigureAwait(false);
                 await _stream.WriteAsync(body, cancellationToken).ConfigureAwait(false);
+                ServerMetrics.Finish(ServerMetrics.FrameWrite, start);
+                ServerMetrics.FrameBytes.Add(4L + body.Length);
             }
             catch
             {

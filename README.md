@@ -10,7 +10,7 @@ GridGame 和 PhysicsSandbox 各有一个独立 Unity 工程，均已在 Windows 
 
 能力状态、分模块历史验收、未覆盖范围及复现入口统一见 [当前验收总索引](docs/acceptance-index.md)。索引不代表当前 HEAD 已重新通过全部验证。
 
-联机扩展已完成 S4。两个命令行客户端通过六个本机服务进程打完一局 GridGame。移动回包丢失后，换网关、重启网关或恢复网关到 Worker 的链路，再发同一命令都只移动一次。下一步 S5 验证 Worker 故障隔离、满容量和重连压力。[S4 验收与复现](docs/server-s4-acceptance.md) · [角色启动](docs/server-host.md)
+联机扩展已推进到 S5。本机六进程可按运行清单启停，已验证 Worker 崩溃隔离、控制链路恢复、满容量拒绝和批量跨网关重连。S6 将接入 Unity 客户端。[S5 验收与复现](docs/server-s5-acceptance.md) · [角色启动](docs/server-host.md)
 
 ## 运行
 

@@ -198,6 +198,16 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
         finally { _order.Release(); }
     }
 
+    internal async Task NotifyControlAsync(bool available)
+    {
+        await _order.WaitAsync();
+        try
+        {
+            await BroadcastAsync("ServiceStatus", new { code = available ? "ControlAvailable" : "ControlUnavailable", match = GridWorkerWire.Match(route) });
+        }
+        finally { _order.Release(); }
+    }
+
     internal async Task GatewayLostAsync(ServerPeer gateway, CancellationToken token)
     {
         await _order.WaitAsync(token);

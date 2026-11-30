@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Configuration;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Lifecycle;
 
 namespace AiNative.Server.Host
@@ -65,11 +66,14 @@ namespace AiNative.Server.Host
 
         private static async Task ControlAsync(RoleHost host, CancellationTokenSource stop)
         {
+            using var metrics = new RoleMeasurementWindow();
             while (!stop.IsCancellationRequested)
             {
                 string? command = await Console.In.ReadLineAsync(stop.Token);
                 if (command == null || command == "stop")
                 { stop.Cancel(); return; }
+                if (metrics.Handle(command, Console.WriteLine))
+                { continue; }
                 if (command == "drain")
                 {
                     if (host.IsGateway)
@@ -78,6 +82,8 @@ namespace AiNative.Server.Host
                     stop.Cancel();
                     return;
                 }
+                if (command == "quiesce")
+                { host.QuiesceLobby(); }
                 if (command == "status")
                 {
                     RoleState state = host.State;

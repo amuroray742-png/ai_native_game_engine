@@ -71,6 +71,12 @@ namespace AiNative.Server.Lifecycle
         }
 
         public RoleState State => _lifetime.State;
+        public void QuiesceLobby()
+        {
+            if (_service.Role == ServerRole.Lobby)
+            { _control?.QuiesceLobby(() => { _lifetime.BeginDrain(); Report("allocation-draining"); }); }
+        }
+
         public bool IsGateway => _service.Role == ServerRole.Gateway;
         public void RequestRoomDrain() => _roomDrainRequested.TrySetResult();
         public void BeginDrain()
@@ -180,9 +186,10 @@ namespace AiNative.Server.Lifecycle
                         if (_createWorker != null)
                         {
                             IGameWorkerService worker = _createWorker(_local, _epoch.Value, stream.Remote.Peer, TrySendWorkerMessage);
-                            _worker = new GameWorkerSession(worker, stream.Remote.Peer, TrySendWorkerMessage, _service);
+                            _worker = new GameWorkerSession(worker, stream.Remote.Peer, TrySendWorkerMessage, _service, ControlFailed,
+                                _local, _epoch.Value, peer.Budgets.MaxFrameBytes);
                         }
-                        Track(client, stream, capacity, connections.Token);
+                        Track(client, stream, peer, capacity, handshakes, admission.Token, connections.Token);
                     }
                     catch { client.Dispose(); capacity.Release(); throw; }
                 }
@@ -305,7 +312,7 @@ namespace AiNative.Server.Lifecycle
                         }
                         finally { handshakes.Release(); }
                         failures = 0;
-                        await RunConnectionAsync(id, stream, connections).ConfigureAwait(false);
+                        await RunConnectionAsync(id, stream, connections, recoverWorker: _worker != null && peer.Role == ServerRole.Lobby).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException) when (admission.IsCancellationRequested) { break; }
                     catch (Exception) { Report("peer-unavailable"); }
@@ -360,17 +367,18 @@ namespace AiNative.Server.Lifecycle
             finally { client.Dispose(); capacity.Release(); _connections.TryRemove(id, out _); }
         }
 
-        private void Track(TcpClient client, AuthenticatedServerStream stream, SemaphoreSlim capacity, CancellationToken cancellationToken)
+        private void Track(TcpClient client, AuthenticatedServerStream stream, ServiceConfiguration peer, SemaphoreSlim capacity,
+            SemaphoreSlim handshakes, CancellationToken admission, CancellationToken cancellationToken)
         {
             long id = Interlocked.Increment(ref _connectionSequence);
             var begin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Task task = RunOutgoingAsync(begin.Task, id, client, stream, capacity, cancellationToken);
+            Task task = RunOutgoingAsync(begin.Task, id, client, stream, peer, capacity, handshakes, admission, cancellationToken);
             _connections[id] = task;
             begin.SetResult();
         }
 
-        private async Task RunOutgoingAsync(Task begin, long id, TcpClient client, AuthenticatedServerStream stream,
-            SemaphoreSlim capacity, CancellationToken cancellationToken)
+        private async Task RunOutgoingAsync(Task begin, long id, TcpClient client, AuthenticatedServerStream stream, ServiceConfiguration peer,
+            SemaphoreSlim capacity, SemaphoreSlim handshakes, CancellationToken admission, CancellationToken cancellationToken)
         {
             await begin.ConfigureAwait(false);
             try
@@ -383,13 +391,15 @@ namespace AiNative.Server.Lifecycle
                 _connections.TryRemove(id, out _);
                 if (!cancellationToken.IsCancellationRequested && Volatile.Read(ref _stopping) == 0 && stream.Remote.Peer.Role == ServerRole.Lobby)
                 {
-                    _lifetime.ReportCriticalFailure();
-                    BeginDrain();
+                    if (_worker?.Registered == true && !admission.IsCancellationRequested)
+                    { StartRetryingPeer(peer, capacity, handshakes, admission, cancellationToken); }
+                    else
+                    { ControlFailed(); }
                 }
             }
         }
 
-        private async Task RunConnectionAsync(long id, AuthenticatedServerStream stream, CancellationToken cancellationToken)
+        private async Task RunConnectionAsync(long id, AuthenticatedServerStream stream, CancellationToken cancellationToken, bool recoverWorker = false)
         {
             using (stream)
             {
@@ -397,6 +407,8 @@ namespace AiNative.Server.Lifecycle
                 { return; }
                 if (_epoch == null || ((_worker != null || stream.Remote.ControlEpoch != null) && stream.Remote.ControlEpoch != _epoch))
                 { throw new AuthenticationException("控制 epoch 不一致。"); }
+                if (recoverWorker && !_worker!.SameLobby(stream.Remote.Peer))
+                { throw new AuthenticationException("对账要求原 Lobby 进程。"); }
                 using var link = new ServerLink(stream, new ServerReceiveContext(_local, stream.Remote.Peer, _epoch), _service.Budgets);
                 if (!_peerLinks.TryAdd(stream.Remote.Peer.ServiceId, link))
                 { throw new AuthenticationException("同一对端已有活动链路。"); }
@@ -434,7 +446,7 @@ namespace AiNative.Server.Lifecycle
                         { return Task.CompletedTask; }
                         if (message.Type == "BindPlayer" && _worker.Registered)
                         { return DeliverBindingAsync(message, _worker, token); }
-                        return _worker.DeliverAsync(message, () => { _lifetime.MarkReady(); Report("ready"); }, token);
+                        return _worker.DeliverAsync(message, () => { if (_lifetime.SetAvailability(true)) { Report("ready"); } }, token);
                     }
                     if (_gateway != null)
                     { _gateway.Deliver(message); }
@@ -454,13 +466,31 @@ namespace AiNative.Server.Lifecycle
                 {
                     if (_worker != null && stream.Remote.Peer.Role == ServerRole.Lobby)
                     {
+                        if (recoverWorker)
+                        {
+                            try
+                            { await _worker.OfferInventoryAsync().ConfigureAwait(false); }
+                            catch
+                            {
+                                link.Dispose();
+                                try
+                                { await run.ConfigureAwait(false); }
+                                catch (Exception) { }
+                                throw;
+                            }
+                        }
                         await Task.WhenAny(link.Closed, run).ConfigureAwait(false);
                         if (!cancellationToken.IsCancellationRequested && Volatile.Read(ref _stopping) == 0)
                         {
                             // 控制链路失效即封住玩法入口，无须等待该链路的慢房间回调退出。
-                            _worker.BeginDrain();
-                            _lifetime.ReportCriticalFailure();
-                            BeginDrain();
+                            if (_worker.Registered)
+                            {
+                                if (_lifetime.SetAvailability(false))
+                                { Report("control-unavailable"); }
+                                await _worker.SuspendAsync().ConfigureAwait(false);
+                            }
+                            else
+                            { ControlFailed(); }
                         }
                     }
                     await run.ConfigureAwait(false);

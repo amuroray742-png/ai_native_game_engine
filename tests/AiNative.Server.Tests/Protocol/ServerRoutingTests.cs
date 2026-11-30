@@ -37,6 +37,13 @@ namespace AiNative.Server.Tests.Protocol
             yield return Row("GatewayReadyQuery", Gateway, Lobby, new { nonce = "1" });
             yield return Row("GatewayReadyResult", Lobby, Gateway, new { nonce = "1", workers = new[] { new { workerId = Worker.ServiceId, workerBootId = Worker.BootId } } });
             yield return Row("RegisterWorker", Worker, Lobby, new { gameId = "grid", gameVersion = "1", configurationDigest = new string('a', 64), maxRoomThreads = "100" });
+            var allocation = Guid.NewGuid();
+            yield return Row("WorkerInventoryPageResult", Lobby, Worker, new { nextOffset = "1" });
+            yield return Row("WorkerInventoryPage", Worker, Lobby, new { offset = "0", draining = false, rooms = new[] { new { allocationId = allocation, Room.RoomId, Room.RoomIncarnation, endReason = (string?)null } } });
+            yield return Row("ReconcileWorker", Worker, Lobby, new { offset = "0", rooms = new[] { new { allocationId = allocation, Room.RoomId, Room.RoomIncarnation, endReason = (string?)null } }, draining = false });
+            yield return Row("WorkerResumeResult", Lobby, Worker, new { code = "Ok" });
+            yield return Row("ReconcileWorkerResult", Lobby, Worker, new { code = "Ok" });
+            yield return Row("WorkerResumed", Worker, Lobby, new { reconciliationId = Guid.NewGuid() });
             yield return Row("RegisterWorkerResult", Lobby, Worker, new { code = "Ok" });
             yield return Row("CapacityReport", Worker, Lobby, new { activeThreads = "1", reservedThreads = "0", draining = false });
             yield return Row("ControlHeartbeat", Worker, Lobby, new { nonce = "1" });

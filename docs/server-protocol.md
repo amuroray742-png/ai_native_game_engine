@@ -1,6 +1,6 @@
 # 联机与内部线协议
 
-本文记录当前协议源码对应的边界，配合[架构](server-architecture.md)与[实施记录](server-implementation.md)。Gateway、Auth、Lobby 和 GridGame Worker 均已接入。客户端继续使用公开 v1 协议。部署时各角色须使用同一版 S4 内部协议，旧角色缺少必填字段。[S4 验收](server-s4-acceptance.md)
+本文记录当前协议源码对应的边界，配合[架构](server-architecture.md)与[实施记录](server-implementation.md)。Gateway、Auth、Lobby 和 GridGame Worker 均已接入。客户端继续使用公开 v1 协议。部署时各角色须使用同一版内部协议，控制恢复要求各角色一起升级至 S5。[S4 验收](server-s4-acceptance.md)
 
 ## 项目与所有权
 
@@ -41,7 +41,7 @@ TLS 完成后双方各发送一条 `LinkHello`，使用同一 TCP 帧格式，�
 
 协议层核对 route 的 epoch、直接通信 Worker 的身份与 bootId，以及直接通信 Gateway 的身份与 bootId。成员意图和 activeMatch 的 epoch 也必须一致。它不替代权威目录与房间状态：房间 Actor 应调用 `ServerRouteValidation.CheckRoom` 或 `CheckPlayer`，传入自己当前的 RoomRoute/PlayerBinding，拒绝旧 incarnation、旧连接代次或其他玩家。绑定新连接的操作由 Auth 发起，由房间执行专门绑定状态转换，不能套用普通玩法的旧绑定检查代替它。
 
-RoomEnvelope 的 message 必须通过客户端 codec，只允许 RoomSnapshot、CommandResult、StateUpdate、RoomStatus、RoomLeft、Error；嵌套 match 必须与外层 route 的 epoch/roomId 一致。它不能包装 Welcome 等身份消息。Gateway 还须以当前连接绑定检查最终收件人。
+RoomEnvelope 的 message 必须通过客户端 codec，只允许 RoomSnapshot、CommandResult、StateUpdate、RoomStatus、RoomLeft、Error 和房间级 ServiceStatus（ControlAvailable 或 ControlUnavailable）；嵌套 match 必须与外层 route 的 epoch/roomId 一致。它不能包装 Welcome 等身份消息。Gateway 还须以当前连接绑定检查最终收件人。
 
 ## 内部消息字段表
 
@@ -51,6 +51,10 @@ RoomEnvelope 的 message 必须通过客户端 codec，只允许 RoomSnapshot、
 | --- | --- | --- |
 | RegisterWorker | Game → Lobby | gameId、gameVersion、configurationDigest（小写 SHA-256 hex）、maxRoomThreads（正计数） |
 | RegisterWorkerResult | Lobby → Game | code |
+| WorkerInventoryPage / ReconcileWorker | Game → Lobby | offset、rooms、draining。中间页和末页使用同一 operationId，offset 为此前条目数的十进制字符串。每项含 allocationId、roomId、roomIncarnation、endReason，活动房间的 endReason 为 null，epoch 和 Worker 身份取自认证信封 |
+| WorkerInventoryPageResult | Lobby → Game | nextOffset。每页按两端较小帧限编码，等待上一页确认后才发送下一页。断链后使用新操作从第一页重新对账，恢复期限沿用首次失联时间 |
+| ReconcileWorkerResult | Lobby → Game | code。核验所有已知活动房间及其分配，拒绝陌生活跃房间、冲突的代次或已关闭的活跃项 |
+| WorkerResumed / WorkerResumeResult | Game → Lobby / Lobby → Game | 请求含 reconciliationId，双方沿用同一 operationId，回复含 code。Worker 仅在原期限内收到最终 Ok 后才解冻 |
 | CapacityReport | Game → Lobby | activeThreads、reservedThreads、draining（布尔） |
 | ControlHeartbeat / ControlHeartbeatResult | Game → Lobby / Lobby → Game | nonce（计数） |
 | AllocateRoom | Lobby → Game | allocationId、roomId、gameId、gameVersion、configurationDigest |
