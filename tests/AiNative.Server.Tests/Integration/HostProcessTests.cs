@@ -17,6 +17,7 @@ using Xunit;
 
 namespace AiNative.Server.Tests.Integration
 {
+    [Collection(nameof(ServerProcessCollection))]
     public sealed class HostProcessTests
     {
         [Theory]

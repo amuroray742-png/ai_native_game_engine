@@ -6,6 +6,7 @@ using Xunit;
 
 namespace AiNative.Server.Tests.Integration;
 
+[Collection(nameof(ServerProcessCollection))]
 public sealed class ServerFaultProcessTests
 {
     private static readonly object Create = new { gameId = "grid-game", gameVersion = "1" };
