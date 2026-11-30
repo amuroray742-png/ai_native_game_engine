@@ -23,6 +23,8 @@ namespace AiNative.Server.Protocol.Serialization
                 "AllocationResult" or "MembershipResult" => source == ServerRole.Game && target == ServerRole.Lobby,
                 "Authenticate" or "PrepareBinding" => source == ServerRole.Gateway && target == ServerRole.Auth,
                 "ResolveMembership" => (source == ServerRole.Auth || source == ServerRole.Gateway) && target == ServerRole.Lobby,
+                "ExpireIdleIdentity" => source == ServerRole.Auth && target == ServerRole.Lobby,
+                "ExpireIdleIdentityResult" => source == ServerRole.Lobby && target == ServerRole.Auth,
                 "ReserveMembership" => source == ServerRole.Gateway && target == ServerRole.Lobby,
                 "BindPlayer" => source == ServerRole.Auth && target == ServerRole.Game,
                 "BindingResult" => source == ServerRole.Game && target == ServerRole.Auth,
@@ -59,8 +61,12 @@ namespace AiNative.Server.Protocol.Serialization
                 case "AllocationResult":
                     return JsonFields.Exact(payload, "allocationId", "code", "route") && JsonFields.Uuid(payload.GetProperty("allocationId")) &&
                         Code(payload.GetProperty("code")) && ResultRoute(payload);
+                case "ExpireIdleIdentity":
                 case "ResolveMembership":
                     return JsonFields.Exact(payload, "playerId") && JsonFields.Uuid(payload.GetProperty("playerId"));
+                case "ExpireIdleIdentityResult":
+                    return JsonFields.Exact(payload, "playerId", "code") && JsonFields.Uuid(payload.GetProperty("playerId")) &&
+                        JsonFields.OneOf(payload.GetProperty("code"), "Ok", "Busy", "OperationConflict");
                 case "ReserveMembership":
                     return JsonFields.Exact(payload, "membershipOperationId", "playerId", "intent") &&
                         MemberIdentity(payload) && MembershipIntent(payload.GetProperty("intent"));

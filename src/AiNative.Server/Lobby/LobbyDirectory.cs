@@ -1,0 +1,376 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using AiNative.Server.Configuration;
+using AiNative.Server.Game;
+using AiNative.Server.Lifecycle;
+using AiNative.Server.Protocol.Messages;
+
+namespace AiNative.Server.Lobby;
+
+/// <summary>目录独占玩家预留与 Worker 选择。尚未确定结果的请求始终指向最初选定的进程。</summary>
+internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerBudgets budgets, SendWorkerMessage send,
+    TimeProvider clock, Action retire) : ControlRole(send, clock, retire)
+{
+    private sealed class Worker(ServerPeer peer, ServiceConfiguration config)
+    {
+        internal ServerPeer Peer { get; } = peer;
+        internal ServiceConfiguration Config { get; } = config;
+        internal bool Draining;
+        internal long? LostSince;
+        internal long Reported;
+    }
+
+    private sealed class Reservation(Guid id, Guid player, JsonElement intent, ServerMessage request, long now)
+    {
+        internal Guid Id { get; } = id;
+        internal Guid Player { get; } = player;
+        internal JsonElement Intent { get; } = intent.Clone();
+        internal ServerPeer Caller { get; } = request.Source;
+        internal Guid ReplyId { get; } = request.OperationId;
+        internal Guid Allocation { get; } = Guid.NewGuid();
+        internal Guid RoomId;
+        internal Worker? Owner;
+        internal RoomRoute? Route;
+        internal string? Result;
+        internal long Updated = now;
+        internal Guid QueryId;
+    }
+
+    private readonly Dictionary<string, Worker> _workers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ServerPeer> _subscribers = new(StringComparer.Ordinal);
+    private readonly Dictionary<Guid, (Guid Membership, ServerPeer Gateway)> _envelopes = new();
+    private readonly HashSet<Guid> _retiredPlayers = new();
+    private readonly Dictionary<Guid, (Guid Player, string Code)> _idleDecisions = new();
+    private readonly HashSet<Guid> _joinable = new();
+    private readonly Dictionary<Guid, (RoomRoute Route, string Reason, long At)> _closed = new();
+    private readonly HashSet<ServerPeer> _lost = new();
+    private readonly Dictionary<Guid, Reservation> _operations = new();
+    private readonly HashSet<Guid> _expired = new();
+    private readonly Dictionary<Guid, Reservation> _members = new();
+    private readonly Dictionary<Guid, Reservation> _allocations = new();
+    private readonly Dictionary<Guid, RoomRoute> _rooms = new();
+
+    internal override void Handle(ServerMessage message)
+    {
+        JsonElement p = message.Payload;
+        switch (message.Type)
+        {
+            case "RegisterWorker":
+                Register(message);
+                break;
+            case "CapacityReport":
+                if (Registered(message.Source, out var worker))
+                {
+                    long active = long.Parse(p.GetProperty("activeThreads").GetString()!, CultureInfo.InvariantCulture);
+                    long reserved = long.Parse(p.GetProperty("reservedThreads").GetString()!, CultureInfo.InvariantCulture);
+                    int max = worker.Config.Budgets.MaxRoomThreads;
+                    worker.Reported = Math.Min(active, max) + Math.Min(reserved, max);
+                    worker.Draining |= p.GetProperty("draining").GetBoolean();
+                }
+                break;
+            case "ControlHeartbeat":
+                if (Registered(message.Source, out _))
+                { Send(message.Source, "ControlHeartbeatResult", message.OperationId, p); }
+                break;
+            case "ExpireIdleIdentity":
+                ExpireIdentity(message);
+                break;
+            case "ReserveMembership":
+                Reserve(message);
+                break;
+            case "ResolveMembership":
+                Guid playerId = p.GetProperty("playerId").GetGuid();
+                _members.TryGetValue(playerId, out var member);
+                bool committed = member?.Result == "Ok";
+                Send(message.Source, "ResolveMembershipResult", message.OperationId, new
+                {
+                    playerId,
+                    code = member == null || committed ? "Ok" : "Pending",
+                    membershipOperationId = committed ? (Guid?)member!.Id : null,
+                    route = committed ? member!.Route : null
+                });
+                break;
+            case "AllocationResult":
+                AllocationResult(message);
+                break;
+            case "MembershipResult":
+                MembershipResult(message);
+                break;
+            case "RoomClosed":
+                Close(RoomRoute.Read(p.GetProperty("route")), p.GetProperty("reason").GetString()!);
+                break;
+        }
+    }
+
+    private int MarkerCount => _envelopes.Count + _operations.Count + _expired.Count + _idleDecisions.Count + _retiredPlayers.Count + _lost.Count;
+
+    private bool Registered(ServerPeer peer, out Worker worker) =>
+        _workers.TryGetValue(peer.ServiceId, out worker!) && worker.Peer == peer && worker.LostSince == null;
+
+    private void Register(ServerMessage message)
+    {
+        var peer = message.Source;
+        var config = deployment.Services.Single(s => s.ServiceId == peer.ServiceId);
+        JsonElement p = message.Payload;
+        bool matches = p.GetProperty("gameId").GetString() == config.GameId &&
+            p.GetProperty("gameVersion").GetString() == config.GameVersion &&
+            p.GetProperty("configurationDigest").GetString() == config.ConfigurationDigest &&
+            p.GetProperty("maxRoomThreads").GetString() == config.Budgets.MaxRoomThreads.ToString(CultureInfo.InvariantCulture);
+        bool accepted = matches && !_lost.Contains(peer) &&
+            (!_workers.ContainsKey(peer.ServiceId) || Registered(peer, out _));
+        if (accepted)
+        { _workers.TryAdd(peer.ServiceId, new Worker(peer, config)); }
+        Send(peer, "RegisterWorkerResult", message.OperationId, new { code = accepted ? "Ok" : "Rejected" });
+    }
+
+    // 和新入席共用目录的串行顺序，避免认证服务先读到空目录、随后误删刚入席玩家的凭证。
+    private void ExpireIdentity(ServerMessage message)
+    {
+        Guid playerId = message.Payload.GetProperty("playerId").GetGuid();
+        string code;
+        if (_idleDecisions.TryGetValue(message.OperationId, out var prior))
+        { code = prior.Player == playerId ? prior.Code : "OperationConflict"; }
+        else if (MarkerCount + 2 > 10000)
+        { code = "Busy"; Retire(); }
+        else
+        {
+            code = _members.ContainsKey(playerId) ? "Busy" : "Ok";
+            if (code == "Ok")
+            { _retiredPlayers.Add(playerId); }
+            _idleDecisions.Add(message.OperationId, (playerId, code));
+        }
+        Send(message.Source, "ExpireIdleIdentityResult", message.OperationId, new { playerId, code });
+    }
+
+    private void Reserve(ServerMessage message)
+    {
+        JsonElement p = message.Payload;
+        Guid id = p.GetProperty("membershipOperationId").GetGuid();
+        Guid player = p.GetProperty("playerId").GetGuid();
+        JsonElement intent = p.GetProperty("intent");
+        if (_envelopes.TryGetValue(message.OperationId, out var prior))
+        {
+            if (prior.Membership != id || prior.Gateway != message.Source)
+            { Reply(message.Source, message.OperationId, id, player, "OperationConflict", null); return; }
+        }
+        else
+        {
+            if (MarkerCount >= 10000)
+            { Reply(message.Source, message.OperationId, id, player, "Busy", null); Retire(); return; }
+            _envelopes.Add(message.OperationId, (id, message.Source));
+        }
+        if (_operations.TryGetValue(id, out var existing))
+        {
+            string code = existing.Player != player || !JsonElement.DeepEquals(existing.Intent, intent)
+                ? "OperationConflict" : existing.Result ?? "Pending";
+            Reply(message.Source, message.OperationId, id, player, code, code == "Ok" ? existing.Route : null);
+            return;
+        }
+        if (_expired.Contains(id))
+        { Reply(message.Source, message.OperationId, id, player, "OperationExpired", null); return; }
+        if (MarkerCount >= 10000)
+        { Reply(message.Source, message.OperationId, id, player, "Busy", null); Retire(); return; }
+        var op = new Reservation(id, player, intent, message, Clock.GetTimestamp());
+        _operations.Add(id, op);
+        if (_retiredPlayers.Contains(player))
+        { Finish(op, "SessionExpired"); return; }
+        if (_members.TryGetValue(player, out var current))
+        { Finish(op, current.Result == "Ok" ? "AlreadyInRoom" : "Busy"); return; }
+        if (_members.Values.Count(r => r.Result == null) >= 1024)
+        { Finish(op, "Busy"); return; }
+        if (intent.GetProperty("type").GetString() == "Join")
+        {
+            Guid room = intent.GetProperty("match").GetProperty("roomId").GetGuid();
+            if (!_joinable.Contains(room) || !_rooms.TryGetValue(room, out var route))
+            { Finish(op, "RoomNotFound"); return; }
+            if (!_workers.TryGetValue(route.WorkerId, out var worker) || worker.LostSince != null)
+            { Finish(op, "ControlUnavailable"); return; }
+            op.Owner = worker;
+            op.RoomId = room;
+            op.Route = route;
+        }
+        else
+        {
+            if (_rooms.Count + _allocations.Count + _closed.Count >= budgets.MaxDirectoryEntries)
+            { Finish(op, "Busy"); return; }
+            op.Owner = SelectWorker(intent.GetProperty("gameId").GetString()!, intent.GetProperty("gameVersion").GetString()!);
+            if (op.Owner == null)
+            { Finish(op, "Busy"); return; }
+            op.RoomId = Guid.NewGuid();
+            _allocations.Add(op.Allocation, op);
+        }
+        _members.Add(player, op);
+        Transmit(op, query: false);
+    }
+
+    private Worker? SelectWorker(string game, string version)
+    {
+        Worker? selected = null;
+        decimal lowestLoad = decimal.MaxValue;
+        foreach (Worker worker in _workers.Values.OrderBy(w => w.Peer.ServiceId, StringComparer.Ordinal))
+        {
+            if (worker.Draining || worker.LostSince != null || worker.Config.GameId != game || worker.Config.GameVersion != version)
+            { continue; }
+            int reserved = _allocations.Values.Count(op => op.Owner == worker);
+            int active = _rooms.Values.Count(route => route.WorkerId == worker.Peer.ServiceId);
+            long used = Math.Max(worker.Reported, active) + reserved;
+            int archived = _closed.Values.Count(room => room.Route.WorkerId == worker.Peer.ServiceId && room.Route.WorkerBootId == worker.Peer.BootId);
+            ServerBudgets limits = worker.Config.Budgets;
+            if (used >= limits.MaxRoomThreads || used + archived >= limits.MaxRooms)
+            { continue; }
+            decimal load = (decimal)used / limits.MaxRoomThreads;
+            if (load < lowestLoad)
+            { lowestLoad = load; selected = worker; }
+        }
+        return selected;
+    }
+
+    private void Transmit(Reservation op, bool query)
+    {
+        Worker worker = op.Owner!;
+        op.Updated = Clock.GetTimestamp();
+        if (query && op.QueryId == Guid.Empty)
+        { op.QueryId = Guid.NewGuid(); }
+        if (op.Route == null)
+        {
+            if (query)
+            { Send(worker.Peer, "QueryAllocation", op.QueryId, new { allocationId = op.Allocation }); }
+            else
+            {
+                Send(worker.Peer, "AllocateRoom", op.Allocation, new
+                {
+                    allocationId = op.Allocation,
+                    roomId = op.RoomId,
+                    worker.Config.GameId,
+                    worker.Config.GameVersion,
+                    worker.Config.ConfigurationDigest
+                });
+            }
+        }
+        else
+        {
+            Send(worker.Peer, query ? "QueryMembership" : "AdmitPlayer", query ? op.QueryId : op.Id,
+                new { membershipOperationId = op.Id, playerId = op.Player, route = op.Route });
+        }
+    }
+
+    private void AllocationResult(ServerMessage message)
+    {
+        JsonElement p = message.Payload;
+        Guid id = p.GetProperty("allocationId").GetGuid();
+        if (!_allocations.TryGetValue(id, out var op) || (message.OperationId != id && message.OperationId != op.QueryId) || op.Owner!.Peer != message.Source)
+        { return; }
+        string code = p.GetProperty("code").GetString()!;
+        if (Uncertain(code) || (message.OperationId == op.QueryId && code is "Busy" or "OperationConflict"))
+        { return; }
+        if (code != "Ok")
+        { _allocations.Remove(id); Finish(op, code); return; }
+        RoomRoute route = RoomRoute.Read(p.GetProperty("route"));
+        if (route.RoomId != op.RoomId)
+        { return; }
+        _allocations.Remove(id);
+        op.QueryId = Guid.Empty;
+        op.Route = route;
+        _rooms.Add(route.RoomId, route);
+        // 创建者入席成功后才开放 Join，防止另一玩家抢到第一个席位。
+        Transmit(op, query: false);
+    }
+
+    private void MembershipResult(ServerMessage message)
+    {
+        JsonElement p = message.Payload;
+        Guid id = p.GetProperty("membershipOperationId").GetGuid();
+        if (!_operations.TryGetValue(id, out var op) || (message.OperationId != id && message.OperationId != op.QueryId) || op.Result != null ||
+            op.Owner!.Peer != message.Source || op.Player != p.GetProperty("playerId").GetGuid() ||
+            op.Route != RoomRoute.Read(p.GetProperty("route")))
+        { return; }
+        string code = p.GetProperty("code").GetString()!;
+        if (Uncertain(code) || (message.OperationId == op.QueryId && code is "Busy" or "OperationConflict"))
+        { return; }
+        if (code == "Ok")
+        { _joinable.Add(op.RoomId); }
+        Finish(op, code);
+    }
+
+    private static bool Uncertain(string code) => code is "Pending" or "OutcomeUnknown" or "ControlUnavailable" or "ServiceUnavailable";
+
+    private void Finish(Reservation op, string code)
+    {
+        op.Result = code;
+        op.Updated = Clock.GetTimestamp();
+        if (code != "Ok" && _members.GetValueOrDefault(op.Player) == op)
+        { _members.Remove(op.Player); }
+        Reply(op.Caller, op.ReplyId, op.Id, op.Player, code, code == "Ok" ? op.Route : null);
+    }
+
+    private void Reply(ServerPeer peer, Guid envelope, Guid membershipOperationId, Guid playerId, string code, RoomRoute? route) =>
+        Send(peer, "ReserveMembershipResult", envelope, new { membershipOperationId, playerId, code, route });
+
+    private void Close(RoomRoute route, string reason)
+    {
+        if (_rooms.GetValueOrDefault(route.RoomId) == route)
+        {
+            _rooms.Remove(route.RoomId);
+            _joinable.Remove(route.RoomId);
+            _closed[route.RoomId] = (route, reason, Clock.GetTimestamp());
+        }
+        foreach (var op in _members.Values.Where(r => r.Route == route ||
+            (r.Route == null && r.RoomId == route.RoomId && r.Owner?.Peer.BootId == route.WorkerBootId)).ToArray())
+        {
+            _allocations.Remove(op.Allocation);
+            if (op.Result == null)
+            { Finish(op, "RoomLost"); }
+            else
+            {
+                _members.Remove(op.Player);
+                op.Result = "RoomLost";
+                op.Updated = Clock.GetTimestamp();
+            }
+        }
+    }
+
+    internal override void Connected(ServerPeer peer)
+    {
+        if (peer.Role is ServerRole.Auth or ServerRole.Gateway)
+        { _subscribers[peer.ServiceId] = peer; }
+    }
+
+    internal override void Disconnected(ServerPeer peer)
+    {
+        if (_subscribers.GetValueOrDefault(peer.ServiceId) == peer)
+        { _subscribers.Remove(peer.ServiceId); }
+        if (Registered(peer, out var worker))
+        { worker.LostSince = Clock.GetTimestamp(); }
+    }
+
+    internal override void Maintain()
+    {
+        foreach (var item in _closed.Where(p => Elapsed(p.Value.At, 120)).ToArray())
+        { _closed.Remove(item.Key); }
+        foreach (var op in _members.Values.Where(o => o.Result == null && Elapsed(o.Updated, 5)).ToArray())
+        { Transmit(op, query: true); }
+        foreach (var worker in _workers.Values.Where(w => w.LostSince is long time && Elapsed(time, 30)).ToArray())
+        {
+            if (MarkerCount >= 10000)
+            { Retire(); return; }
+            _workers.Remove(worker.Peer.ServiceId);
+            _lost.Add(worker.Peer);
+            foreach (var route in _rooms.Values.Where(r => r.WorkerBootId == worker.Peer.BootId && r.WorkerId == worker.Peer.ServiceId).ToArray())
+            { Close(route, "RoomLost"); }
+            foreach (var pending in _members.Values.Where(r => r.Owner == worker).ToArray())
+            { _allocations.Remove(pending.Allocation); Finish(pending, "RoomLost"); }
+            foreach (var subscriber in _subscribers.Values)
+            {
+                Send(subscriber, "WorkerClosed", Guid.NewGuid(), new
+                { workerId = worker.Peer.ServiceId, workerBootId = worker.Peer.BootId, reason = "RoomLost" });
+            }
+            if (MarkerCount >= 10000)
+            { Retire(); return; }
+        }
+        foreach (var op in _operations.Values.Where(o => o.Result != null && _members.GetValueOrDefault(o.Player) != o && Elapsed(o.Updated, 120)).ToArray())
+        { _expired.Add(op.Id); _operations.Remove(op.Id); }
+    }
+}

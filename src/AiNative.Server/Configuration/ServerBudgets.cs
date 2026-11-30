@@ -8,6 +8,7 @@ namespace AiNative.Server.Configuration
     {
         public int MaxConnections { get; init; } = 256;
         public int MaxHandshakes { get; init; } = 16;
+        public int MaxSessions { get; init; } = 512;
         public int MaxRooms { get; init; } = 100;
         public int MaxRoomThreads { get; init; } = 100;
         public int MaxDirectoryEntries { get; init; } = 200;
@@ -23,7 +24,7 @@ namespace AiNative.Server.Configuration
 
         internal void Validate()
         {
-            if (MaxConnections <= 0 || MaxHandshakes <= 0 || MaxHandshakes > MaxConnections || MaxRooms <= 0 ||
+            if (MaxConnections <= 0 || MaxHandshakes <= 0 || MaxHandshakes > MaxConnections || MaxSessions <= 0 || MaxRooms <= 0 ||
                 MaxRoomThreads <= 0 || MaxRoomThreads > MaxRooms || MaxDirectoryEntries <= 0 ||
                 MaxFrameBytes <= 0 || MaxFrameBytes > 256 * 1024 || ReceiveFrames <= 0 || ReceiveBytes < MaxFrameBytes ||
                 HandshakeSeconds <= 0 || HandshakeSeconds > 60 || ReadSeconds <= 0 || ReadSeconds > 3600 ||

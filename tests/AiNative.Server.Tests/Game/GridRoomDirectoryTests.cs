@@ -75,7 +75,10 @@ public sealed class GridRoomDirectoryTests
         var route = Assert.IsType<RoomRoute>(Assert.Single(replies.Distinct()).Route);
         Assert.Equal("Ok", (await directory.QueryAllocationAsync(allocation)).Code);
         Assert.Equal("OperationConflict", (await Allocate(directory, allocation, Guid.NewGuid())).Code);
-        Assert.Equal("Busy", (await Allocate(directory, Guid.NewGuid(), Guid.NewGuid())).Code);
+        Guid refused = Guid.NewGuid(), refusedRoom = Guid.NewGuid();
+        Assert.Equal("Busy", (await Allocate(directory, refused, refusedRoom)).Code);
+        Assert.Equal("NotAllocated", (await directory.QueryAllocationAsync(refused)).Code);
+        Assert.Equal("Busy", (await Allocate(directory, refused, refusedRoom)).Code);
         var stale = route with { RoomIncarnation = Guid.NewGuid() };
         Assert.Equal("StaleRoute", (await Assert.ThrowsAsync<RoomAdmissionException>(() => directory.ResolveAsync(stale))).Code);
         Guid operation = Guid.NewGuid(), player = Guid.NewGuid();

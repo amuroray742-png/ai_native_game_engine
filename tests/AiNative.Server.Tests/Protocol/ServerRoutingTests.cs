@@ -35,6 +35,8 @@ namespace AiNative.Server.Tests.Protocol
             yield return Row("AllocateRoom", Lobby, Worker, new { allocationId = Allocation, roomId = Room.RoomId, gameId = "grid", gameVersion = "1", configurationDigest = new string('a', 64) });
             yield return Row("QueryAllocation", Lobby, Worker, new { allocationId = Allocation });
             yield return Row("AllocationResult", Worker, Lobby, new { allocationId = Allocation, code = "Ok", route = Route });
+            yield return Row("ExpireIdleIdentity", Auth, Lobby, new { playerId = Player });
+            yield return Row("ExpireIdleIdentityResult", Lobby, Auth, new { playerId = Player, code = "Busy" });
             yield return Row("ResolveMembership", Auth, Lobby, new { playerId = Player });
             yield return Row("ResolveMembershipResult", Lobby, Auth, new { playerId = Player, code = "Ok", membershipOperationId = Member, route = Route });
             yield return Row("ReserveMembership", Gateway, Lobby, new { membershipOperationId = Member, playerId = Player, intent = new { type = "Join", match = Match } });

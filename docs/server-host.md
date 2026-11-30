@@ -1,6 +1,13 @@
-# S1 角色 Host 与部署配置
+# 角色 Host 与部署配置
 
-`AiNative.Server.Host` 每次启动 gateway、auth 或 lobby 的 S1 基础进程，其 Ready 为 false。game 使用独立的 [.NET 10 GameServer 入口](../examples/AiNative.Examples.GameServer/Program.cs)，装配 GridGame 和每进程一份的房间目录。
+先启动 Lobby，再启动 Auth，最后启动两个 GameWorker。Auth 与 Lobby 建立认证链路并开始内部监听后即可处理登录。单个角色的 Ready 表示其业务入口可用。示例路径由部署环境提供，以下两个命令分别在各自终端中运行。
+
+```powershell
+dotnet run --project src/AiNative.Server.Host -- --role lobby --service lobby-1 --deployment deployment.json --certificate lobby-1.pfx --control-stdin
+dotnet run --project src/AiNative.Server.Host -- --role auth --service auth-1 --deployment deployment.json --certificate auth-1.pfx --control-stdin
+```
+
+Auth 的部署预算 `maxSessions` 默认 512。Lobby 按部署清单核对 Worker 的服务身份、版本、配置摘要和线程上限。Gateway 的客户端监听留给 S4。可用生成临时证书的[四进程验收](server-s3-acceptance.md)复现。
 
 ## S2 GridGame Worker
 

@@ -1,6 +1,6 @@
 # 服务器端架构设计
 
-状态：多进程设计基线，S1 基础及 S2 单 Worker 已实现，证据见 [S2 验收](server-s2-acceptance.md)，整体服务器尚未完成、尚未运行联机验收。日期：2026-11-26。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。本文替换此前的单进程首期方案，不据此宣称已有联机、跨进程部署、高可用或性能能力。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
+当前进度（2026-11-30）为 S3。Auth、Lobby 和两个 Worker 的四进程联调见 [S3 验收](server-s3-acceptance.md)。Gateway、六进程故障与 Unity 联机仍待 S4–S6 验收。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。本文替换此前的单进程首期方案，不据此宣称已有联机、跨进程部署、高可用或性能能力。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
 
 采用独立权威服务器、Actor 状态隔离和多进程部署。首期双人 GridGame 验证客户端断线与跨网关重连；每个 Game 进程承载多个 Room Actor，每个房间独占一条线程。最近的线程评估未改变该约定，未来调整执行策略须另行修订。**房间 Actor、房间线程和 Game 进程是三个不同层级，不采用每房间一个进程。**
 
@@ -213,7 +213,7 @@ TestResults/server/<run-id>/            # 报告、日志、回放及故障证�
 
 ### 4.1 状态隔离
 
-所有有状态服务遵守 Actor 约定：单一所有者、串行邮箱、不可变消息、显式生命周期。Gateway 的 ConnectionActor、Auth 的 PlayerSessionActor、Lobby 的目录／分配 Actor 及 Worker 的注册／监督 Actor 使用共享串行执行器，一个 Actor 同时只处理一个消息；无需固定线程身份。
+所有有状态服务遵守 Actor 约定：单一所有者、串行邮箱、不可变消息、显式生命周期。S3 的 Auth 和 Lobby 各有一个共享串行执行器上的控制 Actor。Auth 在同一邮箱内更新凭证与每位玩家的连接代次，Lobby 在同一邮箱内预留成员和分配名额，使并发重试只需一个提交点。前述 Identity／PlayerSession 和 Directory／Allocation 在 S3 是该角色内的职责。每玩家独立邮箱和每分配独立调度留待负载测量后评估。
 
 每个 Room Actor 自建一条 System.Threading.Thread，从启动到退出保持同一线程。全部房间消息、模拟创建、Submit、Advance、Observe、证据捕获和 Dispose 均在该线程执行。不同房间线程可并行；不设原单进程方案的全局模拟执行信号量，每个 Worker 以房间线程预算接纳新局。
 
@@ -233,7 +233,7 @@ TestResults/server/<run-id>/            # 报告、日志、回放及故障证�
 
 ### 5.1 内部链路
 
-已实施的字段与 TLS 边界详见[线协议说明](server-protocol.md)；基础 ServerLink 与 Host 已实施，业务注册仍待 S3 接入。
+已实施的字段与 TLS 边界详见[线协议说明](server-protocol.md)；S3 已接入 Worker 注册、成员预留和连接绑定。
 
 内部使用长连接 TCP、四字节大端正文长度与 JSON，独立 `serverProtocolVersion: 1`。通过 .NET TLS 双向证书验证连接双方，部署配置显式映射允许的证书身份、serviceId 与角色；不能仅相信消息正文里的 sourceRole。测试证书在后续实施夹具生成，不在本次文档任务创建。跨机器内部地址默认不对客户端开放。
 
@@ -682,7 +682,7 @@ ServerLink 在不同房间路由之间按字节额度轮转，同一路由保持
 
 ## 12. 实施顺序与验收
 
-S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
+S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。S3 的身份、大厅和双 Worker 分配见 [S3 逐项验收](server-s3-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
 
 | 阶段 | 交付 | 退出条件 |
 | --- | --- | --- |

@@ -10,7 +10,7 @@ GridGame 和 PhysicsSandbox 各有一个独立 Unity 工程，均已在 Windows 
 
 能力状态、分模块历史验收、未覆盖范围及复现入口统一见 [当前验收总索引](docs/acceptance-index.md)。索引不代表当前 HEAD 已重新通过全部验证。
 
-联机扩展已完成 [S1 服务器基础](docs/server-s1-acceptance.md)。S2 的独立 GameWorker 进程可以创建、查找和关闭 GridGame 房间。网络沿用 JSON，房间线程接收 C# 命令并按席位去重。当前集成测试使用真实 Worker 和模拟的 Lobby、Auth、Gateway 对端。账号、大厅和 Unity 联机客户端仍待接入。[Worker 启动与测试](docs/server-host.md#s2-gridgame-worker) · [S2 逐项验收](docs/server-s2-acceptance.md)
+联机扩展已完成 S3。一个 Auth、一个 Lobby 和两个独立 GridGame Worker 已在本机通过双向 TLS 联调，支持临时身份登录、分房、入席和连接绑定。Gateway 由测试对端代替。下一步 S4 接入真实网关和跨网关重连。[S3 验收与复现](docs/server-s3-acceptance.md) · [角色启动](docs/server-host.md)
 
 ## 运行
 
