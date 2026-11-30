@@ -179,6 +179,14 @@ public sealed class GridWorkerService : IGameWorkerService
         }
     }
 
+    public Task<WorkerInventory> InventoryAsync() => _directory.InventoryAsync();
+
+    public async Task SetControlAvailableAsync(bool available)
+    {
+        await _directory.SetControlAvailableAsync(available);
+        await Task.WhenAll(_deliveries.Select(pair => pair.Value.NotifyControlAsync(available)));
+    }
+
     public Task RetirementRequested => _directory.RetirementRequested;
 
     public async Task DrainRoomsAsync(CancellationToken token)

@@ -20,10 +20,11 @@ using Xunit;
 namespace AiNative.Server.Tests.Integration;
 
 /// <summary>每次验收独占临时证书和端口。只给 Gateway 1 替换 Worker 1 的 TCP 目的端口。</summary>
-internal sealed class GatewayProcessCluster : IAsyncDisposable
+internal sealed partial class GatewayProcessCluster : IAsyncDisposable
 {
     private sealed record Child(string Name, Process Process)
     {
+        internal readonly System.Threading.Channels.Channel<JsonElement> Metrics = System.Threading.Channels.Channel.CreateBounded<JsonElement>(2);
         internal Task Drain { get; set; } = Task.CompletedTask;
         internal TaskCompletionSource Unavailable { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -34,7 +35,9 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
     private readonly CancellationToken _deadline;
     private GatewayTestRelay? _workerLink;
     private GatewayTestRelay? _clientLink;
-    private Guid _gatewayBoot;
+    internal GatewayTestRelay? LobbyLink { get; private set; }
+    private readonly Dictionary<string, Guid> _boots = new();
+    private static readonly string[] StartOrder = { "lobby-1", "auth-1", "worker-1", "worker-2", "gateway-1", "gateway-2" };
 
     internal string Root { get; } = HostProcessTests.Root();
     internal GatewayTestRelay WorkerLink => _workerLink!;
@@ -43,7 +46,7 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
 
     internal GatewayProcessCluster(CancellationToken deadline) => _deadline = deadline;
 
-    internal async Task StartAsync()
+    internal async Task StartAsync(int? workerRoomThreads = null, bool proxyWorkerControl = false)
     {
         string scenario = Path.Combine(Root, "examples", "data", "grid.scenario.json");
         var registry = new GameRegistry(new GridGameModule());
@@ -61,7 +64,12 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
             string field = service["role"]!.GetValue<string>() == "gateway" ? "clientPort" : "internalPort";
             service[field] = ((IPEndPoint)port.LocalEndpoint).Port;
             if (service["role"]!.GetValue<string>() == "game")
-            { service["gameId"] = "grid-game"; service["configurationDigest"] = digest; }
+            {
+                service["gameId"] = "grid-game";
+                service["configurationDigest"] = digest;
+                if (workerRoomThreads.HasValue)
+                { service["budgets"] = new JsonObject { ["maxRoomThreads"] = workerRoomThreads.Value }; }
+            }
         }
         await File.WriteAllTextAsync(Deployment(false), _config.ToJsonString(), _deadline);
         var gatewayConfig = _config.DeepClone();
@@ -69,7 +77,14 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
         _clientLink = new GatewayTestRelay(Port("gateway-1"));
         gatewayConfig["services"]!.AsArray().Single(s => s!["serviceId"]!.GetValue<string>() == "worker-1")!["internalPort"] = _workerLink.Port;
         await File.WriteAllTextAsync(Deployment(true), gatewayConfig.ToJsonString(), _deadline);
-        foreach (string name in new[] { "lobby-1", "auth-1", "worker-1", "worker-2", "gateway-1", "gateway-2" })
+        if (proxyWorkerControl)
+        {
+            LobbyLink = new GatewayTestRelay(Port("lobby-1"));
+            var workerConfig = _config.DeepClone();
+            workerConfig["services"]!.AsArray().Single(s => s!["serviceId"]!.GetValue<string>() == "lobby-1")!["internalPort"] = LobbyLink.Port;
+            await File.WriteAllTextAsync(Path.Combine(_directory.FullName, "worker-one.json"), workerConfig.ToJsonString(), _deadline);
+        }
+        foreach (string name in StartOrder)
         { await StartRoleAsync(name); }
     }
 
@@ -79,9 +94,11 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
         return (service["clientPort"] ?? service["internalPort"])!.GetValue<int>();
     }
 
-    internal async Task CrashGatewayOneAsync()
+    internal Task CrashGatewayOneAsync() => CrashRoleAsync("gateway-1");
+
+    internal async Task CrashRoleAsync(string name)
     {
-        var old = _children.Single(child => child.Name == "gateway-1");
+        var old = _children.Single(child => child.Name == name);
         old.Process.Kill(entireProcessTree: true);
         await old.Process.WaitForExitAsync(_deadline);
         await old.Drain;
@@ -89,11 +106,23 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
         _children.Remove(old);
     }
 
-    internal async Task RestartGatewayOneAsync(bool waitForReady = true)
+    internal Task RestartGatewayOneAsync(bool waitForReady = true) => RestartRoleAsync("gateway-1", waitForReady);
+
+    internal async Task RestartRoleAsync(string name, bool waitForReady = true)
     {
-        Guid oldBoot = _gatewayBoot;
-        await StartRoleAsync("gateway-1", waitForReady);
-        Assert.NotEqual(oldBoot, _gatewayBoot);
+        Guid oldBoot = _boots[name];
+        await StartRoleAsync(name, waitForReady);
+        Assert.NotEqual(oldBoot, _boots[name]);
+    }
+
+    internal async Task RestartAfterControlCrashAsync(string name)
+    {
+        Assert.Contains(name, new[] { "auth-1", "lobby-1" });
+        await CrashRoleAsync(name);
+        // 先确认旧组的每个进程实际退出，再按原证书、端口启动新 epoch。
+        await StopChildrenAsync(lobbyCrashed: name == "lobby-1");
+        foreach (string role in StartOrder)
+        { await RestartRoleAsync(role); }
     }
 
     private async Task StartRoleAsync(string name, bool waitForReady = true)
@@ -101,7 +130,7 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
         if (_ports.Remove(name, out var reserved))
         { reserved.Stop(); }
         string role = Service(name)["role"]!.GetValue<string>();
-        string deployment = Deployment(name == "gateway-1");
+        string deployment = name == "worker-1" && LobbyLink != null ? Path.Combine(_directory.FullName, "worker-one.json") : Deployment(name == "gateway-1");
         Process process;
         if (role == "game")
         {
@@ -127,8 +156,7 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
                 lastEvent = report.RootElement.GetProperty("Event").GetString();
                 if (!(waitForReady ? report.RootElement.GetProperty("Ready").GetBoolean() : lastEvent == "live"))
                 { continue; }
-                if (name == "gateway-1")
-                { _gatewayBoot = report.RootElement.GetProperty("BootId").GetGuid(); }
+                _boots[name] = report.RootElement.GetProperty("BootId").GetGuid();
                 child.Drain = ObserveStatusAsync(child);
                 return;
             }
@@ -143,6 +171,8 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
         while (await child.Process.StandardOutput.ReadLineAsync() is string line)
         {
             using var status = JsonDocument.Parse(line);
+            if (status.RootElement.TryGetProperty("Event", out var metric) && metric.GetString() is "metrics-started" or "metrics-stopped")
+            { await child.Metrics.Writer.WriteAsync(status.RootElement.Clone()); }
             if (status.RootElement.TryGetProperty("Event", out var name) && name.GetString() == "unavailable")
             { child.Unavailable.TrySetResult(); }
         }
@@ -153,6 +183,16 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
 
     internal Task WaitUnavailableAsync(string name) =>
         _children.Single(child => child.Name == name).Unavailable.Task.WaitAsync(TimeSpan.FromSeconds(10), _deadline);
+
+    internal async Task WaitWorkerControlExpiryAsync()
+    {
+        var child = _children.Single(c => c.Name == "worker-1");
+        await child.Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(26), _deadline);
+        Assert.Equal(1, child.Process.ExitCode);
+        await child.Drain;
+        child.Process.Dispose();
+        _children.Remove(child);
+    }
 
     internal async Task WaitCleanExitAsync(string name)
     {
@@ -165,38 +205,49 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
     private string Deployment(bool proxied) => Path.Combine(_directory.FullName, proxied ? "gateway-one.json" : "deployment.json");
     private string Certificate(string name) => Path.Combine(_directory.FullName, name + ".pfx");
 
-    public async ValueTask DisposeAsync()
+    private async Task StopChildrenAsync(bool lobbyCrashed = false)
     {
         var errors = new List<string>();
-        try
+        foreach (var child in _children.AsEnumerable().Reverse().ToArray())
         {
-            foreach (var child in _children.AsEnumerable().Reverse())
+            Process process = child.Process;
+            try
             {
-                Process process = child.Process;
-                try
+                if (!process.HasExited)
                 {
-                    if (!process.HasExited)
+                    try
                     {
                         await process.StandardInput.WriteLineAsync("stop");
                         process.StandardInput.Close();
-                        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(12));
                     }
-                    if (process.ExitCode != 0)
-                    { errors.Add($"{child.Name} exit {process.ExitCode}"); }
+                    catch (IOException) when (lobbyCrashed) { /* 依赖进程可能已因失去 Lobby 自行停止。 */ }
+                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(12));
                 }
-                catch (Exception error) when (error is IOException or InvalidOperationException or TimeoutException)
-                { errors.Add($"{child.Name} {error.GetType().Name}"); }
-                finally
-                {
-                    if (!process.HasExited)
-                    { process.Kill(true); await process.WaitForExitAsync(); }
-                    await child.Drain;
-                    process.Dispose();
-                }
+                if (process.ExitCode != 0 && !(lobbyCrashed && process.ExitCode == 1))
+                { errors.Add($"{child.Name} exit {process.ExitCode}"); }
+            }
+            catch (Exception error) when (error is IOException or InvalidOperationException or TimeoutException)
+            { errors.Add($"{child.Name} {error.GetType().Name}"); }
+            finally
+            {
+                if (!process.HasExited)
+                { process.Kill(true); await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(12)); }
+                await child.Drain;
+                process.Dispose();
+                _children.Remove(child);
             }
         }
+        Assert.Empty(errors);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        { await StopChildrenAsync(); }
         finally
         {
+            if (LobbyLink != null)
+            { await LobbyLink.DisposeAsync(); }
             if (_workerLink != null)
             { await _workerLink.DisposeAsync(); }
             if (_clientLink != null)
@@ -205,6 +256,5 @@ internal sealed class GatewayProcessCluster : IAsyncDisposable
             { port.Stop(); }
             _directory.Delete(recursive: true);
         }
-        Assert.Empty(errors);
     }
 }

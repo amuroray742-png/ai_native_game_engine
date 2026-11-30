@@ -1,8 +1,10 @@
 using System;
 using System.Linq;
 using AiNative.Server.Configuration;
+using AiNative.Server.Game;
 using AiNative.Server.Lobby;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Tests.Integration;
 using Xunit;
 
@@ -148,6 +150,99 @@ public sealed class LobbyDirectoryTests
         Register(restarted);
         Reserve(Guid.NewGuid(), Guid.NewGuid());
         Assert.Equal(restarted, _f.Last("AllocateRoom").Peer);
+    }
+
+    [Fact]
+    public void RecoveryRequiresExactInventoryAndAckBeforeOriginalLostDeadline()
+    {
+        Guid player = Guid.NewGuid(), member = Guid.NewGuid();
+        Reserve(player, member);
+        var allocation = _f.Last("AllocateRoom");
+        var route = new RoomRoute(_f.Epoch, allocation.Payload.GetProperty("roomId").GetGuid(),
+            allocation.Peer.ServiceId, allocation.Peer.BootId, Guid.NewGuid());
+        _f.Deliver(_directory, allocation.Peer, "AllocationResult", new { allocationId = allocation.Id, code = "Ok", route }, allocation.Id);
+        _directory.Disconnected(allocation.Peer);
+        string Reconcile(Guid operation, params object[] rooms)
+        {
+            _f.Deliver(_directory, allocation.Peer, "ReconcileWorker", new { offset = "0", rooms, draining = false }, operation);
+            return ControlFixture.Code(_f.Last("ReconcileWorkerResult").Payload);
+        }
+        object Entry(Guid id) => new { allocationId = id, route.RoomId, route.RoomIncarnation, endReason = (string?)null };
+        Assert.Equal("Rejected", Reconcile(Guid.NewGuid()));
+        Assert.Equal("Rejected", Reconcile(Guid.NewGuid(), Entry(Guid.NewGuid())));
+        Guid valid = Guid.NewGuid();
+        Assert.Equal("Ok", Reconcile(valid, Entry(allocation.Id)));
+        void Confirm(Guid id) => _f.Deliver(_directory, allocation.Peer, "WorkerResumed", new { reconciliationId = id }, id);
+        int Available()
+        {
+            _f.Deliver(_directory, _f.Gateway, "GatewayReadyQuery", new { nonce = "1" });
+            return _f.Last("GatewayReadyResult").Payload.GetProperty("workers").GetArrayLength();
+        }
+        Confirm(Guid.NewGuid());
+        Assert.Equal(1, Available());
+        Confirm(valid);
+        Assert.Equal(2, Available());
+        _directory.Disconnected(allocation.Peer);
+        _f.Advance(29);
+        Assert.Equal("Ok", Reconcile(valid, Entry(allocation.Id)));
+        _directory.Disconnected(allocation.Peer);
+        _f.Advance(1);
+        Confirm(valid);
+        Assert.Equal("Rejected", Reconcile(valid, Entry(allocation.Id)));
+        Assert.Equal(1, Available());
+    }
+
+    [Fact]
+    public void SmallFrameBudgetReconcilesAllPagesBeforeMakingWorkerAvailable()
+    {
+        Reserve(Guid.NewGuid(), Guid.NewGuid());
+        var alloc = _f.Last("AllocateRoom");
+        var route = new RoomRoute(_f.Epoch, alloc.Payload.GetProperty("roomId").GetGuid(),
+            alloc.Peer.ServiceId, alloc.Peer.BootId, Guid.NewGuid());
+        _f.Deliver(_directory, alloc.Peer, "AllocationResult", new { allocationId = alloc.Id, code = "Ok", route }, alloc.Id);
+        _directory.Disconnected(alloc.Peer);
+        // 末页才列出大厅唯一已知的活动房间。中间页只包含已关闭的摘要。
+        var rooms = Enumerable.Range(0, 74).Select(_ => new WorkerRoomEntry(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "PlayerLeft"))
+            .Append(new WorkerRoomEntry(alloc.Id, route.RoomId, route.RoomIncarnation, null)).ToArray();
+        Guid id = Guid.NewGuid();
+        var pages = new WorkerInventoryPages(new WorkerInventory(rooms, false), alloc.Peer, _f.Lobby, _f.Epoch, id, 4096);
+        int count = 0;
+        while (!pages.FinalSent)
+        {
+            var page = pages.Next();
+            Assert.InRange(ServerCodec.Encode(page.Type, id, alloc.Peer, _f.Lobby, _f.Epoch, page.Payload, _f.Epoch).Length, 1, 4096);
+            _f.Deliver(_directory, alloc.Peer, page.Type, page.Payload, id);
+            if (!pages.FinalSent)
+            {
+                var ack = _f.Last("WorkerInventoryPageResult");
+                Assert.Equal(id, ack.Id);
+                Assert.Equal(pages.NextOffset.ToString(System.Globalization.CultureInfo.InvariantCulture), ack.Payload.GetProperty("nextOffset").GetString());
+                var premature = new { reconciliationId = id };
+                _f.Deliver(_directory, alloc.Peer, "WorkerResumed", premature, id);
+                Assert.Equal("Rejected", ControlFixture.Code(_f.Last("WorkerResumeResult").Payload));
+            }
+            count++;
+        }
+        Assert.True(count > 1);
+        Assert.Equal("Ok", ControlFixture.Code(_f.Last("ReconcileWorkerResult").Payload));
+        _f.Deliver(_directory, alloc.Peer, "WorkerResumed", new { reconciliationId = id }, id);
+        Assert.Equal("Ok", ControlFixture.Code(_f.Last("WorkerResumeResult").Payload));
+    }
+
+    [Fact]
+    public void QuiesceRefusesNewReservationsButCompletesTheOriginalOperation()
+    {
+        Guid player = Guid.NewGuid(), member = Guid.NewGuid();
+        Reserve(player, member);
+        var allocated = _f.Last("AllocateRoom");
+        _directory.StopNewReservations();
+        Reserve(Guid.NewGuid(), Guid.NewGuid());
+        Assert.Equal("Busy", Result());
+        Reserve(player, member);
+        Assert.Equal("Pending", Result());
+        Assert.Equal(allocated, _f.Last("AllocateRoom"));
+        _f.Deliver(_directory, _f.Gateway, "GatewayReadyQuery", new { nonce = "1" });
+        Assert.Equal(0, _f.Last("GatewayReadyResult").Payload.GetProperty("workers").GetArrayLength());
     }
 
     [Fact]

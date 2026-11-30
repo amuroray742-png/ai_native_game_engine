@@ -20,14 +20,32 @@ namespace AiNative.Server.Game
         private readonly object _gate = new();
         private bool _ready;
         private bool _draining;
+        private readonly Action _controlExpired;
+        private readonly TimeProvider _clock;
+        private static readonly TimeSpan RecoveryLimit = TimeSpan.FromSeconds(15);
+        private long? _lostAt;
+        private ITimer? _deadline;
+        private Guid? _inventoryId;
+        private bool _awaitingResume;
+        private readonly ServerPeer _local;
+        private readonly Guid _epoch;
+        private readonly int _pageLimit;
+        private WorkerInventoryPages? _pages;
+        private Task _paused = Task.CompletedTask;
         private int _handlers;
         private readonly TaskCompletionSource _idle = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _registered = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         internal bool Registered { get { lock (_gate) { return _ready; } } }
 
-        internal GameWorkerSession(IGameWorkerService worker, ServerPeer lobby, SendWorkerMessage send, ServiceConfiguration service)
+        internal GameWorkerSession(IGameWorkerService worker, ServerPeer lobby, SendWorkerMessage send, ServiceConfiguration service,
+            Action controlExpired, ServerPeer local, Guid epoch, int lobbyFrameLimit, TimeProvider? clock = null)
         {
+            _controlExpired = controlExpired;
+            _local = local;
+            _epoch = epoch;
+            _pageLimit = Math.Min(service.Budgets.MaxFrameBytes, lobbyFrameLimit);
+            _clock = clock ?? TimeProvider.System;
             _worker = worker;
             _lobby = lobby;
             _send = send;
@@ -48,6 +66,106 @@ namespace AiNative.Server.Game
             await _registered.Task.WaitAsync(TimeSpan.FromSeconds(_service.Budgets.ReadSeconds), cancellationToken).ConfigureAwait(false);
         }
 
+        internal bool SameLobby(ServerPeer peer) => peer == _lobby;
+
+        internal Task SuspendAsync()
+        {
+            lock (_gate)
+            {
+                _inventoryId = null;
+                _awaitingResume = false;
+                _pages = null;
+                if (_lostAt.HasValue || _draining)
+                { return _paused; }
+                // 新失联必须立即开始计时。即使上一轮广播尚未返回，新消息也要排在暂停门禁之后。
+                _lostAt = _clock.GetTimestamp();
+                _deadline = _clock.CreateTimer(_ => CheckDeadline(), null, RecoveryLimit, Timeout.InfiniteTimeSpan);
+                return _paused = PauseAfterAsync(_paused);
+            }
+        }
+
+        private async Task PauseAfterAsync(Task previous)
+        {
+            try
+            { await previous.ConfigureAwait(false); }
+            finally { await _worker.SetControlAvailableAsync(false).ConfigureAwait(false); }
+        }
+
+        private bool Expired => _lostAt is long since && _clock.GetElapsedTime(since) >= RecoveryLimit;
+
+        private void CheckDeadline()
+        {
+            lock (_gate)
+            {
+                if (!Expired || _draining)
+                { return; }
+                _controlExpired();
+            }
+        }
+
+        internal async Task OfferInventoryAsync()
+        {
+            WorkerInventory inventory = await _worker.InventoryAsync().ConfigureAwait(false);
+            Guid operation = Guid.NewGuid();
+            lock (_gate)
+            {
+                if (_draining || !_lostAt.HasValue || Expired)
+                { throw new IOException("控制恢复已截止。"); }
+                _inventoryId = operation;
+                _pages = new WorkerInventoryPages(inventory, _local, _lobby, _epoch, operation, _pageLimit);
+                SendInventoryPage(operation);
+            }
+        }
+
+        private void SendInventoryPage(Guid operation)
+        {
+            var page = _pages!.Next();
+            if (!_send(_lobby, page.Type, operation, page.Payload))
+            { throw new IOException("对账清单未能交付。"); }
+        }
+
+        private async Task ConfirmInventoryAsync(ServerMessage message, Action markReady)
+        {
+            Task resumed;
+            lock (_gate)
+            {
+                if (_draining || Expired || message.Source != _lobby || message.OperationId != _inventoryId || _pages == null)
+                { throw new IOException("控制对账不匹配或已截止。"); }
+                if (message.Type == "WorkerInventoryPageResult")
+                {
+                    if (_pages.FinalSent || message.Payload.GetProperty("nextOffset").GetString() != _pages.NextOffset.ToString(CultureInfo.InvariantCulture))
+                    { throw new IOException("控制清单页确认不匹配。"); }
+                    SendInventoryPage(message.OperationId);
+                    return;
+                }
+                if (!_pages.FinalSent || message.Payload.GetProperty("code").GetString() != "Ok")
+                { throw new IOException("控制对账被拒绝或已截止。"); }
+                if (message.Type == "ReconcileWorkerResult")
+                {
+                    if (!_send(_lobby, "WorkerResumed", message.OperationId,
+                        JsonSerializer.SerializeToElement(new { reconciliationId = message.OperationId })))
+                    { throw new IOException("控制恢复确认未能交付。"); }
+                    _awaitingResume = true;
+                    return;
+                }
+                if (!_awaitingResume)
+                { throw new IOException("未提交本次恢复确认。"); }
+                _awaitingResume = false;
+                _deadline?.Dispose();
+                _deadline = null;
+                _lostAt = null;
+                _inventoryId = null;
+                _pages = null;
+                _paused = resumed = _worker.SetControlAvailableAsync(true);
+            }
+            await resumed.ConfigureAwait(false);
+            lock (_gate)
+            {
+                if (!_lostAt.HasValue && !_draining && _paused == resumed)
+                { markReady(); }
+            }
+        }
+
         internal Task RetirementRequested => _worker.RetirementRequested;
         internal Task DrainRoomsAsync(CancellationToken token) => _worker.DrainRoomsAsync(token);
 
@@ -56,6 +174,7 @@ namespace AiNative.Server.Game
             lock (_gate)
             {
                 _draining = true;
+                _deadline?.Dispose();
                 if (_handlers == 0)
                 { _idle.TrySetResult(); }
             }
@@ -71,8 +190,17 @@ namespace AiNative.Server.Game
 
         internal async Task DeliverAsync(ServerMessage message, Action markReady, CancellationToken token)
         {
+            if (message.Type is "WorkerInventoryPageResult" or "ReconcileWorkerResult" or "WorkerResumeResult")
+            {
+                await ConfirmInventoryAsync(message, markReady).ConfigureAwait(false);
+                return;
+            }
+            Task paused;
             lock (_gate)
             {
+                if (Expired)
+                { throw new IOException("控制恢复已截止。"); }
+                paused = _paused;
                 if (_draining)
                 { return; }
                 if (message.Type == "RegisterWorkerResult")
@@ -89,7 +217,10 @@ namespace AiNative.Server.Game
                 _handlers++;
             }
             try
-            { await _worker.HandleAsync(message, token).ConfigureAwait(false); }
+            {
+                await paused.ConfigureAwait(false);
+                await _worker.HandleAsync(message, token).ConfigureAwait(false);
+            }
             finally { ExitHandler(); }
         }
 

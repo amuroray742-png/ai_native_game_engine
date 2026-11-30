@@ -9,6 +9,7 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Transport;
 
 namespace AiNative.Server.Gateway;
@@ -195,7 +196,9 @@ internal sealed class GatewayClientSocket : IGatewayClient
                 {
                     using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                     deadline.CancelAfter(FrameTimeout);
+                    long reply = ServerMetrics.Start(ServerMetrics.ClientReplyWrite);
                     await _frames.WriteAsync(body, deadline.Token).ConfigureAwait(false);
+                    ServerMetrics.Finish(ServerMetrics.ClientReplyWrite, reply);
                 }
                 finally { _outbound.Release(body.Length); }
             }

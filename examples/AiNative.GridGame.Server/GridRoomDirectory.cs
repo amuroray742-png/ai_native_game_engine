@@ -30,7 +30,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         public Dictionary<Guid, Guid> Members { get; } = new(2);
         public Task Reaped { get; set; } = Task.CompletedTask;
     }
-    private sealed record Archive(RoomRoute Route, IReadOnlyDictionary<Guid, GridClosedMember> Members);
+    private sealed record Archive(Guid Allocation, string Reason, RoomRoute Route, IReadOnlyDictionary<Guid, GridClosedMember> Members);
 
     private readonly SemaphoreSlim _gate = new(1);
     private readonly Guid _epoch;
@@ -430,7 +430,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
             }
             var summary = await entry.Room.ClosedSummary.ConfigureAwait(false);
             var members = entry.Room.ClosedMembers;
-            _closed.Add(entry.Route.RoomId, new Archive(entry.Route, members));
+            _closed.Add(entry.Route.RoomId, new Archive(entry.AllocationId, summary.EndReason!, entry.Route, members));
             Retain(Retention.Room, entry.Route.RoomId);
             var bindings = members.Where(pair => pair.Value.Reachable && pair.Value.Binding != null)
                 .Select(pair => new PlayerBinding(pair.Key, pair.Value.Binding!)).ToArray();
@@ -455,6 +455,22 @@ public sealed class GridRoomDirectory : IAsyncDisposable
             _draining = true;
             CheckDrained();
             return (_active.Count, _reservedRooms.Count);
+        }
+        finally { _gate.Release(); }
+    }
+
+    internal async Task<WorkerInventory> InventoryAsync()
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_controlAvailable || _starting.Count != 0 || _pendingAdmissions.Count != 0)
+            { throw new InvalidOperationException("对账要求控制入口已暂停，旧链路已排空。"); }
+            Expire();
+            var rooms = _active.Values.Select(r => new WorkerRoomEntry(r.AllocationId, r.Route.RoomId, r.Route.RoomIncarnation, null))
+                .Concat(_closed.Values.Select(r => new WorkerRoomEntry(r.Allocation, r.Route.RoomId, r.Route.RoomIncarnation, r.Reason)))
+                .OrderBy(r => r.RoomId).ToArray();
+            return new WorkerInventory(rooms, _draining);
         }
         finally { _gate.Release(); }
     }

@@ -14,6 +14,7 @@ internal sealed class ControlMailbox
     private abstract record Notice;
     private sealed record Incoming(ServerMessage Message) : Notice;
     private sealed record PeerChange(ServerPeer Peer, bool Connected) : Notice;
+    private sealed record Quiesce(Action Applied) : Notice;
     private sealed record Maintenance : Notice;
     private static readonly Maintenance Tick = new();
 
@@ -32,6 +33,10 @@ internal sealed class ControlMailbox
                     break;
                 case PeerChange change:
                     role.Disconnected(change.Peer);
+                    break;
+                case Quiesce drain when role is Lobby.LobbyDirectory lobby:
+                    lobby.StopNewReservations();
+                    drain.Applied();
                     break;
                 case Maintenance:
                     role.Maintain();
@@ -70,6 +75,7 @@ internal sealed class ControlMailbox
         { throw new IOException("控制服务消息队列已满或停止。"); }
     }
 
+    internal void QuiesceLobby(Action applied) => Control(new Quiesce(applied));
     internal void Connected(ServerPeer peer) => Control(new PeerChange(peer, true));
     internal void Disconnected(ServerPeer peer) => Control(new PeerChange(peer, false));
 

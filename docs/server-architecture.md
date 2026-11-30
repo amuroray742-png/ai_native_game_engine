@@ -1,6 +1,6 @@
 # 服务器端架构设计
 
-当前进度（2026-11-30）为 S4。双 Gateway、Auth、Lobby 和双 Worker 已在本机完成断线重连和命令去重联调。S5 验证故障隔离与容量，S6 接入 Unity 客户端。[S4 验收](server-s4-acceptance.md)。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。本文替换此前的单进程首期方案，不据此宣称已有联机、跨进程部署、高可用或性能能力。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
+当前进度（2026-11-30）为 S5。六进程运维、故障隔离、控制链路恢复和容量的本机结果见 [S5 验收](server-s5-acceptance.md)。S6 将接入 Unity 客户端。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。本文替换此前的单进程首期方案，不据此宣称已有联机、跨进程部署、高可用或性能能力。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
 
 采用独立权威服务器、Actor 状态隔离和多进程部署。首期双人 GridGame 验证客户端断线与跨网关重连；每个 Game 进程承载多个 Room Actor，每个房间独占一条线程。最近的线程评估未改变该约定，未来调整执行策略须另行修订。**房间 Actor、房间线程和 Game 进程是三个不同层级，不采用每房间一个进程。**
 
@@ -194,7 +194,7 @@ TestResults/server/<run-id>/            # 报告、日志、回放及故障证�
 
 ### 3.5 六进程入口与配置归属
 
-下表是首期配置映射，不是已存在的可执行命令。角色选择和 serviceId 必须与部署清单一致，同一个可执行程序的不同启动实例拥有独立进程、堆和 bootId。
+下表列出首期配置映射，六进程入口见[本机部署说明](../examples/server/local/README.md)。角色选择和 serviceId 必须与部署清单一致，同一个可执行程序的不同启动实例拥有独立进程、堆和 bootId。
 
 | serviceId | 角色 | 可执行项目 | 首期端点 |
 | --- | --- | --- | --- |
@@ -665,7 +665,7 @@ ServerLink 在不同房间路由之间按字节额度轮转，同一路由保持
 
 ### 11.5 性能实验与验证入口
 
-首期在 Server.Tests 增加 Transport 测试组织，在同项目增加 Performance 场景；TestClient 支持规定到达速率、并发连接、帧大小和停读。verify_server.py 汇总结果，证据归入 TestResults/server/<run-id>/；这些目录与能力均尚未创建，不新增独立基准框架依赖。
+Server.Tests 的 Transport 和 Performance 用例覆盖分帧、发送公平性、房间周转和六进程负载。多个 TestClient 按规定到达速率发起请求，可配置正文大小和延迟读取。verify_server.py 汇总结果并归档到 TestResults/server/&lt;run-id&gt;。[本机性能基线](server-s5-performance.md)
 
 | 验证层 | 必测场景 | 判据／证据 |
 | --- | --- | --- |
@@ -682,7 +682,7 @@ ServerLink 在不同房间路由之间按字节额度轮转，同一路由保持
 
 ## 12. 实施顺序与验收
 
-S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。S3 的身份、大厅和双 Worker 分配见 [S3 逐项验收](server-s3-acceptance.md)。S4 的双网关重连与丢回包复验见 [S4 验收](server-s4-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
+S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。S3 的身份、大厅和双 Worker 分配见 [S3 逐项验收](server-s3-acceptance.md)。S4 的双网关重连与丢回包复验见 [S4 验收](server-s4-acceptance.md)。S5 的脚本、故障与负载证据见 [S5 验收](server-s5-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
 
 | 阶段 | 交付 | 退出条件 |
 | --- | --- | --- |

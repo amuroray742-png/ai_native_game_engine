@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using AiNative.Server.Diagnostics;
 
 namespace AiNative.Server.Actors
 {
     internal sealed class ActorMailbox<T> where T : notnull
     {
         private readonly object _gate = new object();
-        private readonly Queue<(T Message, int Bytes, bool IsControl)> _queue = new Queue<(T, int, bool)>();
+        private readonly Queue<(T Message, int Bytes, bool IsControl, long Enqueued)> _queue = new();
         private readonly int _maxMessages;
         private readonly long _maxBytes;
         private readonly Action _wake;
@@ -48,7 +49,7 @@ namespace AiNative.Server.Actors
                 {
                     return PostResult.Full;
                 }
-                _queue.Enqueue((message, byteCount, isControl));
+                _queue.Enqueue((message, byteCount, isControl, ServerMetrics.Start(ServerMetrics.ActorWait)));
                 if (!isControl)
                 { _regularMessages++; _regularBytes += byteCount; }
                 _messages++;
@@ -60,10 +61,15 @@ namespace AiNative.Server.Actors
 
         public bool TryTake(out (T Message, int Bytes, bool IsControl) entry)
         {
+            (T Message, int Bytes, bool IsControl, long Enqueued) queued;
             lock (_gate)
             {
-                return _queue.TryDequeue(out entry);
+                if (!_queue.TryDequeue(out queued))
+                { entry = default; return false; }
             }
+            entry = (queued.Message, queued.Bytes, queued.IsControl);
+            ServerMetrics.Finish(ServerMetrics.ActorWait, queued.Enqueued);
+            return true;
         }
 
         public void Release(int bytes, bool isControl)

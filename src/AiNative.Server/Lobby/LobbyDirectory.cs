@@ -21,6 +21,9 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         internal bool Draining;
         internal long? LostSince;
         internal long Reported;
+        internal Guid? Reconciliation;
+        internal Guid? InventoryOperation;
+        internal readonly List<JsonElement> Inventory = new();
     }
 
     // 每位已知玩家只保留最新一次认领结果；新代次阻止旧认领和旧网关预留迟到后生效。
@@ -46,6 +49,9 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         internal long? AbandonSent;
     }
 
+    private bool _quiesced;
+    internal void StopNewReservations() => _quiesced = true;
+
     private readonly int _maxClaims = deployment.Services.Single(service => service.Role == ServerRole.Auth).Budgets.MaxSessions;
     private readonly Dictionary<Guid, Claim> _claims = new();
     private readonly Dictionary<string, Worker> _workers = new(StringComparer.Ordinal);
@@ -54,12 +60,13 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
     private readonly HashSet<Guid> _retiredPlayers = new();
     private readonly Dictionary<Guid, (Guid Player, string Code)> _idleDecisions = new();
     private readonly HashSet<Guid> _joinable = new();
-    private readonly Dictionary<Guid, (RoomRoute Route, string Reason, long At)> _closed = new();
+    private readonly Dictionary<Guid, (RoomRoute Route, Guid Allocation, string Reason, long At, Guid[] Members)> _closed = new();
     private readonly HashSet<ServerPeer> _lost = new();
     private readonly Dictionary<Guid, Reservation> _operations = new();
     private readonly HashSet<Guid> _expired = new();
     private readonly Dictionary<Guid, Reservation> _members = new();
     private readonly Dictionary<Guid, Reservation> _allocations = new();
+    private readonly Dictionary<Guid, Guid> _roomAllocations = new();
     private readonly Dictionary<Guid, RoomRoute> _rooms = new();
 
     internal override void Handle(ServerMessage message)
@@ -67,11 +74,22 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         JsonElement p = message.Payload;
         switch (message.Type)
         {
+            case "WorkerInventoryPage":
+            case "ReconcileWorker":
+                Reconcile(message);
+                break;
+            case "WorkerResumed":
+                bool canResume = _workers.TryGetValue(message.Source.ServiceId, out var recovering) && recovering.Peer == message.Source &&
+                    recovering.LostSince is long lost && !Elapsed(lost, 30) && recovering.Reconciliation == message.OperationId &&
+                    message.OperationId == p.GetProperty("reconciliationId").GetGuid();
+                if (Send(message.Source, "WorkerResumeResult", message.OperationId, new { code = canResume ? "Ok" : "Rejected" }) && canResume)
+                { recovering!.Reconciliation = null; recovering.LostSince = null; }
+                break;
             case "RegisterWorker":
                 Register(message);
                 break;
             case "GatewayReadyQuery":
-                var workers = _workers.Values.Where(w => !w.Draining && w.LostSince == null)
+                var workers = _workers.Values.Where(w => !_quiesced && !w.Draining && w.LostSince == null)
                     .OrderBy(w => w.Peer.ServiceId, StringComparer.Ordinal)
                     .Select(w => new { workerId = w.Peer.ServiceId, workerBootId = w.Peer.BootId }).ToArray();
                 Send(message.Source, "GatewayReadyResult", message.OperationId, new { nonce = p.GetProperty("nonce"), workers });
@@ -175,6 +193,88 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         Send(peer, "RegisterWorkerResult", message.OperationId, new { code = accepted ? "Ok" : "Rejected" });
     }
 
+    private void Reconcile(ServerMessage message)
+    {
+        if (!_workers.TryGetValue(message.Source.ServiceId, out var worker) || worker.Peer != message.Source ||
+            worker.LostSince is not long since || Elapsed(since, 30))
+        {
+            Send(message.Source, "ReconcileWorkerResult", message.OperationId, new { code = "Rejected" });
+            return;
+        }
+        long offset = long.Parse(message.Payload.GetProperty("offset").GetString()!, CultureInfo.InvariantCulture);
+        if (offset == 0)
+        {
+            worker.Inventory.Clear();
+            worker.InventoryOperation = message.OperationId;
+            worker.Reconciliation = null;
+        }
+        var rooms = message.Payload.GetProperty("rooms");
+        bool validPage = worker.InventoryOperation == message.OperationId && offset == worker.Inventory.Count &&
+            rooms.GetArrayLength() <= worker.Config.Budgets.MaxRooms - worker.Inventory.Count;
+        if (validPage)
+        { worker.Inventory.AddRange(rooms.EnumerateArray()); }
+        if (validPage && message.Type == "WorkerInventoryPage" && rooms.GetArrayLength() > 0)
+        {
+            Send(message.Source, "WorkerInventoryPageResult", message.OperationId, new
+            { nextOffset = worker.Inventory.Count.ToString(CultureInfo.InvariantCulture) });
+            return;
+        }
+        bool accepted = validPage && message.Type == "ReconcileWorker" && InventoryMatches(worker, message);
+        if (accepted)
+        {
+            worker.Reconciliation = message.OperationId;
+            worker.Draining |= message.Payload.GetProperty("draining").GetBoolean();
+            worker.Reported = 0;
+            foreach (var entry in worker.Inventory)
+            {
+                var route = InventoryRoute(message, entry);
+                if (entry.GetProperty("endReason").GetString() is string reason)
+                { Close(route, reason); }
+            }
+        }
+        worker.Inventory.Clear();
+        worker.InventoryOperation = null;
+        Send(message.Source, "ReconcileWorkerResult", message.OperationId, new { code = accepted ? "Ok" : "Rejected" });
+    }
+
+    private bool InventoryMatches(Worker worker, ServerMessage message)
+    {
+        var seen = new HashSet<Guid>();
+        var allocations = new HashSet<Guid>();
+        foreach (var entry in worker.Inventory)
+        {
+            var route = InventoryRoute(message, entry);
+            Guid allocation = entry.GetProperty("allocationId").GetGuid();
+            if (!seen.Add(route.RoomId) || !allocations.Add(allocation))
+            { return false; }
+            if (_rooms.TryGetValue(route.RoomId, out var current))
+            {
+                if (current != route || _roomAllocations[route.RoomId] != allocation)
+                { return false; }
+            }
+            else if (_allocations.TryGetValue(allocation, out var pending))
+            {
+                if (pending.RoomId != route.RoomId || pending.Owner != worker)
+                { return false; }
+            }
+            else if (_closed.TryGetValue(route.RoomId, out var closed))
+            {
+                // 关闭事实与旧清单交错时，要求 Worker 重新提供清单。
+                if (closed.Route != route || closed.Allocation != allocation ||
+                    entry.GetProperty("endReason").GetString() != closed.Reason)
+                { return false; }
+            }
+            else if (entry.GetProperty("endReason").ValueKind == JsonValueKind.Null)
+            { return false; }
+        }
+        return _rooms.Values.Where(r => r.WorkerId == worker.Peer.ServiceId && r.WorkerBootId == worker.Peer.BootId)
+            .All(r => seen.Contains(r.RoomId));
+    }
+
+    private static RoomRoute InventoryRoute(ServerMessage message, JsonElement entry) =>
+        new(message.ControlEpoch!.Value, entry.GetProperty("roomId").GetGuid(), message.Source.ServiceId, message.Source.BootId,
+            entry.GetProperty("roomIncarnation").GetGuid());
+
     private void ClaimSession(ServerMessage message)
     {
         Guid player = message.Payload.GetProperty("playerId").GetGuid();
@@ -235,6 +335,8 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         { Reply(message.Source, message.OperationId, id, player, "SessionExpired", null); return; }
         if (!_claims.TryGetValue(player, out var claim) || claim.Active != ConnectionRoute.Read(p.GetProperty("connection")))
         { Reply(message.Source, message.OperationId, id, player, "StaleConnection", null); return; }
+        if (_quiesced && !_operations.ContainsKey(id) && !_expired.Contains(id) && !_envelopes.ContainsKey(message.OperationId))
+        { Reply(message.Source, message.OperationId, id, player, "Busy", null); return; }
         if (_envelopes.TryGetValue(message.OperationId, out var prior))
         {
             if (prior.Membership != id || prior.Gateway != message.Source)
@@ -267,7 +369,12 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         {
             Guid room = intent.GetProperty("match").GetProperty("roomId").GetGuid();
             if (!_joinable.Contains(room) || !_rooms.TryGetValue(room, out var route))
-            { Finish(op, "RoomNotFound"); return; }
+            {
+                bool formerMember = _closed.TryGetValue(room, out var summary) && summary.Reason == "RoomLost" &&
+                    summary.Members.Contains(player);
+                Finish(op, formerMember ? "RoomLost" : "RoomNotFound");
+                return;
+            }
             if (!_workers.TryGetValue(route.WorkerId, out var worker) || worker.LostSince != null)
             { Finish(op, "ControlUnavailable"); return; }
             op.Owner = worker;
@@ -357,6 +464,7 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         op.QueryId = Guid.Empty;
         op.Route = route;
         _rooms.Add(route.RoomId, route);
+        _roomAllocations.Add(route.RoomId, id);
         // 创建者入席成功后才开放 Join，防止另一玩家抢到第一个席位。
         Transmit(op, query: false);
     }
@@ -427,14 +535,17 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
 
     private void Close(RoomRoute route, string reason)
     {
+        var members = _members.Values.Where(r => r.Route == route ||
+            (r.Route == null && r.RoomId == route.RoomId && r.Owner?.Peer.BootId == route.WorkerBootId)).ToArray();
         if (_rooms.GetValueOrDefault(route.RoomId) == route)
         {
             _rooms.Remove(route.RoomId);
+            _roomAllocations.Remove(route.RoomId, out var allocation);
             _joinable.Remove(route.RoomId);
-            _closed[route.RoomId] = (route, reason, Clock.GetTimestamp());
+            var admitted = members.Where(member => member.Result == "Ok").Select(member => member.Player).ToArray();
+            _closed[route.RoomId] = (route, allocation, reason, Clock.GetTimestamp(), admitted);
         }
-        foreach (var op in _members.Values.Where(r => r.Route == route ||
-            (r.Route == null && r.RoomId == route.RoomId && r.Owner?.Peer.BootId == route.WorkerBootId)).ToArray())
+        foreach (var op in members)
         {
             _allocations.Remove(op.Allocation);
             if (op.Result == null)
@@ -463,17 +574,22 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
             foreach (var op in _members.Values.Where(member => member.Caller == peer))
             { MarkAbandoned(op); }
         }
-        if (Registered(peer, out var worker))
-        { worker.LostSince = Clock.GetTimestamp(); }
+        if (_workers.TryGetValue(peer.ServiceId, out var worker) && worker.Peer == peer)
+        {
+            worker.LostSince ??= Clock.GetTimestamp();
+            worker.Reconciliation = null;
+            worker.InventoryOperation = null;
+            worker.Inventory.Clear();
+        }
     }
 
     internal override void Maintain()
     {
-        foreach (var member in _members.Values.Where(o => o.Result == "Ok" && o.Abandoned.HasValue && o.AbandonSent is long at && Elapsed(at, 5)))
+        foreach (var member in _members.Values.Where(o => o.Result == "Ok" && o.Owner?.LostSince == null && o.Abandoned.HasValue && o.AbandonSent is long at && Elapsed(at, 5)))
         { SendAbandon(member); }
         foreach (var item in _closed.Where(p => Elapsed(p.Value.At, 120)).ToArray())
         { _closed.Remove(item.Key); }
-        foreach (var op in _members.Values.Where(o => o.Result == null && Elapsed(o.Updated, 5)).ToArray())
+        foreach (var op in _members.Values.Where(o => o.Result == null && o.Owner?.LostSince == null && Elapsed(o.Updated, 5)).ToArray())
         { Transmit(op, query: true); }
         foreach (var worker in _workers.Values.Where(w => w.LostSince is long time && Elapsed(time, 30)).ToArray())
         {

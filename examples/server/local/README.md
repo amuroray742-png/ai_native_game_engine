@@ -1,0 +1,34 @@
+# 本机六进程 GridGame
+
+在仓库根目录运行。前置条件为 global.json 指定的 .NET SDK、Python 3.9+ 和 PATH 中的 OpenSSL 1.1.1+。程序只监听 IPv4 回环。每次运行使用独立目录、服务进程和临时双向 TLS 证书。
+
+## 启动和停止
+
+```powershell
+python scripts/server/start_local.py --run-id manual-01
+python scripts/server/stop_local.py artifacts/server/manual-01/manifest.json
+```
+
+启动脚本锁定恢复并构建服务器测试项目，从而同时准备 Host、GameServer 和 CLI 客户端。已有 Debug 构建可加 `--no-build`。省略 `--run-id` 会生成新 ID。脚本依次等待 Lobby、Auth、两个 Worker、两个 Gateway 报告 Ready，再打印清单路径。需要同时运行另一组时可加 `--dynamic-ports`，实际端口见该次运行的 deployment.json。
+
+[部署模板](deployment.json) 保存服务身份、端点和场景摘要。启动时用各身份的临时证书填入 certificateSha256，将可执行的部署清单写入 artifacts/server/&lt;run-id&gt;。固定端口如下。
+
+| 服务 | 回环端口 |
+| --- | --- |
+| gateway-1、gateway-2 | 18082、18083 |
+| auth-1、lobby-1 | 18100、18101 |
+| worker-1、worker-2 | 18201、18202 |
+
+网关使用客户端 TCP v1 协议，服务之间使用双向 TLS。Worker 装配 examples/data/grid.scenario.json，种子为 42。[客户端登录与房间恢复](../../../docs/server-host.md)
+
+启动脚本返回后，本轮监督进程持有各子进程的句柄和专属 stdin。停止脚本发送清单中的 serviceId、PID、启动后观察到的 bootId、dotnet 路径和入口程序集。监督进程与自己启动的子进程逐项核对后，通过原句柄关闭。它先等待网关停止接入、Lobby 停止新分配，再依次停止 Worker、Gateway、Auth、Lobby。启动中途失败也会逐个回收本轮已启动的进程。控制角色意外退出会终止该组旧 epoch。超时强制退出会在清单内记为清理失败。
+
+每个 run-id 只能使用一次。manifest.json 记录 Ready 身份、排空事件、退出码和是否强制停止。服务状态日志和错误日志保存在同一运行目录，关闭时删除临时 PFX。停止请求可重复执行。
+
+## 联调和回归
+
+```powershell
+python scripts/server/verify_server.py --run-id verify-01
+```
+
+验收脚本独占新的一组回环端口，从公开网关执行真实登录、建房和离线，然后核对三条排空通知和六个角色的退出结果。随后运行完整服务器测试项目，测试进程通过 `AINATIVE_SERVER_EVIDENCE` 获得证据目录的绝对路径。脚本核对 TRX 中各项 S5 故障、分区与性能测试均已执行，并读取传输、对局负载和房间周转三份测量报告检查样本。本轮摘要、测量记录、TRX 和测试日志保存在 TestResults/server/&lt;run-id&gt;。临时证书和玩家令牌不进入验收报告。

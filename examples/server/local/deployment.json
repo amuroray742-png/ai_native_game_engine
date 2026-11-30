@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "serviceId": "lobby-1",
+      "role": "lobby",
+      "address": "127.0.0.1",
+      "internalPort": 18101,
+      "certificateIdentity": "lobby-1"
+    },
+    {
+      "serviceId": "auth-1",
+      "role": "auth",
+      "address": "127.0.0.1",
+      "internalPort": 18100,
+      "certificateIdentity": "auth-1"
+    },
+    {
+      "serviceId": "worker-1",
+      "role": "game",
+      "address": "127.0.0.1",
+      "internalPort": 18201,
+      "certificateIdentity": "worker-1",
+      "gameId": "grid-game",
+      "gameVersion": "1",
+      "configurationDigest": "f0bf64d6d45526358509e7bf2a5837d50d2ee70e6237e4722f9ce41ec736e8df"
+    },
+    {
+      "serviceId": "worker-2",
+      "role": "game",
+      "address": "127.0.0.1",
+      "internalPort": 18202,
+      "certificateIdentity": "worker-2",
+      "gameId": "grid-game",
+      "gameVersion": "1",
+      "configurationDigest": "f0bf64d6d45526358509e7bf2a5837d50d2ee70e6237e4722f9ce41ec736e8df"
+    },
+    {
+      "serviceId": "gateway-1",
+      "role": "gateway",
+      "address": "127.0.0.1",
+      "clientPort": 18082,
+      "certificateIdentity": "gateway-1"
+    },
+    {
+      "serviceId": "gateway-2",
+      "role": "gateway",
+      "address": "127.0.0.1",
+      "clientPort": 18083,
+      "certificateIdentity": "gateway-2"
+    }
+  ]
+}

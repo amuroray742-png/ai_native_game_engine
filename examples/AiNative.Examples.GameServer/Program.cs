@@ -94,11 +94,14 @@ namespace AiNative.Examples.GameServer
 
         private static void ReadControl(RoleHost host, CancellationTokenSource stop)
         {
+            using var metrics = new RoleMeasurementWindow();
             while (!stop.IsCancellationRequested)
             {
                 string? command = Console.ReadLine();
                 if (command == null || command == "stop")
                 { host.BeginDrain(); return; }
+                if (metrics.Handle(command, Console.WriteLine))
+                { continue; }
                 if (command == "drain")
                 { host.RequestRoomDrain(); }
                 if (command == "status")
