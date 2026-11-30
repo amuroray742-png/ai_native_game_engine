@@ -33,12 +33,13 @@ jobs:
       - run: dotnet test --no-build --no-restore --logger trx --results-directory TestResults/unit
       - run: dotnet format --verify-no-changes --no-restore
       - name: V2 real process acceptance
+        id: acceptance
         run: python scripts/verify_v2.py --output TestResults/v2
       - name: Preserve validation evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v2-evidence-${{ matrix.os }}
+          name: ${{ steps.acceptance.outcome == 'success' && 'v2-evidence' || format('v2-incomplete-{0}', github.run_attempt) }}-${{ matrix.os }}
           path: |
             TestResults/unit/
             TestResults/v2/
