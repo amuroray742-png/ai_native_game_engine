@@ -14,6 +14,63 @@ namespace AiNative.Server.Tests.Game;
 
 public sealed class WorkerRecoveryTests
 {
+    private sealed class RecoveryClock : TimeProvider, ITimer
+    {
+        private Action _fire = null!;
+        internal TimeSpan Now { get; set; }
+        internal TimeSpan Due { get; private set; } = Timeout.InfiniteTimeSpan;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Now.Ticks;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _fire = () => callback(state);
+            Change(dueTime, period);
+            return this;
+        }
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            Assert.Equal(Timeout.InfiniteTimeSpan, period);
+            Due = dueTime;
+            return true;
+        }
+
+        internal void Fire()
+        {
+            Assert.NotEqual(Timeout.InfiniteTimeSpan, Due);
+            Due = Timeout.InfiniteTimeSpan;
+            _fire();
+        }
+
+        public void Dispose() => Due = Timeout.InfiniteTimeSpan;
+        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+    }
+
+    [Fact]
+    public async Task EarlyTimerWakeStillExpiresAtOriginalRecoveryDeadline()
+    {
+        var f = new ControlFixture();
+        var clock = new RecoveryClock();
+        int expirations = 0;
+        var session = new GameWorkerSession(new Worker(), f.Lobby, f.Send,
+            f.Deployment.Services.Single(s => s.ServiceId == f.Worker.ServiceId), () => expirations++, f.Worker, f.Epoch, 4096, clock);
+        try
+        {
+            await session.SuspendAsync();
+            Assert.Equal(TimeSpan.FromSeconds(15), clock.Due);
+            clock.Now = TimeSpan.FromSeconds(15) - TimeSpan.FromTicks(1);
+            clock.Fire();
+            Assert.Equal(0, expirations);
+            Assert.Equal(TimeSpan.FromMilliseconds(1), clock.Due);
+            clock.Now = TimeSpan.FromSeconds(15);
+            clock.Fire();
+            Assert.Equal(1, expirations);
+            Assert.Equal(Timeout.InfiniteTimeSpan, clock.Due);
+        }
+        finally { await session.StopAsync(CancellationToken.None); }
+    }
+
     private sealed class Worker : IGameWorkerService
     {
         internal readonly List<bool> Changes = new();
