@@ -11,7 +11,7 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
-from local_run import ORDER, PROJECT, RESULTS, ROOT, dll, load, new_id, run_path, save
+from local_run import ORDER, PROJECT, RESULTS, ROOT, check_service_logs, dll, load, new_id, run_path, save
 from start_local import start
 from stop_local import stop
 
@@ -134,6 +134,8 @@ def verify(run_id, no_build):
             report["shutdown"] = stop(manifest)
             report["admissionBarriers"] = load(manifest)["admissionBarriers"]
             check_shutdown(report["shutdown"], report["admissionBarriers"])
+        check_service_logs(run, state["services"])
+        report["serviceLogsVerified"] = True
         env = os.environ.copy()
         env["AINATIVE_SERVER_EVIDENCE"] = str(evidence)
         with (evidence / "server-tests.log").open("xb") as log:

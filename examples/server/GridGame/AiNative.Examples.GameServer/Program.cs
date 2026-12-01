@@ -43,13 +43,14 @@ namespace AiNative.Examples.GameServer
                     Environment.GetEnvironmentVariable(variable) ?? throw new ArgumentException("证书密码环境变量未设置。") : null;
                 using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12FromFile(options["--certificate"], password);
                 RoomEvidenceWriter? evidence = null;
+                using var log = ServerLog.Open(service.ServiceId, options);
                 var host = new RoleHost(deployment, service, certificate, status => Console.WriteLine(JsonSerializer.Serialize(status)),
                     (local, epoch, lobby, send) =>
                     {
                         GridRoomTraceOptions? trace = options.TryGetValue("--evidence-dir", out string? path)
                             ? new GridRoomTraceOptions(WorkerEnvironment(module), evidence = new RoomEvidenceWriter(path)) : null;
-                        return new GridWorkerService(local, epoch, lobby, send, service, configuration, seed, trace);
-                    });
+                        return new GridWorkerService(local, epoch, lobby, send, service, configuration, seed, trace, log);
+                    }, log);
                 using var stop = new CancellationTokenSource();
                 ConsoleCancelEventHandler cancel = (_, eventArgs) => { eventArgs.Cancel = true; stop.Cancel(); };
                 Console.CancelKeyPress += cancel;
@@ -121,7 +122,7 @@ namespace AiNative.Examples.GameServer
                 string value = "true";
                 if (key != "--control-stdin")
                 {
-                    if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--certificate" or "--password-env" or "--evidence-dir"))
+                    if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--certificate" or "--password-env" or "--evidence-dir" or "--log-dir" or "--log-level"))
                     { throw new ArgumentException("未知参数。"); }
                     index++;
                     if (index == args.Length)

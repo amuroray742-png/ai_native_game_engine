@@ -53,6 +53,11 @@
         "resolved": "13.0.3",
         "contentHash": "HrC5BXdl00IP9zeV+0Z848QWPAoCr9P3bDEZguI+gkLcBKAOxix/tLEAAHC+UvDNPv4a2d18lOReHMOagPa+zQ=="
       },
+      "NLog": {
+        "type": "Transitive",
+        "resolved": "6.2.2",
+        "contentHash": "Hoxigm/d7wY/+y4y2ILF2ERSojhxgLd8ASBZQbrnm52jB5NHkF4AWW5tZzMxJ/HTOp0bLwClGOokrA31iSXuMA=="
+      },
       "xunit.abstractions": {
         "type": "Transitive",
         "resolved": "2.0.3",
@@ -129,7 +134,8 @@
         "type": "Project",
         "dependencies": {
           "AiNative.Multiplayer.Protocol": "[1.0.0, )",
-          "AiNative.Server.Protocol": "[1.0.0, )"
+          "AiNative.Server.Protocol": "[1.0.0, )",
+          "NLog": "[6.2.2, )"
         }
       },
       "ainative.server.protocol": {

@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Server.Actors;
 using AiNative.Server.Configuration;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
 
@@ -41,9 +42,10 @@ internal sealed class GatewayService
     private bool _draining;
 
     internal GatewayService(ServiceConfiguration config, ServerPeer local, Guid epoch, ServerPeer lobby,
-        SendWorkerMessage send, Action<bool> availability, Action<ServerPeer> resetLink, TimeProvider? clock = null)
+        SendWorkerMessage send, Action<bool> availability, Action<ServerPeer> resetLink, TimeProvider? clock = null, ServerLog? log = null)
     {
         Local = local;
+        Log = log;
         Epoch = epoch;
         Lobby = lobby;
         Clock = clock ?? TimeProvider.System;
@@ -54,6 +56,7 @@ internal sealed class GatewayService
         _listener = new GatewayClientListener(config, Open, Receive, Closed);
     }
 
+    internal ServerLog? Log { get; }
     internal ServerPeer Local { get; }
     internal Guid Epoch { get; }
     internal ServerPeer Lobby { get; }

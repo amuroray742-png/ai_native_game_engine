@@ -292,9 +292,19 @@ namespace AiNative.Server.Tests.Transport
         {
             using var stream = new DrippingStream();
             var framed = Create(stream);
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => framed.ReadAsync(
+            var timeout = await Assert.ThrowsAsync<FrameReadTimeoutException>(() => framed.ReadAsync(
                 firstByteTimeout: TimeSpan.FromSeconds(1), frameTimeout: TimeSpan.FromMilliseconds(70)).AsTask().WaitAsync(TimeSpan.FromSeconds(2)));
+            Assert.False(timeout.WaitingForFirstByte);
             await Assert.ThrowsAsync<IOException>(async () => await framed.ReadAsync());
+        }
+
+        [Fact]
+        public async Task IdleReadDeadlineIdentifiesMissingFirstByte()
+        {
+            using var stream = new BlockingStream(Array.Empty<byte>());
+            var timeout = await Assert.ThrowsAsync<FrameReadTimeoutException>(() => Create(stream).ReadAsync(
+                firstByteTimeout: TimeSpan.FromMilliseconds(1)).AsTask());
+            Assert.True(timeout.WaitingForFirstByte);
         }
 
         private sealed class DrippingStream : MemoryStream

@@ -7,6 +7,12 @@ using AiNative.Server.Diagnostics;
 
 namespace AiNative.Server.Transport
 {
+    internal sealed class FrameReadTimeoutException(bool waitingForFirstByte, OperationCanceledException cause)
+        : OperationCanceledException("Frame read deadline elapsed.", cause, cause.CancellationToken)
+    {
+        internal bool WaitingForFirstByte { get; } = waitingForFirstByte;
+    }
+
     /// <summary>
     /// 四字节大端正长度分帧，支持 NetworkStream 或认证后的 SslStream。
     /// 不拥有 Stream；连接宿主负责超时、关闭和协议校验。同方向只允许一个在途操作。
@@ -48,6 +54,7 @@ namespace AiNative.Server.Transport
             Enter(ref _reading);
             int reservedBytes = 0;
             bool reservedFrame = false;
+            bool waitingForFirstByte = true;
             try
             {
                 await _receiveBudget.ReserveFrameAsync(cancellationToken).ConfigureAwait(false);
@@ -61,6 +68,7 @@ namespace AiNative.Server.Transport
                 {
                     return null;
                 }
+                waitingForFirstByte = false;
                 using var frameDeadline = frameTimeout.HasValue ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
                 if (frameDeadline != null)
                 { frameDeadline.CancelAfter(frameTimeout!.Value); }
@@ -78,6 +86,11 @@ namespace AiNative.Server.Transport
                 var frame = new ReceivedFrame(body, _receiveBudget);
                 reservedFrame = false;
                 return frame;
+            }
+            catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
+            {
+                Interlocked.Exchange(ref _failed, 1);
+                throw new FrameReadTimeoutException(waitingForFirstByte, error);
             }
             catch
             {

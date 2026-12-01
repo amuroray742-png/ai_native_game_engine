@@ -7,4 +7,7 @@
     <ProjectReference Include="../AiNative.Server.Protocol/AiNative.Server.Protocol.csproj" />
     <ProjectReference Include="../AiNative.Multiplayer.Protocol/AiNative.Multiplayer.Protocol.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NLog" Version="6.2.2" />
+  </ItemGroup>
 </Project>

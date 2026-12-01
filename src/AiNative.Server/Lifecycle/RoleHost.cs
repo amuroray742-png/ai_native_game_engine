@@ -12,12 +12,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Auth;
 using AiNative.Server.Configuration;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Gateway;
 using AiNative.Server.Lobby;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Transport;
+using NLog;
 
 namespace AiNative.Server.Lifecycle
 {
@@ -30,6 +32,7 @@ namespace AiNative.Server.Lifecycle
         private readonly ServiceConfiguration _service;
         private readonly X509Certificate2 _certificate;
         private readonly Action<HostStatus> _report;
+        private readonly ServerLog? _log;
         private readonly RoleLifetime _lifetime = new RoleLifetime();
         private readonly ServerPeer _local;
         private readonly ConcurrentDictionary<long, ServerLink> _links = new ConcurrentDictionary<long, ServerLink>();
@@ -50,7 +53,7 @@ namespace AiNative.Server.Lifecycle
         private readonly TaskCompletionSource _roomDrainRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public RoleHost(DeploymentConfiguration deployment, ServiceConfiguration service, X509Certificate2 certificate, Action<HostStatus> report,
-            Func<ServerPeer, Guid, ServerPeer, SendWorkerMessage, IGameWorkerService>? createWorker = null)
+            Func<ServerPeer, Guid, ServerPeer, SendWorkerMessage, IGameWorkerService>? createWorker = null, ServerLog? log = null)
         {
             ArgumentNullException.ThrowIfNull(deployment);
             ArgumentNullException.ThrowIfNull(service);
@@ -64,8 +67,9 @@ namespace AiNative.Server.Lifecycle
             _service = service;
             _certificate = certificate;
             _report = report;
+            _log = log;
             _createWorker = createWorker;
-            _local = new ServerPeer(service.ServiceId, Guid.NewGuid(), service.Role);
+            _local = new ServerPeer(service.ServiceId, log?.BootId ?? Guid.NewGuid(), service.Role);
             if (service.Role == ServerRole.Lobby)
             { _epoch = Guid.NewGuid(); }
         }
@@ -176,7 +180,7 @@ namespace AiNative.Server.Lifecycle
                                 {
                                     if (_lifetime.SetAvailability(ready))
                                     { Report(ready ? "ready" : "unavailable"); }
-                                }, ResetPeerLink);
+                                }, ResetPeerLink, log: _log);
                         }
                         if (_service.Role == ServerRole.Auth)
                         {
@@ -513,6 +517,7 @@ namespace AiNative.Server.Lifecycle
                     }
                     finally
                     {
+                        _log?.Write("server-link-closed", Volatile.Read(ref _stopping) == 0 ? LogLevel.Warn : LogLevel.Info, peer: stream.Remote.Peer);
                         _gateway?.Disconnected(stream.Remote.Peer);
                         _control?.Disconnected(stream.Remote.Peer);
                         _links.TryRemove(id, out _);
@@ -584,6 +589,9 @@ namespace AiNative.Server.Lifecycle
             try
             {
                 RoleState state = _lifetime.State;
+                var level = name is "unclean-stop" or "startup-or-admission-failed" ? LogLevel.Error :
+                    name is "unavailable" or "control-unavailable" or "peer-unavailable" or "connection-closed" ? LogLevel.Warn : LogLevel.Info;
+                _log?.Write(name, level);
                 _report(new HostStatus(_local.ServiceId, _local.BootId, state, state == RoleState.Ready, name));
             }
             catch (Exception) { _lifetime.ReportCriticalFailure(); }

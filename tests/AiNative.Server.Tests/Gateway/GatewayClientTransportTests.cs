@@ -76,6 +76,7 @@ public sealed class GatewayClientTransportTests
             Assert.Equal("UnsupportedProtocolVersion", error.Payload.GetProperty("code").GetString());
             Assert.Null(await invalidFrames.ReadAsync(token));
             await rejected.Completion.WaitAsync(token);
+            Assert.Equal("invalid-message", rejected.CloseReason);
 
             listener.StopAccepting();
             await listener.Completion.WaitAsync(token);
@@ -105,6 +106,7 @@ public sealed class GatewayClientTransportTests
             await tcp.GetStream().WriteAsync(new byte[] { 0, 0 }, timeout.Token);
             await connection.Completion.WaitAsync(TimeSpan.FromSeconds(4));
             Assert.False(connection.Authenticated);
+            Assert.Equal("handshake-timeout", connection.CloseReason);
         }
         finally { await listener.StopAsync(timeout.Token); }
     }

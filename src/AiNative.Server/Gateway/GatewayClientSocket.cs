@@ -33,6 +33,9 @@ internal sealed class GatewayClientSocket : IGatewayClient
     private Task _cancelled = Task.CompletedTask;
     private bool _closed;
     private bool _flushing;
+    private string? _closeReason;
+    public string CloseReason => Volatile.Read(ref _closeReason) ?? "local-close";
+    private void RecordReason(string reason) => Interlocked.CompareExchange(ref _closeReason, reason, null);
 
     internal GatewayClientSocket(TcpClient tcp, int handshakeSeconds)
     {
@@ -47,16 +50,19 @@ internal sealed class GatewayClientSocket : IGatewayClient
     internal bool Authenticated => Volatile.Read(ref _authenticated) != 0;
     internal Task Completion => _finished.Task;
 
-    public void MarkAuthenticated()
+    public bool MarkAuthenticated()
     {
         lock (_lifecycle)
         {
-            if (_closed || _flushing || Authenticated)
-            { return; }
+            if (_closed || _flushing)
+            { return false; }
+            if (Authenticated)
+            { return true; }
             if (_stop.IsCancellationRequested || Stopwatch.GetElapsedTime(_accepted) >= _handshakeTimeout)
-            { Close(); return; }
+            { RecordReason("handshake-timeout"); Close(); return false; }
             _stop.CancelAfter(Timeout.InfiniteTimeSpan);
             Volatile.Write(ref _authenticated, 1);
+            return true;
         }
     }
 
@@ -68,7 +74,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
             if (_closed || _flushing)
             { return false; }
             if (wire.Length == 0 || wire.Length > MultiplayerCodec.MaximumBytes || !_outbound.TryReserve(wire.Length))
-            { Close(); return false; }
+            { RecordReason("send-queue-rejected"); Close(); return false; }
             if (_output.Writer.TryWrite((byte[])wire.Clone()))
             { return true; }
             _outbound.Release(wire.Length);
@@ -76,14 +82,18 @@ internal sealed class GatewayClientSocket : IGatewayClient
         }
     }
 
-    public void CloseAfterFlush()
+    public void CloseAfterFlush(string reason = "local-close")
     {
         lock (_lifecycle)
         {
+            RecordReason(reason);
             _flushing = true;
             _output.Writer.TryComplete();
         }
     }
+
+    internal void StopForDrain()
+    { RecordReason("service-draining"); Close(); }
 
     public void Close()
     {
@@ -115,9 +125,9 @@ internal sealed class GatewayClientSocket : IGatewayClient
         Task writer = WriteAsync(token);
         Task reader = ReadAsync(receive, token);
         Task heartbeat = HeartbeatAsync(token);
+        Task first = await Task.WhenAny(reader, writer, heartbeat).ConfigureAwait(false);
         try
         {
-            Task first = await Task.WhenAny(reader, writer, heartbeat).ConfigureAwait(false);
             await first.ConfigureAwait(false);
             if (first == reader)
             {
@@ -127,6 +137,21 @@ internal sealed class GatewayClientSocket : IGatewayClient
                 if (flushing)
                 { await writer.ConfigureAwait(false); }
             }
+        }
+        catch (Exception error) when (IsConnectionEnd(error))
+        {
+            string reason = error switch
+            {
+                FrameReadTimeoutException timeout => timeout.WaitingForFirstByte ? "read-idle-timeout" : "frame-read-timeout",
+                OperationCanceledException when !Authenticated && token.IsCancellationRequested => "handshake-timeout",
+                OperationCanceledException when first == writer && !token.IsCancellationRequested => "write-timeout",
+                OperationCanceledException => "local-close",
+                InvalidDataException => "invalid-frame",
+                EndOfStreamException => "peer-closed-mid-frame",
+                _ => "transport-error"
+            };
+            RecordReason(reason);
+            throw;
         }
         finally
         {
@@ -150,7 +175,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
             { turns = 0; bytes = 0; await Task.Yield(); }
             using ReceivedFrame? frame = await _frames.ReadAsync(token, IdleTimeout, FrameTimeout).ConfigureAwait(false);
             if (frame == null)
-            { return; }
+            { RecordReason("peer-closed"); return; }
             turns++;
             bytes += frame.Body.Length;
             lock (_lifecycle)
@@ -158,7 +183,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
             if (!MultiplayerCodec.TryDecode(frame.Body, MessageDirection.ClientToServer, out var decoded, out var error))
             {
                 SendError(null, error.ToString());
-                CloseAfterFlush();
+                CloseAfterFlush("invalid-message");
                 return;
             }
             MultiplayerMessage message = decoded!;
@@ -166,7 +191,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
             {
                 SendError(message.RequestId, "RateLimited");
                 if (disconnect)
-                { CloseAfterFlush(); return; }
+                { CloseAfterFlush("rate-limited"); return; }
                 continue;
             }
             if (message.Type is "Ping" or "Pong")

@@ -27,6 +27,10 @@ GridGame 现已启用 **Run In Background**。复测使用工程设置，验收�
 
 客户端收到完整快照后再开放输入。连续 Tick 驱动动画，重复和旧连接消息被丢弃，缺 Tick 时暂停输入并请求一次新快照。排序测试单独注入这些次序，以及棋子 ID 或阵营突变的异常更新。
 
+## Player 2 服务端日志验证
+
+在两个独立的 Multiplayer Play Mode Editor 中，Player 2 从 Gateway 2 断开。旧网关记录 `peer-closed`，新网关 Gateway 1 接受同一玩家的第 2 代连接，Worker 在原房间 Tick 1 发送恢复基线。随后 Player 2 的两条指令分别推进到 Tick 4、5，双方在 Tick 6 结束对局。16 次棋盘观察与 CLI 一致，Worker 回放的 13 个检查点全部匹配，六个进程干净退出。[三个进程的原始事件与测试摘要](evidence/server-s6/player2-server-logs.json)
+
 ## 单 Editor 自动回归
 
 `s6-final` 在 Domain Reload 开、关两轮各通过 16/16 项 PlayMode 测试，两局均由 A 在 Tick 6 获胜。单机快慢播放共四份回放，每份与 CLI 匹配 16 个检查点；重复进出 Play 的 EditMode 测试通过。六个服务均正常退出。[两局比较与停机记录](evidence/server-s6/remote-summary.json)

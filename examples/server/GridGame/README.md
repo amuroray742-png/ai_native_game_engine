@@ -25,6 +25,20 @@ python scripts/server/stop_local.py artifacts/server/manual-01/manifest.json
 
 每个 run-id 只能使用一次。manifest.json 记录 Ready 身份、排空事件、退出码和是否强制停止。服务状态日志和错误日志保存在同一运行目录，关闭时删除临时 PFX。停止请求可重复执行。
 
+## 连接和查日志
+
+在 Unity 打开 GridGameRemote 场景，通过 Multiplayer Play Mode 启动 Player 2。主窗口连接 Gateway 1（默认 18082）并建房，Player 2 连接 Gateway 2（默认 18083）并使用房间码加入。完整操作见[双人联机说明](../../unity/GridGame/README.md#双人联机)。
+
+每个服务将事件按行写入运行目录下的 `logs/service-<serviceId>/`。查一次重连时，先在新网关找到 `player-reconnected` 的 `playerId`，再汇总该玩家在所有进程的事件。以下命令在仓库根目录运行。
+
+```powershell
+$events = Get-ChildItem artifacts/server/manual-01/logs -Recurse -Filter *.jsonl | Get-Content | ConvertFrom-Json
+$player = ($events | Where-Object event -eq player-reconnected | Sort-Object utc | Select-Object -Last 1).playerId
+$events | Where-Object playerId -eq $player | Sort-Object utc | Format-Table utc,serviceId,event,reason,connectionGeneration,tick
+```
+
+旧网关的 `player-disconnected` 记录关闭原因，新网关记录重连成功，Worker 的 `room-synchronized` 记录恢复时的 Tick。[日志参数和保留期限](../../../docs/server-host.md#文件日志)
+
 ## 联调和回归
 
 ```powershell

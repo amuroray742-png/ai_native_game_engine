@@ -88,6 +88,14 @@ dotnet run --project src/AiNative.Server.Host -- --deployment <deployment.json> 
 
 默认 Ctrl+C 触发关闭。测试或本地编排可显式加 `--control-stdin`，通过该子进程专用 stdin 发送 status、drain 或 stop；stdin EOF 也关闭。它不是远程管理端口。drain 在 S1 没有活跃房间业务，停止准入后进入连接排空；S2/S3 接入房间后按架构补自然排空期。
 
+## 文件日志
+
+通用 Host 和 GridGame Worker 均支持 `--log-dir <目录>` 和 `--log-level <级别>`。默认目录为部署清单旁的 `logs`，默认级别为 Info，可选 Trace、Debug、Info、Warn、Error、Fatal、Off。每行 JSON 带 UTC 时间、serviceId、bootId 和事件名。连接事件可按 playerId、roomId、connectionId 和 connectionGeneration 关联。
+
+每个服务有独立子目录。小写字母、数字、连字符组成的 ID 使用 `service-<id>`，其他 ID 使用 `id-<SHA-256>` 兼容大小写不敏感的文件系统。NLog 每天或累计约 64 MiB 时切分文件，最多保留 14 天和 32 份归档；在打开或滚动文件时清理。进程退出后，运行目录由部署者管理。控制命令的标准输出仍供脚本读取。
+
+每个进程有 4096 条异步日志额度。队列满时计数，首次写盘失败通过 stderr 输出 `LogWriteFailed`；关闭时刷新，发生丢弃或写入失败则输出 `LogLossSummary`。六进程严格验收核对日志完整性。凭证、证书和协议正文禁止写入日志。
+
 ## 生命周期与认证链路
 
 RoleLifetime 区分 Starting、Live、Ready、Draining、Stopping、Stopped、Faulted。S1 Host 只进入 Live，不调用 MarkReady。资源在启动时显式登记，逆序清理，所有清理共享一个角色级截止时间。回调必须非阻塞并返回 Task，不能在监督线程同步 Join 房间。超时记录资源名、返回不干净结果并观察迟到异常；不把强杀当正常释放。

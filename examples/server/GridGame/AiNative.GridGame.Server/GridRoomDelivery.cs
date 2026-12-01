@@ -4,14 +4,16 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using NLog;
 
 namespace AiNative.GridGame.Server;
 
 /// <summary>按房间串行提交操作和发布回复。这里的连接表只用于投递，准入由房间裁定。</summary>
 internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendWorkerMessage send,
-    GridRoomDirectory directory, GridDepartureOutbox departures)
+    GridRoomDirectory directory, GridDepartureOutbox departures, ServerLog? log = null)
 {
     private sealed record Recipient(Guid Player, ConnectionRoute Connection, bool Synchronized, bool HasBoard);
 
@@ -98,7 +100,10 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
                 if (!await SendAsync(connection, "RoomSnapshot", id, GridWorkerWire.Snapshot(route, baseline), message.OperationId))
                 { await DisconnectAndNotifyAsync(recipient); }
                 else
-                { await BroadcastAsync("RoomStatus", GridWorkerWire.Status(route, baseline), except: player); }
+                {
+                    log?.Write("room-synchronized", LogLevel.Info, connection: connection, playerId: player, room: route, tick: baseline.Tick);
+                    await BroadcastAsync("RoomStatus", GridWorkerWire.Status(route, baseline), except: player);
+                }
                 break;
             case "LeaveRoom":
                 Guid membership = await directory.MemberOperationAsync(route, player);

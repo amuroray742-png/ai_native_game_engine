@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Configuration;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
 
@@ -25,7 +26,7 @@ public sealed class GridWorkerService : IGameWorkerService
     private readonly GridRoomTraceOptions? _trace;
 
     public GridWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
-        ServiceConfiguration service, JsonElement configuration, ulong seed, GridRoomTraceOptions? trace = null)
+        ServiceConfiguration service, JsonElement configuration, ulong seed, GridRoomTraceOptions? trace = null, ServerLog? log = null)
     {
         _trace = trace;
         _lobby = lobby;
@@ -35,7 +36,7 @@ public sealed class GridWorkerService : IGameWorkerService
             service.ConfigurationDigest!, service.Budgets.MaxRoomThreads, route =>
             {
                 GridGameRoom room = GridGameRoom.Create(route, configuration, seed, trace: trace);
-                _deliveries.Add(room, new GridRoomDelivery(route, room, send, _directory!, _departures));
+                _deliveries.Add(room, new GridRoomDelivery(route, room, send, _directory!, _departures, log));
                 return room;
             }, maxRooms: service.Budgets.MaxRooms);
         _closures = DeliverClosuresAsync();
