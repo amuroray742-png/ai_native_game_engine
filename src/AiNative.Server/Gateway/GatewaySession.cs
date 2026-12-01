@@ -5,6 +5,7 @@ using System.Text.Json;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
+using NLog;
 
 namespace AiNative.Server.Gateway;
 
@@ -12,9 +13,10 @@ internal interface IGatewayClient
 {
     Guid Id { get; }
     bool TrySend(byte[] wire);
-    void MarkAuthenticated();
+    bool MarkAuthenticated();
     void Close();
-    void CloseAfterFlush();
+    string CloseReason { get; }
+    void CloseAfterFlush(string reason);
 }
 
 /// <summary>每连接 Actor 的私有状态。网关只转发，提交结果与重试序号由原房间确认。</summary>
@@ -114,7 +116,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
             ClearPending();
             Error(id, "ServiceUnavailable");
             if (stage is "PrepareBinding" or "ResumeRoom")
-            { EndConnection(); }
+            { EndConnection("upstream-send-rejected"); }
         }
     }
 
@@ -128,7 +130,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
             var revoked = ConnectionRoute.Read(p.GetProperty("connection"));
             bool awaitingWelcome = _pending?.Stage == "Authenticate" && revoked.ConnectionId == client.Id;
             if (message.Source == service.Auth && (awaitingWelcome || (revoked == _connection && p.GetProperty("playerId").GetGuid() == _player)))
-            { Error(_pending?.RequestId, "StaleConnection"); EndConnection(); }
+            { Error(_pending?.RequestId, "StaleConnection"); EndConnection("session-replaced"); }
             return;
         }
         if (message.Type == "RoomEnvelope")
@@ -153,16 +155,18 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
                 _connection = confirmed;
                 _room = ReadRoute(p);
                 if (_room != null && !service.ConnectedTo(Worker(_room)))
-                { Error(id, "ServiceUnavailable"); EndConnection(); return; }
-                client.MarkAuthenticated();
-                Output("Welcome", id, new
+                { Error(id, "ServiceUnavailable"); EndConnection("worker-unavailable"); return; }
+                if (!client.MarkAuthenticated())
+                { return; }
+                if (Output("Welcome", id, new
                 {
                     controlEpoch = service.Epoch,
                     playerId = _player,
                     resumeToken = p.GetProperty("resumeToken"),
                     connectionGeneration = confirmed.ConnectionGeneration.ToString(CultureInfo.InvariantCulture),
                     activeMatch = p.GetProperty("activeMatch")
-                });
+                }))
+                { Log(confirmed.ConnectionGeneration > 1 ? "player-reconnected" : "player-connected", LogLevel.Info); }
                 break;
             case ("ReserveMembershipResult", "ReserveMembership"):
                 if (p.GetProperty("playerId").GetGuid() != _player || p.GetProperty("membershipOperationId").GetGuid() != request.Id)
@@ -176,7 +180,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
                 _synchronized = false;
                 Forward("PrepareBinding", id, service.Auth, new { playerId = _player, route = _room, connection = Connection() });
                 if (_pending == null)
-                { EndConnection(); }
+                { EndConnection("binding-not-started"); }
                 break;
             case ("PrepareBindingResult", "PrepareBinding"):
                 if (p.GetProperty("playerId").GetGuid() != _player || ConnectionRoute.Read(p.GetProperty("connection")) != _connection ||
@@ -184,7 +188,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
                 { return; }
                 ClearPending();
                 if (code != "Ok")
-                { Error(id, code); EndConnection(); return; }
+                { Error(id, code); EndConnection(code); return; }
                 RoomRequest(_room!, id, "ResumeRoom");
                 break;
         }
@@ -219,9 +223,13 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         if (!client.TrySend(Encoding.UTF8.GetBytes(envelope.GetRawText())))
         { client.Close(); return; }
         var payload = envelope.GetProperty("payload");
-        if (type == "CommandResult" && payload.GetProperty("code").GetString() == "SequenceConflict" ||
-            type == "Error" && payload.GetProperty("code").GetString() == "StaleConnection")
-        { EndConnection(); }
+        if (type == "Error" && payload.GetProperty("code").GetString() == "StaleConnection")
+        {
+            Log("stale-connection-rejected", LogLevel.Warn);
+            EndConnection("stale-connection");
+        }
+        if (type == "CommandResult" && payload.GetProperty("code").GetString() == "SequenceConflict")
+        { EndConnection("sequence-conflict"); }
         if (type == "RoomLeft" || type is "RoomStatus" or "RoomSnapshot" && payload.GetProperty("status").GetString() is "Closed" or "Faulted")
         {
             if (_room == route)
@@ -241,7 +249,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
             if (_pending != null)
             { Error(_pending.RequestId, "OutcomeUnknown"); }
             Output("ServiceStatus", null, new { code = "ServiceUnavailable", match = Match() });
-            EndConnection();
+            EndConnection("upstream-disconnected");
         }
     }
 
@@ -252,18 +260,19 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         if (!_closing && _pending is { } pending && service.Clock.GetElapsedTime(pending.Since) >= TimeSpan.FromSeconds(5))
         {
             Error(pending.RequestId, "OutcomeUnknown");
-            EndConnection();
+            EndConnection("request-timeout");
         }
     }
 
-    private void EndConnection()
+    private void EndConnection(string reason)
     {
         _closing = true;
-        client.CloseAfterFlush();
+        client.CloseAfterFlush(reason);
     }
 
     internal void Stop()
     {
+        Log("player-disconnected", LogLevel.Info, client.CloseReason);
         _closing = true;
         ClearPending();
         if (_admission.HasValue)
@@ -282,7 +291,15 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         { service.Forget(_pending.Id); _pending = null; }
     }
 
-    private void Error(string? id, string code) => Output("Error", id, new { code, match = Match() });
+    private void Log(string name, LogLevel level, string? reason = null) =>
+        service.Log?.Write(name, level, reason, _connection, _player == Guid.Empty ? null : _player, _room ?? _closedRoom);
+
+    private void Error(string? id, string code)
+    {
+        if (code == "StaleConnection")
+        { Log("stale-connection-rejected", LogLevel.Warn); }
+        Output("Error", id, new { code, match = Match() });
+    }
     private object? Match() => _room == null ? null : new { _room.ControlEpoch, _room.RoomId };
     private object Connection() => Wire(_connection);
     internal static object Wire(ConnectionRoute route) => new
@@ -297,10 +314,12 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
     internal static RoomRoute? ReadRoute(JsonElement p) => p.TryGetProperty("route", out var route) && route.ValueKind == JsonValueKind.Object
         ? RoomRoute.Read(route) : null;
 
-    private void Output(string type, string? id, object payload)
+    private bool Output(string type, string? id, object payload)
     {
         var body = JsonSerializer.SerializeToElement(payload, JsonSerializerOptions.Web);
-        if (!client.TrySend(MultiplayerCodec.Encode(type, id, body, MessageDirection.ServerToClient)))
-        { client.Close(); }
+        if (client.TrySend(MultiplayerCodec.Encode(type, id, body, MessageDirection.ServerToClient)))
+        { return true; }
+        client.Close();
+        return false;
     }
 }

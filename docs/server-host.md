@@ -36,14 +36,14 @@ dotnet run --project tests/AiNative.Server.TestClient
 
 ## S5 本机运维
 
-运行 `python scripts/server/start_local.py` 启动六个角色，用输出的运行清单调用 `python scripts/server/stop_local.py <清单>`。整组停止时，网关先停止接入，大厅通过本地 `quiesce` 命令停止新分配并报告 allocation-draining。先停止 Worker，再退出其余服务。预置端口、依赖、独立运行及证据命令见[本机部署说明](../examples/server/local/README.md)。
+运行 `python scripts/server/start_local.py` 启动六个角色，用输出的运行清单调用 `python scripts/server/stop_local.py <清单>`。整组停止时，网关先停止接入，大厅通过本地 `quiesce` 命令停止新分配并报告 allocation-draining。先停止 Worker，再退出其余服务。预置端口、依赖、独立运行及证据命令见[本机部署说明](../examples/server/GridGame/README.md)。
 
 ## S2 GridGame Worker
 
 服务端指定场景、种子、部署身份和证书。部署条目的 gameId、gameVersion 与 configurationDigest 必须匹配场景。摘要使用 `JsonData.Hash(module.ReadConfiguration(configuration))`。启动示例中的清单和 PFX 路径由部署环境提供。
 
 ```powershell
-dotnet run --project examples/AiNative.Examples.GameServer -- --role game --service worker-1 --deployment deployment.json --certificate worker-1.pfx --scenario examples/data/grid.scenario.json --seed 42 --control-stdin
+dotnet run --project examples/server/GridGame/AiNative.Examples.GameServer -- --role game --service worker-1 --deployment deployment.json --certificate worker-1.pfx --scenario examples/data/grid.scenario.json --seed 42 --control-stdin
 ```
 
 Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，并发送 RegisterWorker。只有原 Lobby 对同一 operationId 回复 Ok，进程才报告 Ready。Auth 和 Gateway 通过经过认证的内部连接发送绑定、基线和命令请求。Worker 将 JSON 命令转换成 C# 请求，再交给房间线程。stop、Ctrl+C 或标准输入结束会停止接纳、关闭房间并释放连接。与 Lobby 断链后，Worker 暂停玩法和新入席。原进程在 15 秒内完成原 epoch 的清单对账和双方确认即可继续，超时退出。
@@ -53,7 +53,7 @@ Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，�
 受控验收时可加 `--evidence-dir <目录>`。每个房间以 roomId 为目录，保存 replay.json 和 network-trace.json。使用相同 Worker 构建执行严格回放：
 
 ```powershell
-dotnet run --project examples/AiNative.Examples.GameServer -- replay --input <房间目录/replay.json>
+dotnet run --project examples/server/GridGame/AiNative.Examples.GameServer -- replay --input <房间目录/replay.json>
 ```
 
 本机复验入口会启动真实 Worker 子进程并创建临时证书，由测试对端承担 Lobby、Auth、Gateway 的协议交互。复验无需独立部署这些业务服务。
@@ -87,6 +87,14 @@ dotnet run --project src/AiNative.Server.Host -- --deployment <deployment.json> 
 加密证书密码只通过 `--password-env <环境变量名>` 读取，不接收命令行密码值。`--validate` 只检查配置和角色选择，不打开证书/端口。启动失败 stderr 只输出错误类别，不打印凭证或完整输入。
 
 默认 Ctrl+C 触发关闭。测试或本地编排可显式加 `--control-stdin`，通过该子进程专用 stdin 发送 status、drain 或 stop；stdin EOF 也关闭。它不是远程管理端口。drain 在 S1 没有活跃房间业务，停止准入后进入连接排空；S2/S3 接入房间后按架构补自然排空期。
+
+## 文件日志
+
+通用 Host 和 GridGame Worker 均支持 `--log-dir <目录>` 和 `--log-level <级别>`。默认目录为部署清单旁的 `logs`，默认级别为 Info，可选 Trace、Debug、Info、Warn、Error、Fatal、Off。每行 JSON 带 UTC 时间、serviceId、bootId 和事件名。连接事件可按 playerId、roomId、connectionId 和 connectionGeneration 关联。
+
+每个服务有独立子目录。小写字母、数字、连字符组成的 ID 使用 `service-<id>`，其他 ID 使用 `id-<SHA-256>` 兼容大小写不敏感的文件系统。NLog 每天或累计约 64 MiB 时切分文件，最多保留 14 天和 32 份归档；在打开或滚动文件时清理。进程退出后，运行目录由部署者管理。控制命令的标准输出仍供脚本读取。
+
+每个进程有 4096 条异步日志额度。队列满时计数，首次写盘失败通过 stderr 输出 `LogWriteFailed`；关闭时刷新，发生丢弃或写入失败则输出 `LogLossSummary`。六进程严格验收核对日志完整性。凭证、证书和协议正文禁止写入日志。
 
 ## 生命周期与认证链路
 

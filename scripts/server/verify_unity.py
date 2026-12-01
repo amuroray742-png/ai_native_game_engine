@@ -7,7 +7,7 @@ import subprocess
 import sys
 import uuid
 
-from local_run import RESULTS, ROOT, dll, load, new_id, run_path, save
+from local_run import RESULTS, ROOT, check_service_logs, dll, load, new_id, run_path, save
 from start_local import start
 from stop_local import stop
 
@@ -62,7 +62,8 @@ def verify(run_id):
         unity_grid.verify(output, (ports["gateway-1"], ports["gateway-2"]))
     finally:
         shutdown = stop(manifest)
-    commands = ROOT / "examples/server/local/grid.duel.commands.json"
+    check_service_logs(manifest.parent, load(manifest)["services"])
+    commands = ROOT / "examples/server/GridGame/grid.duel.commands.json"
     replay = output / "duel.replay.json"
     result = cli(output, "duel-run", ["run", "--scenario", output / "grid.scenario.json", "--seed", "42",
                  "--commands", commands, "--replay-out", replay], "RunCompleted")

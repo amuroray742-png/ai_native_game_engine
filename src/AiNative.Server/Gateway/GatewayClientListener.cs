@@ -73,7 +73,7 @@ internal sealed class GatewayClientListener
         lock (_gate)
         { clients = _clients.Values.ToArray(); }
         foreach (var client in clients)
-        { client.Close(); }
+        { client.StopForDrain(); }
         try
         { await Completion.WaitAsync(token).ConfigureAwait(false); }
         finally

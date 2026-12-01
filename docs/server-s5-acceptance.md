@@ -24,7 +24,7 @@
 
 ## 复现和证据
 
-从仓库根目录运行以下命令。run-id 只能用于一次运行，复跑时使用新值。启动单独集群及安全停止的命令见[本机部署说明](../examples/server/local/README.md)。
+从仓库根目录运行以下命令。run-id 只能用于一次运行，复跑时使用新值。启动单独集群及安全停止的命令见[本机部署说明](../examples/server/GridGame/README.md)。
 
 ```powershell
 python scripts/server/verify_server.py --run-id s5-local-01

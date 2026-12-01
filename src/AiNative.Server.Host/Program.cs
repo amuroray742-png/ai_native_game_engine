@@ -31,7 +31,8 @@ namespace AiNative.Server.Host
                 string? password = options.TryGetValue("--password-env", out string? variable) ?
                     Environment.GetEnvironmentVariable(variable) ?? throw new ArgumentException("证书密码环境变量未设置。") : null;
                 using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12FromFile(Required(options, "--certificate"), password);
-                var host = new RoleHost(deployment, service, certificate, status => Console.WriteLine(JsonSerializer.Serialize(status)));
+                using var log = ServerLog.Open(service.ServiceId, options);
+                var host = new RoleHost(deployment, service, certificate, status => Console.WriteLine(JsonSerializer.Serialize(status)), log: log);
                 using var stop = new CancellationTokenSource();
                 ConsoleCancelEventHandler cancel = (_, eventArgs) => { eventArgs.Cancel = true; stop.Cancel(); };
                 Console.CancelKeyPress += cancel;
@@ -102,7 +103,7 @@ namespace AiNative.Server.Host
             {
                 string key = args[index];
                 bool flag = key == "--validate" || key == "--control-stdin";
-                if (!flag && key != "--deployment" && key != "--service" && key != "--role" && key != "--certificate" && key != "--password-env")
+                if (!flag && key != "--deployment" && key != "--service" && key != "--role" && key != "--certificate" && key != "--password-env" && key != "--log-dir" && key != "--log-level")
                 { throw new ArgumentException("未知参数。"); }
                 string value = flag ? "true" : ++index < args.Length ? args[index] : throw new ArgumentException("参数缺少值。");
                 if (!options.TryAdd(key, value))

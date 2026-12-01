@@ -23,9 +23,13 @@ GridGame 现已启用 **Run In Background**。复测使用工程设置，验收�
 | Tick 2–5 | A 攻击并结束回合，B 反击并结束回合。每步对照双方的行动方、回合、行动点、生命值及实际 SpriteRenderer 的位置和可见性。 |
 | Tick 6 | A 再次攻击，B 的棋子从画面消失。双方显示 A 获胜，并能正常离房。 |
 
-每局采集双方初始画面、6 次动作后的画面和重连画面，共 16 条棋盘记录。独立 CLI 用同一场景、种子 42 和[六条指令](../examples/server/local/grid.duel.commands.json)生成基准。验收另取本局 Worker 实际归档的日志，核对 A 的前后两条指令来自不同 Gateway；Worker 严格回放后，再用 CLI 比较全部 13 个检查点。[重连画面](evidence/server-s6/remote-resumed.png)
+每局采集双方初始画面、6 次动作后的画面和重连画面，共 16 条棋盘记录。独立 CLI 用同一场景、种子 42 和[六条指令](../examples/server/GridGame/grid.duel.commands.json)生成基准。验收另取本局 Worker 实际归档的日志，核对 A 的前后两条指令来自不同 Gateway；Worker 严格回放后，再用 CLI 比较全部 13 个检查点。[重连画面](evidence/server-s6/remote-resumed.png)
 
 客户端收到完整快照后再开放输入。连续 Tick 驱动动画，重复和旧连接消息被丢弃，缺 Tick 时暂停输入并请求一次新快照。排序测试单独注入这些次序，以及棋子 ID 或阵营突变的异常更新。
+
+## Player 2 服务端日志验证
+
+在两个独立的 Multiplayer Play Mode Editor 中，Player 2 从 Gateway 2 断开。旧网关记录 `peer-closed`，新网关 Gateway 1 接受同一玩家的第 2 代连接，Worker 在原房间 Tick 1 发送恢复基线。随后 Player 2 的两条指令分别推进到 Tick 4、5，双方在 Tick 6 结束对局。16 次棋盘观察与 CLI 一致，Worker 回放的 13 个检查点全部匹配，六个进程干净退出。[三个进程的原始事件与测试摘要](evidence/server-s6/player2-server-logs.json)
 
 ## 单 Editor 自动回归
 

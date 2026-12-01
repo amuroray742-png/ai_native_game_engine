@@ -5,6 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AiNative.GridGame.Server/AiNative.GridGame.Server.csproj" />
-    <ProjectReference Include="../../src/AiNative.Headless/AiNative.Headless.csproj" />
+    <ProjectReference Include="../../../../src/AiNative.Headless/AiNative.Headless.csproj" />
   </ItemGroup>
 </Project>

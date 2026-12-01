@@ -22,8 +22,9 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         public Guid Id { get; } = Guid.NewGuid();
         internal bool Authenticated, Closing;
         internal readonly List<MultiplayerMessage> Messages = new();
-        public void MarkAuthenticated() => Authenticated = true;
-        public void CloseAfterFlush() => Closing = true;
+        public bool MarkAuthenticated() => Authenticated = true;
+        public string CloseReason { get; private set; } = "test";
+        public void CloseAfterFlush(string reason) { CloseReason = reason; Closing = true; }
         public void Close() => Closing = true;
         public bool TrySend(byte[] bytes)
         {
@@ -68,6 +69,7 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         _session.Handle(reply);
         Assert.True(_client.Closing);
         Assert.False(_client.Authenticated);
+        Assert.Equal("session-replaced", _client.CloseReason);
         Assert.Equal("Error", Assert.Single(_client.Messages).Type);
         var loss = Assert.Single(_sent, s => s.Type == "GatewayRouteLost");
         Assert.Equal(_room, RoomRoute.Read(loss.Payload.GetProperty("route")));
@@ -95,6 +97,7 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         Assert.False(_client.Closing);
         WorkerError(current, Connection());
         Assert.True(_client.Closing);
+        Assert.Equal("stale-connection", _client.CloseReason);
         Assert.Equal("StaleConnection", _client.Messages.Last().Payload.GetProperty("code").GetString());
     }
 

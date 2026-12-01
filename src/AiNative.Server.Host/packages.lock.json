@@ -2,6 +2,11 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "NLog": {
+        "type": "Transitive",
+        "resolved": "6.2.2",
+        "contentHash": "Hoxigm/d7wY/+y4y2ILF2ERSojhxgLd8ASBZQbrnm52jB5NHkF4AWW5tZzMxJ/HTOp0bLwClGOokrA31iSXuMA=="
+      },
       "ainative.multiplayer.protocol": {
         "type": "Project"
       },
@@ -9,7 +14,8 @@
         "type": "Project",
         "dependencies": {
           "AiNative.Multiplayer.Protocol": "[1.0.0, )",
-          "AiNative.Server.Protocol": "[1.0.0, )"
+          "AiNative.Server.Protocol": "[1.0.0, )",
+          "NLog": "[6.2.2, )"
         }
       },
       "ainative.server.protocol": {

@@ -15,8 +15,30 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "artifacts/server"
 RESULTS = ROOT / "TestResults/server"
 PROJECT = ROOT / "tests/AiNative.Server.Tests"
-TEMPLATE = ROOT / "examples/server/local/deployment.json"
+TEMPLATE = ROOT / "examples/server/GridGame/deployment.json"
 ORDER = ("lobby-1", "auth-1", "worker-1", "worker-2", "gateway-1", "gateway-2")
+
+
+def check_service_logs(run, services):
+    # Auth issues <epoch UUID>.<64 hex digits>. Check the file directly without exporting a player credential.
+    credential = re.compile(r"[0-9a-fA-F-]{36}\.[0-9a-fA-F]{64}")
+    for service in services:
+        name = service["serviceId"]
+        events = set()
+        for path in (run / "logs" / ("service-" + name)).glob("*.jsonl"):
+            with path.open(encoding="utf-8") as stream:
+                for line in stream:
+                    if "resumeToken" in line or credential.search(line):
+                        raise RuntimeError(f"{name} diagnostic log includes a credential")
+                    entry = json.loads(line)
+                    if entry["serviceId"] != name or entry["bootId"] != service["bootId"]:
+                        raise RuntimeError(f"{name} log identity mismatch")
+                    events.add(entry["event"])
+        if not {"ready", "stopped"} <= events:
+            raise RuntimeError(f"{name} lifecycle log incomplete")
+        for line in (run / (name + ".stderr")).read_text(encoding="utf-8").splitlines():
+            if json.loads(line).get("error") in ("LogLossSummary", "LogWriteFailed"):
+                raise RuntimeError(f"{name} reported log loss")
 
 
 def new_id():
@@ -61,6 +83,8 @@ def build():
 
 def dll(name):
     parent = "examples" if name.startswith("AiNative.Examples") else "src"
+    if name == "AiNative.Examples.GameServer":
+        parent = "examples/server/GridGame"
     if name == "AiNative.Server.TestClient":
         parent = "tests"
     return ROOT / parent / name / "bin/Debug/net10.0" / (name + ".dll")
@@ -108,7 +132,7 @@ class Child:
         assembly = dll("AiNative.Examples.GameServer" if role == "game" else "AiNative.Server.Host")
         args = [dotnet, str(assembly), "--role", role, "--service", self.name,
                 "--deployment", str(run / "deployment.json"), "--certificate",
-                str(run / (self.name + ".pfx")), "--control-stdin"]
+                str(run / (self.name + ".pfx")), "--log-dir", str(run / "logs"), "--control-stdin"]
         if role == "game":
             args += ["--scenario", str(ROOT / "examples/data/grid.scenario.json"), "--seed", "42"]
             if room_evidence:
