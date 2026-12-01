@@ -2,7 +2,7 @@
 
 当前渲染配置为 URP 17.3.0 的 3D Forward（Editor 6000.3.23f1）；`Assets/Rendering/ForwardPlus.asset` 提供 Forward+ 验收。材质 GUID、共享贴图与地址保持不变。Shader 探针初始化用 `ShaderProbeSetup.Create`，集合和探针随 `BuildContent*` 的配置克隆分包。不要复用迁移前 Built-in 渲染内容作为 URP 验收材料。
 
-本轮接口、生产规则、重建与验收范围见 [资源增强与 URP 示例](../../../docs/assets-enhancement-urp.md)。完整新矩阵加 `--renderers both --baseline-fixture`；Builtin/SBP 在此表示构建后端。历史验收不能代表本轮结果。
+本轮接口、生产规则、重建与验收范围见 [资源增强与 URP 示例](../../../docs/assets-enhancement-urp.md)。两种构建后端、两种渲染配置和 Windows Player 的完整命令使用 `--backend both --renderers both --baseline-fixture --players`。Builtin/SBP 表示构建后端。历史验收不能代表本轮结果。
 
 Unity 6000.3.23f1，Windows x64，直接引用仓库中的 UnityCore、Assets 和 UI 包。打开 `Assets/Bootstrap.unity`，示例显示 A/B 两个共享材质、贴图的对象；点击 **Run cleanup checks** 执行池、场景、重启与关闭检查。`Assets/ResourceGroups.asset` 是可编辑配置。
 

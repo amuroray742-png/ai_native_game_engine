@@ -1,6 +1,8 @@
 # 角色 Host 与部署配置
 
-本机六进程联调依次启动 Lobby、Auth、两个 GameWorker 和两个 Gateway。Auth 与 Lobby 建立认证链路并开始内部监听后即可处理登录。单个角色的 Ready 表示其业务入口可用。示例路径由部署环境提供，以下两个命令分别在各自终端中运行。
+本机部署脚本按 Lobby → Auth → 两个 Worker → 两个 Gateway 启动并等待各角色 Ready。集成测试的 GatewayProcessCluster 按 Lobby → 两个 Worker → Auth → 两个 Gateway 启动，让 Worker 在 Auth 建立后台链路前就能接入。Ready 表示该角色的业务入口已满足条件，具体对端连接仍按角色建立。[本机脚本](../scripts/server/local_run.py) · [测试夹具](../tests/AiNative.Server.Tests/Integration/GatewayProcessCluster.cs)
+
+手动启动单个角色时，由部署环境提供清单和证书路径。以下两个命令分别在各自终端中运行。
 
 ```powershell
 dotnet run --project src/AiNative.Server.Host -- --role lobby --service lobby-1 --deployment deployment.json --certificate lobby-1.pfx --control-stdin
@@ -20,14 +22,14 @@ dotnet run --project src/AiNative.Server.Host -- --role gateway --service gatewa
 
 Gateway 在收到 Lobby 的可分配 Worker 清单、连上其中至少一个匹配的 Worker 进程并连通 Auth 后报告 Ready。所有 Worker 排空时拒绝新身份。持原令牌的玩家在原房间仍可达时可以恢复，包括刚重启的 Gateway。对网关输入 `drain` 后停止接受新连接，已连接客户端收到 GatewayDraining。最后一个客户端断开或等待满 120 秒后进程退出。
 
-启动一个测试客户端，每行输入一条 JSON。下面假设 gateway-1 的 clientPort 为 7001，实际值取自部署清单。
+启动一个测试客户端，每行输入一条 JSON。示例部署中 gateway-1 的 clientPort 为 18082，使用动态端口时查看该次运行的清单。CLI 将这些 JSON 行转换为 Protobuf 公开消息。
 
 ```powershell
 dotnet run --project tests/AiNative.Server.TestClient
 ```
 
 ```jsonl
-{"op":"connect","host":"127.0.0.1","port":7001}
+{"op":"connect","host":"127.0.0.1","port":18082}
 {"op":"hello","requestId":"first","resume":false}
 {"op":"receive"}
 ```
@@ -46,7 +48,7 @@ dotnet run --project tests/AiNative.Server.TestClient
 dotnet run --project examples/server/GridGame/AiNative.Examples.GameServer -- --role game --service worker-1 --deployment deployment.json --certificate worker-1.pfx --scenario examples/data/grid.scenario.json --seed 42 --control-stdin
 ```
 
-Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，并发送 RegisterWorker。只有原 Lobby 对同一 operationId 回复 Ok，进程才报告 Ready。Auth 和 Gateway 通过经过认证的内部连接发送绑定、基线和命令请求。Worker 将 JSON 命令转换成 C# 请求，再交给房间线程。stop、Ctrl+C 或标准输入结束会停止接纳、关闭房间并释放连接。与 Lobby 断链后，Worker 暂停玩法和新入席。原进程在 15 秒内完成原 epoch 的清单对账和双方确认即可继续，超时退出。
+Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，并发送 RegisterWorker。只有原 Lobby 对同一 operationId 回复 Ok，进程才报告 Ready。Auth 和 Gateway 通过经过认证的内部连接发送绑定、基线和命令请求。Worker 校验内部信封与 GridGame Protobuf 命令正文，再将类型化请求交给房间线程。stop、Ctrl+C 或标准输入结束会停止接纳、关闭房间并释放连接。与 Lobby 断链后，Worker 暂停玩法和新入席。原进程在 15 秒内完成原 epoch 的清单对账和双方确认即可继续，超时退出。
 
 启用 --control-stdin 后，向 Worker 输入 drain 会停止新分配并向 Lobby 报告容量。现有房间可继续，最后一个房间结束后进程退出。自然排空期限为 30 分钟，stop 可提前进入关闭阶段。
 
@@ -86,7 +88,7 @@ dotnet run --project src/AiNative.Server.Host -- --deployment <deployment.json> 
 
 加密证书密码只通过 `--password-env <环境变量名>` 读取，不接收命令行密码值。`--validate` 只检查配置和角色选择，不打开证书/端口。启动失败 stderr 只输出错误类别，不打印凭证或完整输入。
 
-默认 Ctrl+C 触发关闭。测试或本地编排可显式加 `--control-stdin`，通过该子进程专用 stdin 发送 status、drain 或 stop；stdin EOF 也关闭。它不是远程管理端口。drain 在 S1 没有活跃房间业务，停止准入后进入连接排空；S2/S3 接入房间后按架构补自然排空期。
+默认 Ctrl+C 触发关闭。测试或本地编排可显式加 `--control-stdin`，通过该子进程专用 stdin 发送 status、drain 或 stop；stdin EOF 也关闭。它不是远程管理端口。Worker 排空时继续处理现有房间，Gateway 排空时停止接入并通知在线客户端。整组停止由运维脚本协调。
 
 ## 文件日志
 
@@ -98,16 +100,16 @@ dotnet run --project src/AiNative.Server.Host -- --deployment <deployment.json> 
 
 ## 生命周期与认证链路
 
-RoleLifetime 区分 Starting、Live、Ready、Draining、Stopping、Stopped、Faulted。S1 Host 只进入 Live，不调用 MarkReady。资源在启动时显式登记，逆序清理，所有清理共享一个角色级截止时间。回调必须非阻塞并返回 Task，不能在监督线程同步 Join 房间。超时记录资源名、返回不干净结果并观察迟到异常；不把强杀当正常释放。
+RoleLifetime 区分 Starting、Live、Ready、Draining、Stopping、Stopped、Faulted。Auth 和 Lobby 在业务入口启用后进入 Ready，Worker 需完成注册，Gateway 需满足前述链路条件。资源在启动时显式登记，逆序清理，所有清理共享一个角色级截止时间。回调必须非阻塞并返回 Task，不能在监督线程同步 Join 房间。超时记录资源名、返回不干净结果并观察迟到异常；不把强杀当正常释放。
 
 Lobby 产生随机控制 epoch 并监听内部端点。Auth/Gateway 首先认证连接 Lobby，取得可信 epoch，然后才启动其他内部链路；Auth 先监听，不等待尚未启动的 Worker。其他对端连接在后台按有上限的随机退避重试，不重放已发业务。静态拓扑与角色授权见[架构](server-architecture.md)。同一对端只保留一条活动链路，旧连接尚未清理时拒绝第二条，避免并行路径破坏顺序。Worker 按上述期限尝试控制恢复。控制服务重启时，运维入口先停整组旧进程，再启动新 epoch。
 
-内部 Socket 显式 NoDelay=true。接纳前取得总连接与 TLS 握手额度，失败即关闭本次 Socket；认证成功后释放握手额度，连接真正收尾后释放连接额度。接入内部 LinkHello 和 ServerLink；新增 LinkPing/LinkPong 只做进程传输心跳，不代表玩家在线、业务提交或 Worker 注册成功。业务消息返回本地 Stopped 并记录 business-not-ready，不接纳玩法。
+内部 Socket 显式 NoDelay=true。接纳前取得总连接与 TLS 握手额度，失败即关闭本次 Socket；认证成功后释放握手额度，连接真正收尾后释放连接额度。接入内部 LinkHello 和 ServerLink；新增 LinkPing/LinkPong 只做进程传输心跳，不代表玩家在线、业务提交或 Worker 注册成功。已装配的 Worker、Gateway、Auth 或 Lobby 按角色处理业务消息，缺少业务处理器时记录 business-not-ready。
 
 BeginDrain 取消新监听/重试接纳；关闭阶段停止发送接单并等待链路任务，截止时取消和关闭剩余流。停机日志保留 serviceId、bootId、状态及事件名，不含 token、私钥或原始消息正文。输出失败使角色进入故障，不能声明干净停止。
 
 ## 验证范围
 
-独立服务器测试项目通过构建依赖准备 Host，再用真实子进程验证显式角色选择、拒绝 game/错误角色、Lobby 绑定真实端口、ready=false 和 stdin 停止。另以真实 TLS 验证 Lobby→Auth 先启动、Worker 尚未就绪时 Auth 可以 Live，以及直接 BeginDrain 停止监听。生命周期测试验证逆序/幂等关闭、共享期限、部分启动清理与临界故障状态。
+S1 记录覆盖角色选择、监听与启动顺序、生命周期期限和关闭。后续六进程夹具及运维脚本验证实际业务就绪、故障隔离、排空与资源回收。[S1 验收](server-s1-acceptance.md) · [S5 验收](server-s5-acceptance.md)
 
-本轮不代表六进程游戏业务、跨机容灾、容量、Unity 或公网验收。S1 整体完成状态以[实施记录](server-implementation.md)及最终逐项验收为准。
+双客户端在 Windows Editor 和 Windows x64 IL2CPP Player 上验证了跨网关恢复与回放一致性。多机和公网部署仍待独立验收。[Protobuf v2 迁移记录](server-protobuf-acceptance.md)

@@ -1,5 +1,7 @@
 # S6 GridGame 双人联机验收
 
+本页保留网络 v1 的 Windows Editor 结果。协议切换后的双 Editor、双 Windows x64 IL2CPP Player 对局与 Worker 回放另见[Protobuf v2 验收](server-protobuf-acceptance.md)。
+
 2026-11-30，Windows x64，Unity 6000.3.23f1。Multiplayer Play Mode 2.0.2 启动主玩家 A 和虚拟玩家 B，每个客户端在独立的 Unity 进程里运行 `GridGameRemote` 场景，通过 TCP 连接本机六进程服务器。
 
 ## Multiplayer Play Mode 双进程结果

@@ -1,16 +1,15 @@
 # AI Native 游戏框架
 
-可复用的纯 C# 玩法内核与工具链。GridGame（手动回合制）和 PhysicsSandbox（60 Hz 真实 Jolt 刚体）作为独立 Example，共用输入、快照、回放、比较和 CLI。
+GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 模拟内核、快照、回放和无头 CLI。两者都有独立 Unity 宿主。GridGame 还支持两人加入同一房间、跨网关重连并继续对局。公开 TCP 与服务间双向 TLS 使用 Protobuf v2，部署配置、CLI 文本、场景、快照与回放使用 JSON。[框架契约](docs/framework-v2.md) · [联机协议](docs/server-protocol.md)
 
-GridGame 和 PhysicsSandbox 各有一个独立 Unity 工程，均已在 Windows x64 Editor 与 CLI 逐 Tick 对照。PhysicsSandbox 的十组比较覆盖均匀推进、补步、暂停输入和两处读档续跑。两个游戏的 HUD 和表现资源都通过 UnityCore UI 与 Assets 装配，已在 Windows IL2CPP Player 运行验证。[示例迁移与验收](docs/v2-acceptance.md) · [GridGame 宿主](docs/unity-play-host.md) · [PhysicsSandbox 宿主](docs/phase-3-physics-sandbox-unity-plan.md) · [架构设计](docs/ai-native-game-engine-design.md) · [v2 契约](docs/framework-v2.md)
+| 我想做什么 | 从哪里开始 |
+| --- | --- |
+| 在命令行完成并回放一局 | [运行单机示例](#运行)；Unity 操作见 [GridGame](examples/unity/GridGame/README.md) 和 [PhysicsSandbox](examples/unity/PhysicsSandbox/README.md) |
+| 在本机玩双人 GridGame | [启动六进程服务器](examples/server/GridGame/README.md)，再按[双人联机步骤](examples/unity/GridGame/README.md#双人联机)连接两个客户端 |
+| 查某项能力在哪个版本和平台验过 | [验收总索引](docs/acceptance-index.md)按模块列出环境、证据和缺口。主线 `af47aed` 的 Windows、Linux 无头作业及平台比较已通过。[CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
+| 决定下一项工程工作 | [工程路线图](docs/roadmap.md)从六进程联机性能基线开始，列出测量口径、交付物和后续决策条件 |
 
-物理后端使用固定版本的 **joltc + 项目扩展**，支持 0–16 个工作线程、完整状态恢复和同线程配置的确定性回放。PhysicsSandbox 场景使用游戏版本 2，必填 `configuration.workerThreads`（示例取 2）。ABI 4 迁移时，C# 接管了实体映射、快照元数据与恢复编排，原生层负责资源清理、事件收集和内部状态。旧 ABI 的物理记录需要重新生成。该迁移提交已有独立的 Windows/Linux 无头 CI 记录。[物理分层迁移与 CI 制品](docs/managed-physics-migration.md) · [joltc 迁移历史](docs/joltc-migration.md)
-
-第三方依赖统一存放在 [`third_party/`](third_party/README.md)：Jolt/joltc源码由原生构建脚本获取，NuGet包由`dotnet restore --locked-mode`恢复到`third_party/nuget/`。
-
-能力状态、分模块历史验收、未覆盖范围及复现入口统一见 [当前验收总索引](docs/acceptance-index.md)。索引不代表当前 HEAD 已重新通过全部验证。
-
-GridGame 支持 Unity 双人联机。两个客户端可以建房、移动、攻击、结束回合，也能在换网关后恢复原局。Windows Editor 的棋盘已与六进程服务器和 CLI 回放逐 Tick 核对。[S6 验收与复现](docs/server-s6-acceptance.md) · [服务器故障与容量验收](docs/server-s5-acceptance.md)
+物理后端锁定 Jolt/joltc，支持 0–16 个工作线程。PhysicsSandbox 游戏版本为 2，示例配置 `workerThreads=2`。恢复与回放要求构建、环境及物理线程配置匹配。源码、NuGet 锁定恢复和 ABI 4 的迁移证据分别见[依赖说明](third_party/README.md)与[物理分层迁移](docs/managed-physics-migration.md)。[总设计](docs/ai-native-game-engine-design.md)
 
 ## 运行
 
@@ -46,6 +45,10 @@ dotnet run --project examples/AiNative.Examples.Runner --no-build -- replay --in
 | src/AiNative.Hosting | 模块契约、内存协议、快照、回放、差异、两种表现缓冲 |
 | src/AiNative.Headless | 可复用宿主库，文件、环境与 CLI 编排 |
 | src/AiNative.Physics / Physics.Jolt | 可选物理接口、托管实体映射/快照/恢复及 netstandard2.1 DllImport 适配 |
+| src/AiNative.Multiplayer.Protocol / AiNative.Server.Protocol | 客户端公开消息与服务间内部消息的 Protobuf schema、编解码和校验 |
+| src/AiNative.Server / AiNative.Server.Host | Actor、传输、日志与生命周期；Host 分别启动 Gateway、Auth 或 Lobby |
+| examples/AiNative.GridGame.Multiplayer.Protocol | 供 Unity、Worker 适配及测试客户端共用的 GridGame 命令、观察和事件编码 |
+| examples/server/GridGame | Worker 入口、玩法服务端适配、六进程部署模板与双人操作序列。[部署与日志](examples/server/GridGame/README.md) |
 | examples/AiNative.GridGame / GridGame.Hosting | 网格规则与专属协议 |
 | examples/AiNative.PhysicsSandbox / PhysicsSandbox.Hosting | 实时物理规则与专属协议 |
 | examples/AiNative.Examples.Runner | 无头示例可执行入口，显式注册游戏与物理工厂 |
@@ -64,7 +67,7 @@ dotnet run --project examples/AiNative.Examples.Runner --no-build -- replay --in
 
 Core 和可移植库保持 netstandard2.1 / C# 9；Headless、Runner、测试使用 .NET 10。框架没有 Example 引用，也没有反射插件发现或通用 ECS。
 
-UnityCore 声明 [UniTask 2.5.11](https://github.com/Cysharp/UniTask/releases/tag/2.5.11) 依赖，并引用 `UniTask` 程序集，供 Unity PlayerLoop 异步等待使用。使用 UnityCore 的项目需在 `Packages/manifest.json` 配置 OpenUPM 注册表 `https://package.openupm.com`，作用域为 `com.cysharp.unitask`；[PhysicsSandbox 配置](examples/unity/PhysicsSandbox/Packages/manifest.json)已包含此项。两个示例通过 manifest 中相对 `file:` 路径直接引用仓库 `packages/` 源码，修改包内 C# 后由 Unity 自动刷新编译，无需 prepare 同步。`prepare` 仅更新纯 C# DLL、原生库和场景数据；修改这些构建输入后仍需执行。工程没有开发者机器的包绝对路径。该依赖仅用于 Unity 侧，纯 C# 模拟内核保持独立；新增依赖不改变 v2 模拟与文件协议。[UnityCore 接入、接口迁移与验收](docs/unitycore-lifecycle.md)
+UnityCore 声明 [UniTask 2.5.11](https://github.com/Cysharp/UniTask/releases/tag/2.5.11) 依赖，并引用 `UniTask` 程序集，供 Unity PlayerLoop 异步等待使用。使用 UnityCore 的项目需在 `Packages/manifest.json` 配置 OpenUPM 注册表 `https://package.openupm.com`，作用域为 `com.cysharp.unitask`；[PhysicsSandbox 配置](examples/unity/PhysicsSandbox/Packages/manifest.json)已包含此项。五个 Unity 示例通过各自 manifest 中相对 `file:` 路径直接引用仓库 `packages/` 源码，修改包内 C# 后由 Unity 自动刷新编译，无需 prepare 同步。`prepare` 仅更新纯 C# DLL、原生库和场景数据；修改这些构建输入后仍需执行。工程没有开发者机器的包绝对路径。该依赖仅用于 Unity 侧，纯 C# 模拟内核保持独立；新增依赖不改变 v2 模拟与文件协议。[UnityCore 接入、接口迁移与验收](docs/unitycore-lifecycle.md)
 
 PhysicsSandbox 安装了 Unity CLI 的 `com.unity.pipeline` 插件，固定版本为 `0.10.0-exp.1`（实验版）。打开项目后，可在仓库根目录运行 `unity status --project-path examples/unity/PhysicsSandbox --format json` 检查连接，运行 `unity command editor status --project-path examples/unity/PhysicsSandbox --format json` 读取编辑器状态。CLI 命令显式指定项目路径，以免操作其他已打开的 Unity 工程。
 
@@ -72,15 +75,14 @@ PhysicsSandbox 安装了 Unity CLI 的 `com.unity.pipeline` 插件，固定版�
 
 ## 验证
 
-**UnityCore UI**。在新证据目录运行 `python scripts/verify_unity_ui.py TestResults/ui-editor-<唯一后缀>`，自动复制独立 UIDemo 与其本地源码包，重新构建 Bundle 并执行双 Domain Reload 精确 UI/Demo 矩阵。可见 screen 截图独立验证，自动矩阵 Passed 不替代视觉验收。[启动说明](examples/unity/UIDemo/README.md) · [契约与验收](docs/unitycore-ui.md)
+Unity 包按宿主独立验收。运行脚本时为每轮选择新的输出目录。
 
-Windows x64 Player 另运行 `python scripts/verify_unity_ui_players.py TestResults/ui-players-<唯一后缀>`，分别构建与启动 Mono、IL2CPP Release Player，校验实际后端、Bundle、交互路由、资源清理与屏幕截图。需要 Windows IL2CPP/Visual C++ 工具链及 Pillow；完整范围见 [Player 入口](examples/unity/UIDemo/README.md#windows-player-验收入口)。
-
-原生鼠标键盘与系统窗口关闭使用 [交互验收入口](examples/unity/UIDemo/README.md#原生输入与窗口关闭验收入口)：`verify_unity_ui_native.py prepare` 构建隔离 Player，`run --backend Mono|Il2Cpp` 等待外部操作并验证只读输入/退出记录。已验证用户鼠标、CUA键盘及Alt+F4；关闭按钮与抓图工具限制见[实际记录](docs/unitycore-ui.md#windows-player-原生输入与系统窗口关闭2026-11-16)。
-
-加载结果待交付、退出动画中的窗口关闭另用 `verify_unity_ui_shutdown.py <构建证据目录> --backend Mono|Il2Cpp --scenario loading|exiting`。退出场景等待操作人点击Back后再点标题栏×；受控加载边界、修复和证据见[加载/动画关闭验收](docs/unitycore-ui.md#加载与退出动画中关闭2026-11-16)。
-
-追加 `--screenshots` 可记录真实原生输入后的Player客户端画面。两后端的客户端截图与用户实际点击标题栏×退出已在[后续专项](docs/unitycore-ui.md#原生交互截图与标题栏关闭2026-11-16)完成；截图不含OS标题栏，Windows抓图/自动按钮点击工具故障仍单独保留。
+| 宿主 | 复现入口 | 覆盖内容 |
+| --- | --- | --- |
+| [UIDemo](examples/unity/UIDemo/README.md) | `python scripts/verify_unity_ui.py TestResults/ui-editor-new`；Windows Player 使用 `verify_unity_ui_players.py` | 双 Domain Reload、真实 Bundle、Mono／IL2CPP 交互；原生输入与系统窗口关闭有[独立步骤和证据](docs/unitycore-ui.md) |
+| [AssetsDemo](examples/unity/AssetsDemo/README.md) | `python scripts/verify_unity_assets.py TestResults/assets-new --backend both --renderers both --baseline-fixture --players` | Builtin／SBP、Forward／Forward+、Windows Mono／IL2CPP；Shader 专项另见示例说明 |
+| [NetworkDemo](examples/unity/NetworkDemo/README.md) | `python scripts/verify_unity_network.py TestResults/network-new` | HTTP／TCP 回环、双 Domain Reload、真实退出重入及 Windows IL2CPP |
+| [GridGame 联机](docs/server-protobuf-acceptance.md#复现) | `python scripts/server/verify_remote_clients.py --clients il2cpp --run-id grid-player-new`；双 Editor 使用 `--clients editor` 和新的 run-id | 六进程服务、双客户端重连、双方棋盘与 Worker 回放逐步核对 |
 
 **试玩 GridGame**。安装并授权 Unity 6000.3.23f1，在仓库根目录准备公共包、DLL 和场景数据，再打开 GridGame 工程。
 

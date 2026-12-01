@@ -1,6 +1,6 @@
 # AI Native 游戏引擎设计思路
 
-当前设计基线为通用框架 v2，详细签名、协议和物理边界见 [v2 契约](framework-v2.md)，实际验证见 [v2 验收](v2-acceptance.md)。GridGame 使用 [Unity Play 公共宿主](unity-play-host.md)。第一、第二阶段、原宿主边界与原 Editor 窗口材料保留为历史证据。PhysicsSandbox 的 Windows Editor 接入与逐 Tick 证据见[第三阶段实施与验收](phase-3-physics-sandbox-unity-plan.md)，Player 和 IL2CPP 另行验收。
+模拟、时间、快照和回放遵循[通用框架 v2 契约](framework-v2.md)。GridGame 与 PhysicsSandbox 的 Windows Editor 轨迹可与 CLI 逐 Tick 对照，Windows 单机 Player 与人工试玩另有阶段 4 记录。[GridGame 宿主](unity-play-host.md) · [PhysicsSandbox 宿主](phase-3-physics-sandbox-unity-plan.md) · [阶段 4 交付](phase-4-delivery.md)
 
 实现同时遵循[架构与代码规范](engineering-guidelines.md)。边界变化必须同步契约、验证与验收说明。
 
@@ -8,7 +8,9 @@
 
 工程为不同类型游戏提供可观察、可操作、可复现、可验证的玩法内核与工具链。通用性来自明确的游戏实现与宿主装配边界，不把网格、攻击、回合或刚体强加给所有游戏。GridGame 和 PhysicsSandbox 分别验证手动回合制与固定频率实时物理。
 
-模拟内核 AiNative.Core 保持纯 C#，不依赖 Unity、文件、网络、JSON、物理实现或任何 Example。物理属于可选能力，由需要它的游戏显式调用。Unity 应用侧另建设独立的 [Assets 本地资源包](unitycore-assets.md)，不扩展模拟内核职责。Unity 应用侧正在建设独立的 [uGUI UI 模块](unitycore-ui.md)，单向依赖 UnityCore 与 Assets，不改变模拟职责。当前不建设音频业务框架、通用 ECS、模拟系统调度框架或插件发现。联机扩展按[服务器端架构设计](server-architecture.md)完成 S1 基础实施，采用 Gateway、AuthSession、LobbyCoordinator、GameWorker 多进程架构、Actor 模型与每房间独占线程，首期验证双人 GridGame、跨网关重连和对局进程故障隔离；协议、Actor、传输、配置、生命周期和 Host 基础已实施并验收，详见[S1 验收](server-s1-acceptance.md)；S2、S3 已实现 GridGame Worker、Auth 与 Lobby，并通过 [S3 四进程验收](server-s3-acceptance.md)。S4 已通过双 Gateway 的命令行客户端重连验收，S5 已在本机验证故障隔离、控制链路恢复和容量，S6 已用 Windows Editor 双客户端完成对局并逐 Tick 核对重连画面。[S6 验收](server-s6-acceptance.md) · [S4 验收](server-s4-acceptance.md) · [S5 验收](server-s5-acceptance.md)
+模拟内核 AiNative.Core 保持纯 C#，不依赖 Unity、文件、网络、JSON、物理实现或任何 Example。物理由需要它的游戏显式调用。音频业务框架、通用 ECS、模拟系统调度与插件发现均在当前范围之外。Unity 应用侧由 Assets 管理资源，uGUI 模块基于 UnityCore 与 Assets 管理窗口和输入，两款游戏均已接入。[资源契约](unitycore-assets.md) · [UI 契约与验收](unitycore-ui.md)
+
+联机 GridGame 的 Gateway、Auth、Lobby、GameWorker 分进程运行。Actor 各自拥有业务状态，Worker 的每个房间独占线程推进权威模拟。S1–S6 已验证角色基础、房间分配、故障隔离与跨网关恢复；迁移后的 Protobuf v2 双客户端在 Windows Editor 和 IL2CPP Player 中完成对局。[服务器架构](server-architecture.md) · [分阶段证据](acceptance-index.md#gridgame-联机服务器) · [迁移验收](server-protobuf-acceptance.md)
 
 Unity 应用侧的 [Network 包](../packages/com.ainative.unitycore.network/README.md)管理 HTTP 请求与 TCP 消息连接。应用层按完整消息消费数据，游戏宿主拥有命令解释和推进权。
 
@@ -75,7 +77,7 @@ Jolt 锁定 5.6.0 提交 e77f175595e64cb44218cc9d9d56fc365ad0e36a，单精度、
 
 CLI 提供 games / describe / run / inspect / replay / compare。输入先严格校验；协议错误、业务拒绝、模拟故障和比较分歧有独立语义。文件发布禁止覆盖已有目标，失败保留已发布制品并报告准确清单。各宿主自行读取文件和环境，Editor 和 Headless 共用 Hosting 的场景校验、记录与比较协议。
 
-无头验证覆盖规则、随机状态、快照连续性、资源释放和真实 CLI 进程。Windows/Linux 工作流执行无头回归。两个 Unity 工程另在本机 Windows Editor 运行 PlayMode 测试，并保存能与 CLI 逐操作比较的记录。人工试玩、独立 Player 和 IL2CPP 单独验收。[验收索引](v2-acceptance.md)
+Windows 与 Linux 无头作业覆盖规则、随机状态、快照连续性、资源释放及真实 CLI，随后独立比较两平台制品。两个游戏另在 Windows Editor 核对宿主轨迹；单机 Player、人工试玩和双人联机分别登记被测构建和范围。[验收总索引](acceptance-index.md)
 
 ## 4. Agent 工作流与项目知识
 
@@ -143,7 +145,7 @@ CLI 提供 games / describe / run / inspect / replay / compare。输入先严格
 扩展的启动依据如下：
 
 - 更多实时玩法：使用 v2 固定步长与显式输入采样契约，按产品需求补充规则。
-- 多人联网：已有单机权威状态与回放基础；[服务器端设计](server-architecture.md)参考商业方案的官方资料，明确四类独立进程、唯一房间归属、内部消息及首期服务器裁决、同步和跨网关恢复策略。当前已完成 S1 基础实施，不代表阶段 5 的联机实现或验收已完成。
+- 多人联网已经完成首期双人 GridGame。下一步用相同业务负载比较 JSON v1 与 Protobuf v2 的六进程端到端开销，再依据测量决定优化项。生产高可用与持久恢复各有启动条件。[工程路线图](roadmap.md) · [服务器演进设计](server-architecture.md#12-实施顺序与验收)
 - 体素：产品需要可编辑空间，先验证世界数据量与修改语义。
 - ECS/GAS：当前组合模型在具体实体规模或技能需求下出现可测的维护与执行瓶颈。
 - Rust：剖析证实 C# 热点无法通过更简单的局部改进解决，再评估互操作和维护成本。

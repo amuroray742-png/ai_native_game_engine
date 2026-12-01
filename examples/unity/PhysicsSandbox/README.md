@@ -7,6 +7,7 @@
 在仓库根目录准备运行时插件、场景输入和资源 Bundle。
 
 ```powershell
+python scripts/build_native.py
 python scripts/unity_physics.py prepare
 unity run examples/unity/PhysicsSandbox -- -executeMethod AiNative.Examples.PhysicsPlay.Editor.SandboxContent.BuildContent
 ```
@@ -23,4 +24,4 @@ SandboxApplication 在场景连接时创建资源作用域，加载两种预制�
 
 `python scripts/unity_physics.py verify --output TestResults/physics-new` 创建独立工程副本，构建并部署内容，运行双 Domain Reload、HUD 点击、资源释放、暂停、读档、续跑与 CLI 逐 Tick 对照。输出目录必须是新目录，隔离工程位置记录在 `workspace.txt`。Player 构建使用同一内容与裁剪保留信息。
 
-[PhysicsSandbox 实施与验收](../../../docs/phase-3-physics-sandbox-unity-plan.md) · [资源增强与 URP 示例](../../../docs/assets-enhancement-urp.md)
+[单机 Windows Player 自动与人工验收](../../../docs/phase-4-delivery.md) · [PhysicsSandbox 实施与验收](../../../docs/phase-3-physics-sandbox-unity-plan.md) · [资源增强与 URP 示例](../../../docs/assets-enhancement-urp.md)

@@ -1,5 +1,7 @@
 # 服务器 S1 验收
 
+文中的 ready=false 和待实施事项对应 S1 交付时的 Host。现有角色就绪条件见[Host 说明](server-host.md)。
+
 日期：2026-11-26。范围严格对应[架构第 12 节](server-architecture.md#12-实施顺序与验收)的 S1：协议、Actor、Transport、Lifecycle、Configuration 与显式角色 Host；S2–S6 的房间、账号/目录业务、客户端重连、六进程游戏验收和 Unity 尚未实施。Host 始终 ready=false，不裁定玩法。
 
 ## 交付与逐项证据

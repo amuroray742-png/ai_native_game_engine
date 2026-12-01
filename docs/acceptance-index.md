@@ -1,60 +1,38 @@
 # 当前验收总索引
 
-本页供项目维护者与验收人员查找能力、已归档验证范围和待补证据，不替代各模块契约，也不改写历史记录。
+本页按能力列出实现、对应版本的验收环境与待补证据。复现当前玩法从[项目入口](../README.md)开始，下一轮交付与测量顺序见[工程路线图](roadmap.md)。
 
 ## 1. 索引基准与状态含义
 
-- 整理日期：2026-11-12。
-- 整理所依据的代码提交：`d36bb3fcea019c0d21d9733a6ff9c073bfaa4303`；这是阅读基准，不是一次新验收的被测版本。
-- 本次只整理仓库文档、配置及已有证据入口，未重新运行构建、测试、Unity 或远端 CI，未逐文件比对全部历史源码指纹。
-- 下表日期为原记录声明的验收日期。提交时间、整理时间与实际运行时间不能互相替代。
-- 2026-11-13 仅补充 UnityCore UI Task 8 的实际验证与指纹入口；其余模块保持上述历史整理口径，不据 UI 专项声明整仓重验。
-- 2026-11-18 补充第 4 阶段收口，包括三项 Windows 人工验收、Bootstrap 所有权红绿复现、首次成本测量及 Python 负对照的跨平台 CI 记录。
+整理基线为 2026-12-01 的主线 `af47aed`。该提交的 Windows 与 Linux 无头作业各通过 271 项引擎测试、335 项服务器测试，零失败、零跳过，平台比较作业通过。Unity 验收来自各模块列出的本机记录；本次文档整理复核了代码、工作流及已有报告。[主线 CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) · [工作流定义](../.github/workflows/build.yml)
 
-| 状态 | 含义 |
-| --- | --- |
-| 已实现／有历史验收 | 能力已有实现，链接记录证明其指定版本与范围通过；不自动证明当前 HEAD 通过 |
-| 待验证 | 已有能力或验收要求，但尚缺对应范围的执行证据 |
-| 待阶段收口 | 已有部分实践，但未找到满足阶段退出条件的完整索引 |
-| 设计阶段 | 已形成设计与实施入口，能力尚未实现、尚未运行验收 |
-| 范围外 | 当前设计不承诺；不因列入本页而成为已批准开发任务 |
+表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
-历史验收只能用于原被测源码、配置与环境。判断能否复用时，应核对该轮提交或 `sources.json` 等源码指纹及后续变更；不能把不同版本的测试数相加，也不能用最新专项为较早的完整矩阵续签。
+### GridGame 联机服务器
 
-当前契约入口：[总设计](ai-native-game-engine-design.md)、[架构规范](engineering-guidelines.md)、[v2 契约](framework-v2.md)、[UnityCore](unitycore-lifecycle.md)、[Assets](unitycore-assets.md)、[资源增强](assets-enhancement-urp.md)。
+| 交付 | 实现与已验证范围 | 版本、环境与证据 |
+| --- | --- | --- |
+| S1 协议与角色基础 | Actor、分帧、双向 TLS、ServerLink、配置、Host 启停 | 2026-11-26 本机 .NET 与独立审计。[S1](server-s1-acceptance.md) |
+| S2 Worker 与房间 | 独立 GameWorker、房间专用线程、命令去重、关闭与释放 | 2026-11-29 本机 Worker 子进程和 TLS 测试对端。[S2](server-s2-acceptance.md) |
+| S3 身份与目录 | Auth、Lobby 与两个 Worker 分配房间、预留席位和绑定身份；未知结果另用可控时序验证 | 2026-11-30 Windows 四进程。[S3](server-s3-acceptance.md) |
+| S4 双网关恢复 | CLI 客户端跨 Gateway 恢复原局，回包丢失后重发命令命中缓存 | 2026-11-30 Windows 六进程。[S4](server-s4-acceptance.md) |
+| S5 运维、故障与负载 | 单 Worker 故障隔离、控制链路对账、旧 epoch 拒绝、满容量释放与并发重连 | 2026-11-30 Windows 本机六进程，短时负载使用 JSON v1。[S5](server-s5-acceptance.md) · [历史性能基线](server-s5-performance.md) |
+| S6 Unity 联机 | 双客户端完成对局，换网关后棋盘与 Worker、CLI 回放一致，单机回归通过 | 2026-11-30 Windows Editor，含 Multiplayer Play Mode 双进程。[S6](server-s6-acceptance.md) |
+| Protobuf v2 迁移 | 公开、内部与玩法三份 schema；双 Editor 和双 IL2CPP Player 跨网关恢复，每局核对 16 份棋盘和 13 个 Worker 回放检查点 | 2026-12-01 Windows x64 回环，Unity 6000.3.23f1。公开帧编解码测量及重连小样本见[迁移验收](server-protobuf-acceptance.md)，被测 DLL、Player 和 schema 见[机器摘要](evidence/server-protobuf/summary.json) |
 
-2026-11-26 服务器 **S1 完成**，本机全量 181 项测试及独立退出审计通过，覆盖协议、Actor、TLS/ServerLink、配置、生命周期和 Host 真实启动停止。[逐项验收](server-s1-acceptance.md) · [实施记录](server-implementation.md)。S2–S6 的业务服务、六进程完整对局、性能、重连和 Unity 尚未验收，不扩大既有 Network 或模拟宿主的历史证据。
-
-2026-12-01 已在 Windows 验证 Protobuf v2 的公开与内部联机协议。双 Editor、双 Windows x64 IL2CPP Player 完成跨网关重连对局，双方棋盘和 Worker 回放与 CLI 对照通过。[迁移、性能对照与验收](server-protobuf-acceptance.md)
-
-2026-11-30 S6 已在 Windows Editor 验证 GridGame 双人对局、跨网关重连后的棋盘及单机回归。双方棋盘和 Worker 回放均与 CLI 对照。[S6 验收](server-s6-acceptance.md)
-
-2026-11-30 S5 已在本机验证六进程启停、单 Worker 故障隔离、控制链路对账、旧 epoch 隔离、满容量释放与并发重连。[S5 验收](server-s5-acceptance.md) · [性能基线](server-s5-performance.md)
-
-2026-11-30 S4 已通过双 Gateway、Auth、Lobby、双 Worker 的本机联调。两个 CLI 客户端验证了丢回包后的重连去重、完整对局、终局离房和排空期间的原局恢复。[S4 验收与复现](server-s4-acceptance.md)
-
-2026-11-30 S3 已在本机验证一个 Auth、一个 Lobby 和两个真实 Worker 的 GridGame 房间分配与绑定。未知结果通过可控时钟与消息次序单独验证。[S3 逐项验收](server-s3-acceptance.md)
-
-2026-11-29 S2 专项覆盖独立 GameWorker 子进程，通过双向 TLS 测试对端执行 GridGame 建房、投递、去重和关闭。另测进程停止时向 Lobby 通知活动房间关闭。复现命令与本次服务器回归结果见 [S2 逐项验收](server-s2-acceptance.md)。六进程联机和 Unity 客户端仍待单独验收。
-
-UnityCore Network 的小缓冲回收和批量写通过 58 次 Editor 测试及 Windows x64 IL2CPP Player 回环。接收队列按双进程对照结果保留现有实现。[功能和性能验收](v2-acceptance.md#tcp-小缓冲回收批量写与接收队列对照2026-11-25)
-
-UnityCore Network 的无硬上限发送、持续积压告警与池化接收经过 52 次 Editor 测试和 Windows x64 IL2CPP Player 回环，另有同机收发性能与分配对照。[告警、缓冲所有权与性能验收](v2-acceptance.md#tcp-积压告警与缓冲池2026-11-25)
-
-UnityCore Network 的 TCP 发送预算与在写帧回收通过双 Domain Reload 共 50 次 Editor 测试及 Windows x64 IL2CPP Player 回环。[发送预算验收](v2-acceptance.md#tcp-发送预算2026-11-25)
-
-UnityCore Network 的批量接收与半关闭在完整 UIDemo 的双 Domain Reload 共通过 44 次 Editor 测试，Windows x64 IL2CPP Player 回环通过。[本轮用例与历史记录](v2-acceptance.md#tcp-批量接收与半关闭2026-11-25)
+部署与玩家操作见[本机六进程](../examples/server/GridGame/README.md)，字段、序号及版本升级规则见[线协议](server-protocol.md)。端到端同负载性能对照、多机与长期容量各自的启动条件见[路线图](roadmap.md)。
 
 ## 2. 模拟内核、物理与 Unity 宿主
 
 | 能力／状态 | 已归档验证范围 | 版本与证据入口 | 未覆盖或待补 |
 | --- | --- | --- | --- |
-| Core／Hosting／Headless：已实现／有历史验收 | 2026-11-09 Windows 本机：271 项 .NET、108 次真实 CLI、原生损坏探针；包含故障分类、编码失败终止、恢复 runtime 核对及 Int32 负零回归 | [修复记录](review-fixes-20261109.md)；[摘要与源文件指纹](evidence/review-fixes-20261109/summary.json)，记录基准提交及最终受影响源码 SHA-256 | 该轮未执行 Linux、远端 CI、Player／IL2CPP；当前 HEAD 未在本次重验 |
+| Core／Hosting／Headless | 在主线无头 CI 验证规则、快照、回放、CLI 及原生损坏探针；2026-11-09 Windows 专项另有故障分类、恢复与编码边界的回归 | [主线 CI](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038)、[修复与复现](review-fixes-20261109.md)、[专项指纹](evidence/review-fixes-20261109/summary.json) | 严格恢复仍要求同构建与同环境 |
 | ABI 4 托管物理分层：已实现／有历史验收 | 2026-11-04 Windows／Linux CI 各 236 项测试、108 次 CLI，两类原生探针与五组平台比较 | 被测提交 `f746ead912ebb160643c9939e9ce838d11ee344f`；[迁移记录与 CI 41837315399](managed-physics-migration.md) | 原生 Add 内存耗尽回滚未做注入验收；该固定提交结果不替代后续代码验证 |
 | GridGame Unity Play：已实现／有历史验收 | 2026-11-10 URP Windows Editor：双 Domain Reload、同域重入、棋盘颜色像素；四条快慢表现轨迹各与 CLI 的 16 检查点一致 | [URP 记录](assets-enhancement-urp.md)及[源码指纹](evidence/assets-enhancement-urp/package-sources.json)；基础契约与历史证据见 [Play 宿主](unity-play-host.md) | Windows IL2CPP Player 已完成人工试玩，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收)。其他平台待验收 |
 | PhysicsSandbox Unity Play：已实现／有历史验收 | 2026-11-10 URP Windows Editor：双重载各 27 项及退出／重入；暂停输入、Tick 90／91 恢复与十组 CLI 比较 | [URP 记录](assets-enhancement-urp.md)及[源码指纹](evidence/assets-enhancement-urp/package-sources.json)；基础场景与通过条件见 [PhysicsSandbox](phase-3-physics-sandbox-unity-plan.md) | Windows IL2CPP Player 已完成暂停、存读档人工试玩，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收)。其他平台待验收 |
+| UnityCore Network / NetworkDemo | 2026-11-26 独立 NetworkDemo 在 Windows Editor 双 Domain Reload 各通过 34 项 PlayMode 和 1 项退出重入测试，Windows x64 IL2CPP Player 验证 HTTP 配置、TCP 推送、断开与重连 | [包契约](../packages/com.ainative.unitycore.network/README.md)、[回环与指纹](evidence/unitycore-network/20261126-standalone/summary.json)、[缓冲、队列与关闭的分轮记录](v2-acceptance.md#networkdemo-工程拆分2026-11-26) | 场景限定本机回环，其他平台、公网条件和 Unity CI 待验 |
 | UnityCore：已实现／有历史验收 | 2026-11-09 生命周期、取消、关闭、调度及双重载回归；后续日志专项另记；异步关闭与 Assets 的集成还由资源回归覆盖 | [生命周期分轮记录](unitycore-lifecycle.md)、[回归摘要](evidence/unitycore/simplify-20261109/summary.json)、[Assets 集成记录](unitycore-assets.md) | 日志专项不是完整生命周期回归；独立包测试与示例集成不能互相替代 |
-| UnityCore UI：Windows Editor、Mono/IL2CPP Player 已验收 | 2026-11-16最新两后端加载待交付/退出动画中点击×，四场通过、资源归零；UI矩阵298、正确宿主Core/Assets矩阵336、Python18通过，两个夹具快照各双后端10组smoke通过。前三场与最后手动Back场仅验收探针不同 | [UI分轮记录](unitycore-ui.md)、[加载/动画关闭](evidence/unitycore-ui/shutdown-20261116/summary.json)、[前轮原生截图](evidence/unitycore-ui/capture-20261116/summary.json)、[关闭门禁](../scripts/verify_unity_ui_shutdown.py) | 限Windows x64、Direct3D11、Minimal stripping；加载为真实资源完成后的受控交付延迟，不声称物理IO仍在途。截图不含OS标题栏。强杀、其他平台、性能与远端CI未验收；失败及恢复执行单列保留 |
+| UnityCore UI / UIDemo | 2026-11-16 Windows Mono／IL2CPP 实测加载和退出动画期间关窗；11-17 两后端各 14 组自动交互通过；11-26 独立 UIDemo 双重载共 328 次 Editor 检查通过 | [关窗记录](evidence/unitycore-ui/shutdown-20261116/summary.json)、[Player 构建与结果](evidence/unitycore-ui/merged-players-20261117/summary.json)、[Editor 回归](v2-acceptance.md#networkdemo-工程拆分2026-11-26) | Player 证据限定 Windows x64／D3D11。强杀、设备安全区和其他平台需单独验证 |
 
 恢复与回放要求同构建、同环境及同物理线程配置；跨平台 `compare` 匹配仅证明两份记录相符，不扩大为跨平台快照互通。历史 v2 基线、协议行为映射和旧阶段入口保留在 [v2 验收](v2-acceptance.md)，不作为当前全仓通过声明。
 
@@ -78,23 +56,23 @@ UnityCore Network 的批量接收与半关闭在完整 UIDemo 的双 Domain Relo
 
 | 项目 | 现状 | 退出条件／证据要求 |
 | --- | --- | --- |
-| 无头 CI | [工作流](../.github/workflows/build.yml)覆盖 Windows／Linux 原生构建、锁定恢复、构建、测试、只读格式、真实 CLI、Python 清理错误负对照及平台比较 | `908e5cf` 的两个平台和平台比较均通过，见[运行记录](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/44254824458)。后续版本按提交核对 |
+| 无头 CI | [工作流](../.github/workflows/build.yml)覆盖 Windows／Linux 原生构建、锁定恢复、构建、测试、只读格式、真实 CLI、Python 清理错误负对照及平台比较 | `af47aed` 的三个作业均通过。[主线运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
 | Unity CI | 待接入；当前工作流没有 Unity 作业 | 按授权与执行环境另行决定；本地脚本存在不等于 CI 已执行 |
 | 阶段 1／2／2.5 | 已有历史验收，当前执行统一 v2 | 查 [v2 索引](v2-acceptance.md)及其历史链接，不使用退役 v1 命令验证当前版本 |
-| 阶段 3 | 两个模拟示例已有 Windows Editor 证据；本分支补充 Windows Mono／IL2CPP Player 自动检查，见[本轮记录](phase-4-delivery.md#本轮执行记录2026-11-18) | Windows IL2CPP 人工体验通过。其他平台待验收 |
+| 阶段 3 | 两个模拟示例已有 Windows Editor 证据；2026-11-18 补充 Windows Mono／IL2CPP Player 自动检查，见[本轮记录](phase-4-delivery.md#本轮执行记录2026-11-18) | Windows IL2CPP 人工体验通过。其他平台待验收 |
 | 阶段 4 | 已收口。[三类案例索引](phase-4-delivery.md)涵盖数值调整、规则变更与 Bug 修复，三项 Windows 人工验收与独立复核通过 | 每例可追溯到对应版本和验证范围。[A5 成本基线](phase-4-delivery.md#a5-成本基线)记录 Bootstrap 所有权问题的红绿复现及四项实测指标 |
-| 阶段 5／范围外能力 | 未因此启动 | 网络、ECS／GAS、远端更新、更多平台等先有产品需求或性能证据，再独立设计 |
+| 阶段 5 扩展 | 双人 GridGame 联机已实施并验收，详见[联机分阶段证据](#gridgame-联机服务器) | 高可用、更多平台、ECS／GAS 等扩展需产品需求或测量依据。[后续工作](roadmap.md) |
 
 远端平台制品按当前工作流保留七天，不能假定旧下载链接仍可用。仓库历史 ZIP、源码指纹及机器摘要提供定位信息；本地 `TestResults/` 路径仅帮助原机器定位，不是跨机器可用的交付链接。本次未重新校验历史归档哈希或远端制品可下载性。
 
 ## 5. 验收事项与剩余工作
 
-A2–A5 已完成本轮验收。其余事项按表中范围跟进。
+A2–A5 在 2026-11-18 的阶段 4 收口。A1 按每次交付执行，A6 的联机性能部分已列为[路线图首项](roadmap.md)。
 
 | 编号 | 事项 | 收口依据 |
 | --- | --- | --- |
 | A1 | 为拟交付版本执行受影响范围的验证并对齐版本 | 记录提交／未提交源码指纹、配置、环境、实际命令、成功与失败材料；未跑的矩阵继续明确保留 |
-| A2 | AssetsDemo 入口失败／销毁清理 | 本分支统一关闭 Core，Mono／IL2CPP Player 的失败注入与销毁检查见[本轮记录](phase-4-delivery.md#本轮执行记录2026-11-18)；独立复核已确认三项审查问题关闭 |
+| A2 | AssetsDemo 入口失败／销毁清理 | 阶段 4 交付统一关闭 Core，Mono／IL2CPP Player 的失败注入与销毁检查见[本轮记录](phase-4-delivery.md#本轮执行记录2026-11-18)；独立复核已确认三项审查问题关闭 |
 | A3 | 两个模拟示例的 Player／IL2CPP 与人工体验 | Windows Mono／IL2CPP 自动 Player 输入、暂停／恢复与退出结果见[本轮记录](phase-4-delivery.md#本轮执行记录2026-11-18)；原生桥部署和身份已核对；用户已完成两个 IL2CPP Player 的操作验收，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收) |
 | A4 | 构建部署 GUI 实操 | 用户已在 Inspector 构建、部署资源并通过标准 Build Profiles 构建 Player，清理检查通过。见[Windows 人工验收](phase-4-delivery.md#windows-人工验收) |
 | A5 | 第 4 阶段三类交付索引及成本基线 | 三类案例、独立审查、人工验收及[首次成本测量](phase-4-delivery.md#a5-成本基线)已归档，包含逐步命令、红绿 XML、构建产物指纹和复现入口 |
@@ -105,7 +83,7 @@ A2–A5 已完成本轮验收。其余事项按表中范围跟进。
 以下只是命令入口，不表示本次已执行。均在仓库根目录运行；证据目录必须不存在，具体前置条件见 [CLAUDE.md](../CLAUDE.md)及各模块记录。需要匹配被测版本，不能用当前脚本直接冒充历史版本重验。
 
 ```sh
-# 无头完整顺序；物理依赖 Python、CMake／Ninja 和相应 C++ 工具链
+# 无头回归主要命令；完整 CI 步骤见工作流，物理依赖 CMake／Ninja 和 C++ 工具链
 python scripts/build_native.py
 dotnet restore --locked-mode
 dotnet build --no-restore
@@ -127,6 +105,8 @@ python scripts/verify_shader_variant_demo.py TestResults/acceptance-shader-varia
 ```
 
 Unity 使用 6000.3.23f1 和有效授权。Shader 变体专项严格限定 Mono／D3D11／Forward，自动收集专项是 Editor 验证；两者不能互相扩大覆盖范围。核对完整进程日志中的错误及 JobTempAlloc／TLS 警告，不能只看 XML 或成功 JSON。
+
+联机复现使用不同 run-id，分别覆盖[六进程启停与故障](../examples/server/GridGame/README.md)、[双 Editor 与双 IL2CPP Player](server-protobuf-acceptance.md#复现)。Unity 包的专项入口见 [UIDemo](../examples/unity/UIDemo/README.md)、[NetworkDemo](../examples/unity/NetworkDemo/README.md)及 [AssetsDemo](../examples/unity/AssetsDemo/README.md)。
 
 ## 7. 更新规则
 

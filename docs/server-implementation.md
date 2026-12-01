@@ -2,7 +2,7 @@
 
 本文保留 S1 至 S6 的实施历史。当前运行协议为 Protobuf 网络 v2，见[线协议](server-protocol.md)与[迁移验收](server-protobuf-acceptance.md)。
 
-当前进度（2026-11-30）为 S6。GridGame 远程场景通过公开协议接入 Gateway，棋盘与动画跟随 Worker 下发的快照和连续 Tick。双客户端、重连和单机回归见 [S6 验收](server-s6-acceptance.md)。六进程故障与容量见 [S5 验收](server-s5-acceptance.md)及[负载基线](server-s5-performance.md)。
+以下各批次按当时的协议和代码记录。2026-11-30 完成 S6。GridGame 远程场景通过公开协议接入 Gateway，棋盘与动画跟随 Worker 下发的快照和连续 Tick。双客户端、重连和单机回归见 [S6 验收](server-s6-acceptance.md)。六进程故障与容量见 [S5 验收](server-s5-acceptance.md)及[负载基线](server-s5-performance.md)。
 
 ## S4 网关与重连
 

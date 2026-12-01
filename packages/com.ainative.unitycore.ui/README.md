@@ -2,7 +2,7 @@
 
 Unity 6000.3.23f1 的 uGUI 应用服务；单向依赖 UnityCore、Assets、UniTask 和 uGUI，不持有模拟状态或推进 Tick。
 
-宿主提供覆盖整个运行周期的 EventSystem，先登记 AssetsModule，再登记 UIModule。停止时显式 Register 窗口定义，Presenter 工厂通过闭包取得业务依赖；不自动扫描或绑定。
+宿主提供覆盖整个运行周期的 EventSystem，先登记 AssetsModule，再登记 UIModule。在模块启动前用 `Register` 显式登记窗口定义，Presenter 工厂通过闭包取得业务依赖；不自动扫描或绑定。
 
 - UIOptions 可显式配置 referenceResolution、matchWidthOrHeight、modalMaskColor；默认 1920×1080、0.5、黑色 alpha 0.5。分辨率有限且为正，匹配值及颜色各分量有限且位于 0..1。
 - 子 Canvas 必须继承 Root 排序（overrideSorting=false）；绑定前、激活/恢复后及打开提交前拒绝独立排序并回滚。运行期间不得改写此约束，框架不逐帧扫描修复。

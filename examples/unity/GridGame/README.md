@@ -15,7 +15,7 @@
 
 停机命令为 `python scripts/server/stop_local.py <manifest路径>`。自动验收可单独运行 `python scripts/server/verify_unity.py --run-id grid-duel-test`，它自建隔离工程和六个服务，归档逐 Tick 棋盘、重连截图和 Worker 回放。[S6 验收](../../../docs/server-s6-acceptance.md)
 
-运行 `python scripts/server/verify_remote_clients.py --clients il2cpp --run-id grid-player-duel` 可构建两个客户端共用的 Windows x64 IL2CPP Player，并验证对局与跨网关重连。将 `--clients` 设为 `editor` 可在两个独立 Editor 工程中运行同一局。客户端使用与服务器匹配的 [Protobuf 网络协议](../../../docs/server-protocol.md)。
+运行 `python scripts/server/verify_remote_clients.py --clients il2cpp --run-id grid-player-duel` 可构建两个客户端共用的 Windows x64 IL2CPP Player，并验证对局与跨网关重连。将 `--clients` 设为 `editor` 可在两个独立 Editor 工程中运行同一局。客户端使用与服务器匹配的公开和 GridGame 协议程序集。两种运行方式的棋盘、回放检查点和 Player 指纹见[迁移验收](../../../docs/server-protobuf-acceptance.md)，协议版本与字段见[线协议](../../../docs/server-protocol.md)。
 
 ## UI 模块接入
 

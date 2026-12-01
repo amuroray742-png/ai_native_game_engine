@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-GridGame 已接入本模块：HUD由真实Bundle加载，Presenter管理绑定，场景与应用服务寿命分离；Windows Editor及玩法轨迹验证见[GridGame UI接入](unity-play-host.md#gridgame-ui-模块接入2026-11-17)。UIDemo的Player证据不自动扩展为GridGame Player验收。
+GridGame 与 PhysicsSandbox 均通过 UnityCore UI 和 Assets 加载 HUD，Presenter 管理绑定，场景与应用服务各自拥有生命周期。两款游戏的 Windows Editor 轨迹、单机 Windows Player 及人工试玩有独立记录。[GridGame 接入](unity-play-host.md#gridgame-ui-模块接入2026-11-17) · [PhysicsSandbox 接入](phase-3-physics-sandbox-unity-plan.md#unitycore-迁移验收) · [游戏 Player 验收](phase-4-delivery.md)
 
 本模块按 [设计记录](unitycore-ui-design.md) 与 [实施计划](superpowers/plans/2026-11-12-unitycore-ui.md) 开发，已有基础窗口所有权及生命周期，并接入页面栈、模态顺序、事务回滚、输入/焦点策略、有界缓存、LRU、Trim、旧会话隔离、安全区更新和内置过渡；实际验证范围见下文。Task 6 已补齐 Clear、迟到任务隔离、外部销毁恢复与组件诊断回归；Task 7 已补齐独立交互 Demo 与真实 Bundle 集成；Task 8 已补齐统一隔离验证脚本、层级顺序回归与交付证据；详见末节。
 

@@ -1,5 +1,7 @@
 # S4 双网关与跨网关重连验收
 
+本页使用网络 v1 的 CLI 客户端。当前客户端文本接口及 Protobuf v2 连接示例见[Host 说明](server-host.md)。
+
 2026-11-30，Windows 本机，.NET SDK 10.0.202。六个独立服务进程包括两个 Gateway、一个 Auth、一个 Lobby 和两个 GridGame Worker。两个独立命令行客户端走公开 TCP 协议，服务之间使用双向 TLS。[进程夹具](../tests/AiNative.Server.Tests/Integration/GatewayProcessCluster.cs) · [测试客户端](../tests/AiNative.Server.TestClient/Program.cs)
 
 ## 实际验证

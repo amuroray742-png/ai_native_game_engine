@@ -45,7 +45,9 @@ python scripts/server/verify_remote_clients.py --clients editor --run-id proto-e
 python scripts/server/verify_remote_clients.py --clients il2cpp --run-id proto-player-01
 ```
 
-各轮原始日志、测试 XML、棋盘记录、重连截图和 CLI 比较输出按运行类型保存在 `TestResults/server/<run-id>/`。Worker 的 `replay.json` 与 `network-trace.json` 在 `artifacts/server/<run-id>/rooms/`。本轮使用的 run-id 和 Player SHA-256 见[机器摘要](evidence/server-protobuf/summary.json)。远端 CI 和其他 Player 平台尚待验证。
+各轮原始日志、测试 XML、棋盘记录、重连截图和 CLI 比较输出按运行类型保存在 `TestResults/server/<run-id>/`。Worker 的 `replay.json` 与 `network-trace.json` 在 `artifacts/server/<run-id>/rooms/`。本轮使用的 run-id 和 Player SHA-256 见[机器摘要](evidence/server-protobuf/summary.json)。
+
+合入后的主线 `af47aed` 在 Windows 和 Linux 无头 CI 各通过 335 项服务器测试和 271 项引擎测试，零失败、零跳过，跨平台比较作业通过。以上 Unity 与 Player 对局均在本机 Windows x64 执行。Unity CI 与其他 Player 平台待验证。[主线运行 46610416038](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038)
 
 复测编解码时，先运行 `python scripts/unity_grid.py prepare`，在关闭的 GridGame 工程上用 Unity CLI 启动下列方法，输出路径使用绝对路径。采样器在主线程 Profiler 帧可读后自行退出。重现 v1 时在提交 `8978ebd251e1ad1ec81bf2e4cfe19012ddddd512` 的独立检出中准备旧版插件，将归档的 v1 采样器复制到同一 Editor 目录并命名为 `GridWireBenchmark.cs`。[v2 采样器](../examples/unity/GridGame/Assets/Play/Editor/GridWireBenchmark.cs) · [v1 采样器](evidence/server-protobuf/GridWireBenchmark.v1.cs.txt)
 

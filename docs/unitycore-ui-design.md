@@ -1,7 +1,7 @@
 # Unity UI 模块框架设计与技术决策
 
 - 存档日期：2026-11-12。
-- 状态：首期 Windows Editor 交付已收敛；当前实现与实际验收见 [实施状态](unitycore-ui.md)，本文不代表全部功能已完成。
+- 这是首期设计存档。当前 UI 包已用于 UIDemo、GridGame、PhysicsSandbox 和 AssetsDemo。Windows Editor 与 Windows Mono／IL2CPP 的专项范围见[实施状态](unitycore-ui.md)与[验收总索引](acceptance-index.md)。
 - 适用读者：UI 模块的后续实现者与审阅者。
 - 范围：uGUI 应用表现服务，不改变模拟内核、Hosting、PlayHost 的职责，不持有权威玩法状态，不推进模拟 Tick。
 
@@ -331,4 +331,4 @@ Editor UI / UI Details Profiler 用于解释 Batch Breaking Reason；uGUI 2.0 �
 
 设计存档时仅完成文档/源码阅读和独立设计审阅。当前已创建 UI 包及独立测试宿主，Task 3–7 与基础生命周期已有本机 Windows Editor 验证，实际结果与剩余范围以 [实施状态](unitycore-ui.md) 为准。独立 UIDemo 已包含显式 Model/View/Presenter、真实 Bundle 与 Windows 原生输入演示；性能和其他平台不能由设计、截图或事件路由测试推断为完成。
 
-后续首期基线为 Windows Editor / Unity 6000.3.23f1。Player、IL2CPP、移动端与跨平台分别验收，不能借用已有其他模块的历史证据扩大 UI 的验证范围。
+当时的首期基线为 Windows Editor / Unity 6000.3.23f1。随后 UIDemo 已在 Windows Mono 与 IL2CPP 完成交互和窗口关闭专项。移动端与其他平台仍需对应环境的证据。[Windows Player 记录](unitycore-ui.md#合并后-windows-player-回归2026-11-17)

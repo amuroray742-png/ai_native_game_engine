@@ -1,6 +1,6 @@
 # AI Native UnityCore Assets
 
-新增批量加载／优先级调度、所有权诊断、生产过滤／分析报告及可选 Shader 流程，参见 [资源增强与 URP 示例](../../docs/assets-enhancement-urp.md)。公共包不依赖 URP；三个消费示例采用 URP 17.3.0，Built-in 渲染兼容性由隔离夹具验证。
+新增批量加载／优先级调度、所有权诊断、生产过滤／分析报告及可选 Shader 流程，参见 [资源增强与 URP 示例](../../docs/assets-enhancement-urp.md)。公共包不依赖 URP；GridGame、PhysicsSandbox、AssetsDemo 和 UIDemo 采用 URP 17.3.0，Built-in 渲染兼容性由隔离夹具验证。
 
 Local AssetBundle ownership for Unity 6000.3, Windows x64. Depends on UnityCore and UniTask 2.5.11. Register one `AssetsModule` explicitly before starting Core. Access it through `IAssets` during composition or dependency binding; retain that reference while running.
 
@@ -80,7 +80,7 @@ SBP 构建期间关闭 `slimWriteResults`，在 finally 恢复；该设置参与
 
 `build-metadata.json` 记录格式版本、后端、Unity/SBP 版本、缓存开关、裁剪文件及其 SHA-256。`AssetPlayerBuildSupport.BuildPlayer` 是显式 Windows Player 构建入口：原生使用 Manifest，SBP 使用生成的 `link.xml`；linker 回调仅在本次调用期间生效，finally 清理，不改用户的 link.xml。缺失、越界或损坏裁剪证据会失败。旧内容缺少构建元数据时仍可运行，但通过新辅助入口构建 Player 前须重建内容。
 
-完整验收命令见仓库 `scripts/verify_unity_assets.py --help`。`--backend both --players` 先验原生、再验 SBP，最后使用 SBP 内容构建 Mono Development 和 IL2CPP Player。`--baseline-fixture` 只在隔离副本使用已提交的示例组配置，保留本地编辑。
+完整验收命令见仓库 `scripts/verify_unity_assets.py --help`。`--backend both --players` 依次验证 Builtin 与 SBP，分别用各后端的内容构建并运行 Windows Mono 和 IL2CPP Player。加 `--demo-only` 时每个内容后端只跑 IL2CPP Player。`--baseline-fixture` 只在隔离副本使用已提交的示例组配置，保留本地编辑。
 
 Windows 发布重命名若遇短暂 I/O 拒绝，只在源仍存在、目标完全不存在时最多额外尝试两次（总等待 200ms）。最终失败保留现场并抛出异常；该处理来自独立文件系统复现，不依赖假设的 Unity 锁占用。
 

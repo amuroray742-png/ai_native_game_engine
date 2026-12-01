@@ -1,6 +1,6 @@
 # 资源增强与 URP 示例
 
-本轮不改变模拟、Tick、存档及回放协议。Windows 示例统一使用 Unity 6000.3.23f1、URP/Core/Shader Graph 17.3.0、SBP 2.6.2。`Builtin` 是 Bundle 构建后端名称，与 Built-in 渲染管线不同。公共 Assets 包没有 URP 程序集依赖。
+本轮不改变模拟、Tick、存档及回放协议。本轮验收的 GridGame、PhysicsSandbox 和 AssetsDemo 使用 Unity 6000.3.23f1、URP/Core/Shader Graph 17.3.0、SBP 2.6.2。`Builtin` 是 Bundle 构建后端名称，与 Built-in 渲染管线不同。公共 Assets 包没有 URP 程序集依赖。
 
 ## 加载与所有权
 

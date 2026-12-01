@@ -51,4 +51,4 @@ DNS 取消结束调用方等待，底层解析迟到时只观察结果或异常�
 
 ## 本机示例与验收
 
-示例、回环服务和 Windows Editor / IL2CPP 验收命令见独立 [NetworkDemo 工程](../../examples/unity/NetworkDemo/README.md)。
+[NetworkDemo](../../examples/unity/NetworkDemo/README.md) 提供 HTTP／TCP 回环服务、双 Domain Reload 及 Windows IL2CPP 验收入口。GridGame 复用本包的 TCP 消息连接，由游戏客户端编码 Protobuf 意图、解释快照和恢复原房间。[GridGame 双人联机](../../examples/unity/GridGame/README.md#双人联机) · [协议迁移验收](../../docs/server-protobuf-acceptance.md)

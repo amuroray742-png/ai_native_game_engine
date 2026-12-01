@@ -1,6 +1,6 @@
 # Unity Play 宿主
 
-GridGame 双人场景从服务器快照恢复画面，由 Worker 推进 Tick。远程入口、两客户端重连和单机回归见 [S6 验收](server-s6-acceptance.md)。
+本文的 PlayHost 负责单机模拟。GridGame 双人场景由 Worker 推进 Tick，客户端收到权威快照后恢复画面。Windows Editor 的初次联机记录和 Protobuf v2 双进程复测分别见[S6 验收](server-s6-acceptance.md)和[双 Editor／双 Player 迁移验收](server-protobuf-acceptance.md)。
 
 GridGame HUD 已迁移到 UnityCore UI，当前装配与结果见[UI 接入验收](#gridgame-ui-模块接入2026-11-17)。下文早期场景 HUD 描述与截图保留历史含义。
 
@@ -31,7 +31,7 @@ flowchart LR
 
 **固定时序。** `PumpFrame` 将本帧游戏时间传给 `PlayHost.Pump`。每帧最多推进四步，结余留到下一帧。PhysicsSandbox 在游戏内暂停时仍接收输入，时钟保留已有积压。恢复后的下一步按提交顺序消费输入。验收模式通过 `Pump` 的单步回调记录每个实际完成的 Tick。实时缓冲向表现层交付相邻观察和独立的事件批次。
 
-**表现与证据。** 正交相机把屏幕坐标映射为格子，HUD 射线优先。棋盘、单位和输入映射由 GridGame 维护。实际场景在连续 Play 帧中提交、推进与记录，快慢两局均比较 CLI 的 16 个 v2 检查点。截图指定已呈现 Tick。GridGame 本轮以测试会话验证固定时钟。真实 Jolt 场景的独立验收见[PhysicsSandbox 记录](phase-3-physics-sandbox-unity-plan.md)。Player 与 IL2CPP 仍待验证。
+**表现与证据。** 正交相机把屏幕坐标映射为格子，HUD 射线优先。棋盘、单位和输入映射由 GridGame 维护。实际场景在连续 Play 帧中提交、推进与记录，快慢两局均比较 CLI 的 16 个 v2 检查点。截图指定已呈现 Tick。GridGame 本轮以测试会话验证固定时钟。真实 Jolt 场景的独立验收见[PhysicsSandbox 记录](phase-3-physics-sandbox-unity-plan.md)。对应的单机 Windows Mono／IL2CPP 自动验证和人工试玩见[阶段 4 记录](phase-4-delivery.md)。
 
 验收记录每次操作和表现完成时的 Time.frameCount，核对操作跨帧。60 Hz 一次收到十步时长时依次推进 4、4、2 步，中间暂停不消耗积压。候选捕获失败要释放候选一次并允许旧局继续运行；替换成功后旧回调必须失效。开发工程通过本地 UPM 引用直接编译仓库公共包源码。
 
