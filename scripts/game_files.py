@@ -1,25 +1,34 @@
 """Publish a complete set of scaffold edits after validation and dependency builds."""
 from contextlib import contextmanager
+import errno
 import json
 import os
 import shutil
+import stat
+import time
 import uuid
 
 
 @contextmanager
-def exclusive(path):
+def exclusive(path, *, wait=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as handle:
         handle.seek(0)
-        try:
-            if os.name == "nt":
-                import msvcrt
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as error:
-            raise ValueError(f"Another scaffold operation is using {path}. Retry when it finishes.") from error
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as error:
+                if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise
+                if not wait:
+                    raise ValueError(f"Another scaffold operation is using {path}. Retry when it finishes.") from error
+                time.sleep(0.25)
         yield  # Closing the handle releases the lock, including on process exit.
 
 
@@ -34,7 +43,10 @@ def atomic_write(path, data):
             shutil.copymode(path, temporary)
         os.replace(temporary, path)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary.exists():
+            if os.name == "nt":
+                temporary.chmod(stat.S_IWRITE)  # copymode also copied the target's read-only attribute.
+            temporary.unlink()
 
 
 class Changes:

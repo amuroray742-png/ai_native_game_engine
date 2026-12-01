@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -11,7 +12,7 @@ import unittest
 from unittest import mock
 
 from build_native import native_revision, toolchain
-from game_files import Changes
+from game_files import Changes, exclusive
 from game_native import host_library, native_files, valid_native
 from new_game import ROOT
 from test_new_game import cli, run
@@ -88,6 +89,32 @@ class FeatureTests(unittest.TestCase):
             self.assertEqual(project.read_bytes(), b"original")
             self.assertEqual(project.stat().st_mode, mode)
             self.assertEqual(list(root.iterdir()), [project])
+            if os.name == "nt":
+                project.chmod(stat.S_IREAD)
+                try:
+                    changes = Changes(root)
+                    changes.write(project.name, b"replacement")
+                    with self.assertRaises(PermissionError):
+                        changes.apply()
+                    self.assertEqual(project.read_bytes(), b"original")
+                    self.assertEqual(list(root.iterdir()), [project])
+                finally:
+                    project.chmod(stat.S_IWRITE)
+
+    def test_other_project_can_wait_for_the_native_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp) / "cache.lock"
+            program = ("from pathlib import Path\nfrom game_files import exclusive\nimport sys\n"
+                       "print('waiting', flush=True)\nwith exclusive(Path(sys.argv[1]), wait=True): print('ready')")
+            with exclusive(lock):
+                child = subprocess.Popen([sys.executable, "-c", program, str(lock)], cwd=ROOT / "scripts",
+                                         stdout=subprocess.PIPE, text=True)
+                self.assertEqual(child.stdout.readline().strip(), "waiting")
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    child.wait(timeout=0.5)
+            with child:
+                self.assertEqual(child.communicate(timeout=10)[0].strip(), "ready")
+                self.assertEqual(child.returncode, 0)
 
     def test_create_combinations_and_relocate(self):
         with tempfile.TemporaryDirectory(prefix="games-") as tmp:

@@ -38,7 +38,7 @@ def native_files(framework):
         raise ValueError("Jolt requires the pinned Framework inputs: check git status in native/jolt and scripts/build_native.py.")
     base = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     cache = base / "AiNative" / "native" / revision / rid
-    with exclusive(cache.parent / (rid + ".lock")):
+    with exclusive(cache.parent / (rid + ".lock"), wait=True):
         if not valid_native(cache, revision, rid, library):
             with tempfile.TemporaryDirectory(prefix="jolt-") as temp:
                 source = framework / "artifacts/native" / rid
