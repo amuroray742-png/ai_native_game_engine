@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "artifacts/server"
 RESULTS = ROOT / "TestResults/server"
 PROJECT = ROOT / "tests/AiNative.Server.Tests"
-TEMPLATE = ROOT / "examples/server/local/deployment.json"
+TEMPLATE = ROOT / "examples/server/GridGame/deployment.json"
 ORDER = ("lobby-1", "auth-1", "worker-1", "worker-2", "gateway-1", "gateway-2")
 
 
@@ -61,6 +61,8 @@ def build():
 
 def dll(name):
     parent = "examples" if name.startswith("AiNative.Examples") else "src"
+    if name == "AiNative.Examples.GameServer":
+        parent = "examples/server/GridGame"
     if name == "AiNative.Server.TestClient":
         parent = "tests"
     return ROOT / parent / name / "bin/Debug/net10.0" / (name + ".dll")

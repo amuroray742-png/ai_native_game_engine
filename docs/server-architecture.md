@@ -139,14 +139,12 @@ src/
 └── AiNative.Server.Host/                # 通用角色可执行入口
     └── Program.cs                      # 显式选择 gateway/auth/lobby
 
-examples/
-├── AiNative.GridGame.Server/            # 权限映射、公开配置与终局适配
-├── AiNative.Examples.GameServer/        # GameWorker 可执行入口
-│   └── Program.cs                      # 显式装配 GridGame
-└── server/
-    └── local/
-        ├── README.md                   # 六进程启动、停止、故障验证说明
-        └── deployment.json             # 非敏感拓扑、端点和预算配置
+examples/server/GridGame/
+├── AiNative.GridGame.Server/            # 房间与玩法服务端适配
+├── AiNative.Examples.GameServer/        # 显式装配 GridGame 的 Worker 入口
+├── README.md                           # 六进程启动、停止、联机和验证说明
+├── grid.duel.commands.json              # 联机验收操作
+└── deployment.json                     # 本地部署模板
 
 tests/
 ├── AiNative.Server.Tests/               # 独立服务器测试项目
@@ -194,7 +192,7 @@ TestResults/server/<run-id>/            # 报告、日志、回放及故障证�
 
 ### 3.5 六进程入口与配置归属
 
-下表列出首期配置映射，六进程入口见[本机部署说明](../examples/server/local/README.md)。角色选择和 serviceId 必须与部署清单一致，同一个可执行程序的不同启动实例拥有独立进程、堆和 bootId。
+下表列出首期配置映射，六进程入口见[本机部署说明](../examples/server/GridGame/README.md)。角色选择和 serviceId 必须与部署清单一致，同一个可执行程序的不同启动实例拥有独立进程、堆和 bootId。
 
 | serviceId | 角色 | 可执行项目 | 首期端点 |
 | --- | --- | --- | --- |
@@ -205,7 +203,7 @@ TestResults/server/<run-id>/            # 报告、日志、回放及故障证�
 | worker-1 | game | AiNative.Examples.GameServer | 内部 18201 |
 | worker-2 | game | AiNative.Examples.GameServer | 内部 18202 |
 
-`examples/server/local/deployment.json` 保存上述稳定 serviceId、角色、端点、允许的非敏感证书身份、版本／配置摘要及预算；`README.md` 说明前置条件和启动顺序。密钥材料、临时凭证、PID、实际 bootId 与运行清单只放入 `artifacts/server/<run-id>/`，不回写部署清单。运行产物及 `TestResults/server/<run-id>/` 已由仓库现有忽略规则覆盖；证据必须脱敏，禁止复制证书私钥或原始凭证到测试报告。
+`examples/server/GridGame/deployment.json` 保存上述稳定 serviceId、角色、端点、允许的非敏感证书身份、版本／配置摘要及预算；`README.md` 说明前置条件和启动顺序。密钥材料、临时凭证、PID、实际 bootId 与运行清单只放入 `artifacts/server/<run-id>/`，不回写部署清单。运行产物及 `TestResults/server/<run-id>/` 已由仓库现有忽略规则覆盖；证据必须脱敏，禁止复制证书私钥或原始凭证到测试报告。
 
 `start_local.py` 为一次运行创建独立 run-id，按第 9.3 节顺序启动并检查 Ready，保存属于该次运行的进程身份；`stop_local.py` 只接收该运行清单，核对 PID、启动身份及可执行路径后发起关闭，防止 PID 复用误伤其他进程。禁止按进程名批量终止、关闭其他运行或清理整个 artifacts。`verify_server.py` 使用独立运行目录，调用启停流程并汇总六进程测试、故障与清理结果；输出目录不覆盖既有证据。
 
@@ -691,7 +689,7 @@ S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-accepta
 | S2 Worker 与 GridGame | Server 的 Game／Diagnostics；GridGame.Server、Examples.GameServer；Server.Tests 的 Game 用例 | 无需 Jolt 的内存消息与注入时钟测试；房间状态、去重、固定线程身份和释放通过 |
 | S3 控制进程 | Server 的 Auth／Lobby 及 Worker 注册；Server.Host 的 auth/lobby 装配；Server.Tests 的 Auth／Lobby／Integration 用例 | 两 Worker 真实进程分配、重复／未知操作查询，无重复房间或双重席位 |
 | S4 Gateway 与重连 | Server 的 Gateway、Host 的 gateway 装配；Server.TestClient；Server.Tests 的 Gateway／Integration 用例 | 两 Gateway 下执行后回包丢失、跨网关绑定、重启与链路分区恢复均不重复执行 |
-| S5 多进程运维与故障 | examples/server/local 的配置与说明；scripts/server 三个脚本；Integration／Fixtures 的六进程故障夹具；Performance 场景与 Diagnostics 分段指标 | 单 Worker 故障隔离、旧 epoch 隔离、满容量、网络公平性、重连风暴和退出证据；建立第 10.1、11.5 节测量基线，记录未达目标；只清理本次运行，输出归档到约定目录 |
+| S5 多进程运维与故障 | examples/server/GridGame 的配置与说明；scripts/server 三个脚本；Integration／Fixtures 的六进程故障夹具；Performance 场景与 Diagnostics 分段指标 | 单 Worker 故障隔离、旧 epoch 隔离、满容量、网络公平性、重连风暴和退出证据；建立第 10.1、11.5 节测量基线，记录未达目标；只清理本次运行，输出归档到约定目录 |
 | S6 Unity 与交付 | 现有 GridGame Unity 示例中的远程控制器，对 Multiplayer.Protocol 的客户端引用；独立审查、最终验证与验收索引 | 双客户端完整对局、重连画面与 CLI 轨迹一致，单机不回归，记录未验范围 |
 
 代码交付由独立 Reviewer 审查，审查后的最终改动重跑受影响检查。以下矩阵列出完整服务器的测试目标。

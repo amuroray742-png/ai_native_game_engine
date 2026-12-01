@@ -388,7 +388,7 @@ public sealed class GameWorkerProcessTests
     internal static ProcessStartInfo WorkerCommand(string root, params string[] args)
     {
         string build = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
-        string dll = Path.Combine(root, "examples", "AiNative.Examples.GameServer", "bin", build, "net10.0", "AiNative.Examples.GameServer.dll");
+        string dll = Path.Combine(root, "examples", "server", "GridGame", "AiNative.Examples.GameServer", "bin", build, "net10.0", "AiNative.Examples.GameServer.dll");
         Assert.True(File.Exists(dll), $"Expected built GameWorker executable at {dll}");
         var info = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {

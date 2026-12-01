@@ -62,7 +62,7 @@ def verify(run_id):
         unity_grid.verify(output, (ports["gateway-1"], ports["gateway-2"]))
     finally:
         shutdown = stop(manifest)
-    commands = ROOT / "examples/server/local/grid.duel.commands.json"
+    commands = ROOT / "examples/server/GridGame/grid.duel.commands.json"
     replay = output / "duel.replay.json"
     result = cli(output, "duel-run", ["run", "--scenario", output / "grid.scenario.json", "--seed", "42",
                  "--commands", commands, "--replay-out", replay], "RunCompleted")

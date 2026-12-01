@@ -36,14 +36,14 @@ dotnet run --project tests/AiNative.Server.TestClient
 
 ## S5 本机运维
 
-运行 `python scripts/server/start_local.py` 启动六个角色，用输出的运行清单调用 `python scripts/server/stop_local.py <清单>`。整组停止时，网关先停止接入，大厅通过本地 `quiesce` 命令停止新分配并报告 allocation-draining。先停止 Worker，再退出其余服务。预置端口、依赖、独立运行及证据命令见[本机部署说明](../examples/server/local/README.md)。
+运行 `python scripts/server/start_local.py` 启动六个角色，用输出的运行清单调用 `python scripts/server/stop_local.py <清单>`。整组停止时，网关先停止接入，大厅通过本地 `quiesce` 命令停止新分配并报告 allocation-draining。先停止 Worker，再退出其余服务。预置端口、依赖、独立运行及证据命令见[本机部署说明](../examples/server/GridGame/README.md)。
 
 ## S2 GridGame Worker
 
 服务端指定场景、种子、部署身份和证书。部署条目的 gameId、gameVersion 与 configurationDigest 必须匹配场景。摘要使用 `JsonData.Hash(module.ReadConfiguration(configuration))`。启动示例中的清单和 PFX 路径由部署环境提供。
 
 ```powershell
-dotnet run --project examples/AiNative.Examples.GameServer -- --role game --service worker-1 --deployment deployment.json --certificate worker-1.pfx --scenario examples/data/grid.scenario.json --seed 42 --control-stdin
+dotnet run --project examples/server/GridGame/AiNative.Examples.GameServer -- --role game --service worker-1 --deployment deployment.json --certificate worker-1.pfx --scenario examples/data/grid.scenario.json --seed 42 --control-stdin
 ```
 
 Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，并发送 RegisterWorker。只有原 Lobby 对同一 operationId 回复 Ok，进程才报告 Ready。Auth 和 Gateway 通过经过认证的内部连接发送绑定、基线和命令请求。Worker 将 JSON 命令转换成 C# 请求，再交给房间线程。stop、Ctrl+C 或标准输入结束会停止接纳、关闭房间并释放连接。与 Lobby 断链后，Worker 暂停玩法和新入席。原进程在 15 秒内完成原 epoch 的清单对账和双方确认即可继续，超时退出。
@@ -53,7 +53,7 @@ Worker 主动连接清单中的 Lobby，通过双向 TLS 取得 controlEpoch，�
 受控验收时可加 `--evidence-dir <目录>`。每个房间以 roomId 为目录，保存 replay.json 和 network-trace.json。使用相同 Worker 构建执行严格回放：
 
 ```powershell
-dotnet run --project examples/AiNative.Examples.GameServer -- replay --input <房间目录/replay.json>
+dotnet run --project examples/server/GridGame/AiNative.Examples.GameServer -- replay --input <房间目录/replay.json>
 ```
 
 本机复验入口会启动真实 Worker 子进程并创建临时证书，由测试对端承担 Lobby、Auth、Gateway 的协议交互。复验无需独立部署这些业务服务。

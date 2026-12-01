@@ -16,7 +16,7 @@ Game 和 Diagnostics 已接入独立 Worker，验收项、测试入口和适用�
 
 ## S2 第二批：独立进程和房间目录
 
-[GameServer](../examples/AiNative.Examples.GameServer/Program.cs) 根据部署配置校验场景，以 Game 身份向 Lobby 注册。[进程内目录](../examples/AiNative.GridGame.Server/GridRoomDirectory.cs) 按 allocationId 返回创建结果，在房间线程实际退出后归还名额，并短期保留原成员可查的关闭摘要。[Worker 消息入口](../examples/AiNative.GridGame.Server/GridWorkerService.cs) 复用 S1 的内部 JSON 协议，向房间提交 C# 请求，发回命令结果并向已同步的玩家推送状态。
+[GameServer](../examples/server/GridGame/AiNative.Examples.GameServer/Program.cs) 根据部署配置校验场景，以 Game 身份向 Lobby 注册。[进程内目录](../examples/server/GridGame/AiNative.GridGame.Server/GridRoomDirectory.cs) 按 allocationId 返回创建结果，在房间线程实际退出后归还名额，并短期保留原成员可查的关闭摘要。[Worker 消息入口](../examples/server/GridGame/AiNative.GridGame.Server/GridWorkerService.cs) 复用 S1 的内部 JSON 协议，向房间提交 C# 请求，发回命令结果并向已同步的玩家推送状态。
 
 进程测试启动真实 Worker，使用临时证书建立双向 TLS 连接。复现见 [Worker 启动与进程测试](server-host.md#s2-gridgame-worker)。当前验证范围限于单 Worker，Lobby、Auth、Gateway 的业务进程和 Unity 联机对局属于后续验收。
 
@@ -24,8 +24,8 @@ Game 和 Diagnostics 已接入独立 Worker，验收项、测试入口和适用�
 
 ## S2 首批：GridGame 房间与请求去重
 
-1. 通过 [GridGameRoom.Create](../examples/AiNative.GridGame.Server/GridGameRoom.cs) 传入服务器选定的房间路由、GridGame 配置和种子。第二位玩家入席时，房间在自己的线程上创建 GridHost，双方同步初始状态后开始接收玩法命令。
-2. 收包方用现有 ServerCodec 校验 JSON 中继信封，再用 [GridRoomRequest.FromRelay](../examples/AiNative.GridGame.Server/GridRoomRequest.cs) 转成不可变请求，调用 `room.SubmitAsync(request)`。房间按当前席位设置阵营。以后新增线格式时，入口适配须产生相同的操作意图和规范摘要。
+1. 通过 [GridGameRoom.Create](../examples/server/GridGame/AiNative.GridGame.Server/GridGameRoom.cs) 传入服务器选定的房间路由、GridGame 配置和种子。第二位玩家入席时，房间在自己的线程上创建 GridHost，双方同步初始状态后开始接收玩法命令。
+2. 收包方用现有 ServerCodec 校验 JSON 中继信封，再用 [GridRoomRequest.FromRelay](../examples/server/GridGame/AiNative.GridGame.Server/GridRoomRequest.cs) 转成不可变请求，调用 `room.SubmitAsync(request)`。房间按当前席位设置阵营。以后新增线格式时，入口适配须产生相同的操作意图和规范摘要。
 3. 每个席位保存最近消费的请求序号、摘要和结果。重发只返回原结果并回显本次 requestId；同序号换内容会断开该席位。准入拒绝与玩法拒绝对 Tick 的影响见[房间契约](server-architecture.md#82-房间是唯一去重权威)。
 
 首批验证覆盖内存房间及其 JSON 入口。
