@@ -2,8 +2,8 @@
 from contextlib import contextmanager
 import json
 import os
-from pathlib import Path
-import tempfile
+import shutil
+import uuid
 
 
 @contextmanager
@@ -25,15 +25,16 @@ def exclusive(path):
 
 def atomic_write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
-        temporary = Path(output.name)
-        try:
+    temporary = path.with_name(".scaffold-" + uuid.uuid4().hex)
+    output = temporary.open("xb")
+    try:
+        with output:
             output.write(data)
-            output.close()
-            os.replace(temporary, path)
-        finally:
-            output.close()
-            temporary.unlink(missing_ok=True)
+        if path.exists():
+            shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 class Changes:

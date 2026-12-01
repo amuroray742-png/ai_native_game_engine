@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from build_native import native_revision, toolchain
+from game_files import Changes
 from game_native import host_library, native_files, valid_native
 from new_game import ROOT
 from test_new_game import cli, run
@@ -64,6 +65,29 @@ class FeatureTests(unittest.TestCase):
             self.assertIsNone(native_revision(root))
             rid, library = host_library()
             self.assertFalse(valid_native(root, "unbuilt", rid, library))
+
+    def test_failed_publication_restores_project_file_and_permissions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            project = root / "Runner.csproj"
+            project.write_bytes(b"original")
+            project.chmod(0o640)
+            mode = project.stat().st_mode
+            changes = Changes(root)
+            changes.write(project.name, b"new project")
+            changes.write("game.json", b"new state")
+            replace = os.replace
+
+            def fail_state(source, target):
+                if target.name == "game.json":
+                    raise OSError("injected publication failure")
+                replace(source, target)
+
+            with mock.patch("game_files.os.replace", side_effect=fail_state), self.assertRaises(OSError):
+                changes.apply()
+            self.assertEqual(project.read_bytes(), b"original")
+            self.assertEqual(project.stat().st_mode, mode)
+            self.assertEqual(list(root.iterdir()), [project])
 
     def test_create_combinations_and_relocate(self):
         with tempfile.TemporaryDirectory(prefix="games-") as tmp:
