@@ -1,6 +1,6 @@
 """Local source packages for development and isolated verification checkouts."""
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import os
 import uuid
@@ -23,13 +23,13 @@ def local_packages(project):
     for name, reference in dependencies.items():
         if not name.startswith("com.ainative."):
             continue
-        expected = "file:../../../../packages/" + name
-        if reference != expected:
-            raise ValueError(f"Expected repository package reference {name}: {expected}")
+        relative = reference.removeprefix("file:")
+        if relative == reference or not relative or Path(relative).is_absolute() or PureWindowsPath(relative).anchor:
+            raise ValueError(f"Expected a relative file: reference for {name}: {reference}")
         if (packages / name).exists():
             raise ValueError(f"Embedded package shadows repository source: {packages / name}. "
                              "Move it outside Packages after preserving any local edits.")
-        source = (packages / reference.removeprefix("file:")).resolve()
+        source = (packages / relative).resolve()
         if json.loads((source / "package.json").read_bytes())["name"] != name:
             raise ValueError(f"Package identity differs: {source}")
         result[name] = source
@@ -42,7 +42,17 @@ def copy_verification_project(project, workspace):
     target = workspace / "examples/unity" / project.name
     for directory in ("Assets", "Packages", "ProjectSettings"):
         shutil.copytree(project / directory, target / directory)
+    manifest = target / "Packages/manifest.json"
+    data = json.loads(manifest.read_bytes())
+    changed = False
     for name, source in sources.items():
         shutil.copytree(source, workspace / "packages" / name)
+        relative = os.path.relpath(workspace / "packages" / name, manifest.parent)
+        reference = "file:" + Path(relative).as_posix()
+        if reference != data["dependencies"][name]:
+            data["dependencies"][name] = reference
+            changed = True
+    if changed:
+        manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     local_packages(target)
     return target

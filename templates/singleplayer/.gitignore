@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/TestResults/
+__pycache__/
+.vs/
+/artifacts/
+/*.snapshot.json
+/*.replay.json
+/Unity/Library/
+/Unity/Temp/
+/Unity/Logs/
+/Unity/UserSettings/
+/Unity/*.csproj
+/Unity/*.sln*
+/Unity/Assets/Plugins/Framework/
+/Unity/Assets/Plugins/Framework.meta

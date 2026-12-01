@@ -4,6 +4,7 @@ GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
+| 在自己的仓库开发单机游戏 | 在框架根目录运行 `python scripts/new_game.py ../MyGame`，打开生成的 `MyGame/Unity` 并按 Play。需要 Git、Python 3.9+、本仓库指定的 .NET SDK 和 Unity 6000.3.23f1。[改规则、测试与升级](templates/singleplayer/README.md) |
 | 在命令行完成并回放一局 | [运行单机示例](#运行)；Unity 操作见 [GridGame](examples/unity/GridGame/README.md) 和 [PhysicsSandbox](examples/unity/PhysicsSandbox/README.md) |
 | 在本机玩双人 GridGame | [启动六进程服务器](examples/server/GridGame/README.md)，再按[双人联机步骤](examples/unity/GridGame/README.md#双人联机)连接两个客户端 |
 | 查某项能力在哪个版本和平台验过 | [验收总索引](docs/acceptance-index.md)按模块列出环境、证据和缺口。主线 `af47aed` 的 Windows、Linux 无头作业及平台比较已通过。[CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
