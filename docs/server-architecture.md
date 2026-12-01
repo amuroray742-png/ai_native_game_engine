@@ -1,10 +1,10 @@
 # 服务器端架构设计
 
-当前进度（2026-11-30）为 S6。Windows Editor 双客户端完成了跨网关重连和完整对局，逐 Tick 证据见 [S6 验收](server-s6-acceptance.md)。六进程故障与容量结果见 [S5 验收](server-s5-acceptance.md)。[实施记录](server-implementation.md)区分实际代码、基础测试与剩余工作。第 10 节补充质量目标与高可用演进，第 11 节规定基础网络性能设计；后续 H 阶段不改变首期故障承诺。
+GridGame 联机已完成 S1–S6，公开和内部传输均已迁移至 Protobuf v2。六进程故障隔离与双网关恢复有本机记录，双 Windows Editor 和双 Windows x64 IL2CPP Player 分别完成了同一场重连对局。第 10 节列出生产演进目标，后续先补齐六进程端到端性能对照。[验收总索引](acceptance-index.md#gridgame-联机服务器) · [工程路线图](roadmap.md)
 
 采用独立权威服务器、Actor 状态隔离和多进程部署。首期双人 GridGame 验证客户端断线与跨网关重连；每个 Game 进程承载多个 Room Actor，每个房间独占一条线程。最近的线程评估未改变该约定，未来调整执行策略须另行修订。**房间 Actor、房间线程和 Game 进程是三个不同层级，不采用每房间一个进程。**
 
-遵循[总设计](ai-native-game-engine-design.md)、[架构规范](engineering-guidelines.md)与[v2 契约](framework-v2.md)，实际已有能力见[验收索引](acceptance-index.md)。除实施记录明确列出的基础类型外，本文服务、配置及协议仍为待实施设计。
+模拟内核、玩法宿主和服务进程的所有权分别遵循[总设计](ai-native-game-engine-design.md)、[架构规范](engineering-guidelines.md)与[框架 v2 契约](framework-v2.md)。当前字段、角色权限、校验顺序及版本约束见[线协议](server-protocol.md)。
 
 ## 1. 商业方案参考与采用边界
 
@@ -21,12 +21,12 @@
 
 ## 2. 现有基础与保留边界
 
-| 当前实现 | 复用点 | 必须新增的能力 |
+| 既有模块 | 复用点 | 联机侧职责 |
 | --- | --- | --- |
 | [SimulationRuntime](../src/AiNative.Core/SimulationRuntime.cs) | Submit 排队、Advance 消费输入并推进、单实例串行和故障终止 | 房间 Actor 在唯一 Game 进程内拥有运行时；网络身份、请求去重和时钟不进入 Core |
 | [IGameModule / IHostedGame](../src/AiNative.Hosting/IGameModule.cs) | 创建完整游戏、输入编解码、结果与观察 | 仅 Game 装配游戏；Gateway、Auth、Lobby 不加载玩法或解释移动、攻击规则 |
-| [Headless](../src/AiNative.Headless/CliRunner.cs) | 离线 replay／compare | 新建长期运行服务入口，不把 CLI 扩成网络循环 |
-| [Unity PlayHost](../packages/com.ainative.unity/Runtime/PlayHost.cs) | 单机时钟与表现 | 联机客户端另建远程对局控制器，只发送意图和呈现权威观察 |
+| [Headless](../src/AiNative.Headless/CliRunner.cs) | 离线 replay／compare | 长期服务使用独立 Host 入口，不把 CLI 扩成网络循环 |
+| [Unity PlayHost](../packages/com.ainative.unity/Runtime/PlayHost.cs) | 单机时钟与表现 | 联机客户端使用远程对局控制器，只发送意图和呈现权威观察 |
 | [UnityCore Network](../packages/com.ainative.unitycore.network/README.md) | 客户端 TCP 连接与四字节长度帧 | 多网关重连、业务协议、内部进程连接和认证；SendAsync 完成不代表业务执行 |
 | [实时表现缓冲](../src/AiNative.Hosting/Presentation/RealtimePresentationBuffer.cs) | 观察与事件分离原则 | 网络基线可跳 Tick，另用本地表现代次；不能伪造 Core 的不可序列化实例身份 |
 
@@ -90,105 +90,44 @@ flowchart LR
 
 ### 3.3 模块依赖与构建
 
-拟议使用一个通用角色启动程序 `AiNative.Server.Host`，按显式配置分别启动 gateway、auth、lobby 三种进程；游戏工作进程由 `AiNative.Examples.GameServer` 显式注册 GridGame 适配。不同角色始终分别启动，不在一个 Host 进程里合并四种角色。
+通用角色启动程序为 `AiNative.Server.Host`，按显式配置分别启动 gateway、auth、lobby 三种进程；游戏工作进程由 `AiNative.Examples.GameServer` 显式注册 GridGame 适配。不同角色始终分别启动，不在一个 Host 进程里合并四种角色。
 
 ```mermaid
 flowchart TD
     Host[Server.Host / 单一角色入口] --> Server[AiNative.Server / Actor 与角色实现]
-    GameHost[Examples.GameServer] --> Server
+    GameHost[Examples.GameServer] --> Headless[AiNative.Headless / 回放入口]
     GameHost --> Adapter[GridGame.Server]
     Adapter --> Server
     Adapter --> GridHosting[GridGame.Hosting]
-    GridHosting --> Hosting[AiNative.Hosting]
+    Adapter --> GridWire[GridGame.Multiplayer.Protocol]
+    GridWire --> GridHosting
+    GridWire --> Hosting[AiNative.Hosting]
+    GridHosting --> Hosting
+    Headless --> Hosting
     GridHosting --> Grid[GridGame]
     Hosting --> Core[AiNative.Core]
     Grid --> Core
-    Server --> Hosting
     Server --> Internal[Server.Protocol / 内部消息]
-    Server --> ClientProtocol[Multiplayer.Protocol / 客户端消息]
-    Client[Unity 远程控制器] --> ClientProtocol
+    Server --> ClientProtocol[Multiplayer.Protocol / 公开消息]
+    Internal --> ClientProtocol
+    GridWire --> ClientProtocol
+    Client[Unity 远程控制器] --> GridWire
+    Client --> ClientProtocol
     Client --> Network[UnityCore Network]
 ```
 
-Server、Server.Protocol 及服务入口为 net10.0；Multiplayer.Protocol 为 netstandard2.1/C# 9。线协议使用锁定的 Google.Protobuf。独立的 GridGame 联机适配负责玩法字段。Server 可使用 Hosting 的通用接口与规范编码，但只有 Game 角色创建游戏。内部协议不引用服务对象，客户端不得引用内部协议。Core、Hosting、IGameModule/IHostedGame 与 v2 文件协议保持现有签名及依赖边界。
-
-以上为目标项目名，按实际实现创建项目；不预先创建空工程。
-
 ### 3.4 目录结构与项目职责
 
-以下是相对于仓库根目录 `C:\work\github\ai_native_game_engine` 的目标布局。当前已创建两个 Protocol 项目、Server 的 Actors／Transport 和 Server.Tests 的对应测试；Server.Configuration、Lifecycle 和 Server.Host 已实现；游戏适配与运维脚本为后续交付。按实际实现逐步建立，不预先生成占位接口或空目录。项目内部子目录用于组织职责，不是独立程序集。
+| 仓库项目 | 构建目标与职责 |
+| --- | --- |
+| [Multiplayer.Protocol](../src/AiNative.Multiplayer.Protocol/AiNative.Multiplayer.Protocol.csproj) | netstandard2.1。客户端与服务器共享公开信封的 schema、DTO 和严格编解码。 |
+| [Server.Protocol](../src/AiNative.Server.Protocol/AiNative.Server.Protocol.csproj) | net10.0。内部信封、握手及路由，引用公开协议以校验嵌套的客户端消息。 |
+| [GridGame.Multiplayer.Protocol](../examples/AiNative.GridGame.Multiplayer.Protocol/AiNative.GridGame.Multiplayer.Protocol.csproj) | netstandard2.1。引用公开协议、Hosting、GridGame.Hosting，在玩法正文与游戏表示之间转换。 |
+| [Server](../src/AiNative.Server/AiNative.Server.csproj) · [Server.Host](../src/AiNative.Server.Host/AiNative.Server.Host.csproj) | net10.0。Server 实现 Actor、TCP/TLS、认证、目录、网关、房间接口、配置、生命周期和诊断，直接引用两个通用协议项目。Host 引用 Server，显式启动一个角色。 |
+| [GridGame.Server](../examples/server/GridGame/AiNative.GridGame.Server/AiNative.GridGame.Server.csproj) · [Examples.GameServer](../examples/server/GridGame/AiNative.Examples.GameServer/AiNative.Examples.GameServer.csproj) | net10.0。GridGame.Server 将游戏适配接入 Server。GameServer 引用 GridGame.Server 和 Headless，提供 Worker 与离线回放入口。 |
+| [Server.TestClient](../tests/AiNative.Server.TestClient/AiNative.Server.TestClient.csproj) · [Server.Tests](../tests/AiNative.Server.Tests/AiNative.Server.Tests.csproj) | net10.0。TestClient 读取 JSON 行，通过公开与 GridGame 协议连接 Gateway。测试项目构建两个服务入口、运行独立子进程并覆盖角色、集成和负载场景。 |
 
-```text
-src/
-├── AiNative.Multiplayer.Protocol/       # 客户端可共享，netstandard2.1
-│   ├── Messages/                       # 登录、房间、命令、观察消息
-│   └── Serialization/                  # 编解码与结构校验
-├── AiNative.Server.Protocol/            # 服务端内部协议，net10.0
-│   ├── Messages/                       # 注册、分配、成员、绑定、路由消息
-│   └── Serialization/                  # 内部信封与协议校验
-├── AiNative.Server/                     # 服务器实现库，net10.0
-│   ├── Actors/                         # 引用、有界邮箱、串行执行器
-│   ├── Transport/                      # TCP 帧、认证 ServerLink、收发预算
-│   ├── Gateway/                        # ConnectionActor、客户端路由
-│   ├── Auth/                           # IdentityActor、PlayerSessionActor
-│   ├── Lobby/                          # 房间目录、成员预留、Worker 分配
-│   ├── Game/                           # Worker、Room Actor、游戏适配契约
-│   ├── Lifecycle/                      # 监督、启动、排空、关闭
-│   ├── Configuration/                  # 部署与角色配置读取、校验
-│   └── Diagnostics/                    # 指标、日志和证据输出
-└── AiNative.Server.Host/                # 通用角色可执行入口
-    └── Program.cs                      # 显式选择 gateway/auth/lobby
-
-examples/server/GridGame/
-├── AiNative.GridGame.Server/            # 房间与玩法服务端适配
-├── AiNative.Examples.GameServer/        # 显式装配 GridGame 的 Worker 入口
-├── README.md                           # 六进程启动、停止、联机和验证说明
-├── grid.duel.commands.json              # 联机验收操作
-└── deployment.json                     # 本地部署模板
-
-tests/
-├── AiNative.Server.Tests/               # 独立服务器测试项目
-│   ├── Protocol/
-│   ├── Actors/
-│   ├── Transport/                      # 分帧、异步收发、背压和缓冲生命周期
-│   ├── Gateway/
-│   ├── Auth/
-│   ├── Lobby/
-│   ├── Game/
-│   ├── Integration/                    # 六进程、重连、分区与故障测试
-│   ├── Performance/                    # 网络／对局容量和持续负载场景
-│   └── Fixtures/                       # 时钟、连接、进程管理夹具
-└── AiNative.Server.TestClient/          # 独立进程测试客户端
-
-scripts/
-└── server/
-    ├── start_local.py                  # 按清单启动并等待 Ready
-    ├── stop_local.py                   # 只关闭该次运行拥有的进程
-    └── verify_server.py                # 六进程验收与证据汇总
-
-docs/
-└── server-architecture.md              # 架构、目录、协议和验收设计
-
-artifacts/server/<run-id>/              # 临时证书、进程清单和运行产物
-TestResults/server/<run-id>/            # 报告、日志、回放及故障证据
-```
-
-每个项目目录在实施时包含同名 `.csproj`，沿用仓库现有构建属性、锁定依赖和代码风格。两个协议项目只共享消息约定，不通过双向引用共用类型；客户端协议不得依赖内部协议。
-
-| 项目 | 目标／类型 | 直接项目引用与职责边界 |
-| --- | --- | --- |
-| AiNative.Multiplayer.Protocol | netstandard2.1 / 类库 | 不引用服务器、Unity 或具体游戏；提供客户端可移植 DTO 与编解码 |
-| AiNative.Server.Protocol | net10.0 / 类库 | 引用 Multiplayer.Protocol 校验嵌套客户端消息；不引用 Actor 实现或游戏；提供内部 DTO、信封和编解码 |
-| AiNative.Server | net10.0 / 类库 | 引用两个协议项目及 AiNative.Hosting；不得反向引用 Example |
-| AiNative.Server.Host | net10.0 / 可执行程序 | 引用 AiNative.Server，只负责配置、角色选择与显式启动 |
-| AiNative.GridGame.Server | net10.0 / 类库 | 引用 AiNative.Server 的游戏适配契约及 AiNative.GridGame.Hosting；不拥有监听或进程生命周期 |
-| AiNative.Examples.GameServer | net10.0 / 可执行程序 | 引用 AiNative.Server 与 AiNative.GridGame.Server，显式装配 Worker 与游戏 |
-| AiNative.Server.TestClient | net10.0 / 可执行程序 | 引用 AiNative.Multiplayer.Protocol，使用系统 Socket；不引用内部协议或游戏实现，不绕过客户端边界 |
-| AiNative.Server.Tests | net10.0 / 测试项目 | 引用两个协议项目、Server 和 GridGame.Server；通过项目构建依赖准备两个服务入口与 TestClient，集成测试以子进程调用，不调用其 Program |
-
-服务器测试独立于既有 `AiNative.Tests` 的物理构建入口，不设置 CopyNativeBridge，不要求构建 Jolt；测试框架沿用仓库已锁定版本。项目构建依赖只用于准备进程制品，不能产生产品对测试的引用。Unity 远程控制器只共享 Multiplayer.Protocol 并使用现有 UnityCore Network，不引用 Server 或 Server.Protocol。
-
-后续只将实际创建的纯 .NET 项目加入根解决方案；Unity 生成项目不加入。本次不修改解决方案中已有的其他变更。
+六进程部署模板、对局命令与操作说明位于[服务器示例](../examples/server/GridGame/README.md)。[运维与验证脚本](../scripts/server)管理启停、服务验收和 Unity 双客户端。每轮运行清单和房间回放在 `artifacts/server/<run-id>/`，验证报告在 `TestResults/server/<run-id>/`。Unity 远程控制器使用 UnityCore Network、公开协议和 GridGame 协议。服务器测试可独立构建与运行，无需 Jolt。
 
 ### 3.5 六进程入口与配置归属
 
@@ -428,7 +367,7 @@ Faulted 不再捕获故障模拟，使用最后可信观察缓存诊断。Room �
 | S→C CommandResult | match、requestSequence、consumed、code、inputSequence、tick、accepted、revision、ruleError | 确认请求结果，不驱动画面；网络拒绝 inputSequence=null，未开局 tick=null |
 | S→C StateUpdate | match、revision、status、tick、inputSequence、actorSeat、requestSequence、accepted、ruleError、events、observation、endReason | 同一 Tick 的完整结果，发给双方；终局在此携带 Finished 和 winner |
 | S→C RoomStatus | match、revision、status、players、endReason | 非 Tick 状态变化；不生成假 Tick |
-| S→C ServiceStatus | code、match（可 null） | ControlUnavailable／ServiceRecovered 等服务准入状态，不改变房间 revision 或玩法状态 |
+| S→C ServiceStatus | code、match（可 null） | ControlUnavailable／ControlAvailable 等服务准入状态，不改变房间 revision 或玩法状态 |
 | C↔S Ping／Pong | nonce | nonce 为非负 int64，原样回显；不延长玩法空闲期限 |
 | S→C Error | code、match（可 null） | 无法作为有效命令序号处理的错误；可选 message 仅诊断 |
 
@@ -440,13 +379,13 @@ Gateway 按 Worker 给出的同一房间顺序交付，提交者先 CommandResul
 
 ### 8.2 房间是唯一去重权威
 
-每个席位维护请求高水位 H（初始 0）、最近请求规范摘要和最终结果，跨 Gateway 或内部链路重连不清零。摘要包含 match、expectedTick、command，排除 requestId、连接代次及 Gateway 身份。使用现有规范 JSON 哈希规则，不能用原始空白判断等价。
+每个席位维护请求高水位 H（初始 0）、最近请求规范摘要和最终结果，跨 Gateway 或内部链路重连不清零。摘要包含 match、expectedTick、command，排除 requestId、连接代次及 Gateway 身份。Worker 从已校验的 Protobuf 正文映射出规范命令，再沿用规范 JSON 哈希。字段在线上的排列顺序不影响摘要。
 
 房间内顺序：验证控制门禁与路由／代次 → 检查成员和当前连接是否已同步 → 查询去重 → 新请求准入。当前连接尚未同步时返回 RoomNotRunning，保留序号。H 相同且摘要相同返回缓存，不推进；同 H 不同正文 SequenceConflict 并断开该玩家连接；小于 H 返回 SequenceTooOld，大于 H+1 返回 SequenceGap，均不修改 H。
 
 H+1 的有效新请求进入房间后，RoomNotRunning、InvalidCommand、StaleTick 拒绝也消费序号并缓存，但不推进模拟。准入成功后执行 Submit／Advance，玩法拒绝同样消费序号并完成 Tick。结果 code=Ok 或 RuleRejected，后者携带原有 ruleError。意外模拟／权威编码异常终止该局，保留最后可信前缀，不重试可能已部分执行的操作。
 
-帧错误、未认证、路由失效、服务门禁、邮箱 Full／Stopped 不消费序号。链路超时不能由 Gateway 合成“未执行”结果；返回 OutcomeUnknown 并要求重同步或重发相同请求。客户端不确定执行结果时，不得先分配下一请求序号。只有房间结果才能声明 consumed=true。正常不流水线提交，因此保留最近结果即可支持丢回包重试；不承诺无限期查询历史结果。
+Worker 在投递房间前校验玩法正文。结构损坏返回 InvalidMessage，允许以原序号重发；结构有效的无效意图按房间的 InvalidCommand 语义处理。帧错误、未认证、路由失效、服务门禁、邮箱 Full／Stopped 不消费序号。链路超时不能由 Gateway 合成“未执行”结果；返回 OutcomeUnknown 并要求重同步或重发相同请求。客户端不确定执行结果时，不得先分配下一请求序号。只有房间结果才能声明 consumed=true。正常不流水线提交，因此保留最近结果即可支持丢回包重试；不承诺无限期查询历史结果。
 
 错误分类：协议／身份（UnsupportedProtocolVersion、UnsupportedGameVersion、InvalidMessage、InvalidResumeToken、SessionExpired）；服务与路由（Busy、RateLimited、ServiceUnavailable、ControlUnavailable、OutcomeUnknown、StaleRoute、StaleConnection、RoomLost）；成员（RoomNotFound、RoomFull、AlreadyInRoom、NotRoomMember）；序号和准入沿上文；故障（SimulationFaulted、ResultEncodingFailed、RoomOverloaded）。房间编号与内部路由均不是授权凭证。
 
@@ -505,7 +444,7 @@ H+1 的有效新请求进入房间后，RoomNotRunning、InvalidCommand、StaleT
 
 ### 9.3 启动、排空与停止
 
-部署配置包含 serviceId、role、内部端点、允许证书身份、Gateway 客户端端点、Worker 游戏版本和场景配置摘要；启动顺序为 Lobby → Auth → Worker → Gateway。Lobby 在静态配置下只启动一个实例，新 epoch 首先处于未接纳状态；Auth 确认 epoch、Worker 注册配置匹配且至少一个 Ready 后，Gateway 才对客户端报告 ready。第一次启动无需旧实例隔离，控制重启必须执行第 6.3 节旧 epoch 清理。
+部署配置指定 serviceId、角色、内部端点、允许的证书身份、Gateway 客户端端点，以及 Worker 的游戏版本和场景摘要。本机脚本按 Lobby → Auth → Worker → Gateway 启动，六进程集成测试先启 Worker 再启 Auth。独立 Lobby 产生控制 epoch，Worker 注册后才可列为候选；Gateway 连通 Auth 和符合条件的 Worker 后向客户端报告就绪。控制服务重启须先按第 6.3 节清理旧 epoch。[两种启动入口](server-host.md)
 
 GameWorker 排空先向 Lobby 报 Draining，停止新分配但仍允许原局命令、重连和结束；默认自然排空期限 30 分钟，到期明确中断剩余房间，再进入 10 秒强制关闭宽限。Gateway 排空停止新连接，通知客户端重连其他 Gateway，已有连接最多保留 120 秒后关闭；该动作不重启 Auth／Lobby。同游戏版本的新 Worker 可以加入新局，旧局不迁移。
 
@@ -525,7 +464,7 @@ GameWorker 排空先向 Lobby 报 Draining，停止新分配但仍允许原局�
 
 ## 10. 可用性、性能与扩展的演进契约
 
-本节是补充设计，尚未实现。首期基础要求纳入 S1–S6；标为 H 阶段的能力在独立设计、实现与验收后才能启用。四类进程、Actor 所有权、每房间专用线程与第 9.1 节首期故障行为保持不变。设计提供实现目标的路径，不保证未经测量的可用性或吞吐。
+S1–S6 已覆盖单机进程故障和短时负载。以下测量口径用于界定这些结果的适用范围。H1–H4 属于后续生产设计，各阶段的产品目标和退出条件见第 12 节。
 
 ### 10.1 质量目标与测量口径
 
@@ -624,7 +563,7 @@ System.IO.Pipelines 是后续替换增量解析器的候选，不是首期强制
 
 ### 11.3 背压、公平性与顺序
 
-实施状态：分帧层已实现条数满时在帧头前异步等待、字节满时在正文前等待，消费释放后恢复。发送队列的有界字节轮转与控制预留已实现，连接期限、下游邮箱协调及整体 ServerLink 尚未实现；验证范围见[服务器实施记录](server-implementation.md)。
+接收端在读帧头前等待条数额度，读取正文前等待字节额度，消费方释放后恢复。ServerLink 执行完整帧期限、路由校验及非阻塞邮箱投递，发送队列按字节轮转并预留控制额度。满载、关闭与超时的验证分别见[S1 传输验收](server-s1-acceptance.md)和[S5 负载基线](server-s5-performance.md)。
 
 第 9.2 节条数和字节上限是硬预算，覆盖待发、在读、在写和转交中的正文，不能在移出队列时提前归还。解析 DTO、编码临时空间、TLS、系统 Socket 缓冲、线程栈另计进程内存；队列字节数不是进程总内存上限。启动配置须检查最大帧能进入对应预算，并按最大连接数计算内存上界估算，压测核对实际占用。
 
@@ -672,7 +611,7 @@ Server.Tests 的 Transport 和 Performance 用例覆盖分帧、发送公平性�
 
 ## 12. 实施顺序与验收
 
-S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。S3 的身份、大厅和双 Worker 分配见 [S3 逐项验收](server-s3-acceptance.md)。S4 的双网关重连与丢回包复验见 [S4 验收](server-s4-acceptance.md)。S5 的脚本、故障与负载证据见 [S5 验收](server-s5-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
+S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-acceptance.md)。S2 已将 GridGame 房间接入独立 Worker 和进程内目录。房间线程、去重、释放和受控轨迹见 [S2 逐项验收](server-s2-acceptance.md)。S3 的身份、大厅和双 Worker 分配见 [S3 逐项验收](server-s3-acceptance.md)。S4 的双网关重连与丢回包复验见 [S4 验收](server-s4-acceptance.md)。S5 的脚本、故障与负载证据见 [S5 验收](server-s5-acceptance.md)。S6 的 Unity 对局见 [Editor 专项](server-s6-acceptance.md)，协议切换后的双 Editor 与双 Player 见[迁移验收](server-protobuf-acceptance.md)。下表列出阶段退出条件，已验证范围见[实施记录](server-implementation.md)。
 
 | 阶段 | 交付 | 退出条件 |
 | --- | --- | --- |
@@ -681,7 +620,7 @@ S1 已完成并通过独立审计，逐项证据见[S1 验收](server-s1-accepta
 | S2 Worker 与 GridGame | Server 的 Game／Diagnostics；GridGame.Server、Examples.GameServer；Server.Tests 的 Game 用例 | 无需 Jolt 的内存消息与注入时钟测试；房间状态、去重、固定线程身份和释放通过 |
 | S3 控制进程 | Server 的 Auth／Lobby 及 Worker 注册；Server.Host 的 auth/lobby 装配；Server.Tests 的 Auth／Lobby／Integration 用例 | 两 Worker 真实进程分配、重复／未知操作查询，无重复房间或双重席位 |
 | S4 Gateway 与重连 | Server 的 Gateway、Host 的 gateway 装配；Server.TestClient；Server.Tests 的 Gateway／Integration 用例 | 两 Gateway 下执行后回包丢失、跨网关绑定、重启与链路分区恢复均不重复执行 |
-| S5 多进程运维与故障 | examples/server/GridGame 的配置与说明；scripts/server 三个脚本；Integration／Fixtures 的六进程故障夹具；Performance 场景与 Diagnostics 分段指标 | 单 Worker 故障隔离、旧 epoch 隔离、满容量、网络公平性、重连风暴和退出证据；建立第 10.1、11.5 节测量基线，记录未达目标；只清理本次运行，输出归档到约定目录 |
+| S5 多进程运维与故障 | examples/server/GridGame 的配置与说明；scripts/server 运维与验证脚本；Integration 的六进程故障夹具；Performance 场景与 Diagnostics 分段指标 | 单 Worker 故障隔离、旧 epoch 隔离、满容量、网络公平性、重连风暴和退出证据；建立第 10.1、11.5 节测量基线，记录未达目标；只清理本次运行，输出归档到约定目录 |
 | S6 Unity 与交付 | 现有 GridGame Unity 示例中的远程控制器，对 Multiplayer.Protocol 的客户端引用；独立审查、最终验证与验收索引 | 双客户端完整对局、重连画面与 CLI 轨迹一致，单机不回归，记录未验范围 |
 
 代码交付由独立 Reviewer 审查，审查后的最终改动重跑受影响检查。以下矩阵列出完整服务器的测试目标。
@@ -718,7 +657,7 @@ H1–H4 的新存储或部署项目在选型设计后确定目录，不预建空
 | 回放与诊断失败 | 现有 CLI replay/compare + 网络轨迹 | 实际领域操作可复现；网络拒绝不污染 Core；缺证据不报验收成功 |
 | 既有契约回归 | 受影响 .NET／Unity 检查 | Core 无网络、Hosting 无服务器依赖，单机与 v2 文件格式不变 |
 
-首期以 Windows 本机六进程和 Unity Editor 验收；Linux、多机、Player/IL2CPP、公网、长时间压力与性能上限分别留证，不借用现有 Network 回环或历史 CI 声明通过。
+S1–S6 的现场验收以 Windows 本机六进程为主。主线另有 Windows／Linux 无头 CI，Protobuf v2 另有 Windows x64 IL2CPP 双客户端。多机、公网、长期压力和生产容量仍需对应环境与负载目标。[证据索引](acceptance-index.md)
 
 ## 13. 文档维护
 

@@ -1,6 +1,6 @@
 # 架构与代码规范
 
-本规范适用于当前 v2 实现和审查，配合[设计文档](ai-native-game-engine-design.md)、[v2 契约](framework-v2.md)使用。实际完成范围以[v2 验收](v2-acceptance.md)为准；旧阶段记录保留为历史证据。
+本规范适用于当前 v2 实现和审查，配合[设计文档](ai-native-game-engine-design.md)、[v2 契约](framework-v2.md)使用。各模块已验证的版本与环境见[验收总索引](acceptance-index.md)；旧阶段记录保留为历史证据。
 
 目标是让读者从入口顺着代码看清楚：**依赖什么、验证什么、何时修改状态、失败后会发生什么。** 简洁指概念少、路径直接、职责清楚，不以文件数或代码行数最少为目标。
 
@@ -26,7 +26,9 @@
 
 依赖必须单向，禁止循环引用。核心契约由内核侧拥有；具体玩法实现契约，宿主负责创建对象并注入依赖。首版不要求每个逻辑模块单独建项目，但纯内核与 Unity 必须能独立编译和验证。
 
-服务器目标边界见[服务器端架构设计](server-architecture.md)；当前 S1 协议、Actor、传输、配置、生命周期与 Host 基础已落地，S2 至 S4 已接入 GridGame Worker、Auth、Lobby 和 Gateway，详见[S4 验收](server-s4-acceptance.md)：可移植公开联机协议依赖标准库与锁定的 Google.Protobuf，GridGame 联机适配拥有玩法 schema 和与文件协议的映射；.NET 服务器宿主依赖该协议、Hosting 和系统网络实现；游戏服务端适配依赖服务器公开适配契约及对应游戏协议适配；Example 入口显式装配。服务器框架不得反向依赖 Example 或 Unity，Core／Hosting 不得依赖服务器或网络实现。服务器按 Gateway、AuthSession、LobbyCoordinator、GameWorker 分为独立进程：接入、身份、目录分配与模拟各有唯一状态所有者，只有 GameWorker 装配游戏。整体采用 Actor 模型，各 Actor 独占可变业务状态，只通过消息协作，不同步调用或等待其他 Actor。跨进程使用显式、认证的 ServerLink 与独立内部协议，不能把网络超时当作操作未执行，不能通过透明远程调用隐藏消息、路由代次和故障边界。同一房间只归属一个 Worker，控制服务首期单实例不声明高可用。每个房间拥有一条专用线程，房间消息、模拟创建、推进、观察及释放固定在该线程执行；其他 Actor 可使用共享串行执行器。网络和文件完成回调只能投递消息，不能直接修改 Actor 状态；房间线程不阻塞等待 I/O。网络发送失败与模拟故障必须分开处理。现有 UnityCore Network 的应用服务职责不因服务器设计而扩大。
+公开联机协议依赖锁定的 Google.Protobuf，内部协议引用公开协议。通用服务器直接引用这两个协议项目，游戏服务端适配和 Worker 入口负责接入 GridGame、Hosting 与回放。GridGame 联机协议适配拥有玩法 schema 及文件协议映射。[服务器项目引用](server-architecture.md#34-目录结构与项目职责) · [线协议](server-protocol.md)
+
+服务器框架不得反向依赖 Example 或 Unity，Core／Hosting 不得依赖服务器或网络实现。服务器按 Gateway、AuthSession、LobbyCoordinator、GameWorker 分为独立进程：接入、身份、目录分配与模拟各有唯一状态所有者，只有 GameWorker 装配游戏。整体采用 Actor 模型，各 Actor 独占可变业务状态，只通过消息协作，不同步调用或等待其他 Actor。跨进程使用显式、认证的 ServerLink 与独立内部协议，不能把网络超时当作操作未执行，不能通过透明远程调用隐藏消息、路由代次和故障边界。同一房间只归属一个 Worker，控制服务首期单实例不声明高可用。每个房间拥有一条专用线程，房间消息、模拟创建、推进、观察及释放固定在该线程执行；其他 Actor 可使用共享串行执行器。网络和文件完成回调只能投递消息，不能直接修改 Actor 状态；房间线程不阻塞等待 I/O。网络发送失败与模拟故障必须分开处理。现有 UnityCore Network 的应用服务职责不因服务器设计而扩大。
 
 - 依赖通过构造函数或明确的调用参数传入。纯 C# 内核、玩法、Hosting、物理与无头工具禁止 Service Locator、可变全局单例或隐藏的静态服务访问。
 - Unity 应用服务的唯一例外是 `AiNative.UnityCore.Core`：允许一个可重置的应用级实例，统一拥有兼容层模块、日志及表现回调驱动。模块自身不是单例；场景装配与模块 `AfterInitialize(ICore)` 可以按接口查找依赖，运行方法使用已保存的引用。注册必须显式，不引入扫描、自动注册或 DI 容器。此例外用于统一 Unity 生命周期，不允许保存跨对局的玩法状态或改变模拟推进权。

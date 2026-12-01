@@ -9,7 +9,7 @@ python scripts/server/start_local.py --run-id manual-01
 python scripts/server/stop_local.py artifacts/server/manual-01/manifest.json
 ```
 
-启动脚本锁定恢复并构建服务器测试项目，从而同时准备 Host、GameServer 和 CLI 客户端。已有 Debug 构建可加 `--no-build`。省略 `--run-id` 会生成新 ID。脚本依次等待 Lobby、Auth、两个 Worker、两个 Gateway 报告 Ready，再打印清单路径。需要同时运行另一组时可加 `--dynamic-ports`，实际端口见该次运行的 deployment.json。
+启动脚本锁定恢复并构建服务器测试项目，从而同时准备 Host、GameServer 和 CLI 客户端。已有 Debug 构建可加 `--no-build`。省略 `--run-id` 会生成新 ID。脚本依次等待 Lobby、Auth、两个 Worker、两个 Gateway 报告 Ready，再打印清单路径。需要同时运行另一组时可加 `--dynamic-ports`，实际端口见该次运行的 deployment.json。集成测试夹具在 Lobby 后先启动两个 Worker，再启动 Auth 和网关；开发联调请沿用本节脚本的顺序。[两种启动入口](../../../docs/server-host.md)
 
 [部署模板](deployment.json) 保存服务身份、端点和场景摘要。启动时用各身份的临时证书填入 certificateSha256，将可执行的部署清单写入 artifacts/server/&lt;run-id&gt;。固定端口如下。
 

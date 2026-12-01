@@ -1,5 +1,7 @@
 # S2 Worker 与 GridGame 验收
 
+本页记录网络 v1 下的独立 Worker。后续控制进程、六进程和 Unity 的分阶段证据见[验收总索引](acceptance-index.md#gridgame-联机服务器)。
+
 [设计第 12 节](server-architecture.md)要求 S2 交付 Game、Diagnostics、GridGame 适配、独立 Worker 和房间测试。以下用例通过内存消息、可注入时钟或本机 TLS 运行，无需 Jolt。
 
 | 验收项 | 检查方式 |

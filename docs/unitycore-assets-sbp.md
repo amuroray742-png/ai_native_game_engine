@@ -32,7 +32,7 @@ Unity 构建可能清理仅由托管代码持有的 ScriptableObject。构建入
 python scripts/verify_unity_assets.py TestResults/sbp-verification-new --backend both --baseline-fixture --players
 ```
 
-脚本仅修改隔离副本。`--baseline-fixture` 使用当前提交中的标准 ResourceGroups 配置，保留用户本地编辑；归档实际 fixture-source。顺序为原生、SBP，各自开关 Domain Reload 运行 EditMode/PlayMode，最终用 SBP 内容构建 Mono Development 和 IL2CPP Player。输出目录必须是新的目录。
+选择一个尚不存在的输出目录。脚本在隔离副本中运行。`--baseline-fixture` 读取 Git HEAD 的标准 ResourceGroups 配置并归档 fixture-source。上述命令依次对 Builtin 与 SBP 打开、关闭 Domain Reload，运行 EditMode／PlayMode，并为每个后端构建和运行 Windows Mono、IL2CPP Player。下节保留 SBP 首次交付时实际执行的矩阵。
 
 实现期间失败证据分别保留在 `TestResults/assets-sbp-probe`（探针编译、CRC 适配、连续构建配置清理）、`TestResults/sbp-final`（原生完整回归中的短暂发布拒绝）、`TestResults/sbp-move-diagnostic`（独立 Windows 重命名复现）。独立审查已覆盖写入证据、缓存键、依赖图、裁剪上下文和有限发布恢复。
 

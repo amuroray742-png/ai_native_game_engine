@@ -54,8 +54,9 @@ RoomEnvelope 的 message 是完整公开信封的 bytes，须通过客户端 cod
 
 以下字段全部必填，只有明确标注可空的值允许 null。`code` 是操作结果码；`reason` 是架构列出的房间终止原因。结构校验不替代 Actor 的幂等台账、状态转换和业务授权。
 
-| type | 方向 | payload |
+| body 分支 | 方向 | 正文字段与约束 |
 | --- | --- | --- |
+| LinkPing / LinkPong | 已认证链路的两端 | nonce 为非负计数，回复原样回显。用于链路心跳。 |
 | RegisterWorker | Game → Lobby | gameId、gameVersion、configurationDigest（小写 SHA-256 hex）、maxRoomThreads（正计数） |
 | RegisterWorkerResult | Lobby → Game | code |
 | WorkerInventoryPage / ReconcileWorker | Game → Lobby | offset、rooms、draining。中间页和末页使用同一 operationId，offset 为此前条目数。每项含 allocationId、roomId、roomIncarnation、endReason，活动房间的 endReason 为 null，epoch 和 Worker 身份取自认证信封 |
@@ -97,7 +98,7 @@ intent 的 oneof 包含 Create（gameId、gameVersion）或 Join（match）。Au
 
 内部 code 当前枚举：Ok、Busy、Rejected、NotAllocated、NotAdmitted、Pending、OperationConflict、OperationExpired、RoomLost、StaleRoute、StaleConnection、InvalidResumeToken、SessionExpired、AlreadyInRoom、RoomFull、NotRoomMember、RoomNotFound、ControlUnavailable、ServiceUnavailable、OutcomeUnknown。各操作实际允许的状态转换仍由目标 Actor 规定；Unknown 不是“确定未执行”。成功条件不得仅凭收到 TCP 帧宣告。
 
-DrainWorker/StopRole 属于本地运维入口到 Supervisor 的生命周期命令，不授予任何远端角色通过内部业务信封停止另一进程的能力；后续 Host 负责本地入口。分配/成员/绑定的未知结果查询与幂等执行、WorkerClosed 的可信丢失判定属于 S2/S3 业务实现，本文的 DTO 并不实现它们。
+DrainWorker/StopRole 属于本地运维入口到 Supervisor 的生命周期命令，由 Host 通过本地控制入口执行，远端业务信封无权停止另一进程。分配/成员/绑定的未知结果查询与幂等执行、WorkerClosed 的可信丢失判定属于 S2/S3 业务实现，本文的 DTO 并不实现它们。
 
 ### S3 查询与重试
 

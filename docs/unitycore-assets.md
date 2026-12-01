@@ -1,6 +1,6 @@
 # UnityCore Assets：资源所有权与零冗余分包
 
-新增批量加载、调度、结构化诊断、生产分析及 Shader 流程的当前契约见 [资源增强与 URP 示例](assets-enhancement-urp.md)。三个 Unity 示例现均使用 URP，公共包仍兼容 Built-in；下文原阶段验收不替代本轮证据。
+新增批量加载、调度、结构化诊断、生产分析及 Shader 流程的当前契约见 [资源增强与 URP 示例](assets-enhancement-urp.md)。GridGame、PhysicsSandbox、AssetsDemo 和 UIDemo 的 manifest 均声明 URP 17.3.0。公共包支持 Built-in 渲染管线，历史验收以各轮实际工程与后端为准。
 
 提交前进一步复审发现并修复了回调取消、销毁时序、失败关闭失去所有者和 CRC 零值校验等问题，最新结果见 [提交前复审](unitycore-assets-review.md)。下述首次验收保留为历史记录。
 
@@ -95,7 +95,7 @@ SBP 接入设计、证据和验收边界见 [双后端构建验收](unitycore-as
 
 ### 最新构建精简部署
 
-资源配置新增最近成功构建记录，Inspector、菜单与批处理可将 catalog 和全部 Bundle 一键部署到 StreamingAssets/AiNativeAssets；裁剪证据保存在 StreamingAssets 外。两后端及四种 Player 的验证和未完成 GUI 项详见 [部署契约与验收](unitycore-assets-deployment.md)。
+资源配置新增最近成功构建记录，Inspector、菜单与批处理可将 catalog 和全部 Bundle 一键部署到 StreamingAssets/AiNativeAssets；裁剪证据保存在 StreamingAssets 外。两种内容后端各有 Windows Mono 与 IL2CPP Player 的部署记录。后续在 Inspector 部署并从标准 Build Profiles 构建 Player 的人工操作见[部署验收](unitycore-assets-deployment.md#windows-player-人工验收2026-11-18)。
 
 ### Editor 加载模式选择
 

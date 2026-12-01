@@ -1,5 +1,7 @@
 # Unity UI 模块实施计划
 
+本页存档 2026-11-12 的任务、约束与后续勾选记录。当前窗口契约、UIDemo 与游戏接入情况见[UI 实施与验收](../../unitycore-ui.md)，后续工程工作见[路线图](../../roadmap.md)。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 ## Context

@@ -1,5 +1,7 @@
 # 通用框架 v2 验收
 
+本页按专项保留当时的测试和证据。各模块目前覆盖的平台、主线无头 CI 和待补验证，统一见[验收总索引](acceptance-index.md)。
+
 ## Protobuf 联机协议（2026-12-01）
 
 客户端和四类服务器角色已接入 Protobuf。双 Editor、Windows x64 IL2CPP 双客户端、Worker 回放及与 JSON 基线的性能对照见[迁移验收](server-protobuf-acceptance.md)。

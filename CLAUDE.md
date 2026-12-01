@@ -17,7 +17,7 @@ dotnet format --verify-no-changes --no-restore
 python scripts/verify_v2.py --output TestResults/v2   # 真实进程验收；输出目录必须不存在
 ```
 
-以上为无头 CI（`.github/workflows/build.yml`，Windows 与 Linux）的完整顺序，CI 之后另用 `scripts/compare_platforms.py` 归档两个平台的比较结果；不包含 Unity 包测试。原生构建需要 Python 3.10+；Windows x64 需要 MSVC C++ 工具，Linux x64 需要 C++17 编译器、CMake、Ninja 和 Git。.NET 测试使用 xUnit，位于 `tests/AiNative.Tests`；Unity 测试另在公共包及各示例工程中，由 Unity Test Runner 执行。运行单个 .NET 测试（先完成锁定恢复；物理测试还需原生库）：
+Windows 与 Linux [无头 CI](.github/workflows/build.yml) 在以上步骤前还运行 AssetsDemo 清理失败的 Python 负对照，之后用 `scripts/compare_platforms.py` 比较两平台制品；不包含 Unity 包测试。原生构建需要 Python 3.10+；Windows x64 需要 MSVC C++ 工具，Linux x64 需要 C++17 编译器、CMake、Ninja 和 Git。.NET 测试使用 xUnit，位于 `tests/AiNative.Tests` 和 `tests/AiNative.Server.Tests`；Unity 测试另在公共包及各示例工程中，由 Unity Test Runner 执行。运行单个 .NET 测试（先完成锁定恢复；物理测试还需原生库）：
 
 ```sh
 dotnet test tests/AiNative.Tests --no-restore --filter "FullyQualifiedName~HostingTests.TypedAndProtocolViewsShareQueueTickAndLifetime"
@@ -33,7 +33,7 @@ dotnet run --project examples/AiNative.Examples.Runner -- replay --input grid.re
 
 输出目标必须不存在，且父目录必须存在。CLI 在 stdout 输出一份 JSON；退出码 0 表示完成，1 表示宿主或模拟故障，2 表示输入错误，3 表示回放分歧。
 
-Unity 使用 Unity 6000.3.23f1 并需有效授权；GridGame / PhysicsSandbox 的模拟宿主验收范围是 Windows Editor，不能据此宣称 Player / IL2CPP 已通过：
+Unity 示例锁定 6000.3.23f1，运行需有效授权。以下命令覆盖 GridGame / PhysicsSandbox 的 Windows Editor；Windows Player 自动及人工验收见[阶段 4 记录](docs/phase-4-delivery.md)。
 
 ```sh
 python scripts/unity_grid.py prepare
@@ -70,7 +70,8 @@ AssetsDemo 的交互入口见 [示例 README](examples/unity/AssetsDemo/README.m
 
 ## 架构要点
 
-- **分层与依赖方向**（单向，框架不引用 Example）：`AiNative.Core`（泛型 `SimulationRuntime<TCommand,TObservation,TState>`、Tick、SplitMix64 随机、故障）← `AiNative.Hosting`（`IGameModule` / `IHostedGame`、JSON 协议、快照、回放、比较、表现缓冲）← `AiNative.Headless`（文件、环境与 CLI 编排的可复用库）← `examples/AiNative.Examples.Runner`（显式注册游戏和物理工厂的唯一装配入口）。物理是可选依赖：`AiNative.Physics`（接口）与 `AiNative.Physics.Jolt`（DllImport、`BodyRegistry`、`PhysicsSnapshotCodec`、恢复编排）。
+- **分层与依赖方向**（单向，框架不引用 Example）：`AiNative.Core`（泛型 `SimulationRuntime<TCommand,TObservation,TState>`、Tick、SplitMix64 随机、故障）← `AiNative.Hosting`（`IGameModule` / `IHostedGame`、JSON 协议、快照、回放、比较、表现缓冲）← `AiNative.Headless`（文件、环境与 CLI 编排的可复用库）← `examples/AiNative.Examples.Runner`（无头 CLI 显式注册游戏和物理工厂的入口）。物理是可选依赖：`AiNative.Physics`（接口）与 `AiNative.Physics.Jolt`（DllImport、`BodyRegistry`、`PhysicsSnapshotCodec`、恢复编排）。
+- **联机**使用公开、服务间和 GridGame 三份 Protobuf schema。Worker 持有房间权威状态，GameServer 显式装配玩法，Unity 远程场景与测试客户端按公开协议连接。部署与 CLI 文本沿用 JSON。[六进程入口](examples/server/GridGame/README.md) · [三层协议](docs/server-protocol.md) · [验收与缺口](docs/acceptance-index.md)
 - **示例游戏**各分两层：纯规则项目（`examples/AiNative.GridGame`、`AiNative.PhysicsSandbox`）和协议适配项目（`*.Hosting`）。GridGame 手动推进（ticksPerSecond=0）；PhysicsSandbox 以 60 Hz 推进，场景必须提供 `configuration.workerThreads`，游戏版本为 2。
 - **目标框架**：Core 与可移植库为 netstandard2.1 / C# 9，以便在 Unity 中使用；Headless、Runner 和测试为 net10.0。不能为使用新语法而升级可移植库。
 - **时间模型**：`Submit` 只入队；`Advance` 依次消费全部待处理输入，然后推进一个 Tick（即使没有输入也推进）。Core 不访问墙上时间，由宿主负责采样与追赶。运行时禁止重入，包括在 Tick 回调中提交或推进。业务拒绝不能改变状态，也不能消耗随机数；意外异常会使实例进入故障状态。

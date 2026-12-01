@@ -1,5 +1,7 @@
 # S5 本机运维、故障和容量验收
 
+本页记录网络 v1 的故障与容量验收。网络 v2 的被测版本、环境和负载数据见[迁移验收](server-protobuf-acceptance.md)。
+
 2026-11-30，Windows x64，.NET SDK 10.0.202。拓扑为双 Gateway、单 Auth、单 Lobby、双 GridGame Worker。服务之间使用双向 TLS，命令行客户端从公开端口连接。角色日志、临时凭证和端口归本次运行所有。
 
 ## 故障演练
