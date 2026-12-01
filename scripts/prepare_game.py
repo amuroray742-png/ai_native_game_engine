@@ -4,7 +4,6 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from game_features import CORE, NETWORK
 from game_native import native_files
 from unity_packages import local_packages
 
@@ -13,16 +12,13 @@ ASSEMBLIES = ("AiNative.Core", "AiNative.Hosting", "System.Text.Json", "System.T
               "System.IO.Pipelines", "Microsoft.Bcl.AsyncInterfaces", "System.Runtime.CompilerServices.Unsafe")
 
 
-def stage_dependencies(changes, features, *, installing_network=False):
+def stage_dependencies(changes, features, additions):
     root = changes.root
     unity = root / "Unity"
     packages = local_packages(unity)
-    expected = ["com.ainative.unity"]
-    if "multiplayer" in features and not installing_network:
-        expected.extend((CORE, NETWORK))
-    for name in expected:
-        if packages.get(name) != FRAMEWORK / "packages" / name:
-            raise ValueError(f"{name} must reference the game's Framework checkout.")
+    name = "com.ainative.unity"
+    if packages.get(name) != FRAMEWORK / "packages" / name:
+        raise ValueError(f"{name} must reference the game's Framework checkout.")
 
     plugins = Path("Unity/Assets/Plugins/Framework")
     projects = {"AiNative.Hosting": ASSEMBLIES}
@@ -41,21 +37,28 @@ def stage_dependencies(changes, features, *, installing_network=False):
 
     if "physics" in features:
         rid, library, directory = native_files(FRAMEWORK)
-        changes.write(plugins / "x86_64" / library, (directory / library).read_bytes())
+        changes.write(plugins / "x86_64" / library, (directory / library).read_bytes(),
+                      adopt_existing="physics" in additions)
         for name in (library, "native-build.json", "Jolt-LICENSE.txt", "joltc-LICENSE.txt"):
-            changes.write(Path("artifacts/physics") / rid / name, (directory / name).read_bytes())
+            changes.write(Path("artifacts/physics") / rid / name, (directory / name).read_bytes(),
+                          adopt_existing="physics" in additions)
     if "multiplayer" in features:
-        subprocess.run(["dotnet", "restore", "src/AiNative.Server", "--locked-mode"], cwd=FRAMEWORK, check=True)
+        subprocess.run(["dotnet", "restore", "src/AiNative.Server", "--locked-mode", "--disable-build-servers"],
+                       cwd=FRAMEWORK, check=True)
     with tempfile.TemporaryDirectory(prefix="game-managed-") as temporary:
         for project, names in projects.items():
             source = FRAMEWORK / "src" / project
             output = Path(temporary) / project
-            subprocess.run(["dotnet", "restore", str(source), "--locked-mode"], cwd=FRAMEWORK, check=True)
-            subprocess.run(["dotnet", "publish", str(source), "--no-restore", "-c", "Release", "-o", str(output)],
+            subprocess.run(["dotnet", "restore", str(source), "--locked-mode", "--disable-build-servers"],
+                           cwd=FRAMEWORK, check=True)
+            subprocess.run(["dotnet", "publish", str(source), "--no-restore", "--disable-build-servers",
+                            "-c", "Release", "-o", str(output)],
                            cwd=FRAMEWORK, check=True)
             for name in names:
                 dll = name + ".dll"
-                changes.write(plugins / dll, (output / dll).read_bytes())
+                first_install = ((project == "AiNative.Physics.Jolt" and "physics" in additions) or
+                                 (project == "AiNative.Multiplayer.Protocol" and "multiplayer" in additions))
+                changes.write(plugins / dll, (output / dll).read_bytes(), adopt_existing=first_install)
 
 
 def prepare(unity):

@@ -41,13 +41,15 @@ class Changes:
         self.root = root
         self.edits = {}
 
-    def write(self, relative, data, *, new=False):
+    def write(self, relative, data, *, new=False, adopt_existing=False):
         path = self.root / relative
         if path.resolve() != path:
             raise ValueError(f"Expected a project-owned file: {path}")
         if new and path.exists():
             raise ValueError(f"File already exists: {path}")
         before = path.read_bytes() if path.exists() else None
+        if adopt_existing and before is not None and before != data:
+            raise ValueError(f"An existing file differs from the dependency being installed: {path}")
         if before != data:
             self.edits[path] = before, data
 

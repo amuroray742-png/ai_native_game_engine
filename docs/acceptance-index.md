@@ -12,6 +12,8 @@
 
 2026-12-01 在 Windows、.NET SDK 10.0.202、Unity 6000.3.23f1 验证了 `3462d7d`。从框架仓库外生成游戏，PlayMode 测试向 Main 场景的按钮发送点击，分数从 0 变为 1。只改游戏规则的一行后分数变为 2。将游戏递归克隆到另一路径，按 README 准备 DLL，点击仍得 2。三轮 CLI 的分数、回放与读档续局均符合预期，框架子模块保持干净。迁移使用本地 Git 对象提供被测提交。无头用例已加入 Windows/Linux 工作流，本次结果来自本机。[操作步骤](../templates/singleplayer/README.md) · [仓库迁移测试](../scripts/test_new_game.py) · [场景测试](../templates/singleplayer/Unity/Assets/Tests/ScorePlayTests.cs)
 
+可选物理与联机依赖的 Windows／Linux 无头验收入口为 `python scripts/test_game_features.py`，覆盖四种新建组合、PR #54 游戏升级、克隆恢复、Jolt 步进和 Protobuf 往返。Windows Editor 使用 `python scripts/verify_game_editor.py <框架仓库外的新目录>` 验证原计分场景与两种依赖。[无头矩阵](../scripts/test_game_features.py) · [Editor 验收](../scripts/verify_game_editor.py)
+
 ### GridGame 联机服务器
 
 | 交付 | 实现与已验证范围 | 版本、环境与证据 |

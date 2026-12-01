@@ -41,7 +41,7 @@ def configure(root, requested):
         features = current | additions
         if "multiplayer" in current:
             merge_network_packages(changes)
-        stage_dependencies(changes, features, installing_network="multiplayer" in additions)
+        stage_dependencies(changes, features, additions)
         if additions or not (root / "game.json").exists():
             state = read_json(root, "game.json") if (root / "game.json").exists() else {"formatVersion": 1}
             state["features"] = sorted(features)

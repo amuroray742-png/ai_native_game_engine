@@ -45,6 +45,9 @@ def roundtrip(game, score, tag):
 class FeatureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        environment = mock.patch.dict(os.environ, {"MSBUILDDISABLENODEREUSE": "1"})
+        environment.start()
+        cls.addClassCleanup(environment.stop)
         # CI already built the pinned bridge in the framework checkout. Fresh game clones share
         # only the verified native cache; sources, generated Unity plugins and game outputs are separate.
         native_files(ROOT)
@@ -109,6 +112,10 @@ class FeatureTests(unittest.TestCase):
         clone = parent / "Fresh clone"
         run(parent, "git", "-c", "protocol.file.allow=always", "-c", f"url.{ROOT.as_uri()}.insteadOf={ORIGIN}",
             "clone", "--recurse-submodules", "--", str(game), str(clone))
+        manifest = clone / "Unity/Packages/manifest.json"
+        value = json.loads(manifest.read_bytes())
+        del value["dependencies"]["com.ainative.unitycore.network"]
+        write_json(manifest, value)
         run(clone, sys.executable, GAME, "prepare")
         roundtrip(clone, 1, "cloned")
         run(clone, "dotnet", "build", "Server")
@@ -123,7 +130,7 @@ class FeatureTests(unittest.TestCase):
         services = json.loads((game / template).read_bytes())["services"]
         for service in services:
             name = service["serviceId"]
-            run(certs, "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+            run(certs, "openssl", "req", "-config", os.devnull, "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                 "-subj", "/CN=" + name, "-keyout", name + ".key", "-outform", "DER", "-out", name + ".cer")
         identity = cli(game, "describe", "--scenario", SCENE)
         output = subprocess.check_output(["dotnet", "Server/bin/Debug/net10.0/Server.dll", template, str(certs)],
@@ -150,7 +157,7 @@ class FeatureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="legacy-") as tmp:
             parent = Path(tmp)
             old = parent / "Framework at PR54"
-            run(parent, "git", "clone", "--local", "--no-checkout", "--", str(ROOT), str(old))
+            run(parent, "git", "clone", "--no-hardlinks", "--no-checkout", "--", str(ROOT), str(old))
             run(old, "git", "checkout", "--detach", LEGACY)
             game = parent / "Earlier game"
             run(old, sys.executable, "scripts/new_game.py", str(game), "--framework-url", ORIGIN)
@@ -184,6 +191,11 @@ class FeatureTests(unittest.TestCase):
             self.assertEqual(user_file.read_bytes(), b"user project")
             roundtrip(game, 1, "after-failure")
             user_file.unlink()
+            plugin = game / "Unity/Assets/Plugins/Framework/Google.Protobuf.dll"
+            plugin.write_bytes(b"user dependency")
+            self.assertIn("Google.Protobuf.dll", rejected(game, "add", "multiplayer"))
+            self.assertEqual(plugin.read_bytes(), b"user dependency")
+            plugin.unlink()
             run(game, sys.executable, GAME, "add", "physics", "multiplayer")
             self.assertEqual(json.loads((game / "game.json").read_bytes())["features"], ["multiplayer", "physics"])
             self.assertEqual(readme, (game / "README.md").read_bytes())
