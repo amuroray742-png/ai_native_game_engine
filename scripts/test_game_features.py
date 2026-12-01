@@ -1,0 +1,194 @@
+"""Run the optional-dependency matrix in standalone game repositories."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from build_native import native_revision, toolchain
+from game_native import host_library, native_files, valid_native
+from new_game import ROOT
+from test_new_game import cli, run
+
+SCENE = "Unity/Assets/StreamingAssets/game.scenario.json"
+GAME = "Framework/scripts/game.py"
+ORIGIN = "https://framework.invalid/sdk.git"
+LEGACY = "52d4f6d"
+
+
+def write_json(path, value):
+    path.write_bytes((json.dumps(value, indent=2) + "\n").encode())
+
+
+def rejected(root, *args, env=None):
+    result = subprocess.run([sys.executable, GAME, *args], cwd=root, env=env, capture_output=True)
+    if not result.returncode:
+        raise AssertionError(f"Expected failure: {args}")
+    return result.stderr.decode(errors="replace")
+
+
+def roundtrip(game, score, tag):
+    run(game, "dotnet", "build", "Runner")
+    replay, snapshot = tag + ".replay.json", tag + ".snapshot.json"
+    output = cli(game, "run", "--scenario", SCENE, "--seed", "0", "--commands", "click.commands.json",
+                 "--replay-out", replay, "--snapshot-out", snapshot)
+    assert output["observation"] == score
+    assert cli(game, "replay", "--input", replay)["observation"] == score
+    assert cli(game, "run", "--snapshot", snapshot, "--commands", "click.commands.json")["observation"] == score * 2
+
+
+class FeatureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # CI already built the pinned bridge in the framework checkout. Fresh game clones share
+        # only the verified native cache; sources, generated Unity plugins and game outputs are separate.
+        native_files(ROOT)
+
+    def test_toolchain_and_dirty_build_diagnostics(self):
+        with mock.patch("build_native.shutil.which", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, r"C\+\+ compiler"):
+                toolchain("Linux")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run(root, "git", "init", "-q")
+            (root / "native/jolt").mkdir(parents=True)
+            (root / "native/jolt/physics_world.cpp").touch()
+            self.assertIsNone(native_revision(root))
+            rid, library = host_library()
+            self.assertFalse(valid_native(root, "unbuilt", rid, library))
+
+    def test_create_combinations_and_relocate(self):
+        with tempfile.TemporaryDirectory(prefix="games-") as tmp:
+            parent = Path(tmp)
+            for physics in (False, True):
+                for multi in (False, True):
+                    with self.subTest(physics=physics, multiplayer=multi):
+                        game = parent / f"Game {int(physics)}{int(multi)}"
+                        flags = ["--mode", "multiplayer"] if multi else []
+                        if physics:
+                            flags.append("--physics")
+                        run(parent, sys.executable, str(ROOT / "scripts/game.py"), "create", str(game),
+                            "--non-interactive", "--framework-url", ORIGIN, *flags)
+                        plugins = game / "Unity/Assets/Plugins/Framework"
+                        self.assertEqual((plugins / "Google.Protobuf.dll").is_file(), multi)
+                        self.assertEqual((game / "Server/Server.csproj").is_file(), multi)
+                        self.assertEqual((plugins / "AiNative.Physics.Jolt.dll").is_file(), physics)
+                        roundtrip(game, 1, "initial")
+                        if physics and multi:
+                            self.check_clone(game, parent)
+                        elif physics or multi:
+                            self.check_increment(game, "multiplayer" if physics else "physics")
+
+    def check_increment(self, game, feature):
+        rules = game / "Unity/Assets/Game/Rules/ScoreRules.cs"
+        rules.write_bytes(rules.read_bytes().replace(b"_score + 1", b"_score + 2"))
+        protected = [rules, game / "README.md", game / "Unity/Assets/Scenes/Main.unity"]
+        originals = [path.read_bytes() for path in protected]
+        manifest = game / "Unity/Packages/manifest.json"
+        value = json.loads(manifest.read_bytes())
+        value["scopedRegistries"] = value.get("scopedRegistries", []) + [
+            {"name": "studio", "url": "https://packages.invalid", "scopes": ["com.studio"]}]
+        write_json(manifest, value)
+        run(game, sys.executable, GAME, "add", feature)
+        self.assertIn(value["scopedRegistries"][-1], json.loads(manifest.read_bytes())["scopedRegistries"])
+        self.assertEqual(originals, [path.read_bytes() for path in protected])
+        state = run(game, "git", "diff")
+        run(game, sys.executable, GAME, "add", "physics", "multiplayer")
+        self.assertEqual(state, run(game, "git", "diff"))
+        roundtrip(game, 2, "custom")
+        self.assertEqual(run(game / "Framework", "git", "status", "--porcelain"), "")
+
+    def check_clone(self, game, parent):
+        run(game, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+            "commit", "-qm", "Standalone game")
+        clone = parent / "Fresh clone"
+        run(parent, "git", "-c", "protocol.file.allow=always", "-c", f"url.{ROOT.as_uri()}.insteadOf={ORIGIN}",
+            "clone", "--recurse-submodules", "--", str(game), str(clone))
+        run(clone, sys.executable, GAME, "prepare")
+        roundtrip(clone, 1, "cloned")
+        run(clone, "dotnet", "build", "Server")
+        self.assertEqual(run(clone, "git", "status", "--porcelain"), "")
+        self.check_deployment(clone)
+        self.check_runtime_dependencies(clone)
+
+    def check_deployment(self, game):
+        certs = game / "artifacts/certs"
+        certs.mkdir()
+        template = "Server/deployment.local.json"
+        services = json.loads((game / template).read_bytes())["services"]
+        for service in services:
+            name = service["serviceId"]
+            run(certs, "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                "-subj", "/CN=" + name, "-keyout", name + ".key", "-outform", "DER", "-out", name + ".cer")
+        identity = cli(game, "describe", "--scenario", SCENE)
+        output = subprocess.check_output(["dotnet", "Server/bin/Debug/net10.0/Server.dll", template, str(certs)],
+                                         input=json.dumps(identity).encode(), cwd=game)
+        workers = [s for s in json.loads(output)["services"] if s["role"] == "game"]
+        self.assertEqual(len(workers), 1)
+        self.assertEqual(workers[0]["gameId"], "click-game")
+        self.assertEqual(workers[0]["gameVersion"], "1")
+        self.assertEqual(workers[0]["configurationDigest"], hashlib.sha256(b'{"initialScore":0}').hexdigest())
+
+    def check_runtime_dependencies(self, game):
+        # Compile against the same project references and native outputs installed for the developer.
+        probe = game / "DependencyProbe"
+        probe.mkdir()
+        (probe / "Probe.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Server/Server.csproj" /></ItemGroup>
+  <Import Project="../Runner/AiNative.Physics.targets" />
+</Project>""", encoding="utf-8")
+        shutil.copyfile(ROOT / "tests/scaffold/DependencyProbe.cs", probe / "Program.cs")
+        self.assertIn("Dependencies verified", run(game, "dotnet", "run", "--project", str(probe)))
+
+    def test_upgrade_original_starter_and_retry_conflicts(self):
+        with tempfile.TemporaryDirectory(prefix="legacy-") as tmp:
+            parent = Path(tmp)
+            old = parent / "Framework at PR54"
+            run(parent, "git", "clone", "--local", "--no-checkout", "--", str(ROOT), str(old))
+            run(old, "git", "checkout", "--detach", LEGACY)
+            game = parent / "Earlier game"
+            run(old, sys.executable, "scripts/new_game.py", str(game), "--framework-url", ORIGIN)
+            run(game / "Framework", "git", "fetch", str(ROOT), run(ROOT, "git", "rev-parse", "HEAD"))
+            run(game / "Framework", "git", "checkout", "--detach", "FETCH_HEAD")
+            readme = (game / "README.md").read_bytes()
+            manifest = game / "Unity/Packages/manifest.json"
+            before = manifest.read_bytes()
+            custom = json.loads(before)
+            custom["dependencies"]["com.cysharp.unitask"] = "1.0.0"
+            write_json(manifest, custom)
+            self.assertIn("com.cysharp.unitask", rejected(game, "add", "physics", "multiplayer"))
+            self.assertFalse((game / "Runner/AiNative.Physics.targets").exists())
+            self.assertFalse((game / "game.json").exists())
+            manifest.write_bytes(before)
+            empty = parent / "empty-toolchain"
+            empty.mkdir()
+            env = dict(os.environ, LOCALAPPDATA=str(empty), XDG_CACHE_HOME=str(empty))
+            if os.name == "nt":
+                env["ProgramFiles(x86)"] = str(empty)
+            else:
+                (empty / "git").symlink_to(shutil.which("git"))
+                env.update(PATH=str(empty), CXX="missing-cxx")
+            self.assertIn("C++", rejected(game, "add", "physics", env=env))
+            self.assertFalse((game / "Runner/AiNative.Physics.targets").exists())
+            self.assertFalse((game / "game.json").exists())
+            (game / "Server").mkdir()
+            user_file = game / "Server/Server.csproj"
+            user_file.write_bytes(b"user project")
+            self.assertIn("Server", rejected(game, "add", "multiplayer"))
+            self.assertEqual(user_file.read_bytes(), b"user project")
+            roundtrip(game, 1, "after-failure")
+            user_file.unlink()
+            run(game, sys.executable, GAME, "add", "physics", "multiplayer")
+            self.assertEqual(json.loads((game / "game.json").read_bytes())["features"], ["multiplayer", "physics"])
+            self.assertEqual(readme, (game / "README.md").read_bytes())
+            self.assertEqual(run(game / "Framework", "git", "status", "--porcelain"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

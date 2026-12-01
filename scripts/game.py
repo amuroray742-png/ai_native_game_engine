@@ -5,7 +5,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from game_features import FEATURES, install_features, read_json
+from game_features import FEATURES, install_features, merge_network_packages, read_json
 from game_files import Changes, exclusive
 from new_game import ROOT, create, git
 from prepare_game import stage_dependencies
@@ -28,7 +28,7 @@ def installed_features(root):
 
 
 def configure(root, requested):
-    current = installed_features(root)
+    installed_features(root)  # Verify ownership before creating anything under this directory.
     with exclusive(root / "artifacts/scaffold.lock"):
         current = installed_features(root)
         additions = set(requested or ()) - current
@@ -39,15 +39,17 @@ def configure(root, requested):
         if additions:
             install_features(changes, additions)
         features = current | additions
+        if "multiplayer" in current:
+            merge_network_packages(changes)
         stage_dependencies(changes, features, installing_network="multiplayer" in additions)
         if additions or not (root / "game.json").exists():
             state = read_json(root, "game.json") if (root / "game.json").exists() else {"formatVersion": 1}
             state["features"] = sorted(features)
             changes.json("game.json", state)
         changes.apply()
-    print(f"Game ready: {root} (features: {', '.join(sorted(features)) or 'none'})")
+    print(f"Dependencies ready (features: {', '.join(sorted(features)) or 'none'})")
     for name in sorted(additions):
-        print(f"Integration guide: {root / 'docs' / (name + '.md')}")
+        print(f"Integration guide: docs/{name}.md")
 
 
 def choose(prompt, answers, default):

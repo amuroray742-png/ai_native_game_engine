@@ -29,6 +29,24 @@ dotnet run --project Runner -- run --snapshot first.snapshot.json --commands cli
 
 ## 首次提交、重新克隆和升级
 
+在游戏仓库根目录运行 `python Framework/scripts/game.py add` 可以交互选择尚未安装的功能，也可以直接指定：
+
+```sh
+python Framework/scripts/game.py add physics
+python Framework/scripts/game.py add multiplayer
+```
+
+两项可以一次添加。安装完成后，`docs/physics.md` 提供创建、推进和释放 Jolt 世界的代码，`docs/multiplayer.md` 说明如何使用 Unity 网络包、编译服务端和接入自己的房间逻辑。选择的功能记录在 `game.json`；把它和新增的源码、配置一起提交。此前用 `new_game.py` 创建的游戏升级到含此工具的框架提交后可直接使用相同命令。
+
+装好物理后，Unity 和 Runner 的游戏代码都可以这样执行一个物理步：
+
+```csharp
+using (var world = new AiNative.Physics.Jolt.JoltWorldFactory().Create())
+{
+    world.Step(1f / 60f);
+}
+```
+
 生成器已经把游戏源码和 `Framework` 子模块版本放入 Git 暂存区。在游戏仓库运行 `git commit -m "Create game"`，然后照常管理自己的远程仓库。子模块记录的提交需要能从 `.gitmodules` 中的框架仓库取得。
 
 在另一台机器安装 Git、Python 3.9+、对应的 .NET SDK 和 Unity Editor，运行：
@@ -36,7 +54,7 @@ dotnet run --project Runner -- run --snapshot first.snapshot.json --commands cli
 ```sh
 git clone --recurse-submodules <游戏仓库地址> MyGame
 cd MyGame
-python Framework/scripts/prepare_game.py Unity
+python Framework/scripts/game.py prepare
 ```
 
 普通克隆可以先补跑 `git submodule update --init --recursive`。框架 DLL 由准备命令生成，游戏规则源码由 Unity 自动编译。
@@ -47,7 +65,7 @@ python Framework/scripts/prepare_game.py Unity
 git -C Framework fetch origin --tags
 git -C Framework checkout --detach <新版本标签或提交>
 python -c "import shutil; shutil.copyfile('Framework/global.json', 'global.json')"
-python Framework/scripts/prepare_game.py Unity
+python Framework/scripts/game.py prepare
 ```
 
 运行上面的 CLI 与 PlayMode 测试，通过后提交 `Framework` 和 `global.json` 的变更。游戏的规则和场景由这个仓库持续维护。

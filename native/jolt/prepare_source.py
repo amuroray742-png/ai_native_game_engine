@@ -60,5 +60,5 @@ extern void AJ_TestWorkerFinished();
 #endif
 """
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(declarations + original.replace(old, new), encoding="utf-8", newline="\n")
+    destination.write_bytes((declarations + original.replace(old, new)).encode("utf-8"))
     return hashlib.sha256(destination.read_bytes()).hexdigest()

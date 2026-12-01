@@ -5,21 +5,23 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AiNative.Hosting;
 using AiNative.Server.Configuration;
 
 if (args.Length != 2)
 {
-    Console.Error.WriteLine("Usage: dotnet run --project Server -- <deployment.local.json> <certificate directory>");
+    Console.Error.WriteLine("Usage: Runner describe --scenario <scenario> | Server <deployment.local.json> <certificate directory>");
     return 2;
 }
 
 string templatePath = Path.GetFullPath(args[0]);
 using JsonDocument template = JsonDocument.Parse(File.ReadAllBytes(templatePath));
-string scenarioPath = Path.Combine(Path.GetDirectoryName(templatePath)!,
-    template.RootElement.GetProperty("scenario").GetString()!);
-JsonElement scenario = JsonData.Parse(File.ReadAllBytes(scenarioPath));
-JsonData.Version(scenario);
+using JsonDocument description = JsonDocument.Parse(Console.OpenStandardInput());
+if (description.RootElement.GetProperty("code").GetString() != "ScenarioDescribed")
+{
+    Console.Error.WriteLine("Expected a successful Runner describe --scenario result on stdin.");
+    return 2;
+}
+JsonElement scenario = description.RootElement.GetProperty("data");
 var services = new JsonArray();
 foreach (JsonElement entry in template.RootElement.GetProperty("services").EnumerateArray())
 {
@@ -31,7 +33,7 @@ foreach (JsonElement entry in template.RootElement.GetProperty("services").Enume
     {
         service["gameId"] = scenario.GetProperty("gameId").GetString();
         service["gameVersion"] = scenario.GetProperty("gameVersion").GetInt32().ToString(CultureInfo.InvariantCulture);
-        service["configurationDigest"] = JsonData.Hash(scenario.GetProperty("configuration"));
+        service["configurationDigest"] = scenario.GetProperty("configurationDigest").GetString();
     }
     services.Add(service);
 }

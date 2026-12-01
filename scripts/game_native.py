@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from build_native import JOLT_COMMIT, JOLTC_COMMIT
+from build_native import JOLT_COMMIT, JOLTC_COMMIT, native_revision
 from game_files import exclusive
 
 
@@ -33,7 +33,9 @@ def valid_native(directory, revision, rid, library):
 
 def native_files(framework):
     rid, library = host_library()
-    revision = subprocess.check_output(["git", "-C", str(framework), "rev-parse", "HEAD"], text=True).strip()
+    revision = native_revision(framework)
+    if not revision:
+        raise ValueError("Jolt requires the pinned Framework inputs: check git status in native/jolt and scripts/build_native.py.")
     base = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     cache = base / "AiNative" / "native" / revision / rid
     with exclusive(cache.parent / (rid + ".lock")):

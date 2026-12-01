@@ -6,6 +6,5 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Framework/src/AiNative.Server/AiNative.Server.csproj" />
-    <ProjectReference Include="../Framework/src/AiNative.Hosting/AiNative.Hosting.csproj" />
   </ItemGroup>
 </Project>

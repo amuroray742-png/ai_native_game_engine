@@ -18,6 +18,14 @@ def run(args, **kwargs):
     subprocess.run([str(arg) for arg in args], check=True, **kwargs)
 
 
+def native_revision(framework):
+    dirty = subprocess.check_output(["git", "-C", str(framework), "status", "--porcelain", "--",
+                                    "native/jolt", "scripts/build_native.py"])
+    if dirty:
+        return None  # A development build must not seed another checkout's pinned binary cache.
+    return subprocess.check_output(["git", "-C", str(framework), "rev-parse", "HEAD"], text=True).strip()
+
+
 def toolchain(system):
     environment = os.environ.copy()
     cmake = shutil.which("cmake")
@@ -92,8 +100,8 @@ def main():
     patched_thread_pool = build / "patched/JobSystemThreadPool.cpp"
     thread_patch_hash = patch.prepare_thread_pool(source, patched_thread_pool)
     patched_joltc = build / "patched/joltc.cpp"
-    patched_joltc.write_text((joltc / "src/joltc.cpp").read_text(encoding="utf-8") +
-                            '\n#include "joltc_extensions.inl"\n', encoding="utf-8", newline="\n")
+    patched_joltc.write_bytes(((joltc / "src/joltc.cpp").read_text(encoding="utf-8") +
+                              '\n#include "joltc_extensions.inl"\n').encode())
     run([cmake, "-S", ROOT / "native/jolt", "-B", build, "-G", "Ninja",
          f"-DCMAKE_MAKE_PROGRAM={ninja}", "-DCMAKE_BUILD_TYPE=Release", f"-DJOLT_SOURCE_DIR={source.as_posix()}",
          f"-DJOLT_BODY_MANAGER={patched_body_manager.as_posix()}", f"-DJOLTC_SOURCE_DIR={joltc.as_posix()}",
@@ -113,7 +121,7 @@ def main():
     shutil.copy2(compile_commands, destination / "compile_commands.json")
     compiler_files = sorted((build / "CMakeFiles").glob("*/CMakeCXXCompiler.cmake"))
     compiler = compiler_files[-1].read_text(encoding="utf-8")
-    revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+    revision = native_revision(ROOT)
     manifest = {"frameworkRevision": revision, "joltCommit": commit, "rid": rid, "abi": 4, "joltcCommit": JOLTC_COMMIT, "workerThreads": {"min": 0, "max": 16},
                 "joltcExtensionHash": hashlib.sha256((ROOT / "native/jolt/joltc_extensions.inl").read_bytes()).hexdigest(),
                 "joltcExtensionHeaderHash": hashlib.sha256((ROOT / "native/jolt/joltc_extensions.h").read_bytes()).hexdigest(),

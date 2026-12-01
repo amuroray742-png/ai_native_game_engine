@@ -74,6 +74,7 @@ namespace AiNative.Tests
         [InlineData("replay")]
         [InlineData("compare")]
         [InlineData("describe")]
+        [InlineData("describe --game grid-game --scenario missing.json")]
         [InlineData("--help junk")]
         [InlineData("games --seed 1")]
         [InlineData("run --scenario a --seed 01 --commands b")]

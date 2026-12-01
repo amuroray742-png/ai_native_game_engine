@@ -1,5 +1,4 @@
 {
-  "scenario": "../Unity/Assets/StreamingAssets/game.scenario.json",
   "services": [
     { "serviceId": "auth", "role": "auth", "address": "127.0.0.1", "internalPort": 18100 },
     { "serviceId": "lobby", "role": "lobby", "address": "127.0.0.1", "internalPort": 18101 },

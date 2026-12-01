@@ -1,7 +1,7 @@
 """Add the project-owned integration files for optional game dependencies."""
 import json
-from pathlib import Path
 import re
+import subprocess
 import xml.etree.ElementTree as ET
 
 FEATURES = ("multiplayer", "physics")
@@ -27,9 +27,15 @@ def merge_network_packages(changes):
     manifest = read_json(root, MANIFEST)
     dependencies = manifest["dependencies"]
     registries = manifest.setdefault("scopedRegistries", [])
-    for registry in registries:
-        if UNITASK in registry["scopes"] and registry["url"].rstrip("/") != REGISTRY:
-            raise ValueError(f"{MANIFEST}: {UNITASK} already uses {registry['url']}")
+    if (root / "Unity/Packages" / UNITASK).exists():
+        raise ValueError(f"{MANIFEST}: an embedded Unity/Packages/{UNITASK} shadows the required registry package")
+    routes = [(len(scope), registry["url"].rstrip("/")) for registry in registries for scope in registry["scopes"]
+              if UNITASK == scope or UNITASK.startswith(scope + ".")]
+    if routes:
+        longest = max(length for length, url in routes)
+        for length, url in routes:
+            if length == longest and url != REGISTRY:
+                raise ValueError(f"{MANIFEST}: {UNITASK} already uses {url}")
     registry = next((r for r in registries if r["url"].rstrip("/") == REGISTRY), None)
     if registry is None:
         registries.append({"name": "OpenUPM", "url": REGISTRY, "scopes": [UNITASK]})
@@ -63,9 +69,10 @@ def merge_network_packages(changes):
             if key in previous and previous[key] != entry.get(key):
                 raise ValueError(f"{PACKAGE_LOCK}: incompatible {name}.{key} = {previous[key]}")
         locked[name] = {**previous, **entry}
-    changes.json(MANIFEST, manifest)
+    if manifest != read_json(root, MANIFEST):
+        changes.json(MANIFEST, manifest)
     # An existing game can let UPM resolve its complete graph from the manifest.
-    if lock_path.exists():
+    if lock_path.exists() and lock != read_json(root, PACKAGE_LOCK):
         changes.json(PACKAGE_LOCK, lock)
 
 
@@ -86,11 +93,15 @@ def install_physics_runner(changes):
 
 def install_features(changes, features):
     root = changes.root
+    server = root / "Server"
+    if "multiplayer" in features and server.exists() and (not server.is_dir() or any(server.iterdir())):
+        raise ValueError(f"Server directory already exists and is not empty: {server}")
     for feature in sorted(features):
         template = root / "Framework/templates/features" / feature
-        for source in sorted(template.rglob("*")):
-            if source.is_file():
-                changes.write(source.relative_to(template), source.read_bytes(), new=True)
+        tracked = subprocess.check_output(["git", "-C", str(template), "ls-files", "-z", "--", "."])
+        for name in tracked.decode().split("\0"):
+            if name:
+                changes.write(name, (template / name).read_bytes(), new=True)
     if "physics" in features:
         install_physics_runner(changes)
     if "multiplayer" in features:

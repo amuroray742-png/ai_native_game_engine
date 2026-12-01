@@ -17,6 +17,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Verify upgrading a game created with the original PR #54 starter.
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
@@ -30,6 +32,8 @@ jobs:
         run: python scripts/test_new_game.py
       - name: Build pinned joltc bridge and verify thread-start failures
         run: python scripts/build_native.py
+      - name: Create, extend, upgrade and relocate scaffold games
+        run: python scripts/test_game_features.py
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - run: dotnet test --no-build --no-restore --logger trx --results-directory TestResults/unit
