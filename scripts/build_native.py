@@ -18,10 +18,41 @@ def run(args, **kwargs):
     subprocess.run([str(arg) for arg in args], check=True, **kwargs)
 
 
+def toolchain(system):
+    environment = os.environ.copy()
+    cmake = shutil.which("cmake")
+    ninja = shutil.which("ninja")
+    if system == "Windows":
+        locator = Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft Visual Studio/Installer/vswhere.exe"
+        install = subprocess.check_output([str(locator), "-latest", "-products", "*", "-requires",
+            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
+            text=True).strip() if locator.is_file() else ""
+        if not install:
+            raise RuntimeError("Install Visual Studio Build Tools with Desktop development with C++ (MSVC x64).")
+        visual_studio = Path(install)
+        bundled = visual_studio / "Common7/IDE/CommonExtensions/Microsoft/CMake"
+        cmake = cmake or str(bundled / "CMake/bin/cmake.exe")
+        ninja = ninja or str(bundled / "Ninja/ninja.exe")
+        setup = visual_studio / "Common7/Tools/VsDevCmd.bat"
+        output = subprocess.check_output(
+            f'cmd.exe /d /s /c ""{setup}" -arch=x64 -host_arch=x64 >nul && set"', text=True)
+        for line in output.splitlines():
+            if "=" in line and not line.startswith("="):
+                key, value = line.split("=", 1)
+                environment[key] = value
+    elif not any(shutil.which(name) for name in (os.environ.get("CXX", "c++"), "g++", "clang++")):
+        raise RuntimeError("Install a C++ compiler (g++ or clang++).")
+    for name, path in (("CMake", cmake), ("Ninja", ninja)):
+        if not path or not Path(path).is_file():
+            raise RuntimeError(f"Install {name} for the Jolt native build.")
+    return cmake, ninja, environment
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jolt-source", type=Path, default=ROOT / "third_party/JoltPhysics")
     parser.add_argument("--joltc-source", type=Path, default=ROOT / "third_party/joltc")
+    parser.add_argument("--artifacts", type=Path, default=ROOT / "artifacts")
     args = parser.parse_args()
     if platform.machine().lower() not in ("amd64", "x86_64"):
         raise RuntimeError("This bridge build currently supports x64 only")
@@ -29,6 +60,7 @@ def main():
     if system not in ("Windows", "Linux"):
         raise RuntimeError("This build currently supports Windows and Linux")
     rid = "win-x64" if system == "Windows" else "linux-x64"
+    cmake, ninja, environment = toolchain(system)
     source = args.jolt_source.resolve()
     if not source.exists():
         source.parent.mkdir(parents=True, exist_ok=True)
@@ -48,29 +80,8 @@ def main():
         raise RuntimeError("joltc source must match the pinned commit")
     if subprocess.check_output(["git", "-C", str(joltc), "status", "--porcelain"], text=True).strip():
         raise RuntimeError("joltc source has local changes")
-    environment = os.environ.copy()
-    cmake = shutil.which("cmake")
-    ninja = shutil.which("ninja")
-    if system == "Windows":
-        locator = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        install = subprocess.check_output([str(locator), "-latest", "-products", "*", "-requires",
-                                          "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
-        if not install:
-            raise RuntimeError("MSVC x64 toolchain is required")
-        visual_studio = Path(install)
-        cmake = cmake or str(visual_studio / "Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe")
-        ninja = ninja or str(visual_studio / "Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe")
-        setup = visual_studio / "Common7/Tools/VsDevCmd.bat"
-        output = subprocess.check_output(
-            f'cmd.exe /d /s /c ""{setup}" -arch=x64 -host_arch=x64 >nul && set"', text=True)
-        for line in output.splitlines():
-            if "=" in line and not line.startswith("="):
-                key, value = line.split("=", 1)
-                environment[key] = value
-    if not cmake or not ninja:
-        raise RuntimeError("CMake and Ninja are required")
-    build = ROOT / "artifacts/native-build" / rid
-    destination = ROOT / "artifacts/native" / rid
+    build = args.artifacts.resolve() / "native-build" / rid
+    destination = args.artifacts.resolve() / "native" / rid
     destination.mkdir(parents=True, exist_ok=True)
     patch_path = ROOT / "native/jolt/prepare_source.py"
     spec = importlib.util.spec_from_file_location("jolt_restore_patch", patch_path)
@@ -102,7 +113,8 @@ def main():
     shutil.copy2(compile_commands, destination / "compile_commands.json")
     compiler_files = sorted((build / "CMakeFiles").glob("*/CMakeCXXCompiler.cmake"))
     compiler = compiler_files[-1].read_text(encoding="utf-8")
-    manifest = {"joltCommit": commit, "rid": rid, "abi": 4, "joltcCommit": JOLTC_COMMIT, "workerThreads": {"min": 0, "max": 16},
+    revision = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+    manifest = {"frameworkRevision": revision, "joltCommit": commit, "rid": rid, "abi": 4, "joltcCommit": JOLTC_COMMIT, "workerThreads": {"min": 0, "max": 16},
                 "joltcExtensionHash": hashlib.sha256((ROOT / "native/jolt/joltc_extensions.inl").read_bytes()).hexdigest(),
                 "joltcExtensionHeaderHash": hashlib.sha256((ROOT / "native/jolt/joltc_extensions.h").read_bytes()).hexdigest(),
                 "allocator": {"initialBytes": 16777216, "mallocFallback": True},

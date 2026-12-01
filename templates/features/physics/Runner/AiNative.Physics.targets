@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <GamePhysicsRid Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-x64</GamePhysicsRid>
+    <GamePhysicsRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-x64</GamePhysicsRid>
+    <GamePhysicsDirectory>$(MSBuildThisFileDirectory)../artifacts/physics/$(GamePhysicsRid)/</GamePhysicsDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../Framework/src/AiNative.Physics.Jolt/AiNative.Physics.Jolt.csproj" />
+    <None Include="$(GamePhysicsDirectory)*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RequirePreparedGamePhysics" BeforeTargets="PrepareForBuild" Condition="!Exists('$(GamePhysicsDirectory)native-build.json')">
+    <Error Text="Prepare Jolt for this machine first: python Framework/scripts/game.py prepare" />
+  </Target>
+</Project>

@@ -30,7 +30,7 @@ def framework_origin(override):
     raise ValueError("The game needs a portable framework URL. Supply --framework-url with its HTTPS or SSH address.")
 
 
-def create(target, framework_url=None):
+def create(target, framework_url=None, features=()):
     target = target.resolve()
     if target == ROOT or ROOT in target.parents:
         raise ValueError("Choose a game directory outside the framework checkout.")
@@ -55,7 +55,8 @@ def create(target, framework_url=None):
         settings = project / "Unity/ProjectSettings/ProjectSettings.asset"
         data = settings.read_text(encoding="utf-8").replace("__PRODUCT_GUID__", uuid.uuid4().hex)
         settings.write_bytes(data.replace("__PRODUCT_NAME__", json.dumps(target.name, ensure_ascii=False)).encode("utf-8"))
-        subprocess.run([sys.executable, "Framework/scripts/prepare_game.py", "Unity"], cwd=project, check=True)
+        action = ["add", *features] if features else ["prepare"]
+        subprocess.run([sys.executable, "Framework/scripts/game.py", *action], cwd=project, check=True)
         git(project, "add", "--all")
         # Claim the destination exclusively immediately before publication.
         if target.exists():
