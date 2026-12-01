@@ -33,8 +33,8 @@ internal sealed class GatewayTestClientProcess : IAsyncDisposable
         _stderr = _process.StandardError.ReadToEndAsync();
     }
 
-    internal Task<JsonElement> LoadAsync(string type, object payload, int frames, int perSecond, int minimumBytes, int readDelayMs = 0) =>
-        ExecuteAsync(new { op = "load", type, payload, frames, perSecond, minimumBytes, readDelayMs });
+    internal Task<JsonElement> LoadAsync(string type, object payload, int frames, int perSecond, int readDelayMs = 0) =>
+        ExecuteAsync(new { op = "load", type, payload, frames, perSecond, readDelayMs });
 
     internal Task DisconnectAsync() => ExecuteAsync(new { op = "disconnect" });
     internal Task ConnectAsync(int port) => ExecuteAsync(new { op = "connect", host = "127.0.0.1", port });

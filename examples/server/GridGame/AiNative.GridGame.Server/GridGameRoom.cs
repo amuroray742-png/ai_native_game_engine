@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.GridGame.Hosting;
+using AiNative.GridGame.Multiplayer.Protocol;
+using Google.Protobuf;
 using AiNative.Server.Actors;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
@@ -15,11 +17,11 @@ namespace AiNative.GridGame.Server
     /// <summary>Events 与 Observation 只随新 Tick 返回，缓存重发只确认命令。</summary>
     public sealed record GridRoomReply(string RequestId, long RequestSequence, string Code, bool Consumed,
         long? InputSequence, long? Tick, bool? Accepted, string? RuleError, long Revision,
-        JsonElement? Events = null, JsonElement? Observation = null, int? ActorSeat = null,
+        ByteString? Events = null, ByteString? Observation = null, int? ActorSeat = null,
         string? Status = null, string? EndReason = null);
 
     public sealed record GridRoomSnapshot(string Status, string? EndReason, long Revision, long? Tick,
-        JsonElement Configuration, JsonElement? Observation, int? Seat, IReadOnlyList<GridRoomPlayer> Players, long LastRequestSequence,
+        ByteString Configuration, ByteString? Observation, int? Seat, IReadOnlyList<GridRoomPlayer> Players, long LastRequestSequence,
         GridRoomReply? LastCommandResult);
 
     internal sealed record GridLeaveReceipt(TimeProvider Clock, long Timestamp, GridRoomSnapshot Reply)
@@ -71,7 +73,7 @@ namespace AiNative.GridGame.Server
                     height = validated.GetProperty("height"),
                     obstacles = validated.GetProperty("obstacles")
                 });
-                return new GridGameRoomState(route, board, () => createHost(validated), clock ?? TimeProvider.System,
+                return new GridGameRoomState(route, GridWireJson.EncodeConfiguration(board), () => createHost(validated), clock ?? TimeProvider.System,
                     RequestStop, WakeDeadline, () => _actor!.Overloaded, _closed, _closedMembers,
                     roomTrace, validated);
             }

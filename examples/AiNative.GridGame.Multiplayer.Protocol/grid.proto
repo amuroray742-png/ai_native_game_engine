@@ -1,0 +1,47 @@
+syntax = "proto3";
+package ainative.grid.v2;
+option csharp_namespace = "AiNative.GridGame.Multiplayer.Protocol.Wire";
+
+message Command {
+  oneof action {
+    MoveIntent move = 1;
+    AttackIntent attack = 2;
+    EndTurnIntent end_turn = 3;
+  }
+}
+message MoveIntent { optional int32 unit_id = 1; optional string direction = 2; }
+message AttackIntent { optional int32 unit_id = 1; optional int32 target_id = 2; }
+message EndTurnIntent {}
+
+message Point { optional int32 x = 1; optional int32 y = 2; }
+message Points { repeated Point items = 1; }
+message Board { optional int32 width = 1; optional int32 height = 2; Points obstacles = 3; }
+message Pawn {
+  optional int32 id = 1;
+  optional string side = 2;
+  Point position = 3;
+  optional int32 health = 4;
+}
+message Pawns { repeated Pawn items = 1; }
+message Observation {
+  Pawns units = 1;
+  optional string active_side = 2;
+  optional int32 action_points = 3;
+  optional int64 turn_index = 4;
+  oneof outcome { string winner = 5; bool winner_null = 6; }
+}
+
+message Event {
+  oneof kind {
+    Moved moved = 1;
+    Damaged damaged = 2;
+    Changed changed = 3;
+    Ended ended = 4;
+  }
+}
+message Moved { optional int32 unit_id = 1; Point from = 2; Point to = 3; }
+message Damaged { optional int32 unit_id = 1; optional int32 damage = 2; optional int32 health = 3; }
+message Changed { optional string side = 1; optional int64 turn_index = 2; }
+message Ended { optional string winner = 1; }
+message EventList { repeated Event items = 1; }
+message Events { EventList list = 1; }

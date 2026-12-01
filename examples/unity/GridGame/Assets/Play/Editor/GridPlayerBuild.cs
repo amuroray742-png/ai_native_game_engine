@@ -14,8 +14,15 @@ namespace AiNative.Examples.GridGame.Play.Editor
     {
         public static void Mono() => Build(ScriptingImplementation.Mono2x);
         public static void Il2Cpp() => Build(ScriptingImplementation.IL2CPP);
+        public static void RemoteIl2Cpp() => Build(ScriptingImplementation.IL2CPP, remote: true);
 
-        private static void Build(ScriptingImplementation backend)
+        public static void RunRemoteEditor()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/GridGameRemote.unity");
+            EditorApplication.EnterPlaymode();
+        }
+
+        private static void Build(ScriptingImplementation backend, bool remote = false)
         {
             string[] arguments = Environment.GetCommandLineArgs();
             int index = Array.IndexOf(arguments, "-playerOutput");
@@ -24,8 +31,9 @@ namespace AiNative.Examples.GridGame.Play.Editor
             string output = Path.GetFullPath(arguments[index + 1]);
             Directory.CreateDirectory(Path.GetDirectoryName(output));
 
-            var scene = EditorSceneManager.OpenScene("Assets/Scenes/GridGame.unity");
-            if (UnityEngine.Object.FindFirstObjectByType<GridPlayerSmoke>() == null)
+            string scenePath = remote ? "Assets/Scenes/GridGameRemote.unity" : "Assets/Scenes/GridGame.unity";
+            var scene = EditorSceneManager.OpenScene(scenePath);
+            if (!remote && UnityEngine.Object.FindFirstObjectByType<GridPlayerSmoke>() == null)
             {
                 var marker = new GameObject("Grid Player Acceptance");
                 marker.AddComponent<GridPlayerSmoke>();
@@ -45,7 +53,7 @@ namespace AiNative.Examples.GridGame.Play.Editor
                 PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 });
                 var options = new BuildPlayerOptions
                 {
-                    scenes = new[] { "Assets/Scenes/GridGame.unity" },
+                    scenes = new[] { scenePath },
                     locationPathName = output,
                     target = BuildTarget.StandaloneWindows64,
                     options = backend == ScriptingImplementation.Mono2x ? BuildOptions.Development : BuildOptions.None

@@ -4,7 +4,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
+using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Actors;
@@ -69,29 +70,28 @@ namespace AiNative.Server.Tests.Transport
 
             async Task Send(Guid key, Guid operation)
             {
-                string type;
-                object payload;
+                var body = new ServerEnvelope();
                 if (allocation)
                 {
-                    type = operation == first ? "AllocateRoom" : "QueryAllocation";
-                    payload = operation == first ? new { allocationId = key, roomId = roomA, gameId = "grid", gameVersion = "1", configurationDigest = new string('a', 64) }
-                        : new { allocationId = key };
+                    if (operation == first)
+                    {
+                        body.AllocateRoom = new AllocateRoomBody { AllocationId = WireUuid.Encode(key),
+                            RoomId = WireUuid.Encode(roomA), GameId = "grid", GameVersion = "1", ConfigurationDigest = new string('a', 64) };
+                    }
+                    else
+                    { body.QueryAllocation = new QueryAllocationBody { AllocationId = WireUuid.Encode(key) }; }
                 }
                 else
                 {
-                    type = "QueryMembership";
-                    var route = new
+                    body.QueryMembership = new QueryMembershipBody
                     {
-                        controlEpoch = pair.Epoch,
-                        roomId = key,
-                        workerId = pair.Worker.ServiceId,
-                        workerBootId = pair.Worker.BootId,
-                        roomIncarnation = key
+                        MembershipOperationId = WireUuid.Encode(operation),
+                        PlayerId = WireUuid.Encode(operation),
+                        Route = new RoomRoute(pair.Epoch, key, pair.Worker.ServiceId, pair.Worker.BootId, key).ToWire()
                     };
-                    payload = new { membershipOperationId = operation, playerId = operation, route };
                 }
-                byte[] body = ServerCodec.Encode(type, operation, pair.Lobby, pair.Worker, pair.Epoch, JsonSerializer.SerializeToElement(payload), pair.Epoch);
-                await wire.WriteAsync(body, deadline.Token);
+                byte[] bytes = ServerCodec.Encode(body, operation, pair.Lobby, pair.Worker, pair.Epoch, pair.Epoch);
+                await wire.WriteAsync(bytes, deadline.Token);
             }
         }
 
@@ -113,16 +113,17 @@ namespace AiNative.Server.Tests.Transport
                 received.TrySetResult();
                 return PostResult.Accepted;
             }, (_, status) => { Assert.Equal(PostResult.Full, status); rejected++; });
-            using JsonDocument payload = JsonDocument.Parse("""{"nonce":"1"}""");
-            Assert.Equal(SendAdmission.Accepted, worker.TrySend("ControlHeartbeat", Guid.NewGuid(), payload.RootElement, out Task? first));
-            Assert.Equal(SendAdmission.Accepted, worker.TrySend("ControlHeartbeat", Guid.NewGuid(), payload.RootElement, out Task? second));
+            var heartbeat = new ServerEnvelope { ControlHeartbeat = new ControlHeartbeatBody { Nonce = 1 } };
+            Assert.Equal(SendAdmission.Accepted, worker.TrySend(Guid.NewGuid(), heartbeat, out Task? first));
+            Assert.Equal(SendAdmission.Accepted, worker.TrySend(Guid.NewGuid(), heartbeat, out Task? second));
             await Task.WhenAll(first!, second!, received.Task).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(1, rejected);
-            Assert.Equal(SendAdmission.Accepted, lobby.TrySend("ControlHeartbeatResult", Guid.NewGuid(), payload.RootElement, out Task? response));
+            var result = new ServerEnvelope { ControlHeartbeatResult = new ControlHeartbeatResultBody { Nonce = 1 } };
+            Assert.Equal(SendAdmission.Accepted, lobby.TrySend(Guid.NewGuid(), result, out Task? response));
             await Task.WhenAll(response!, reply.Task).WaitAsync(TimeSpan.FromSeconds(5));
             worker.CompleteSending();
             await Task.WhenAll(workerRun, lobbyRun).WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.Equal(SendAdmission.Stopped, worker.TrySend("ControlHeartbeat", Guid.NewGuid(), payload.RootElement, out _));
+            Assert.Equal(SendAdmission.Stopped, worker.TrySend(Guid.NewGuid(), heartbeat, out _));
         }
 
         [Fact]

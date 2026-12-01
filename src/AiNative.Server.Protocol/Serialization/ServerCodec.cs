@@ -1,113 +1,92 @@
 using System;
-using System.IO;
-using System.Text;
-using System.Text.Json;
+using Google.Protobuf;
+using AiNative.Multiplayer.Protocol.Messages;
+using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
 
-namespace AiNative.Server.Protocol.Serialization
+namespace AiNative.Server.Protocol.Serialization;
+
+public static class ServerCodec
 {
-    /// <summary>内部 v1 信封校验。认证身份必须由 TLS/部署映射提供；业务操作幂等性由目标 Actor 拥有。</summary>
-    public static class ServerCodec
+    public const int Version = 2;
+    public const int MaximumBytes = 256 * 1024;
+
+    public static bool TryDecode(ReadOnlyMemory<byte> bytes, ServerReceiveContext context, out ServerMessage? message, out ServerMessageError error)
     {
-        public const int Version = 1;
-        public const int MaximumBytes = 256 * 1024;
-        private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
-
-        public static bool TryDecode(ReadOnlyMemory<byte> bytes, ServerReceiveContext context,
-            out ServerMessage? message, out ServerMessageError error)
+        message = null;
+        error = ServerMessageError.InvalidMessage;
+        if (bytes.IsEmpty || bytes.Length > MaximumBytes || !WireValidation.TryValidate(bytes.Span, ServerEnvelope.Descriptor, 32))
+        { return false; }
+        try
         {
-            ArgumentNullException.ThrowIfNull(context);
-            message = null;
-            error = ServerMessageError.InvalidMessage;
-            if (bytes.Length == 0 || bytes.Length > MaximumBytes)
-            { return false; }
-            try
-            {
-                StrictUtf8.GetCharCount(bytes.Span);
-                using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 32 });
-                JsonElement root = document.RootElement;
-                if (!JsonFields.Unique(root) || !JsonFields.Exact(root, "serverProtocolVersion", "type", "operationId", "sourceServiceId", "sourceBootId", "targetServiceId", "targetBootId", "controlEpoch", "payload"))
-                { return false; }
-                JsonElement version = root.GetProperty("serverProtocolVersion");
-                if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number))
-                { return false; }
-                if (number != Version)
-                {
-                    error = ServerMessageError.UnsupportedProtocolVersion;
-                    return false;
-                }
-                if (!JsonFields.Text(root.GetProperty("type")) || !JsonFields.Uuid(root.GetProperty("operationId")) ||
-                    !JsonFields.Text(root.GetProperty("sourceServiceId")) || !JsonFields.Text(root.GetProperty("targetServiceId")) ||
-                    !JsonFields.Uuid(root.GetProperty("sourceBootId")) || !JsonFields.Uuid(root.GetProperty("targetBootId")) ||
-                    !JsonFields.Nullable(root.GetProperty("controlEpoch"), JsonFields.Uuid))
-                { return false; }
-                string type = root.GetProperty("type").GetString()!;
-                if (root.GetProperty("sourceServiceId").GetString() != context.Remote.ServiceId ||
-                    root.GetProperty("sourceBootId").GetGuid() != context.Remote.BootId ||
-                    root.GetProperty("targetServiceId").GetString() != context.Local.ServiceId ||
-                    root.GetProperty("targetBootId").GetGuid() != context.Local.BootId)
-                {
-                    error = ServerMessageError.StaleRoute;
-                    return false;
-                }
-                if (!ServerPayloads.IsAllowed(type, context.Remote.Role, context.Local.Role))
-                {
-                    error = ServerMessageError.Unauthorized;
-                    return false;
-                }
-                JsonElement epochValue = root.GetProperty("controlEpoch");
-                Guid? epoch = epochValue.ValueKind == JsonValueKind.Null ? null : epochValue.GetGuid();
-                bool registering = type == "RegisterWorker" && epoch == null && context.AllowRegistration;
-                if (!registering && (context.ControlEpoch == null || epoch != context.ControlEpoch))
-                {
-                    error = ServerMessageError.StaleRoute;
-                    return false;
-                }
-                JsonElement payload = root.GetProperty("payload");
-                if (!ServerPayloads.Validate(type, payload))
-                { return false; }
-                if (!ServerRouteValidation.MatchesEnvelope(payload, context))
-                {
-                    error = ServerMessageError.StaleRoute;
-                    return false;
-                }
-                message = new ServerMessage(type, root.GetProperty("operationId").GetGuid(), context.Remote, context.Local, epoch, payload);
-                error = ServerMessageError.None;
-                return true;
-            }
-            catch (JsonException) { return false; }
-            catch (DecoderFallbackException) { return false; }
+            var envelope = ServerEnvelope.Parser.ParseFrom(bytes.Span);
+            error = Validate(envelope, context, out var epoch, out var client);
+            if (error != ServerMessageError.None) { return false; }
+            message = new(envelope, context, epoch, bytes.Length, client);
+            return true;
         }
+        catch (InvalidProtocolBufferException) { return false; }
+    }
 
-        /// <summary>对接收方视角执行同一校验后编码；不提供未经校验的发送旁路。</summary>
-        public static byte[] Encode(string type, Guid operationId, ServerPeer source, ServerPeer target,
-            Guid? epoch, JsonElement payload, Guid? receiverEpoch, bool allowRegistration = false)
+    public static byte[] Encode(ServerEnvelope body, Guid operationId, ServerPeer source, ServerPeer target,
+        Guid? epoch, Guid? receiverEpoch, bool allowRegistration = false)
+    {
+        var envelope = body.Clone();
+        envelope.ServerProtocolVersion = Version;
+        envelope.OperationId = WireUuid.Encode(operationId);
+        envelope.SourceServiceId = source.ServiceId;
+        envelope.SourceBootId = WireUuid.Encode(source.BootId);
+        envelope.TargetServiceId = target.ServiceId;
+        envelope.TargetBootId = WireUuid.Encode(target.BootId);
+        if (epoch.HasValue) { envelope.ControlEpoch = WireUuid.Encode(epoch.Value); }
+        else { envelope.ControlEpochNull = true; }
+        var error = Validate(envelope, new(target, source, receiverEpoch, allowRegistration), out _, out _);
+        if (error != ServerMessageError.None || envelope.CalculateSize() > MaximumBytes)
+        { throw new ArgumentException($"内部消息校验失败：{error}。", nameof(body)); }
+        byte[] bytes = envelope.ToByteArray();
+        if (!WireValidation.TryValidate(bytes, ServerEnvelope.Descriptor, 32))
+        { throw new ArgumentException("内部信封包含未定义字段。", nameof(body)); }
+        return bytes;
+    }
+
+    private static ServerMessageError Validate(ServerEnvelope envelope, ServerReceiveContext context, out Guid? epoch, out ClientEnvelope? client)
+    {
+        epoch = null;
+        client = null;
+        if (!envelope.HasServerProtocolVersion) { return ServerMessageError.InvalidMessage; }
+        if (envelope.ServerProtocolVersion != Version) { return ServerMessageError.UnsupportedProtocolVersion; }
+        if (envelope.BodyCase == ServerEnvelope.BodyOneofCase.None || !ServerPayloads.Uuid(envelope.OperationId) ||
+            !ServerPayloads.Text(envelope.SourceServiceId) || !ServerPayloads.Text(envelope.TargetServiceId) ||
+            !WireUuid.TryDecode(envelope.SourceBootId, out var sourceBoot) || !WireUuid.TryDecode(envelope.TargetBootId, out var targetBoot) ||
+            !(envelope.ControlEpochNull || ServerPayloads.Uuid(envelope.ControlEpoch))) { return ServerMessageError.InvalidMessage; }
+        if (envelope.SourceServiceId != context.Remote.ServiceId || sourceBoot != context.Remote.BootId ||
+            envelope.TargetServiceId != context.Local.ServiceId || targetBoot != context.Local.BootId) { return ServerMessageError.StaleRoute; }
+        if (!ServerPayloads.IsAllowed(envelope.BodyCase, context.Remote.Role, context.Local.Role)) { return ServerMessageError.Unauthorized; }
+        epoch = envelope.ControlEpochNull ? null : ServerUuid.Read(envelope.ControlEpoch);
+        if (!(envelope.RegisterWorker != null && epoch == null && context.AllowRegistration) && (context.ControlEpoch == null || epoch != context.ControlEpoch))
+        { return ServerMessageError.StaleRoute; }
+        if (!ServerPayloads.Validate(envelope)) { return ServerMessageError.InvalidMessage; }
+        if (envelope.RoomEnvelope is { } room &&
+            (!MultiplayerCodec.TryDecode(room.Message.Memory, MessageDirection.ServerToClient, out client, out _) || client == null || !MatchesRoom(client, room.Route)))
+        { return ServerMessageError.InvalidMessage; }
+        return ServerRouteValidation.MatchesEnvelope(envelope, context) ? ServerMessageError.None : ServerMessageError.StaleRoute;
+    }
+
+    private static bool MatchesRoom(ClientEnvelope client, Room room)
+    {
+        MatchRef? match = client.BodyCase switch
         {
-            using var stream = new MemoryStream();
-            using (var writer = new Utf8JsonWriter(stream))
-            {
-                writer.WriteStartObject();
-                writer.WriteNumber("serverProtocolVersion", Version);
-                writer.WriteString("type", type);
-                writer.WriteString("operationId", operationId);
-                writer.WriteString("sourceServiceId", source.ServiceId);
-                writer.WriteString("sourceBootId", source.BootId);
-                writer.WriteString("targetServiceId", target.ServiceId);
-                writer.WriteString("targetBootId", target.BootId);
-                if (epoch.HasValue)
-                { writer.WriteString("controlEpoch", epoch.Value); }
-                else
-                { writer.WriteNull("controlEpoch"); }
-                writer.WritePropertyName("payload");
-                payload.WriteTo(writer);
-                writer.WriteEndObject();
-            }
-            byte[] bytes = stream.ToArray();
-            if (!TryDecode(bytes, new ServerReceiveContext(target, source, receiverEpoch, allowRegistration), out _, out ServerMessageError error))
-            {
-                throw new ArgumentException($"内部消息校验失败：{error}。");
-            }
-            return bytes;
-        }
+            ClientEnvelope.BodyOneofCase.RoomSnapshot => client.RoomSnapshot.Match,
+            ClientEnvelope.BodyOneofCase.CommandResult => client.CommandResult.Match,
+            ClientEnvelope.BodyOneofCase.StateUpdate => client.StateUpdate.Match,
+            ClientEnvelope.BodyOneofCase.RoomStatus => client.RoomStatus.Match,
+            ClientEnvelope.BodyOneofCase.RoomLeft => client.RoomLeft.Match,
+            ClientEnvelope.BodyOneofCase.Error => client.Error.Match,
+            ClientEnvelope.BodyOneofCase.ServiceStatus when client.ServiceStatus.Code is "ControlAvailable" or "ControlUnavailable" => client.ServiceStatus.Match,
+            _ => null
+        };
+        return match != null && match.RoomId == room.RoomId && match.ControlEpoch == room.ControlEpoch;
     }
 }

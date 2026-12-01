@@ -1,11 +1,13 @@
 using System;
-using System.Globalization;
 using System.IO;
-using System.Text.Json;
+using AiNative.Server.Protocol.Wire;
+using AiNative.Multiplayer.Protocol.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Configuration;
 using AiNative.Server.Protocol.Messages;
+
+using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Game
 {
@@ -54,14 +56,11 @@ namespace AiNative.Server.Game
 
         internal async Task RegisterAsync(CancellationToken cancellationToken)
         {
-            JsonElement payload = JsonSerializer.SerializeToElement(new
-            {
-                gameId = _service.GameId,
-                gameVersion = _service.GameVersion,
-                configurationDigest = _service.ConfigurationDigest,
-                maxRoomThreads = _service.Budgets.MaxRoomThreads.ToString(CultureInfo.InvariantCulture)
-            });
-            if (!_send(_lobby, "RegisterWorker", _registration, payload))
+            var payload = new ServerEnvelope { RegisterWorker = new() {
+                GameId = _service.GameId, GameVersion = _service.GameVersion,
+                ConfigurationDigest = _service.ConfigurationDigest, MaxRoomThreads = _service.Budgets.MaxRoomThreads
+            } };
+            if (!_send(_lobby, _registration, payload))
             { throw new IOException("Worker 注册消息未获接纳。"); }
             await _registered.Task.WaitAsync(TimeSpan.FromSeconds(_service.Budgets.ReadSeconds), cancellationToken).ConfigureAwait(false);
         }
@@ -129,7 +128,7 @@ namespace AiNative.Server.Game
         private void SendInventoryPage(Guid operation)
         {
             var page = _pages!.Next();
-            if (!_send(_lobby, page.Type, operation, page.Payload))
+            if (!_send(_lobby, operation, page))
             { throw new IOException("对账清单未能交付。"); }
         }
 
@@ -140,19 +139,18 @@ namespace AiNative.Server.Game
             {
                 if (_draining || Expired || message.Source != _lobby || message.OperationId != _inventoryId || _pages == null)
                 { throw new IOException("控制对账不匹配或已截止。"); }
-                if (message.Type == "WorkerInventoryPageResult")
+                if (message.Envelope.BodyCase == ServerBody.WorkerInventoryPageResult)
                 {
-                    if (_pages.FinalSent || message.Payload.GetProperty("nextOffset").GetString() != _pages.NextOffset.ToString(CultureInfo.InvariantCulture))
+                    if (_pages.FinalSent || message.Envelope.WorkerInventoryPageResult.NextOffset != _pages.NextOffset)
                     { throw new IOException("控制清单页确认不匹配。"); }
                     SendInventoryPage(message.OperationId);
                     return;
                 }
-                if (!_pages.FinalSent || message.Payload.GetProperty("code").GetString() != "Ok")
+                if (!_pages.FinalSent || message.Envelope.ResultCode != "Ok")
                 { throw new IOException("控制对账被拒绝或已截止。"); }
-                if (message.Type == "ReconcileWorkerResult")
+                if (message.Envelope.BodyCase == ServerBody.ReconcileWorkerResult)
                 {
-                    if (!_send(_lobby, "WorkerResumed", message.OperationId,
-                        JsonSerializer.SerializeToElement(new { reconciliationId = message.OperationId })))
+                    if (!_send(_lobby, message.OperationId, new ServerEnvelope { WorkerResumed = new() { ReconciliationId = WireUuid.Encode(message.OperationId) } }))
                     { throw new IOException("控制恢复确认未能交付。"); }
                     _awaitingResume = true;
                     return;
@@ -199,7 +197,7 @@ namespace AiNative.Server.Game
 
         internal async Task DeliverAsync(ServerMessage message, Action markReady, CancellationToken token)
         {
-            if (message.Type is "WorkerInventoryPageResult" or "ReconcileWorkerResult" or "WorkerResumeResult")
+            if (message.Envelope.BodyCase is ServerBody.WorkerInventoryPageResult or ServerBody.ReconcileWorkerResult or ServerBody.WorkerResumeResult)
             {
                 await ConfirmInventoryAsync(message, markReady).ConfigureAwait(false);
                 return;
@@ -212,9 +210,9 @@ namespace AiNative.Server.Game
                 paused = _paused;
                 if (_draining)
                 { return; }
-                if (message.Type == "RegisterWorkerResult")
+                if (message.Envelope.BodyCase == ServerBody.RegisterWorkerResult)
                 {
-                    if (_ready || message.Source != _lobby || message.OperationId != _registration || message.Payload.GetProperty("code").GetString() != "Ok")
+                    if (_ready || message.Source != _lobby || message.OperationId != _registration || message.Envelope.ResultCode != "Ok")
                     { throw new InvalidDataException("Worker 注册应答不匹配或被拒绝。"); }
                     markReady();
                     _ready = true;

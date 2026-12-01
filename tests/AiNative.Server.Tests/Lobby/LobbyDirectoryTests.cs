@@ -7,6 +7,7 @@ using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Tests.Integration;
 using Xunit;
+using AiNative.Server.Tests.Protocol;
 
 namespace AiNative.Server.Tests.Lobby;
 
@@ -210,8 +211,8 @@ public sealed class LobbyDirectoryTests
         while (!pages.FinalSent)
         {
             var page = pages.Next();
-            Assert.InRange(ServerCodec.Encode(page.Type, id, alloc.Peer, _f.Lobby, _f.Epoch, page.Payload, _f.Epoch).Length, 1, 4096);
-            _f.Deliver(_directory, alloc.Peer, page.Type, page.Payload, id);
+            Assert.InRange(ServerCodec.Encode(page, id, alloc.Peer, _f.Lobby, _f.Epoch, _f.Epoch).Length, 1, 4096);
+            _f.Deliver(_directory, alloc.Peer, page.BodyCase.ToString(), TestWire.Payload(page), id);
             if (!pages.FinalSent)
             {
                 var ack = _f.Last("WorkerInventoryPageResult");

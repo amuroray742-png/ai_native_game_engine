@@ -1,3 +1,4 @@
+using AiNative.GridGame.Multiplayer.Protocol;
 using System;
 using System.Linq;
 using System.Threading;
@@ -139,13 +140,13 @@ public sealed class GridRoomLifecycleTests
         Assert.Equal(0L, initial.Tick);
         Assert.Equal(createdOn, _clock.TimerCreatedOn);
         Assert.Equal(createdOn, _clock.LastClockReadOn);
-        Assert.Equal("A", initial.Observation!.Value.GetProperty("activeSide").GetString());
+        Assert.Equal("A", GridWireJson.DecodeObservation(initial.Observation!).GetProperty("activeSide").GetString());
         await room.BindAsync(_match.B.PlayerId, _match.B.Connection);
         var b = await room.SynchronizeAsync(_match.B.PlayerId, _match.B.Connection);
         Assert.NotEqual("Running", b.Status);
         var running = await room.SynchronizeAsync(_match.A.PlayerId, _match.A.Connection);
         Assert.Equal("Running", running.Status);
-        Assert.Equal(b.Observation!.Value.GetRawText(), running.Observation!.Value.GetRawText());
+        Assert.Equal(GridWireJson.DecodeObservation(b.Observation!).GetRawText(), GridWireJson.DecodeObservation(running.Observation!).GetRawText());
         Assert.Equal(1L, running.LastRequestSequence);
         var cached = await room.SubmitAsync(_match.Request(_match.A, 1, 0, EndTurn));
         Assert.Equal(early.Revision, cached.Revision);
@@ -269,7 +270,7 @@ public sealed class GridRoomLifecycleTests
         await room.CheckTimeoutsAsync();
         var closed = await AssertClosed(room, "ReconnectTimeout");
         Assert.Equal(0L, closed.Tick);
-        Assert.Null(closed.Observation!.Value.GetProperty("winner").GetString());
+        Assert.Null(GridWireJson.DecodeObservation(closed.Observation!).GetProperty("winner").GetString());
     }
 
     [Fact]
@@ -323,7 +324,7 @@ public sealed class GridRoomLifecycleTests
             await room.CheckTimeoutsAsync();
         }
         var closed = await AssertClosed(room, "GameWon");
-        Assert.Equal("A", closed.Observation!.Value.GetProperty("winner").GetString());
+        Assert.Equal("A", GridWireJson.DecodeObservation(closed.Observation!).GetProperty("winner").GetString());
     }
 
     [Fact]

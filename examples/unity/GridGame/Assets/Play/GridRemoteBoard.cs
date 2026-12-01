@@ -1,75 +1,56 @@
 #nullable enable
-using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using AiNative.GridGame;
+using AiNative.GridGame.Multiplayer.Protocol.Wire;
 using AiNative.Hosting;
 
 namespace AiNative.Examples.GridGame.Play
 {
-    // The public snapshot only supplies board geometry. Units and turn data come from each observation.
     internal sealed class GridRemoteBoard
     {
         private readonly int _width;
         private readonly int _height;
         private readonly GridPosition[] _obstacles;
 
-        internal GridRemoteBoard(JsonElement geometry)
+        internal GridRemoteBoard(Board board)
         {
-            ProtocolJson.Object(geometry, "configuration", "width", "height", "obstacles");
-            _width = Integer(geometry, "width");
-            _height = Integer(geometry, "height");
+            _width = board.Width;
+            _height = board.Height;
             Require(_width > 0 && _height > 0 && (long)_width * _height <= 4096, "configuration");
-            var obstacles = new List<GridPosition>();
-            foreach (JsonElement wall in ProtocolJson.Array(geometry.GetProperty("obstacles"), "obstacles"))
-            {
-                ProtocolJson.Object(wall, "obstacle", "x", "y");
-                obstacles.Add(Position(wall));
-            }
-            _obstacles = obstacles.ToArray();
+            _obstacles = new GridPosition[board.Obstacles.Items.Count];
+            for (int i = 0; i < _obstacles.Length; i++) { _obstacles[i] = Position(board.Obstacles.Items[i]); }
         }
 
-        internal GridGameView Read(JsonElement observation, GridGameView? previous)
+        internal GridGameView Read(Observation observation, GridGameView? previous)
         {
-            ProtocolJson.Object(observation, "observation", "units", "activeSide", "actionPoints", "turnIndex", "winner");
             var units = new List<UnitDefinition>();
             var ids = new HashSet<int>();
-            foreach (JsonElement unit in ProtocolJson.Array(observation.GetProperty("units"), "units"))
+            foreach (Pawn unit in observation.Units.Items)
             {
-                ProtocolJson.Object(unit, "unit", "id", "side", "health", "x", "y");
-                int id = Integer(unit, "id");
-                int health = Integer(unit, "health");
-                Require(id > 0 && ids.Add(id) && health >= 0, "unit");
-                units.Add(new UnitDefinition(id, ReadSide(unit, "side"), Position(unit), health));
+                Require(unit.Id > 0 && ids.Add(unit.Id) && unit.Health >= 0, "unit");
+                units.Add(new UnitDefinition(unit.Id, ReadSide(unit.Side), Position(unit.Position), unit.Health));
             }
             Require(units.Count == 2 && units[0].Side != units[1].Side, "units");
             if (previous != null)
             {
-                // Both scene pieces keep their IDs and sides for the lifetime of this room.
                 foreach (UnitDefinition piece in previous.Units)
                 {
                     Require(units.Exists(unit => unit.Id == piece.Id && unit.Side == piece.Side), "units");
                 }
             }
-            Side? winner = observation.GetProperty("winner").ValueKind == JsonValueKind.Null ? (Side?)null : ReadSide(observation, "winner");
-            return new GridGameView(_width, _height, _obstacles, units.ToArray(), ReadSide(observation, "activeSide"),
-                Integer(observation, "actionPoints"), ProtocolJson.Int64(observation.GetProperty("turnIndex"), "turnIndex"), winner);
+            return new GridGameView(_width, _height, _obstacles, units.ToArray(), ReadSide(observation.ActiveSide),
+                observation.ActionPoints, observation.TurnIndex, observation.WinnerNull ? (Side?)null : ReadSide(observation.Winner));
         }
 
-        private GridPosition Position(JsonElement value)
+        private GridPosition Position(Point point)
         {
-            int x = Integer(value, "x");
-            int y = Integer(value, "y");
-            Require(x >= 0 && x < _width && y >= 0 && y < _height, "position");
-            return new GridPosition(x, y);
+            Require(point.X >= 0 && point.X < _width && point.Y >= 0 && point.Y < _height, "position");
+            return new GridPosition(point.X, point.Y);
         }
 
-        private static int Integer(JsonElement parent, string name) => ProtocolJson.Int32(parent.GetProperty(name), name);
-        private static Side ReadSide(JsonElement value, string name) => ProtocolJson.String(value.GetProperty(name), name) switch
+        private static Side ReadSide(string side) => side switch
         {
-            "A" => Side.A,
-            "B" => Side.B,
-            _ => throw new ProtocolException("InvalidProtocol", "Unknown GridGame side.", name)
+            "A" => Side.A, "B" => Side.B, _ => throw new ProtocolException("InvalidMessage", "Unknown GridGame side.")
         };
 
         private static void Require(bool condition, string field)

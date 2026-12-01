@@ -12,6 +12,10 @@ using AiNative.Server.Game;
 using AiNative.Server.Gateway;
 using AiNative.Server.Protocol.Messages;
 using Xunit;
+using AiNative.Server.Tests.Protocol;
+using AiNative.Server.TestClient;
+using AiNative.Multiplayer.Protocol.Wire;
+using Google.Protobuf;
 
 namespace AiNative.Server.Tests.Gateway;
 
@@ -21,14 +25,14 @@ public sealed class GatewaySessionTests : IAsyncLifetime
     {
         public Guid Id { get; } = Guid.NewGuid();
         internal bool Authenticated, Closing;
-        internal readonly List<MultiplayerMessage> Messages = new();
+        internal readonly List<ClientEnvelope> Messages = new();
         public bool MarkAuthenticated() => Authenticated = true;
         public string CloseReason { get; private set; } = "test";
         public void CloseAfterFlush(string reason) { CloseReason = reason; Closing = true; }
         public void Close() => Closing = true;
-        public bool TrySend(byte[] bytes)
+        public bool TrySend(ByteString bytes)
         {
-            Assert.True(MultiplayerCodec.TryDecode(bytes, MessageDirection.ServerToClient, out var message, out _));
+            Assert.True(MultiplayerCodec.TryDecode(bytes.Memory, MessageDirection.ServerToClient, out var message, out _));
             Messages.Add(message!);
             return true;
         }
@@ -51,7 +55,7 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         _room = new(_epoch, Guid.NewGuid(), _worker.ServiceId, _worker.BootId, Guid.NewGuid());
         _service = new GatewayService(new ServiceConfiguration("gateway", ServerRole.Gateway, IPAddress.Loopback, null, 0,
             new string('a', 64), null, null, null, new ServerBudgets()), _gateway, _epoch, _lobby,
-            (_, type, id, payload) => { _sent.Add((type, id, payload)); return _accept; }, _ => { }, _ => Assert.Fail());
+            (_, id, body) => { _sent.Add((body.BodyCase.ToString(), id, TestWire.Payload(body))); return _accept; }, _ => { }, _ => Assert.Fail());
         _service.Connected(_auth);
         _service.Connected(_worker);
         _session = new(_service, _client);
@@ -59,6 +63,16 @@ public sealed class GatewaySessionTests : IAsyncLifetime
 
     public Task InitializeAsync() => Task.CompletedTask;
     public Task DisposeAsync() => _service.StopAsync(CancellationToken.None);
+
+    [Fact]
+    public void JoinWithNilEpochIsRejectedWithoutClosingAuthenticatedConnection()
+    {
+        Request("Hello", new { resumeToken = "original" });
+        _session.Handle(LoginResult(null));
+        Request("JoinRoom", new { match = new { controlEpoch = Guid.Empty, roomId = Guid.NewGuid() } });
+        Assert.Equal("StaleRoute", _client.Messages.Last().Error.Code);
+        Assert.False(_client.Closing);
+    }
 
     [Fact]
     public void ReplacedBeforeAuthReplyCannotPublishWelcomeAndLateBindingGoesOffline()
@@ -70,9 +84,9 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         Assert.True(_client.Closing);
         Assert.False(_client.Authenticated);
         Assert.Equal("session-replaced", _client.CloseReason);
-        Assert.Equal("Error", Assert.Single(_client.Messages).Type);
+        Assert.Equal("Error", Assert.Single(_client.Messages).BodyCase.ToString());
         var loss = Assert.Single(_sent, s => s.Type == "GatewayRouteLost");
-        Assert.Equal(_room, RoomRoute.Read(loss.Payload.GetProperty("route")));
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.SerializeToElement(_room, JsonSerializerOptions.Web), loss.Payload.GetProperty("route")));
     }
 
     [Fact]
@@ -81,7 +95,7 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         Request("Hello", new { resumeToken = "original" });
         _session.Handle(LoginResult(_room));
         Request("SubmitCommand", new { match = Match(), requestSequence = "1", expectedTick = "0", command = new { type = "EndTurn" } });
-        Assert.Equal("RoomNotRunning", _client.Messages.Last().Payload.GetProperty("code").GetString());
+        Assert.Equal("RoomNotRunning", _client.Messages.Last().Error.Code);
         Assert.DoesNotContain(_sent, s => s.Type == "RelayCommand");
         Request("ResumeRoom", new { match = Match() });
         Guid current = _sent.Last().Id;
@@ -90,7 +104,7 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         {
             route = _room,
             connection,
-            message = new { protocolVersion = 1, type = "Error", requestId = "request", payload }
+            message = new { protocolVersion = MultiplayerCodec.Version, type = "Error", requestId = "request", payload }
         }));
         WorkerError(Guid.NewGuid(), Connection());
         WorkerError(current, Connection(2));
@@ -98,7 +112,7 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         WorkerError(current, Connection());
         Assert.True(_client.Closing);
         Assert.Equal("stale-connection", _client.CloseReason);
-        Assert.Equal("StaleConnection", _client.Messages.Last().Payload.GetProperty("code").GetString());
+        Assert.Equal("StaleConnection", _client.Messages.Last().Error.Code);
     }
 
     [Fact]
@@ -142,7 +156,7 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         await finished.WaitAsync(TimeSpan.FromSeconds(1));
     }
 
-    private object Connection(int generation = 3) => GatewaySession.Wire(new(_gateway.ServiceId, _gateway.BootId, _client.Id, generation));
+    private object Connection(int generation = 3) => new { gatewayId = _gateway.ServiceId, gatewayBootId = _gateway.BootId, connectionId = _client.Id, connectionGeneration = generation.ToString(System.Globalization.CultureInfo.InvariantCulture) };
     private object Match() => new { controlEpoch = _epoch, roomId = _room.RoomId };
 
     private ServerMessage LoginResult(RoomRoute? route) => Message("AuthenticateResult", _auth, _sent.Last(s => s.Type == "Authenticate").Id,
@@ -150,15 +164,14 @@ public sealed class GatewaySessionTests : IAsyncLifetime
 
     private ServerMessage Message(string type, ServerPeer source, Guid operation, object body)
     {
-        var bytes = AiNative.Server.Protocol.Serialization.ServerCodec.Encode(type, operation, source, _gateway, _epoch,
-            JsonSerializer.SerializeToElement(body, JsonSerializerOptions.Web), _epoch);
+        var bytes = AiNative.Server.Protocol.Serialization.ServerCodec.Encode(TestWire.Body(type, JsonSerializer.SerializeToElement(body, JsonSerializerOptions.Web)), operation, source, _gateway, _epoch, _epoch);
         Assert.True(AiNative.Server.Protocol.Serialization.ServerCodec.TryDecode(bytes, new(_gateway, source, _epoch), out var message, out _));
         return message!;
     }
 
     private void Request(string type, object body)
     {
-        var bytes = MultiplayerCodec.Encode(type, "request", JsonSerializer.SerializeToElement(body), MessageDirection.ClientToServer);
+        var bytes = MultiplayerCodec.Encode(ClientWireJson.ReadRequest(type, "request", JsonSerializer.SerializeToElement(body)), MessageDirection.ClientToServer);
         Assert.True(MultiplayerCodec.TryDecode(bytes, MessageDirection.ClientToServer, out var message, out _));
         _session.Receive(message!);
     }

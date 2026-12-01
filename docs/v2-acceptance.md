@@ -1,5 +1,9 @@
 # 通用框架 v2 验收
 
+## Protobuf 联机协议（2026-12-01）
+
+客户端和四类服务器角色已接入 Protobuf。双 Editor、Windows x64 IL2CPP 双客户端、Worker 回放及与 JSON 基线的性能对照见[迁移验收](server-protobuf-acceptance.md)。
+
 ## GridGame 双人联机（2026-11-30）
 
 Multiplayer Play Mode 2.0.2 的主玩家和虚拟玩家在两个独立 Windows Editor 进程中连接真实 Gateway，换网关后继续原局。双方棋盘、Worker 回放与 v2 CLI 的逐步对照见 [S6 验收](server-s6-acceptance.md)。

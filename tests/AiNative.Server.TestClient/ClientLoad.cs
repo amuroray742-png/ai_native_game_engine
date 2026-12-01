@@ -7,8 +7,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AiNative.Multiplayer.Protocol.Messages;
-using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 
 namespace AiNative.Server.TestClient;
 
@@ -19,16 +18,17 @@ internal sealed partial class Program
     {
         int planned = options.GetProperty("frames").GetInt32();
         int perSecond = options.GetProperty("perSecond").GetInt32();
-        int minimumBytes = options.GetProperty("minimumBytes").GetInt32();
         int readDelayMs = options.GetProperty("readDelayMs").GetInt32();
         string type = options.GetProperty("type").GetString()!;
         if (type is not ("GetRoom" or "Ping") || planned is < 1 or > 1024 || perSecond is < 1 or > 1000 ||
-            (double)planned / perSecond > 10 || minimumBytes < 0 || minimumBytes > MultiplayerCodec.MaximumBytes ||
+            (double)planned / perSecond > 10 ||
+            (options.TryGetProperty("minimumBytes", out var padding) && padding.GetInt32() != 0) ||
             readDelayMs is < 0 or > 2000)
         { throw new ArgumentException("负载参数超出边界。"); }
         JsonElement payload = options.GetProperty("payload");
         var latencyMs = new List<double>();
         var scheduleToReplyMs = new List<double>();
+        var requestFrameBytes = new List<int>();
         var rejected = new Dictionary<string, int>(StringComparer.Ordinal);
         int sent = 0, failed = 0, timedOut = 0, missedSchedule = 0, busy = 0, closed = 0;
         int protocolFailed = 0;
@@ -61,7 +61,7 @@ internal sealed partial class Program
         {
             planned,
             perSecond,
-            minimumBytes,
+            requestFrameBytes,
             readDelayMs,
             sent,
             unsent = planned - sent,
@@ -86,28 +86,29 @@ internal sealed partial class Program
             {
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 deadline.CancelAfter(TimeSpan.FromSeconds(3));
-                await SendAsync(type, id, payload, deadline.Token, minimumBytes);
+                ClientEnvelope request = ClientWireJson.ReadRequest(type, id, payload);
+                requestFrameBytes.Add(await SendAsync(request, deadline.Token));
                 if (readDelayMs > 0)
                 { await Task.Delay(readDelayMs, deadline.Token); }
                 while (true)
                 {
-                    MultiplayerMessage reply = await ReadMessageAsync(deadline.Token);
-                    if (reply.RequestId == null)
+                    ClientEnvelope reply = await ReadMessageAsync(deadline.Token);
+                    if (!reply.HasRequestId)
                     { continue; }
                     if (reply.RequestId != id)
                     { throw new InvalidDataException("负载回复的请求标识不匹配。"); }
-                    if (reply.Type == "Error")
+                    if (reply.Error != null)
                     {
-                        string code = reply.Payload.GetProperty("code").GetString()!;
+                        string code = reply.Error.Code;
                         rejected[code] = rejected.GetValueOrDefault(code) + 1;
                     }
                     else
                     {
-                        if (reply.Type != (type == "Ping" ? "Pong" : "RoomSnapshot"))
-                        { throw new InvalidDataException("负载回复类型不匹配。"); }
-                        string field = type == "Ping" ? "nonce" : "match";
-                        if (!JsonElement.DeepEquals(payload.GetProperty(field), reply.Payload.GetProperty(field)))
-                        { throw new InvalidDataException("负载回复指向其他请求。"); }
+                        bool matches = request.Ping != null
+                            ? reply.Pong != null && reply.Pong.Nonce == request.Ping.Nonce
+                            : reply.RoomSnapshot != null && request.GetRoom.Match.Equals(reply.RoomSnapshot.Match);
+                        if (!matches)
+                        { throw new InvalidDataException("负载回复的类型或内容不匹配。"); }
                         latencyMs.Add(Stopwatch.GetElapsedTime(sentAt).TotalMilliseconds);
                         scheduleToReplyMs.Add(clock.Elapsed.TotalMilliseconds - dueMs);
                     }

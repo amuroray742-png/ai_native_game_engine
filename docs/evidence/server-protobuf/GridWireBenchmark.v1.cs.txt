@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using AiNative.Multiplayer.Protocol.Messages;
+using AiNative.Multiplayer.Protocol.Serialization;
+using System.Text.Json;
+using UnityEditor;
+using UnityEditor.Profiling;
+using UnityEditorInternal;
+using UnityEngine.Profiling;
+
+namespace AiNative.Examples.GridGame.Play.Editor
+{
+    // Run on the Editor main thread. Each delegate processes the same logical message on every iteration.
+    public static class GridWireBenchmark
+    {
+        private const int Iterations = 4096;
+        private const int AllocationIterations = 8;
+        private const string CalibrationMarker = "GridWire.PositiveControl";
+        private static readonly List<Sample> Measurements = new List<Sample>();
+        private static string _output;
+        private static int _profiledFrame;
+        private static int _phase;
+        private static double _deadline;
+
+        private sealed class Sample
+        {
+            internal string Type;
+            internal string EncodeMarker;
+            internal string DecodeMarker;
+            internal int Size;
+            internal Action Encode;
+            internal Action Decode;
+            internal double EncodeTime;
+            internal double DecodeTime;
+            internal long EncodeBytes;
+            internal long DecodeBytes;
+        }
+
+        // Run with unity open --batchmode and -executeMethod. The Editor exits after its profiler
+        // publishes the marked frame. Timings are measured before enabling the allocation profiler.
+        public static void Run()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int option = Array.IndexOf(args, "-wireBenchmarkOutput");
+            if (option < 0 || option + 1 == args.Length) { throw new ArgumentException("Missing -wireBenchmarkOutput"); }
+            _output = args[option + 1];
+            Samples((type, encode, decode) =>
+            {
+                byte[] body = encode();
+                var sample = new Sample { Type = type, Size = body.Length + 4,
+                    EncodeMarker = "GridWire.Encode." + type, DecodeMarker = "GridWire.Decode." + type,
+                    Encode = () => encode(), Decode = () => decode(body) };
+                for (int warm = 0; warm < 64; warm++) { sample.Encode(); sample.Decode(); }
+                sample.EncodeTime = MeasureTime(sample.Encode);
+                sample.DecodeTime = MeasureTime(sample.Decode);
+                Measurements.Add(sample);
+            });
+
+            ProfilerDriver.profileEditor = true;
+            ProfilerDriver.enabled = true;
+            _deadline = EditorApplication.timeSinceStartup + 30;
+            EditorApplication.update += Advance;
+        }
+
+        private static double MeasureTime(Action operation)
+        {
+            long start = Stopwatch.GetTimestamp();
+            for (int i = 0; i < Iterations; i++) { operation(); }
+            return (Stopwatch.GetTimestamp() - start) * 1000000.0 / Stopwatch.Frequency / Iterations;
+        }
+
+        private static void Advance()
+        {
+            try
+            {
+                if (EditorApplication.timeSinceStartup > _deadline)
+                { throw new InvalidOperationException("Profiler did not capture the marked Editor main-thread samples."); }
+                // The headless Editor connects its in-process profiler asynchronously.
+                if (ProfilerDriver.lastFrameIndex < 2 || _phase++ < 4) { return; }
+                if (_phase == 5)
+                {
+                    _profiledFrame = ProfilerDriver.lastFrameIndex;
+                    Profile(CalibrationMarker, AllocateControl);
+                    foreach (var sample in Measurements)
+                    {
+                        Profile(sample.EncodeMarker, sample.Encode);
+                        Profile(sample.DecodeMarker, sample.Decode);
+                    }
+                    return;
+                }
+                for (int frame = Math.Max(ProfilerDriver.firstFrameIndex, _profiledFrame); frame <= ProfilerDriver.lastFrameIndex; frame++)
+                {
+                    using var data = ProfilerDriver.GetRawFrameDataView(frame, 0);
+                    if (!data.valid || !TryBytes(data, CalibrationMarker, out long calibration)) { continue; }
+                    if (calibration < 1024L * AllocationIterations)
+                    { throw new InvalidOperationException("Profiler GC.Alloc positive control did not record the expected allocation."); }
+                    var lines = new List<string> { "type,frameBytes,encodeMicroseconds,decodeMicroseconds,encodeAllocatedBytes,decodeAllocatedBytes" };
+                    foreach (var sample in Measurements)
+                    {
+                        if (!TryBytes(data, sample.EncodeMarker, out sample.EncodeBytes) || !TryBytes(data, sample.DecodeMarker, out sample.DecodeBytes))
+                        { throw new InvalidOperationException("Incomplete GC.Alloc profile for " + sample.Type); }
+                        lines.Add(FormattableString.Invariant($"{sample.Type},{sample.Size},{sample.EncodeTime:F3},{sample.DecodeTime:F3},{(double)sample.EncodeBytes/AllocationIterations:F1},{(double)sample.DecodeBytes/AllocationIterations:F1}"));
+                    }
+                    File.WriteAllLines(_output, lines);
+                    UnityEngine.Debug.Log($"GridWire allocation calibration: {calibration} bytes across {AllocationIterations} arrays; {data.threadName}, frame {frame}.");
+                    Finish(0);
+                    return;
+                }
+            }
+            catch (Exception error)
+            {
+                UnityEngine.Debug.LogException(error);
+                Finish(1);
+            }
+        }
+
+        private static void Finish(int code)
+        {
+            EditorApplication.update -= Advance;
+            ProfilerDriver.enabled = false;
+            EditorApplication.Exit(code);
+        }
+
+        private static void AllocateControl() => GC.KeepAlive(new byte[1024]);
+
+        private static void Profile(string marker, Action operation)
+        {
+            Profiler.BeginSample(marker);
+            try
+            {
+                for (int i = 0; i < AllocationIterations; i++) { operation(); }
+            }
+            finally { Profiler.EndSample(); }
+        }
+
+        private static bool TryBytes(RawFrameDataView data, string marker, out long result)
+        {
+            result = 0;
+            int root = data.GetMarkerId(marker);
+            int alloc = data.GetMarkerId("GC.Alloc");
+            if (root == FrameDataView.invalidMarkerId || alloc == FrameDataView.invalidMarkerId) { return false; }
+            for (int i = 0; i < data.sampleCount; i++)
+            {
+                if (data.GetSampleMarkerId(i) != root) { continue; }
+                int last = i + data.GetSampleChildrenCountRecursive(i);
+                for (int child = i + 1; child <= last; child++)
+                {
+                    if (data.GetSampleMarkerId(child) == alloc)
+                    { result += data.GetSampleMetadataAsLong(child, 0); }
+                }
+                return true;
+            }
+            return false;
+        }
+
+        private static void Samples(Action<string, Func<byte[]>, Action<byte[]>> sample)
+        {
+            var incoming = MessageDirection.ClientToServer;
+            var outgoing = MessageDirection.ServerToClient;
+            Add("Ping", "r1", incoming, "{\"nonce\":\"1\"}");
+            Add("SubmitCommand", "r1", incoming, "{\"match\":{\"controlEpoch\":\"00000000-0000-4000-8000-000000000001\",\"roomId\":\"00000000-0000-4000-8000-000000000002\"},\"requestSequence\":\"1\",\"expectedTick\":\"0\",\"command\":{\"type\":\"Move\",\"unitId\":1,\"direction\":\"Right\"}}");
+            Add("StateUpdate", null, outgoing, "{\"match\":{\"controlEpoch\":\"00000000-0000-4000-8000-000000000001\",\"roomId\":\"00000000-0000-4000-8000-000000000002\"},\"revision\":\"3\",\"status\":\"Running\",\"tick\":\"1\",\"inputSequence\":\"1\",\"actorSeat\":0,\"requestSequence\":\"1\",\"accepted\":true,\"ruleError\":null,\"events\":[{\"type\":\"UnitMoved\",\"unitId\":1,\"from\":{\"x\":0,\"y\":0},\"to\":{\"x\":1,\"y\":0}}],\"observation\":{\"units\":[{\"id\":1,\"side\":\"A\",\"x\":1,\"y\":0,\"health\":3},{\"id\":2,\"side\":\"B\",\"x\":2,\"y\":0,\"health\":3}],\"activeSide\":\"A\",\"actionPoints\":1,\"turnIndex\":\"1\",\"winner\":null},\"endReason\":null}");
+            Add("RoomSnapshot", "r1", outgoing, "{\"match\":{\"controlEpoch\":\"00000000-0000-4000-8000-000000000001\",\"roomId\":\"00000000-0000-4000-8000-000000000002\"},\"revision\":\"4\",\"status\":\"Running\",\"seat\":0,\"players\":[{\"playerId\":\"00000000-0000-4000-8000-000000000003\",\"seat\":0,\"online\":true},{\"playerId\":\"00000000-0000-4000-8000-000000000004\",\"seat\":1,\"online\":true}],\"configuration\":{\"width\":4,\"height\":3,\"obstacles\":[]},\"tick\":\"1\",\"observation\":{\"units\":[{\"id\":1,\"side\":\"A\",\"x\":1,\"y\":0,\"health\":3},{\"id\":2,\"side\":\"B\",\"x\":2,\"y\":0,\"health\":3}],\"activeSide\":\"A\",\"actionPoints\":1,\"turnIndex\":\"1\",\"winner\":null},\"lastRequestSequence\":\"1\",\"lastCommandResult\":null,\"endReason\":null}");
+
+            void Add(string kind, string id, MessageDirection direction, string json)
+            {
+                using var document = JsonDocument.Parse(json);
+                JsonElement payload = document.RootElement.Clone();
+                sample(kind, () => MultiplayerCodec.Encode(kind, id, payload, direction),
+                    body => { if (!MultiplayerCodec.TryDecode(body, direction, out _, out _)) { throw new InvalidDataException(kind); } });
+            }
+        }
+    }
+}

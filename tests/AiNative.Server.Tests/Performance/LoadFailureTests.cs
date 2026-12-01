@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Tests.Integration;
 using AiNative.Server.Transport;
 using Xunit;
@@ -16,7 +17,7 @@ namespace AiNative.Server.Tests.Performance;
 public sealed class LoadFailureTests
 {
     [Theory]
-    [InlineData("invalid-json")]
+    [InlineData("truncated")]
     [InlineData("wrong-id")]
     [InlineData("wrong-type")]
     [InlineData("wrong-nonce")]
@@ -30,19 +31,23 @@ public sealed class LoadFailureTests
         using var peer = await listener.AcceptTcpClientAsync(deadline.Token);
         var wire = new FramedStream(peer.GetStream(), MultiplayerCodec.MaximumBytes,
             new FrameBudget(1, MultiplayerCodec.MaximumBytes), new FrameBudget(1, MultiplayerCodec.MaximumBytes));
-        Task<JsonElement> load = client.LoadAsync("Ping", new { nonce = "1" }, 3, 3, 256);
+        Task<JsonElement> load = client.LoadAsync("Ping", new { nonce = "1" }, 3, 3);
         using var frame = await wire.ReadAsync(deadline.Token);
         Assert.NotNull(frame);
         Assert.True(MultiplayerCodec.TryDecode(frame.Body, MessageDirection.ClientToServer, out var request, out _));
-        string? id = request!.RequestId;
-        var response = fault switch
+        string id = request!.RequestId;
+        var reply = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version, RequestId = id };
+        if (fault == "wrong-type")
         {
-            "invalid-json" => "{"u8.ToArray(),
-            "wrong-id" => Encode("Pong", id + "-old", new { nonce = "1" }),
-            "wrong-type" => Encode("RoomLeft", id, new { match = new { controlEpoch = Guid.NewGuid(), roomId = Guid.NewGuid() } }),
-            "wrong-nonce" => Encode("Pong", id, new { nonce = "2" }),
-            _ => throw new ArgumentException("未知测试输入。")
-        };
+            reply.RoomLeft = new MatchRequest { Match = new MatchRef
+                { ControlEpoch = WireUuid.Encode(Guid.NewGuid()), RoomId = WireUuid.Encode(Guid.NewGuid()) } };
+        }
+        else
+        {
+            reply.Pong = new Heartbeat { Nonce = fault == "wrong-nonce" ? 2 : 1 };
+            if (fault == "wrong-id") { reply.RequestId += "-old"; }
+        }
+        byte[] response = fault == "truncated" ? [0x80] : MultiplayerCodec.Encode(reply, MessageDirection.ServerToClient);
         await wire.WriteAsync(response, deadline.Token);
         JsonElement stream = await load;
         Assert.Equal(3, stream.GetProperty("planned").GetInt32());
@@ -53,7 +58,5 @@ public sealed class LoadFailureTests
         Assert.Equal(0, stream.GetProperty("timedOut").GetInt32());
         Assert.Empty(stream.GetProperty("latencyMs").EnumerateArray());
 
-        static byte[] Encode(string type, string? requestId, object payload) =>
-            MultiplayerCodec.Encode(type, requestId, JsonSerializer.SerializeToElement(payload), MessageDirection.ServerToClient);
     }
 }

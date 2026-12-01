@@ -1,8 +1,8 @@
 using System;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
+using AiNative.Server.Protocol.Wire;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 
@@ -15,7 +15,7 @@ internal sealed class WorkerInventoryPages(WorkerInventory inventory, ServerPeer
     internal int NextOffset { get; private set; }
     internal bool FinalSent { get; private set; }
 
-    internal (string Type, JsonElement Payload) Next()
+    internal ServerEnvelope Next()
     {
         if (FinalSent)
         { throw new InvalidOperationException("清单已全部发送。"); }
@@ -23,18 +23,22 @@ internal sealed class WorkerInventoryPages(WorkerInventory inventory, ServerPeer
         while (true)
         {
             bool final = NextOffset + count == inventory.Rooms.Count;
-            string type = final ? "ReconcileWorker" : "WorkerInventoryPage";
-            var page = JsonSerializer.SerializeToElement(new
+            var entries = new Inventory();
+            foreach (var entry in inventory.Rooms.Skip(NextOffset).Take(count))
             {
-                offset = NextOffset.ToString(CultureInfo.InvariantCulture),
-                rooms = inventory.Rooms.Skip(NextOffset).Take(count),
-                inventory.Draining
-            }, JsonSerializerOptions.Web);
-            if (ServerCodec.Encode(type, operation, local, lobby, epoch, page, epoch).Length <= limit)
+                var item = new InventoryEntry { AllocationId = WireUuid.Encode(entry.AllocationId), RoomId = WireUuid.Encode(entry.RoomId),
+                    RoomIncarnation = WireUuid.Encode(entry.RoomIncarnation) };
+                if (entry.EndReason == null) { item.EndReasonNull = true; } else { item.EndReason = entry.EndReason; }
+                entries.Items.Add(item);
+            }
+            var page = final
+                ? new ServerEnvelope { ReconcileWorker = new() { Offset = NextOffset, Rooms = entries, Draining = inventory.Draining } }
+                : new ServerEnvelope { WorkerInventoryPage = new() { Offset = NextOffset, Rooms = entries, Draining = inventory.Draining } };
+            if (ServerCodec.Encode(page, operation, local, lobby, epoch, epoch).Length <= limit)
             {
                 NextOffset += count;
                 FinalSent = final;
-                return (type, page);
+                return page;
             }
             if (count <= 1)
             { throw new IOException("控制帧预算不足以容纳一个房间摘要。"); }

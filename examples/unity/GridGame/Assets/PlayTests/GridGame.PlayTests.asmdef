@@ -21,6 +21,8 @@
     "AiNative.GridGame.dll",
     "AiNative.GridGame.Hosting.dll",
     "AiNative.Multiplayer.Protocol.dll",
+    "AiNative.GridGame.Multiplayer.Protocol.dll",
+    "Google.Protobuf.dll",
     "System.Text.Json.dll",
     "System.Text.Encodings.Web.dll",
     "System.IO.Pipelines.dll"

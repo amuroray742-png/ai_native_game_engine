@@ -110,7 +110,7 @@ flowchart TD
     Client --> Network[UnityCore Network]
 ```
 
-Server、Server.Protocol 及服务入口为 net10.0；Multiplayer.Protocol 为 netstandard2.1/C# 9。复用已锁定 System.Text.Json，不引入游戏规则 DSL、容器或反射扫描。Server 可使用 Hosting 的通用接口与规范编码，但只有 Game 角色创建游戏。内部协议不引用服务对象，客户端不得引用内部协议。Core、Hosting、IGameModule/IHostedGame 与 v2 文件协议保持现有签名及依赖边界。
+Server、Server.Protocol 及服务入口为 net10.0；Multiplayer.Protocol 为 netstandard2.1/C# 9。线协议使用锁定的 Google.Protobuf。独立的 GridGame 联机适配负责玩法字段。Server 可使用 Hosting 的通用接口与规范编码，但只有 Game 角色创建游戏。内部协议不引用服务对象，客户端不得引用内部协议。Core、Hosting、IGameModule/IHostedGame 与 v2 文件协议保持现有签名及依赖边界。
 
 以上为目标项目名，按实际实现创建项目；不预先创建空工程。
 
@@ -233,15 +233,15 @@ TestResults/server/<run-id>/            # 报告、日志、回放及故障证�
 
 已实施的字段与 TLS 边界详见[线协议说明](server-protocol.md)；S3 已接入 Worker 注册、成员预留和连接绑定。
 
-内部使用长连接 TCP、四字节大端正文长度与 JSON，独立 `serverProtocolVersion: 1`。通过 .NET TLS 双向证书验证连接双方，部署配置显式映射允许的证书身份、serviceId 与角色；不能仅相信消息正文里的 sourceRole。测试证书在后续实施夹具生成，不在本次文档任务创建。跨机器内部地址默认不对客户端开放。
+内部使用长连接 TCP、四字节大端正文长度和 Protobuf ServerEnvelope，serverProtocolVersion 为 2。服务间通过双向 TLS 认证，ALPN 为 `ainative-server/2`。部署配置显式映射允许的证书身份、serviceId 与角色。
 
 首期静态部署清单给出 Auth、Lobby、Worker 的 serviceId 与内部端点；每个 Gateway 主动连接 Auth、Lobby 和所有已配置 Worker，Auth 主动连接 Lobby 和 Worker，Worker 主动连接 Lobby。每对角色使用一条可双向收发的认证连接；恢复链路重新握手。新增 Worker 首期更新配置并排空重启受影响角色，不引入服务发现或热重载。
 
-内部信封固定字段：`serverProtocolVersion, type, operationId, sourceServiceId, sourceBootId, targetServiceId, targetBootId, controlEpoch, payload`。启动注册时尚未获得 epoch 的字段允许 null；注册成功后必须精确匹配。每条消息还必须符合角色授权：只有 Lobby 可 AllocateRoom／AdmitPlayer，只有 Auth 可 BindPlayer，只有 Gateway 可 RelayCommand，只有 Worker 可发送房间结果和状态。
+内部信封包含版本、操作 ID、双方身份和控制代次，以 body oneof 选择消息种类。启动注册时尚未获得 epoch 的字段允许 null；注册成功后必须精确匹配。每条消息还必须符合角色授权：只有 Lobby 可 AllocateRoom／AdmitPlayer，只有 Auth 可 BindPlayer，只有 Gateway 可 RelayCommand，只有 Worker 可发送房间结果和状态。
 
 room 路由记录为 `{controlEpoch, roomId, workerId, workerBootId, roomIncarnation}`；连接路由为 `{gatewayId, gatewayBootId, connectionId, connectionGeneration}`。Gateway 不得凭客户端输入指定 workerBootId 或玩家身份，必须使用已确认路由。Worker 对每条命令验证来源 Gateway、完整路由、玩家席位及代次。
 
-每次进程启动产生新的随机 bootId；Lobby 启动产生新的随机 controlEpoch。roomId 在 epoch 内不复用，Worker 不重建已失效 roomId。逻辑 serviceId 可在重启后保持，不能据此认为内存状态还在。所有内部 UUID 使用标准字符串，计数沿用无前导零的十进制 Int64 字符串。
+每次进程启动产生新的随机 bootId；Lobby 启动产生新的随机 controlEpoch。roomId 在 epoch 内不复用，Worker 不重建已失效 roomId。逻辑 serviceId 可在重启后保持，不能据此认为内存状态还在。内部 UUID 使用网络字节序的 16 字节，计数使用非负 int64。
 
 ### 5.2 核心内部消息
 
@@ -371,11 +371,11 @@ GameWorker 显式装配服务器场景和种子，客户端不能上传存档、
 
 每条新命令最多一次 Submit 和一次 Advance。准入拒绝不调用模拟；玩法拒绝沿当前契约仍消耗输入并完成 Tick。首期不执行空输入 Tick，不按网络或 Unity 帧率推进，EndTurn 才改变玩法回合。
 
-S2 使用现有 JSON 线协议。Worker 收到已校验的 RelayCommand 后，在投递前提取玩家、房间与连接路由、请求序号、预期 Tick 和不含阵营的 C# 操作意图，并按 8.2 计算摘要。房间只收不可变 C# 消息。结构合法但玩法意图无效时，仍携带原意图的摘要入房间，由房间决定是否消费序号。重发结果使用本次请求的 requestId 回包。
+Worker 收到经过认证及路由校验的 RelayCommand 后，在投递前提取玩家、房间、连接、请求序号、预期 Tick 和 GridGame 命令。按 8.2 计算摘要，房间只接收不可变请求。重发结果使用本次 requestId。
 
-GridGame 房间在专用线程上根据当前绑定确定席位，将有效意图转换成 Move、Attack 或 EndTurn，通过现有 GridHost 的强类型入口提交并推进。以后接入 Protobuf，在连接入口增加收发映射，生成相同的 C# 请求与规范摘要；房间接口和去重顺序保持一致。
+GridGame 房间在专用线程上根据当前绑定确定席位，将有效意图转换成 Move、Attack 或 EndTurn，通过现有 GridHost 的强类型入口提交并推进。Protobuf 适配位于房间线程的准入边界之外。
 
-GridGame 的 JSON 入口校验操作名称和参数。客户端发送 side 会得到 InvalidCommand。单位归属、行动方和目标合法性由 GridGameRules 裁定。公开配置包含 width、height、obstacles。观察及事件沿用 GridHost/GridData 编码，包含单位、行动点、回合与 winner。
+GridGame 适配读取 Move、Attack 和 EndTurn。额外字段（包括 side）、错误线类型或缺少必填参数返回 InvalidMessage，保留请求序号。方向字符串无法映射到移动意图时，房间返回 InvalidCommand 并消费序号。单位归属、行动方和目标由 GridGameRules 裁定。公开棋盘、观察与事件由独立的 GridGame schema 定义。
 
 ### 7.2 房间状态
 
@@ -411,11 +411,11 @@ Faulted 不再捕获故障模拟，使用最后可信观察缓存诊断。Room �
 
 ### 8.1 连接与版本
 
-客户端仍使用四字节大端长度 + UTF-8 JSON，首期本机／受控局域网 TCP，公网 TLS 客户端能力另行实现。空正文、非法 UTF-8、重复／未知／缺失字段、错误类型及超过深度 16 拒绝。消息版本 `protocolVersion: 1` 与内部 serverProtocolVersion、游戏版本、v2 文件格式分别校验。
+客户端以四字节大端正文长度传输 Protobuf ClientEnvelope。公开 protocolVersion 为 2，与内部版本、游戏版本及 v2 文件格式分别校验。正文限额和严格读取规则见[联机协议](server-protocol.md)。首期为本机或受控局域网 TCP。
 
-外层固定 `{protocolVersion, type, requestId, payload}`；requestId 为 1–64 个 ASCII 字母数字或连字符，响应回显，推送为 null。玩法去重使用独立 requestSequence。对局身份改为 `{controlEpoch, roomId}`，不再使用单个服务器 bootId；完整 Worker 路由只在服务端流转。旧单进程协议尚未实现，因此本次直接替换设计，没有需要迁移的已发布客户端。
+信封携带 protocolVersion，以 body oneof 选择消息。请求 ID 限 1–64 个 ASCII 字母数字或连字符，需要关联的响应回显该值。玩法去重另用 requestSequence。对局身份由 controlEpoch 和 roomId 构成，完整 Worker 路由仅在服务端流转。
 
-所有 Tick、revision、requestSequence、inputSequence、connectionGeneration 使用非负 Int64 十进制字符串，无前导零。UUID 使用标准字符串。revision 在成员／连接／生命周期变化或完成 Tick 时递增，同一房间操作只增加一次，重复响应不增加。
+所有 Tick、revision、requestSequence、inputSequence、connectionGeneration 使用非负 int64。UUID 使用网络字节序的 16 字节。revision 在成员／连接／生命周期变化或完成 Tick 时递增，同一房间操作只增加一次，重复响应不增加。
 
 | 消息 | payload 必填字段 | 语义 |
 | --- | --- | --- |
@@ -429,22 +429,14 @@ Faulted 不再捕获故障模拟，使用最后可信观察缓存诊断。Room �
 | S→C StateUpdate | match、revision、status、tick、inputSequence、actorSeat、requestSequence、accepted、ruleError、events、observation、endReason | 同一 Tick 的完整结果，发给双方；终局在此携带 Finished 和 winner |
 | S→C RoomStatus | match、revision、status、players、endReason | 非 Tick 状态变化；不生成假 Tick |
 | S→C ServiceStatus | code、match（可 null） | ControlUnavailable／ServiceRecovered 等服务准入状态，不改变房间 revision 或玩法状态 |
-| C↔S Ping／Pong | nonce | nonce 为 Int64 字符串，原样回显；不延长玩法空闲期限 |
+| C↔S Ping／Pong | nonce | nonce 为非负 int64，原样回显；不延长玩法空闲期限 |
 | S→C Error | code、match（可 null） | 无法作为有效命令序号处理的错误；可选 message 仅诊断 |
 
 seat/actorSeat 为 0 或 1；players 按 seat 排序，元素为 `{playerId,seat,online}`，未占席位不列出。endReason 未结束为 null，否则为 GameWon、PlayerLeft、ReconnectTimeout、WaitingTimeout、IdleTimeout、ServerStopping、RoomLost、ControlUnavailable、SimulationFaulted、ResultEncodingFailed、RoomOverloaded。
 
 Gateway 按 Worker 给出的同一房间顺序交付，提交者先 CommandResult 再 StateUpdate。新基线先于该代次后续更新；旧代次数据在 Gateway 和客户端均丢弃。客户端用本地表现代次使旧回调失效；重复 Tick 不重复动画；缺少连续 Tick 时冻结输入并 GetRoom。RoomSnapshot 可跳到新 Tick，直接重建公开画面，不补播全部历史事件。
 
-```json
-{"protocolVersion":1,"type":"SubmitCommand","requestId":"action-7","payload":{"match":{"controlEpoch":"f7490590-0ae3-4d2b-b9bc-1589c63e1270","roomId":"3ecf360e-0afc-4988-90dd-93ba59255820"},"requestSequence":"7","expectedTick":"6","command":{"type":"Move","unitId":1,"direction":"Right"}}}
-```
-
-```json
-{"protocolVersion":1,"type":"CommandResult","requestId":"action-7","payload":{"match":{"controlEpoch":"f7490590-0ae3-4d2b-b9bc-1589c63e1270","roomId":"3ecf360e-0afc-4988-90dd-93ba59255820"},"requestSequence":"7","consumed":true,"code":"Ok","inputSequence":"7","tick":"7","accepted":true,"revision":"10","ruleError":null}}
-```
-
-示例计数相等仅为该条轨迹巧合，玩家请求序号、Core 输入序号、Tick、revision 和玩法回合彼此独立。
+公开字段号见 [client.proto](../src/AiNative.Multiplayer.Protocol/client.proto)，命令定义见 [grid.proto](../examples/AiNative.GridGame.Multiplayer.Protocol/grid.proto)。玩家请求序号、Core 输入序号、Tick、revision 和玩法回合彼此独立。
 
 ### 8.2 房间是唯一去重权威
 
@@ -488,8 +480,8 @@ H+1 的有效新请求进入房间后，RoomNotRunning、InvalidCommand、StaleT
 | maxRooms／每 Worker | 100，包含保留摘要 | 新分配 Busy |
 | maxRoomThreads／每 Worker | 100，不大于 maxRooms | 创建前预留，真实退出后归还；摘要不占线程 |
 | maxDirectoryEntries／Lobby | 200，含分配预留和 Closed 摘要 | 不再创建新目录项；必须至少覆盖配置 Worker 接纳总量 |
-| clientMessageBytes／JSON 深度 | 64 KiB／16 | 超长帧在分配前拒绝 |
-| internalMessageBytes／JSON 深度 | 256 KiB／32 | 超限为内部协议错误，诊断文件不经该链路传输 |
+| clientMessageBytes／Protobuf 深度 | 64 KiB／16 | 超长帧在分配前拒绝 |
+| internalMessageBytes／Protobuf 深度 | 256 KiB／32 | 超限为内部协议错误，诊断文件不经该链路传输 |
 | 客户端接收／发送队列 | 接收 16 条/256 KiB；发送 64 条/256 KiB，含在读／写帧 | 暂停预读；发送满断开该客户端 |
 | ServerLink 单方向队列 | 1024 条/8 MiB，含在写，控制预留 128 条/1 MiB | 单房间子预算 64 条/256 KiB；子预算满隔离路由，共享控制失败将链路标为不可用 |
 | Room 邮箱 | 64 条/256 KiB，控制预留 16 条/64 KiB | 普通 Full；必须控制消息失败终止该局，不丢失生命周期 |
@@ -622,9 +614,9 @@ flowchart LR
 
 ### 11.2 分帧、编码与内存所有权
 
-保持四字节大端长度加 UTF-8 JSON，长度仅指正文。先读帧头，校验正长度、上限和整数溢出，再预留正文额度；禁止按未校验长度分配。覆盖帧头拆分、正文拆分、粘包、截断和非法 UTF-8。每轮最多处理预算内的完整帧，不能让一个持续可读连接垄断执行器。
+使用四字节大端长度和 Protobuf 正文，长度仅指正文。先读帧头，校验正长度、上限和整数溢出，再预留正文额度；禁止按未校验长度分配。覆盖帧头拆分、正文拆分、粘包、截断和非法 UTF-8。每轮最多处理预算内的完整帧，不能让一个持续可读连接垄断执行器。
 
-首期用清楚的增量帧状态机与有上限的缓冲，直接从 UTF-8 解码，避免 byte[] → string → JSON 的整帧往返；固定 DTO 只解码一次，Gateway 不解释 command 内部规则。Worker 负责规范命令摘要；优化不能用原始字节摘要改变去重语义。已生成的同一公开观察可在相同可见性范围内复用不可变表示，个性化身份和连接信封分别生成。
+连接使用有上限的分帧缓冲。Gateway 核对 RoomEnvelope 内嵌公开消息的类型、对局和收件代次，向客户端转发原正文。Worker 解释玩法输入并计算规范命令摘要。
 
 每份正文从接收、解码到邮箱有明确所有者；跨 Actor 传递独立 DTO 或明确转移拥有权的缓冲，不传递即将释放的 JsonDocument／借用切片。首期允许必要的复制。只有分配剖析证明确为瓶颈后才引入池化，届时必须计入实际租借容量、池内保留量，验证释放恰好一次、异常清理及敏感区清零。共享广播缓冲要有可验证的引用生命周期，不能以复用为由提前归还。
 

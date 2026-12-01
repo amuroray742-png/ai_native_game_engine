@@ -1,172 +1,182 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
-using System.Text.Json;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
+using Google.Protobuf;
 using Xunit;
 
-namespace AiNative.Server.Tests.Protocol
+namespace AiNative.Server.Tests.Protocol;
+
+public sealed class MultiplayerCodecTests
 {
-    public sealed class MultiplayerCodecTests
+    private static MatchRef Match() => new()
     {
-        private const string Match = "{\"controlEpoch\":\"f7490590-0ae3-4d2b-b9bc-1589c63e1270\",\"roomId\":\"3ecf360e-0afc-4988-90dd-93ba59255820\"}";
+        ControlEpoch = WireUuid.Encode(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff")),
+        RoomId = WireUuid.Encode(Guid.Parse("3ecf360e-0afc-4988-90dd-93ba59255820"))
+    };
 
-        public static IEnumerable<object[]> ClientMessages()
+    private static CommandResult Result() => new()
+    {
+        Match = Match(), RequestSequence = 2, Consumed = true, Code = "Ok", InputSequence = 1, Tick = 1,
+        Accepted = true, Revision = 3, RuleErrorNull = true
+    };
+
+    private static RoomSnapshot Snapshot() => new()
+    {
+        Match = Match(), Revision = 0, Status = "WaitingForPlayers", Seat = 0, Players = new RoomPlayers(),
+        Configuration = ByteString.Empty, TickNull = true, ObservationNull = true,
+        LastRequestSequence = 0, LastCommandResultNull = true, EndReasonNull = true
+    };
+
+    public static IEnumerable<object[]> Requests()
+    {
+        var match = new MatchRequest { Match = Match() };
+        yield return Request(new ClientEnvelope { Hello = new Hello { ResumeTokenNull = true } });
+        yield return Request(new ClientEnvelope { Hello = new Hello { ResumeToken = "resume-token" } });
+        yield return Request(new ClientEnvelope { CreateRoom = new CreateRoom { GameId = "grid", GameVersion = "1" } });
+        yield return Request(new ClientEnvelope { JoinRoom = match });
+        yield return Request(new ClientEnvelope { ResumeRoom = match });
+        yield return Request(new ClientEnvelope { GetRoom = match });
+        yield return Request(new ClientEnvelope { LeaveRoom = match });
+        yield return Request(new ClientEnvelope { SubmitCommand = new SubmitCommand
+        { Match = Match(), ExpectedTick = 0, RequestSequence = 1, Command = ByteString.CopyFrom(0xff) } });
+        yield return Request(new ClientEnvelope { Ping = new Heartbeat { Nonce = long.MaxValue } });
+        yield return Request(new ClientEnvelope { Pong = new Heartbeat { Nonce = 0 } });
+    }
+
+    public static IEnumerable<object[]> Replies()
+    {
+        yield return Reply(new ClientEnvelope { Welcome = new Welcome { ControlEpoch = Match().ControlEpoch,
+            PlayerId = Match().RoomId, ResumeToken = "token", ConnectionGeneration = 1, ActiveMatchNull = true } }, "id");
+        yield return Reply(new ClientEnvelope { RoomSnapshot = Snapshot() }, null);
+        var snapshot = Snapshot();
+        snapshot.Status = "Running";
+        snapshot.Tick = 0;
+        snapshot.Observation = ByteString.Empty;
+        snapshot.LastCommandResult = Result();
+        yield return Reply(new ClientEnvelope { RoomSnapshot = snapshot }, "id");
+        yield return Reply(new ClientEnvelope { RoomLeft = new MatchRequest { Match = Match() } }, "id");
+        yield return Reply(new ClientEnvelope { CommandResult = Result() }, "id");
+        yield return Reply(new ClientEnvelope { StateUpdate = new StateUpdate { Match = Match(), Revision = 1,
+            Status = "Running", Tick = 1, InputSequence = 1, ActorSeat = 0, RequestSequence = 1, Accepted = true,
+            RuleErrorNull = true, Events = ByteString.Empty, Observation = ByteString.Empty, EndReasonNull = true } }, null);
+        yield return Reply(new ClientEnvelope { RoomStatus = new RoomStatus { Match = Match(), Revision = 1,
+            Status = "Running", Players = new RoomPlayers(), EndReasonNull = true } }, null);
+        yield return Reply(new ClientEnvelope { ServiceStatus = new ServiceStatus { Code = "ControlUnavailable", MatchNull = true } }, null);
+        yield return Reply(new ClientEnvelope { Error = new Error { Code = "InvalidMessage", MatchNull = true, Message = "invalid" } }, null);
+        yield return Reply(new ClientEnvelope { Ping = new Heartbeat { Nonce = 0 } }, null);
+        yield return Reply(new ClientEnvelope { Pong = new Heartbeat { Nonce = 0 } }, "id");
+    }
+
+    [Theory]
+    [MemberData(nameof(Requests))]
+    [MemberData(nameof(Replies))]
+    public void PublicMessagesRoundTripAndOwnTheirBytes(ClientEnvelope envelope, MessageDirection direction)
+    {
+        byte[] bytes = MultiplayerCodec.Encode(envelope, direction);
+        Assert.True(MultiplayerCodec.TryDecode(bytes, direction, out var message, out var error));
+        Assert.Equal(MessageError.None, error);
+        Array.Fill(bytes, (byte)0);
+        Assert.Equal(envelope, message);
+    }
+
+    [Fact]
+    public void GoldenPingAndUuidUsePublishedFieldNumbersAndNetworkOrder()
+    {
+        var request = new ClientEnvelope { ProtocolVersion = 2, RequestId = "a", Ping = new Heartbeat { Nonce = 0 } };
+        Assert.Equal("0802120161CA01020800", Convert.ToHexString(MultiplayerCodec.Encode(request, MessageDirection.ClientToServer)));
+        Assert.Equal("00112233445566778899AABBCCDDEEFF", Convert.ToHexString(Match().ControlEpoch.Span));
+        Assert.True(WireUuid.TryDecode(Match().ControlEpoch, out var decoded));
+        Assert.Equal(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), decoded);
+        Assert.True(WireUuid.TryDecode(WireUuid.Encode(Guid.Empty), out var nil));
+        Assert.Equal(Guid.Empty, nil);
+    }
+
+    [Theory]
+    [InlineData("0802120161CA0100")]                 // absent nonce, as distinct from zero
+    [InlineData("0802120161CA010408000801")]         // duplicate nested scalar
+    [InlineData("0802120161CA01021000")]             // unknown nested field
+    [InlineData("0802120161CA01020A00")]             // wrong nonce wire type
+    [InlineData("0802120161CA01020800D201020800")]   // two arms of body
+    [InlineData("08021201FFCA01020800")]             // malformed UTF-8
+    [InlineData("08021201615200")]                   // missing hello token-or-null
+    [InlineData("080212016152021000")]               // false null marker
+    [InlineData("0802120161520510010A0174")]         // null and value simultaneously
+    [InlineData("7B7D")]                             // v1 JSON frame
+    public void InvalidWireIsRejectedBeforeItCanBeNormalized(string hex) =>
+        AssertInvalid(Convert.FromHexString(hex), MessageDirection.ClientToServer);
+
+    [Fact]
+    public void PublicBoundsVersionDirectionAndIdsAreChecked()
+    {
+        var hello = new ClientEnvelope { ProtocolVersion = 1, RequestId = "x", Hello = new Hello { ResumeTokenNull = true } };
+        Assert.False(MultiplayerCodec.TryDecode(hello.ToByteArray(), MessageDirection.ClientToServer, out _, out var error));
+        Assert.Equal(MessageError.UnsupportedProtocolVersion, error);
+        hello.ProtocolVersion = 2;
+        AssertInvalid(hello.ToByteArray(), MessageDirection.ServerToClient);
+        hello.ClearRequestId();
+        AssertInvalid(hello.ToByteArray(), MessageDirection.ClientToServer);
+        foreach (string id in new[] { "", "bad_id", new string('x', 65) })
         {
-            yield return new object[] { "Hello", "{\"resumeToken\":null}" };
-            yield return new object[] { "CreateRoom", "{\"gameId\":\"grid\",\"gameVersion\":\"1\"}" };
-            foreach (string type in new[] { "JoinRoom", "ResumeRoom", "GetRoom", "LeaveRoom" })
-            {
-                yield return new object[] { type, "{\"match\":" + Match + "}" };
-            }
-            yield return new object[] { "SubmitCommand", "{\"match\":" + Match + ",\"requestSequence\":\"1\",\"expectedTick\":\"0\",\"command\":{\"type\":\"Move\"}}" };
-            yield return new object[] { "Ping", "{\"nonce\":\"9223372036854775807\"}" };
-            yield return new object[] { "Pong", "{\"nonce\":\"0\"}" };
+            hello.RequestId = id;
+            AssertInvalid(hello.ToByteArray(), MessageDirection.ClientToServer);
         }
+        AssertInvalid(new byte[MultiplayerCodec.MaximumBytes + 1], MessageDirection.ClientToServer);
+        var unknown = ClientEnvelope.Parser.ParseFrom(Convert.FromHexString("0802120161CA01020800F80700"));
+        Assert.Throws<ArgumentException>(() => MultiplayerCodec.Encode(unknown, MessageDirection.ClientToServer));
+    }
 
-        [Theory]
-        [MemberData(nameof(ClientMessages))]
-        public void ClientMessagesRoundTripWithoutBorrowingSourceDocument(string type, string payload)
-        {
-            MultiplayerMessage message;
-            byte[] bytes;
-            using (JsonDocument document = JsonDocument.Parse(payload))
-            {
-                bytes = MultiplayerCodec.Encode(type, "request-1", document.RootElement, MessageDirection.ClientToServer);
-                Assert.True(MultiplayerCodec.TryDecode(bytes, MessageDirection.ClientToServer, out MultiplayerMessage? decoded, out MessageError error));
-                Assert.Equal(MessageError.None, error);
-                message = Assert.IsType<MultiplayerMessage>(decoded);
-            }
-            Array.Fill(bytes, (byte)0);
-            Assert.Equal(type, message.Type);
-            Assert.Equal("request-1", message.RequestId);
-            Assert.Equal(payload, message.Payload.GetRawText());
-        }
+    [Fact]
+    public void SnapshotRejectsAbsentNullableFieldsAndDuplicatePlayers()
+    {
+        var message = new ClientEnvelope { ProtocolVersion = 2, RoomSnapshot = Snapshot() };
+        message.RoomSnapshot.ClearTickValue();
+        AssertInvalid(message.ToByteArray(), MessageDirection.ServerToClient);
+        message.RoomSnapshot.Tick = 0;
+        message.RoomSnapshot.Players.Items.Add(new RoomPlayer { PlayerId = Match().RoomId, Seat = 0, Online = true });
+        message.RoomSnapshot.Players.Items.Add(new RoomPlayer { PlayerId = Match().RoomId, Seat = 1, Online = true });
+        AssertInvalid(message.ToByteArray(), MessageDirection.ServerToClient);
+    }
 
-        [Theory]
-        [InlineData("{\"resumeToken\":null,\"extra\":1}")]
-        [InlineData("{}")]
-        [InlineData("{\"resumeToken\":3}")]
-        [InlineData("{\"resumeToken\":null,\"resumeToken\":null}")]
-        [InlineData("[]")]
-        public void InvalidHelloPayloadIsRejected(string payload)
-        {
-            AssertInvalid(Envelope("Hello", payload));
-        }
+    [Fact]
+    public void DepthLimitIncludesNestedMessagesAndOpaqueGameBytesStayOpaque()
+    {
+        byte[] bytes = new ClientEnvelope { ProtocolVersion = 2, RequestId = "x", GetRoom = new MatchRequest { Match = Match() } }.ToByteArray();
+        Assert.False(WireValidation.TryValidate(bytes, ClientEnvelope.Descriptor, 1));
+        Assert.True(WireValidation.TryValidate(bytes, ClientEnvelope.Descriptor, 16));
+        var envelope = new ClientEnvelope { ProtocolVersion = 2, RequestId = "x", SubmitCommand = new SubmitCommand
+        { Match = Match(), RequestSequence = 1, ExpectedTick = 0, Command = ByteString.CopyFrom(0xff, 0xff) } };
+        Assert.True(MultiplayerCodec.TryDecode(envelope.ToByteArray(), MessageDirection.ClientToServer, out _, out _));
+    }
 
-        [Theory]
-        [InlineData("01")]
-        [InlineData("-1")]
-        [InlineData("+1")]
-        [InlineData(" 1")]
-        [InlineData("9223372036854775808")]
-        [InlineData("１")]
-        [InlineData("")]
-        public void NoncanonicalCounterIsRejected(string value)
-        {
-            AssertInvalid(Envelope("Ping", "{\"nonce\":\"" + value + "\"}"));
-        }
+    [Fact]
+    public void IllegalNegativeCountersAndPushRequestIdAreRejected()
+    {
+        var message = new ClientEnvelope { ProtocolVersion = 2, RequestId = "x", Ping = new Heartbeat { Nonce = -1 } };
+        AssertInvalid(message.ToByteArray(), MessageDirection.ClientToServer);
+        message.ServiceStatus = new ServiceStatus { Code = "ControlAvailable", MatchNull = true };
+        AssertInvalid(message.ToByteArray(), MessageDirection.ServerToClient);
+    }
 
-        [Fact]
-        public void VersionDirectionIdsAndUnknownEnvelopeFieldsAreRejected()
-        {
-            string valid = Envelope("Hello", "{\"resumeToken\":null}");
-            byte[] unsupported = Encoding.UTF8.GetBytes(valid.Replace("\"protocolVersion\":1", "\"protocolVersion\":2"));
-            Assert.False(MultiplayerCodec.TryDecode(unsupported, MessageDirection.ClientToServer, out _, out MessageError error));
-            Assert.Equal(MessageError.UnsupportedProtocolVersion, error);
-            AssertInvalid(valid.Replace("\"protocolVersion\":1", "\"protocolVersion\":\"1\""));
-            AssertInvalid(valid.Replace("\"request-1\"", "null"));
-            AssertInvalid(valid.Replace("request-1", "bad_id"));
-            AssertInvalid(valid.Replace("request-1", new string('x', 65)));
-            AssertInvalid(valid.Replace("\"type\":", "\"extra\":null,\"type\":"));
-            AssertInvalid(valid.Replace("Hello", "Unknown"));
-            Assert.False(MultiplayerCodec.TryDecode(Encoding.UTF8.GetBytes(valid), MessageDirection.ServerToClient, out _, out _));
-        }
+    private static object[] Request(ClientEnvelope envelope)
+    {
+        envelope.ProtocolVersion = 2;
+        envelope.RequestId = "id";
+        return new object[] { envelope, MessageDirection.ClientToServer };
+    }
 
-        [Fact]
-        public void InvalidUtf8DepthAndDuplicateGameFieldsAreRejected()
-        {
-            byte[] bytes = Encoding.UTF8.GetBytes(Envelope("Hello", "{\"resumeToken\":\"x\"}"));
-            bytes[Array.IndexOf(bytes, (byte)'x')] = 0xff;
-            Assert.False(MultiplayerCodec.TryDecode(bytes, MessageDirection.ClientToServer, out _, out _));
-            Assert.False(MultiplayerCodec.TryDecode(new byte[MultiplayerCodec.MaximumBytes + 1], MessageDirection.ClientToServer, out _, out _));
-            string prefix = "{\"match\":" + Match + ",\"requestSequence\":\"1\",\"expectedTick\":\"0\",\"command\":";
-            AssertInvalid(Envelope("SubmitCommand", prefix + "{\"x\":1,\"x\":2}}"));
-            AssertInvalid(Envelope("SubmitCommand", prefix + new string('[', 20) + "0" + new string(']', 20) + "}"));
-        }
+    private static object[] Reply(ClientEnvelope envelope, string? id)
+    {
+        envelope.ProtocolVersion = 2;
+        if (id != null) { envelope.RequestId = id; }
+        return new object[] { envelope, MessageDirection.ServerToClient };
+    }
 
-        [Fact]
-        public void GameIntentValidationIsDeferredToRoomAdapter()
-        {
-            string payload = "{\"match\":" + Match + ",\"requestSequence\":\"1\",\"expectedTick\":\"0\",\"command\":{\"side\":\"B\"}}";
-            Assert.True(MultiplayerCodec.TryDecode(Encoding.UTF8.GetBytes(Envelope("SubmitCommand", payload)), MessageDirection.ClientToServer, out _, out _));
-        }
-
-        [Fact]
-        public void PushRequiresNullRequestIdAndValidRoomState()
-        {
-            string payload = "{\"match\":" + Match + ",\"revision\":\"0\",\"status\":\"WaitingForReconnect\",\"players\":[],\"endReason\":null}";
-            using JsonDocument document = JsonDocument.Parse(payload);
-            byte[] bytes = MultiplayerCodec.Encode("RoomStatus", null, document.RootElement, MessageDirection.ServerToClient);
-            Assert.True(MultiplayerCodec.TryDecode(bytes, MessageDirection.ServerToClient, out _, out _));
-            Assert.Throws<ArgumentException>(() => MultiplayerCodec.Encode("RoomStatus", "request-1", document.RootElement, MessageDirection.ServerToClient));
-        }
-
-        public static IEnumerable<object?[]> ServerMessages()
-        {
-            string identity = """ "match":MATCH,"revision":"1","status":"Running","endReason":null""".Replace("MATCH", Match);
-            string result = """{"match":MATCH,"requestSequence":"1","consumed":true,"code":"Ok","inputSequence":"1","tick":"1","accepted":true,"revision":"1","ruleError":null}""".Replace("MATCH", Match);
-            string snapshot = "{" + identity + """, "seat":0,"players":[],"configuration":{},"tick":"0","observation":{},"lastRequestSequence":"0","lastCommandResult":null}""";
-            yield return new object?[] { "Welcome", "request-1", """{"controlEpoch":"f7490590-0ae3-4d2b-b9bc-1589c63e1270","playerId":"3ecf360e-0afc-4988-90dd-93ba59255820","resumeToken":"token","connectionGeneration":"1","activeMatch":null}""" };
-            yield return new object?[] { "RoomSnapshot", "request-1", snapshot };
-            yield return new object?[] { "RoomSnapshot", null, snapshot };
-            yield return new object?[] { "RoomLeft", "request-1", """{"match":MATCH}""".Replace("MATCH", Match) };
-            yield return new object?[] { "CommandResult", "request-1", result };
-            yield return new object?[] { "StateUpdate", null, "{" + identity + """, "tick":"1","inputSequence":"1","actorSeat":0,"requestSequence":"1","accepted":true,"ruleError":null,"events":[],"observation":{}}""" };
-            yield return new object?[] { "RoomStatus", null, "{" + identity + """, "players":[]}""" };
-            yield return new object?[] { "ServiceStatus", null, """{"code":"ControlUnavailable","match":null}""" };
-            yield return new object?[] { "Error", null, """{"code":"InvalidMessage","match":null,"message":"invalid"}""" };
-            yield return new object?[] { "Ping", null, """{"nonce":"0"}""" };
-            yield return new object?[] { "Pong", "request-1", """{"nonce":"0"}""" };
-        }
-
-        [Theory]
-        [MemberData(nameof(ServerMessages))]
-        public void ServerMessagesRoundTripAndRejectUnknownPayloadFields(string type, string? requestId, string payload)
-        {
-            using JsonDocument document = JsonDocument.Parse(payload);
-            byte[] bytes = MultiplayerCodec.Encode(type, requestId, document.RootElement, MessageDirection.ServerToClient);
-            Assert.True(MultiplayerCodec.TryDecode(bytes, MessageDirection.ServerToClient, out MultiplayerMessage? message, out _));
-            Assert.Equal(type, message!.Type);
-            string unknown = payload.Insert(1, """ "unknown":0,""");
-            using JsonDocument invalid = JsonDocument.Parse(unknown);
-            Assert.Throws<ArgumentException>(() => MultiplayerCodec.Encode(type, requestId, invalid.RootElement, MessageDirection.ServerToClient));
-        }
-
-        [Theory]
-        [InlineData("""{"resumeToken":"\uD800"}""")]
-        [InlineData("""{"\uD800":null}""")]
-        public void InvalidUnicodeEscapesReturnInvalidMessage(string payload)
-        {
-            AssertInvalid(Envelope("Hello", payload));
-        }
-
-        [Fact]
-        public void InvalidUnicodeInOpaqueCommandIsRejectedAtNetworkBoundary()
-        {
-            string payload = """{"match":MATCH,"requestSequence":"1","expectedTick":"0","command":{"value":"\uD800"}}""".Replace("MATCH", Match);
-            AssertInvalid(Envelope("SubmitCommand", payload));
-        }
-
-        private static string Envelope(string type, string payload) =>
-            "{\"protocolVersion\":1,\"type\":\"" + type + "\",\"requestId\":\"request-1\",\"payload\":" + payload + "}";
-
-        private static void AssertInvalid(string json)
-        {
-            Assert.False(MultiplayerCodec.TryDecode(Encoding.UTF8.GetBytes(json), MessageDirection.ClientToServer, out MultiplayerMessage? message, out MessageError error));
-            Assert.Null(message);
-            Assert.Equal(MessageError.InvalidMessage, error);
-        }
+    private static void AssertInvalid(byte[] bytes, MessageDirection direction)
+    {
+        Assert.False(MultiplayerCodec.TryDecode(bytes, direction, out var message, out var error));
+        Assert.Null(message);
+        Assert.Equal(MessageError.InvalidMessage, error);
     }
 }

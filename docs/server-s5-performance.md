@@ -1,5 +1,7 @@
 # S5 本机负载基线
 
+下列数据为 JSON 网络 v1 的历史基线。当前 Protobuf 对照见[迁移验收](server-protobuf-acceptance.md)。
+
 2026-11-30，Windows 10 x64、24 个逻辑处理器、GC 报告可用内存上限约 64 GiB、.NET SDK 10.0.202、Debug。六个服务进程通过回环 TCP 与双向 TLS 通信，客户端使用公开 TCP 协议。下表来自独立性能专项的一次运行，服务器记录的测量窗口约 6.64 秒。
 
 ## 六进程负载
@@ -56,7 +58,7 @@ dotnet test tests/AiNative.Server.Tests --filter FullyQualifiedName~Performance 
 已登录的 TestClient 支持以下单行输入。把 `type` 改成 `GetRoom` 并传入本局 `match` 可测房间路线。用多个 CLI 进程可独立改变每条连接的速率和停读时间。
 
 ```json
-{"op":"load","type":"Ping","payload":{"nonce":"1"},"frames":12,"perSecond":12,"minimumBytes":256,"readDelayMs":0}
+{"op":"load","type":"Ping","payload":{"nonce":"1"},"frames":12,"perSecond":12,"readDelayMs":0}
 ```
 
 本次是回环、短时、小样本基线。长时间稳定性、生产容量、跨机延迟和进程崩溃后的持久状态恢复仍需相应环境和独立验证。

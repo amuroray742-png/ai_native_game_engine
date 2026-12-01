@@ -19,7 +19,7 @@ python scripts/server/stop_local.py artifacts/server/manual-01/manifest.json
 | auth-1、lobby-1 | 18100、18101 |
 | worker-1、worker-2 | 18201、18202 |
 
-网关使用客户端 TCP v1 协议，服务之间使用双向 TLS。Worker 装配 examples/data/grid.scenario.json，种子为 42。[客户端登录与房间恢复](../../../docs/server-host.md)
+网关使用 Protobuf 公开协议 v2，服务间通过双向 TLS 交换独立的内部 v2 消息。客户端和所有角色一起升级。Worker 装配 examples/data/grid.scenario.json，种子为 42。[客户端登录与房间恢复](../../../docs/server-host.md) · [线协议](../../../docs/server-protocol.md)
 
 启动脚本返回后，本轮监督进程持有各子进程的句柄和专属 stdin。停止脚本发送清单中的 serviceId、PID、启动后观察到的 bootId、dotnet 路径和入口程序集。监督进程与自己启动的子进程逐项核对后，通过原句柄关闭。它先等待网关停止接入、Lobby 停止新分配，再依次停止 Worker、Gateway、Auth、Lobby。启动中途失败也会逐个回收本轮已启动的进程。控制角色意外退出会终止该组旧 epoch。超时强制退出会在清单内记为清理失败。
 

@@ -1,6 +1,13 @@
+using AiNative.GridGame.Multiplayer.Protocol;
 using System;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Server.Protocol.Wire;
+using AiNative.Multiplayer.Protocol.Wire;
+using AiNative.Multiplayer.Protocol.Messages;
+using AiNative.Multiplayer.Protocol.Serialization;
+using Google.Protobuf;
 using AiNative.GridGame.Server;
 using AiNative.Hosting;
 using AiNative.Server.Protocol.Messages;
@@ -34,7 +41,7 @@ public sealed class GridRoomCommandTests
         Assert.Equal(1L, moved.Tick);
         Assert.Equal(1L, moved.InputSequence);
         Assert.Equal(before.Revision + 1, moved.Revision);
-        Assert.Equal("UnitMoved", moved.Events!.Value[0].GetProperty("type").GetString());
+        Assert.Equal("UnitMoved", GridWireJson.DecodeEvents(moved.Events!)[0].GetProperty("type").GetString());
 
         var replay = await room.SubmitAsync(_match.Request(_match.A, 1, 0,
             """{ "direction":"R\u0069ght", "unitId":1, "type":"Move" }""", "retry"));
@@ -44,27 +51,53 @@ public sealed class GridRoomCommandTests
         Assert.Equal(moved.InputSequence, replay.InputSequence);
         Assert.Null(replay.Events);
         var state = await room.SnapshotAsync(_match.A.PlayerId);
-        Assert.Equal(1, state.Observation!.Value.GetProperty("units")[0].GetProperty("x").GetInt32());
-        Assert.Equal(1, state.Observation.Value.GetProperty("actionPoints").GetInt32());
+        Assert.Equal(1, GridWireJson.DecodeObservation(state.Observation!).GetProperty("units")[0].GetProperty("x").GetInt32());
+        Assert.Equal(1, GridWireJson.DecodeObservation(state.Observation!).GetProperty("actionPoints").GetInt32());
 
         var won = await room.SubmitAsync(_match.Request(_match.A, 2, 1, Attack));
         Assert.Equal("Ok", won.Code);
         Assert.Equal(2L, won.Tick);
-        Assert.Equal("UnitDamaged", won.Events!.Value[0].GetProperty("type").GetString());
-        Assert.Equal("GameEnded", won.Events.Value[1].GetProperty("type").GetString());
+        Assert.Equal("UnitDamaged", GridWireJson.DecodeEvents(won.Events!)[0].GetProperty("type").GetString());
+        Assert.Equal("GameEnded", GridWireJson.DecodeEvents(won.Events!)[1].GetProperty("type").GetString());
         var finished = await room.SnapshotAsync(_match.B.PlayerId);
         Assert.Equal("Finished", finished.Status);
         Assert.Equal("GameWon", finished.EndReason);
-        Assert.Equal("A", finished.Observation!.Value.GetProperty("winner").GetString());
+        Assert.Equal("A", GridWireJson.DecodeObservation(finished.Observation!).GetProperty("winner").GetString());
+    }
+
+    [Fact]
+    public async Task UnknownEndTurnFieldReturnsAClientErrorWithoutConsumingTheSequence()
+    {
+        await using var room = new GridGameRoom(_match.Route, ScenarioConfiguration, CreateHost);
+        await _match.Start(room);
+        var route = _match.Route;
+        await using var directory = new GridRoomDirectory(route.ControlEpoch, route.WorkerId, route.WorkerBootId,
+            "grid-game", "1", new string('a', 64), 1, _ => room);
+        ClientEnvelope? delivered = null;
+        bool Send(ServerPeer peer, Guid operation, ServerEnvelope envelope)
+        {
+            Assert.True(MultiplayerCodec.TryDecode(envelope.RoomEnvelope.Message.Memory, MessageDirection.ServerToClient,
+                out delivered, out _));
+            return true;
+        }
+        var delivery = new GridRoomDelivery(route, room, Send, directory,
+            new GridDepartureOutbox(new ServerPeer("lobby", Guid.NewGuid(), ServerRole.Lobby), Send));
+        var malformed = _match.Relay(_match.A, 1, 0, ByteString.CopyFrom(Convert.FromHexString("1A020801")));
+        await delivery.DispatchAsync(malformed, _match.A.PlayerId, _match.A.Connection, CancellationToken.None);
+        Assert.Equal("InvalidMessage", delivered!.Error.Code);
+        Assert.Equal("action", delivered.RequestId);
+        var before = await room.SnapshotAsync(_match.A.PlayerId);
+        Assert.Equal(0L, before.LastRequestSequence);
+        Assert.Equal(0L, before.Tick);
+        var valid = _match.Relay(_match.A, 1, 0, GridWire.EncodeCommand(new AiNative.GridGame.EndTurn(AiNative.GridGame.Side.A)));
+        await delivery.DispatchAsync(valid, _match.A.PlayerId, _match.A.Connection, CancellationToken.None);
+        Assert.Equal("Ok", delivered.CommandResult.Code);
+        Assert.Equal(1L, delivered.CommandResult.Tick);
     }
 
     [Theory]
-    [InlineData("""{"type":"EndTurn","side":"A"}""")]
-    [InlineData("""{"type":"Move","unitId":1e99999,"direction":"Right"}""")]
-    [InlineData("""{"type":"Move","unitId":1234567890123456789012345678901234567890,"direction":"Right"}""")]
-    [InlineData("""{"type":"Move","unitId":"1","direction":"Right"}""")]
-    [InlineData("""{"type":"Attack","unitId":1}""")]
-    [InlineData("""{"type":"Jump"}""")]
+    [InlineData("""{"type":"Move","unitId":1,"direction":"up"}""")]
+    [InlineData("""{"type":"Move","unitId":1,"direction":"0"}""")]
     public async Task InvalidIntentIsCachedWithItsOriginalBody(string malformed)
     {
         await using var room = new GridGameRoom(_match.Route, ScenarioConfiguration, CreateHost);
@@ -79,7 +112,7 @@ public sealed class GridRoomCommandTests
         Assert.Equal("InvalidCommand", duplicate.Code);
         Assert.Equal(rejected.Revision, duplicate.Revision);
 
-        var conflict = await room.SubmitAsync(_match.Request(_match.A, 1, 0, """{"wrong":"distinct"}"""));
+        var conflict = await room.SubmitAsync(_match.Request(_match.A, 1, 0, """{"type":"Move","unitId":1,"direction":"Other"}"""));
         Assert.Equal("SequenceConflict", conflict.Code);
         Assert.False(conflict.Consumed);
         var state = await room.SnapshotAsync(_match.A.PlayerId);
@@ -166,7 +199,7 @@ public sealed class GridRoomCommandTests
         var retry = _match.Request(_match.A, 1, 0, EndTurn, "retry");
         GridRoomReply[] replies = await Task.WhenAll(room.SubmitAsync(request), room.SubmitAsync(retry));
         Assert.All(replies, reply => Assert.Equal("Ok", reply.Code));
-        Assert.Single(replies, reply => reply.Events.HasValue);
+        Assert.Single(replies, reply => reply.Events != null);
         Assert.Equal(replies[0].Revision, replies[1].Revision);
         Assert.Equal(replies[0].InputSequence, replies[1].InputSequence);
         var conflict = await room.SubmitAsync(_match.Request(_match.A, 1, 1, EndTurn));

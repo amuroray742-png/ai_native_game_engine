@@ -63,6 +63,10 @@ def verify(run_id):
     finally:
         shutdown = stop(manifest)
     check_service_logs(manifest.parent, load(manifest)["services"])
+    compare_duels(output, manifest, ("reload-on", "reload-off"), shutdown)
+
+
+def compare_duels(output, manifest, reports, shutdown):
     commands = ROOT / "examples/server/GridGame/grid.duel.commands.json"
     replay = output / "duel.replay.json"
     result = cli(output, "duel-run", ["run", "--scenario", output / "grid.scenario.json", "--seed", "42",
@@ -75,7 +79,7 @@ def verify(run_id):
         raise RuntimeError("The CLI duel did not complete the expected six commands")
     comparison = {}
     room_ids = set()
-    for mode in ("reload-on", "reload-off"):
+    for mode in reports:
         report = output / mode
         room_id = str(uuid.UUID((report / "remote-room.txt").read_text(encoding="utf-8-sig").strip()))
         if room_id in room_ids:
@@ -97,8 +101,8 @@ def verify(run_id):
             raise RuntimeError(f"{mode}: incomplete comparison with the Worker")
         comparison[mode] = {**compare_frames(report, checkpoints), "roomId": room_id,
                             "workerCheckpoints": compared["comparedCheckpoints"]}
-    save(output / "remote-summary.json", {"runId": run_id, "comparisons": comparison, "shutdown": shutdown})
-    print(f"Both remote boards and reconnect snapshots matched the CLI. Evidence: {output}")
+    save(output / "remote-summary.json", {"runId": manifest.parent.name, "comparisons": comparison, "shutdown": shutdown})
+    print(f"Remote boards, reconnect snapshots and Worker replays matched the CLI. Evidence: {output}")
 
 
 if __name__ == "__main__":

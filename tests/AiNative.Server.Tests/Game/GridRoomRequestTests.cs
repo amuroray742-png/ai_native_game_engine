@@ -1,5 +1,7 @@
 using System;
 using System.Text.Json;
+using AiNative.GridGame.Multiplayer.Protocol;
+using Google.Protobuf;
 using AiNative.GridGame;
 using AiNative.GridGame.Server;
 using AiNative.Hosting;
@@ -10,16 +12,8 @@ namespace AiNative.Server.Tests.Game;
 public sealed class GridRoomRequestTests
 {
     [Theory]
-    [InlineData("""{"type":"Move","unitId":1e10000,"direction":"Right"}""")]
-    [InlineData("""{"type":"Move","unitId":-0,"direction":"Left"}""")]
-    [InlineData("""{"type":"Attack","unitId":1,"targetId":2147483648}""")]
-    [InlineData("""{"type":"EndTurn","side":"A"}""")]
-    [InlineData("""{"type":"EndTurn","extra":3}""")]
     [InlineData("""{"type":"Move","unitId":1,"direction":"up"}""")]
     [InlineData("""{"type":"Move","unitId":1,"direction":"0"}""")]
-    [InlineData("""{"type":"Attack","unitId":1}""")]
-    [InlineData("""{}""")]
-    [InlineData("""{"type":"Unknown","extra":[{"z":null,"a":true},1.20e-8]}""")]
     public void InvalidIntentKeepsCompleteCanonicalDigest(string command)
     {
         var fixture = new GridRoomFixture();
@@ -56,13 +50,23 @@ public sealed class GridRoomRequestTests
     }
 
     [Fact]
-    public void EquivalentMatchUuidSpellingsProduceSameDigest()
+    public void ReorderedMoveFieldsHaveTheSameCanonicalDigest()
     {
         var fixture = new GridRoomFixture();
-        var route = fixture.Route with { RoomId = Guid.Parse("abcdefff-abcd-abcd-abcd-123456789012") };
-        GridRoomRequest lower = fixture.Request(fixture.A, 1, 0, GridRoomFixture.EndTurn, route: route);
-        GridRoomRequest upper = fixture.Request(fixture.A, 1, 0, GridRoomFixture.EndTurn, route: route, uppercaseMatch: true);
-        Assert.Equal(lower.Route, upper.Route);
-        Assert.Equal(lower.Digest, upper.Digest);
+        var first = fixture.Request(fixture.A, 1, 0, GridRoomFixture.MoveRight);
+        // Move.direction precedes Move.unit_id.
+        var reordered = ByteString.CopyFrom(Convert.FromHexString("0A09120552696768740801"));
+        Assert.Equal(first.Digest, fixture.Request(fixture.A, 1, 0, reordered).Digest);
+    }
+
+    [Theory]
+    [InlineData("1A020801")] // unknown EndTurn field
+    [InlineData("1A001A00")] // duplicate oneof member
+    [InlineData("12020801")] // missing Attack.target_id
+    public void InvalidWireCommandIsRejectedBeforeRoomAdmission(string hex)
+    {
+        var fixture = new GridRoomFixture();
+        var bytes = ByteString.CopyFrom(Convert.FromHexString(hex));
+        Assert.Equal("InvalidMessage", Assert.Throws<ProtocolException>(() => fixture.Request(fixture.A, 1, 0, bytes)).Code);
     }
 }

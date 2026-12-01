@@ -1,18 +1,21 @@
 using System;
-using System.Globalization;
-using System.Text;
-using System.Text.Json;
+using AiNative.Server.Protocol.Wire;
+using AiNative.Multiplayer.Protocol.Wire;
+using Google.Protobuf;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using NLog;
+
+using ClientBody = AiNative.Multiplayer.Protocol.Wire.ClientEnvelope.BodyOneofCase;
+using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Gateway;
 
 internal interface IGatewayClient
 {
     Guid Id { get; }
-    bool TrySend(byte[] wire);
+    bool TrySend(ByteString wire);
     bool MarkAuthenticated();
     void Close();
     string CloseReason { get; }
@@ -32,77 +35,75 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
     private bool _synchronized;
     private bool _closing;
 
-    internal void Receive(MultiplayerMessage message)
+    internal void Receive(ClientEnvelope message)
     {
         if (_closing)
         { return; }
         string id = message.RequestId!;
         if (_pending != null)
         { Error(id, "Busy"); return; }
-        JsonElement p = message.Payload;
-        if (message.Type == "Hello")
+        var type = message.BodyCase;
+        if (type == ClientBody.Hello)
         {
             if (_player != Guid.Empty)
             { Error(id, "StaleConnection"); return; }
-            if (!service.AcceptsNewIdentities && p.GetProperty("resumeToken").ValueKind == JsonValueKind.Null)
+            if (!service.AcceptsNewIdentities && message.Hello.ResumeTokenNull)
             { Error(id, "ServiceUnavailable"); return; }
-            Forward("Authenticate", id, service.Auth, new { connection = Connection(), resumeToken = p.GetProperty("resumeToken") });
+            var login = new AuthenticateBody { Connection = _connection.ToWire() };
+            if (message.Hello.ResumeTokenNull) { login.ResumeTokenNull = true; } else { login.ResumeToken = message.Hello.ResumeToken; }
+            Forward("Authenticate", id, service.Auth, new ServerEnvelope { Authenticate = login });
             return;
         }
         if (_player == Guid.Empty)
         { Error(id, "InvalidMessage"); return; }
-        if (message.Type is "CreateRoom" or "JoinRoom")
+        if (type is ClientBody.CreateRoom or ClientBody.JoinRoom)
         {
             if (_room != null)
             { Error(id, "AlreadyInRoom"); return; }
-            if (message.Type == "JoinRoom" && p.GetProperty("match").GetProperty("controlEpoch").GetGuid() != service.Epoch)
+            if (type == ClientBody.JoinRoom && ServerUuid.Read(message.JoinRoom.Match.ControlEpoch) != service.Epoch)
             { Error(id, "StaleRoute"); return; }
-            object intent = message.Type == "CreateRoom"
-                ? new { type = "Create", gameId = p.GetProperty("gameId"), gameVersion = p.GetProperty("gameVersion") }
-                : new { type = "Join", match = p.GetProperty("match") };
+            var intent = type == ClientBody.CreateRoom
+                ? new MembershipIntent { Create = new() { GameId = message.CreateRoom.GameId, GameVersion = message.CreateRoom.GameVersion } }
+                : new MembershipIntent { Join = new() { ControlEpoch = message.JoinRoom.Match.ControlEpoch, RoomId = message.JoinRoom.Match.RoomId } };
             Guid member = Guid.NewGuid();
             _admission = member;
-            Forward("ReserveMembership", id, service.Lobby, new { membershipOperationId = member, playerId = _player, connection = Connection(), intent }, member);
+            Forward("ReserveMembership", id, service.Lobby, new ServerEnvelope { ReserveMembership = new() { MembershipOperationId = WireUuid.Encode(member), PlayerId = WireUuid.Encode(_player), Connection = _connection.ToWire(), Intent = intent } }, member);
             if (_pending == null)
             { _admission = null; }
             return;
         }
+        var match = message.SubmitCommand?.Match ?? message.GetRoom?.Match ?? message.ResumeRoom?.Match ?? message.LeaveRoom?.Match;
         var route = _room;
-        if (message.Type is "GetRoom" or "LeaveRoom" && Matches(_closedRoom, p))
+        if (type is ClientBody.GetRoom or ClientBody.LeaveRoom && Matches(_closedRoom, match))
         { route = _closedRoom; }
-        if (!Matches(route, p))
+        if (!Matches(route, match))
         { Error(id, "NotRoomMember"); return; }
-        if (message.Type == "SubmitCommand")
+        if (message.SubmitCommand is { } command)
         {
             if (!_synchronized)
             { Error(id, "RoomNotRunning"); return; }
-            Forward("RelayCommand", id, Worker(route!), new
-            {
-                route,
-                playerId = _player,
-                connection = Connection(),
-                requestId = id,
-                requestSequence = p.GetProperty("requestSequence"),
-                expectedTick = p.GetProperty("expectedTick"),
-                command = p.GetProperty("command")
-            });
+            Forward("RelayCommand", id, Worker(route!), new ServerEnvelope { RelayCommand = new() {
+                Route = route!.ToWire(), PlayerId = WireUuid.Encode(_player), Connection = _connection.ToWire(), RequestId = id,
+                RequestSequence = command.RequestSequence, ExpectedTick = command.ExpectedTick,
+                Command = command.Command
+            } });
             return;
         }
-        if (message.Type is "GetRoom" or "LeaveRoom" or "ResumeRoom")
+        if (type is ClientBody.GetRoom or ClientBody.LeaveRoom or ClientBody.ResumeRoom)
         {
-            RoomRequest(route!, id, message.Type);
+            RoomRequest(route!, id, type.ToString());
             return;
         }
         Error(id, "InvalidMessage");
     }
 
-    private static bool Matches(RoomRoute? route, JsonElement p) => route != null && p.TryGetProperty("match", out var match) &&
-        route.ControlEpoch == match.GetProperty("controlEpoch").GetGuid() && route.RoomId == match.GetProperty("roomId").GetGuid();
+    private static bool Matches(RoomRoute? route, MatchRef? match) => route != null && match != null &&
+        route.ControlEpoch == ServerUuid.Read(match.ControlEpoch) && route.RoomId == ServerUuid.Read(match.RoomId);
 
     private void RoomRequest(RoomRoute route, string id, string type) =>
-        Forward(type, id, Worker(route), new { route, playerId = _player, connection = Connection(), requestId = id, requestType = type });
+        Forward(type, id, Worker(route), new ServerEnvelope { RoomRequest = new() { Route = route.ToWire(), PlayerId = WireUuid.Encode(_player), Connection = _connection.ToWire(), RequestId = id, RequestType = type } });
 
-    private void Forward(string stage, string id, ServerPeer? target, object payload, Guid? identity = null)
+    private void Forward(string stage, string id, ServerPeer? target, ServerEnvelope payload, Guid? identity = null)
     {
         if (target == null)
         { Error(id, "ServiceUnavailable"); return; }
@@ -110,8 +111,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         if (!service.Track(op, client.Id))
         { Error(id, "Busy"); return; }
         _pending = new(op, stage, id, target, service.Clock.GetTimestamp());
-        string type = stage is "GetRoom" or "ResumeRoom" or "LeaveRoom" ? "RoomRequest" : stage;
-        if (!service.Send(target, type, op, payload))
+        if (!service.Send(target, op, payload))
         {
             ClearPending();
             Error(id, "ServiceUnavailable");
@@ -124,67 +124,63 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
     {
         if (_closing)
         { service.ReleaseOrphanBinding(message); return; }
-        JsonElement p = message.Payload;
-        if (message.Type == "SessionReplaced")
+        var p = message.Envelope;
+        if (message.Envelope.BodyCase == ServerBody.SessionReplaced)
         {
-            var revoked = ConnectionRoute.Read(p.GetProperty("connection"));
+            var revoked = message.Connection!;
             bool awaitingWelcome = _pending?.Stage == "Authenticate" && revoked.ConnectionId == client.Id;
-            if (message.Source == service.Auth && (awaitingWelcome || (revoked == _connection && p.GetProperty("playerId").GetGuid() == _player)))
+            if (message.Source == service.Auth && (awaitingWelcome || (revoked == _connection && ServerUuid.Read(p.PlayerField!) == _player)))
             { Error(_pending?.RequestId, "StaleConnection"); EndConnection("session-replaced"); }
             return;
         }
-        if (message.Type == "RoomEnvelope")
+        if (message.Envelope.BodyCase == ServerBody.RoomEnvelope)
         { Envelope(message); return; }
 
         var request = _pending;
         if (request == null || message.OperationId != request.Id || message.Source != request.Peer)
         { return; }
         string id = request.RequestId;
-        string code = p.GetProperty("code").GetString()!;
-        switch (message.Type, request.Stage)
+        string code = p.ResultCode!;
+        switch (message.Envelope.BodyCase, request.Stage)
         {
-            case ("AuthenticateResult", "Authenticate"):
-                var confirmed = ConnectionRoute.Read(p.GetProperty("connection"));
+            case (ServerBody.AuthenticateResult, "Authenticate"):
+                var confirmed = message.Connection!;
                 if (confirmed.GatewayId != _connection.GatewayId || confirmed.GatewayBootId != _connection.GatewayBootId ||
                     confirmed.ConnectionId != client.Id)
                 { return; }
                 ClearPending();
                 if (code != "Ok")
                 { Error(id, code); return; }
-                _player = p.GetProperty("playerId").GetGuid();
+                _player = ServerUuid.Read(p.PlayerField!);
                 _connection = confirmed;
-                _room = ReadRoute(p);
+                _room = message.Room;
                 if (_room != null && !service.ConnectedTo(Worker(_room)))
                 { Error(id, "ServiceUnavailable"); EndConnection("worker-unavailable"); return; }
                 if (!client.MarkAuthenticated())
                 { return; }
-                if (Output("Welcome", id, new
-                {
-                    controlEpoch = service.Epoch,
-                    playerId = _player,
-                    resumeToken = p.GetProperty("resumeToken"),
-                    connectionGeneration = confirmed.ConnectionGeneration.ToString(CultureInfo.InvariantCulture),
-                    activeMatch = p.GetProperty("activeMatch")
-                }))
+                var welcome = new Welcome { ControlEpoch = WireUuid.Encode(service.Epoch), PlayerId = WireUuid.Encode(_player),
+                    ResumeToken = p.AuthenticateResult.ResumeToken, ConnectionGeneration = confirmed.ConnectionGeneration };
+                if (_room == null) { welcome.ActiveMatchNull = true; } else { welcome.ActiveMatch = PublicMatch(_room); }
+                if (Output(id, new ClientEnvelope { Welcome = welcome }))
                 { Log(confirmed.ConnectionGeneration > 1 ? "player-reconnected" : "player-connected", LogLevel.Info); }
                 break;
-            case ("ReserveMembershipResult", "ReserveMembership"):
-                if (p.GetProperty("playerId").GetGuid() != _player || p.GetProperty("membershipOperationId").GetGuid() != request.Id)
+            case (ServerBody.ReserveMembershipResult, "ReserveMembership"):
+                if (ServerUuid.Read(p.PlayerField!) != _player || ServerUuid.Read(p.ReserveMembershipResult.MembershipOperationId) != request.Id)
                 { return; }
                 if (code == "Pending")
                 { return; }
                 ClearPending();
                 if (code != "Ok")
                 { _admission = null; Error(id, code); return; }
-                _room = RoomRoute.Read(p.GetProperty("route"));
+                _room = message.Room!;
                 _synchronized = false;
-                Forward("PrepareBinding", id, service.Auth, new { playerId = _player, route = _room, connection = Connection() });
+                Forward("PrepareBinding", id, service.Auth, new ServerEnvelope { PrepareBinding = new() { PlayerId = WireUuid.Encode(_player), Route = _room!.ToWire(), Connection = _connection.ToWire() } });
                 if (_pending == null)
                 { EndConnection("binding-not-started"); }
                 break;
-            case ("PrepareBindingResult", "PrepareBinding"):
-                if (p.GetProperty("playerId").GetGuid() != _player || ConnectionRoute.Read(p.GetProperty("connection")) != _connection ||
-                    RoomRoute.Read(p.GetProperty("route")) != _room)
+            case (ServerBody.PrepareBindingResult, "PrepareBinding"):
+                if (ServerUuid.Read(p.PlayerField!) != _player || message.Connection! != _connection ||
+                    message.Room! != _room)
                 { return; }
                 ClearPending();
                 if (code != "Ok")
@@ -196,14 +192,13 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
 
     private void Envelope(ServerMessage message)
     {
-        JsonElement p = message.Payload;
-        RoomRoute route = RoomRoute.Read(p.GetProperty("route"));
+        RoomRoute route = message.Room!;
         if (message.Source != Worker(route) || (route != _room && route != _closedRoom) ||
-            ConnectionRoute.Read(p.GetProperty("connection")) != _connection)
+            message.Connection! != _connection)
         { return; }
-        JsonElement envelope = p.GetProperty("message");
-        string type = envelope.GetProperty("type").GetString()!;
-        string? id = envelope.GetProperty("requestId").GetString();
+        var envelope = message.ClientMessage!;
+        var type = envelope.BodyCase;
+        string? id = envelope.HasRequestId ? envelope.RequestId : null;
         var request = _pending;
         if (id == null)
         {
@@ -216,29 +211,28 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
                 !Expected(request.Stage, type))
             { return; }
             ClearPending();
-            if (request.Stage == "ResumeRoom" && type == "RoomSnapshot")
+            if (request.Stage == "ResumeRoom" && type == ClientBody.RoomSnapshot)
             { _synchronized = true; _admission = null; }
         }
 
-        if (!client.TrySend(Encoding.UTF8.GetBytes(envelope.GetRawText())))
+        if (!client.TrySend(message.Envelope.RoomEnvelope.Message))
         { client.Close(); return; }
-        var payload = envelope.GetProperty("payload");
-        if (type == "Error" && payload.GetProperty("code").GetString() == "StaleConnection")
+        if (envelope.Error?.Code == "StaleConnection")
         {
             Log("stale-connection-rejected", LogLevel.Warn);
             EndConnection("stale-connection");
         }
-        if (type == "CommandResult" && payload.GetProperty("code").GetString() == "SequenceConflict")
+        if (envelope.CommandResult?.Code == "SequenceConflict")
         { EndConnection("sequence-conflict"); }
-        if (type == "RoomLeft" || type is "RoomStatus" or "RoomSnapshot" && payload.GetProperty("status").GetString() is "Closed" or "Faulted")
+        if (type == ClientBody.RoomLeft || (envelope.RoomStatus?.Status ?? envelope.RoomSnapshot?.Status) is "Closed" or "Faulted")
         {
             if (_room == route)
             { _closedRoom = _room; _room = null; _synchronized = false; }
         }
     }
 
-    private static bool Expected(string stage, string type) => type == "Error" || (stage, type) is
-        ("RelayCommand", "CommandResult") or ("LeaveRoom", "RoomLeft") or ("GetRoom" or "ResumeRoom", "RoomSnapshot");
+    private static bool Expected(string stage, ClientBody type) => type == ClientBody.Error || (stage, type) is
+        ("RelayCommand", ClientBody.CommandResult) or ("LeaveRoom", ClientBody.RoomLeft) or ("GetRoom" or "ResumeRoom", ClientBody.RoomSnapshot);
 
     internal void Unavailable(ServerPeer peer)
     {
@@ -248,12 +242,12 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         {
             if (_pending != null)
             { Error(_pending.RequestId, "OutcomeUnknown"); }
-            Output("ServiceStatus", null, new { code = "ServiceUnavailable", match = Match() });
+            Status("ServiceUnavailable");
             EndConnection("upstream-disconnected");
         }
     }
 
-    internal void Draining() => Output("ServiceStatus", null, new { code = "GatewayDraining", match = Match() });
+    internal void Draining() => Status("GatewayDraining");
 
     internal void CheckTimeout()
     {
@@ -277,8 +271,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         ClearPending();
         if (_admission.HasValue)
         {
-            service.Send(service.Lobby, "AbandonMembership", Guid.NewGuid(), new
-            { membershipOperationId = _admission.Value, playerId = _player, connection = Connection() });
+            service.Send(service.Lobby, Guid.NewGuid(), new ServerEnvelope { AbandonMembership = new() { MembershipOperationId = WireUuid.Encode(_admission.Value), PlayerId = WireUuid.Encode(_player), Connection = _connection.ToWire() } });
         }
         if (_room != null)
         { service.RouteLost(_room, _connection); }
@@ -298,26 +291,26 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
     {
         if (code == "StaleConnection")
         { Log("stale-connection-rejected", LogLevel.Warn); }
-        Output("Error", id, new { code, match = Match() });
+        var error = new Error { Code = code };
+        if (_room == null) { error.MatchNull = true; } else { error.Match = PublicMatch(_room); }
+        Output(id, new ClientEnvelope { Error = error });
     }
-    private object? Match() => _room == null ? null : new { _room.ControlEpoch, _room.RoomId };
-    private object Connection() => Wire(_connection);
-    internal static object Wire(ConnectionRoute route) => new
-    {
-        route.GatewayId,
-        route.GatewayBootId,
-        route.ConnectionId,
-        connectionGeneration = route.ConnectionGeneration.ToString(CultureInfo.InvariantCulture)
-    };
 
+    private void Status(string code)
+    {
+        var status = new ServiceStatus { Code = code };
+        if (_room == null) { status.MatchNull = true; } else { status.Match = PublicMatch(_room); }
+        Output(null, new ClientEnvelope { ServiceStatus = status });
+    }
+
+    private static MatchRef PublicMatch(RoomRoute route) => new() { ControlEpoch = WireUuid.Encode(route.ControlEpoch), RoomId = WireUuid.Encode(route.RoomId) };
     internal static ServerPeer Worker(RoomRoute route) => new(route.WorkerId, route.WorkerBootId, ServerRole.Game);
-    internal static RoomRoute? ReadRoute(JsonElement p) => p.TryGetProperty("route", out var route) && route.ValueKind == JsonValueKind.Object
-        ? RoomRoute.Read(route) : null;
 
-    private bool Output(string type, string? id, object payload)
+    private bool Output(string? id, ClientEnvelope envelope)
     {
-        var body = JsonSerializer.SerializeToElement(payload, JsonSerializerOptions.Web);
-        if (client.TrySend(MultiplayerCodec.Encode(type, id, body, MessageDirection.ServerToClient)))
+        envelope.ProtocolVersion = MultiplayerCodec.Version;
+        if (id != null) { envelope.RequestId = id; }
+        if (client.TrySend(UnsafeByteOperations.UnsafeWrap(MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient))))
         { return true; }
         client.Close();
         return false;

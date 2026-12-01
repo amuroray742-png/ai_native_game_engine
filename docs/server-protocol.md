@@ -1,27 +1,34 @@
 # 联机与内部线协议
 
-本文记录当前协议源码对应的边界，配合[架构](server-architecture.md)与[实施记录](server-implementation.md)。Gateway、Auth、Lobby 和 GridGame Worker 均已接入。客户端继续使用公开 v1 协议。部署时各角色须使用同一版内部协议，控制恢复要求各角色一起升级至 S5。[S4 验收](server-s4-acceptance.md)
+客户端、Gateway、Auth、Lobby 和 Worker 一起切换到 Protobuf 网络 v2。TCP 每帧沿用四字节大端正长度，长度仅计正文。部署时排空旧集群并整组升级。新 Gateway 拒绝旧 JSON 帧，内部 TLS 通过 ALPN 区分版本。公开协议、内部协议、游戏版本和 Hosting 文件格式独立管理。
 
 ## 项目与所有权
 
-- `AiNative.Multiplayer.Protocol`：netstandard2.1，只依赖锁定的 System.Text.Json。客户端 v1 消息见架构第 8 节。Message 持有 Clone 后的 JsonElement，不借用网络接收帧或调用方 JsonDocument；游戏字段只做 JSON 结构验证，玩法适配继续校验其规则。
-- `AiNative.Server.Protocol`：net10.0，提供内部 v1 消息、路由值对象和编解码。单向引用 Multiplayer.Protocol，唯一用途是复用 RoomEnvelope 中客户端消息的严格校验，避免两套校验漂移；客户端项目不反向引用服务器。内部版本仍独立于客户端版本。
-- `AiNative.Server`：引用两协议，拥有 TLS、TCP 帧和后续连接生命周期；不依赖游戏。Hosting 引用留到实际游戏宿主接入时添加。
+| 协议 | 构建目标和 schema | 负责内容 |
+| --- | --- | --- |
+| 公开联机 | netstandard2.1 · [client.proto](../src/AiNative.Multiplayer.Protocol/client.proto) | 登录、房间、序号、Tick、公开结果。客户端与服务端复用同一个 codec。 |
+| 内部服务 | net10.0 · [server.proto](../src/AiNative.Server.Protocol/server.proto) | 服务身份、控制、房间路由、连接代次及消息中继。 |
+| GridGame | netstandard2.1 · [grid.proto](../examples/AiNative.GridGame.Multiplayer.Protocol/grid.proto) | 命令、棋盘配置、单位观察和事件。Gateway 将这些 bytes 交给对应的游戏端解析。 |
 
-反例返回明确的 MessageError／ServerMessageError；编码本地非法消息抛 ArgumentException。网络解码不通过异常表达预期结构拒绝。TCP 仍为四字节大端正长度加 UTF-8 JSON，客户端上限 64 KiB/深度 16，内部上限 256 KiB/深度 32。重复字段、非法 UTF-8、非法转义代理项、未知/缺失字段、非法类型拒绝，包括不透明游戏 JSON 内的重复字段与非法字符串。
+构建从 schema 生成 C#，运行库为锁定的 Google.Protobuf，Grpc.Tools 仅在构建时运行。Unity 准备脚本将公开协议、GridGame 协议及运行库部署到插件目录。部署配置、CLI 标准输入输出、回放和命令规范摘要继续使用现有 JSON 表示。
+
+公开封包最多 64 KiB、嵌套 16 层，内部封包最多 256 KiB、嵌套 32 层。读取生成类型前，codec 按本地描述符检查字段号、线类型、重复单值、同一 oneof 的多个分支、非法 UTF-8 及深度；类型化校验负责必填、范围、方向和身份。发布过的字段号不得重新分配。由于接收方拒绝未知字段，新增字段也需要协调升级。
+
+UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求显式空值时，设置对应 oneof 的空值分支为 true。例如未开局快照有 tick_null，开局快照有值为 0 的 tick。request_id 是可选字段，其存在性由消息种类及方向约束。接收 DTO 拥有其数据，跨回调或 Actor 的读者不持有网络缓冲的借用切片。
+
+提交命令的外层错误由 Gateway 处理。Worker 在投递房间前读取游戏正文，未知字段、冲突分支或缺少必填参数返回 InvalidMessage，不消费序号。结构正确的无效意图仍由房间返回 InvalidCommand 并缓存；规则拒绝消耗输入并完成 Tick。Worker 根据 match、expectedTick 和类型化命令映射出原有规范摘要，同义字段重排或换 Gateway 重发仍命中缓存。
 
 ## TLS 与启动身份
 
 `AuthenticatedServerStream` 工厂取得底层 Stream 所有权，成功由返回对象拥有，认证、握手失败或取消均关闭流。调用方拥有本地证书，至少保持到握手完成。失败后不得复用底层连接；当前 Dispose 中止连接，不代表业务排空或消息送达。
 
-首期部署使用**精确叶证书 SHA-256 pin**映射 serviceId/role；TLS 私钥持有证明、证书有效期与对应 clientAuth/serverAuth EKU 都必须满足。不使用系统根链或 DNS 名称作为替代信任，也不根据正文声称的角色授权。相同 pin 在允许列表出现多次时拒绝，Host 仍须在启动时校验配置唯一性。证书更新要求更新部署清单并重建链路；在线撤销分发与公网证书运营不在首期范围。TLS 1.2/1.3，禁重协商，ALPN 固定 `ainative-server/1`。
+首期部署使用**精确叶证书 SHA-256 pin**映射 serviceId/role；TLS 私钥持有证明、证书有效期与对应 clientAuth/serverAuth EKU 都必须满足。不使用系统根链或 DNS 名称作为替代信任，也不根据正文声称的角色授权。相同 pin 在允许列表出现多次时拒绝，Host 仍须在启动时校验配置唯一性。证书更新要求更新部署清单并重建链路；在线撤销分发与公网证书运营不在首期范围。TLS 1.2/1.3，禁重协商，ALPN 固定 `ainative-server/2`。
 
 TLS 完成后双方各发送一条 `LinkHello`，使用同一 TCP 帧格式，正文上限 4096 字节/深度 4。TLS 和应用握手共用一个截止时间（调用方提供，必须大于零、不超过一分钟；设计默认 5 秒）。必填字段：
 
 | 字段 | 类型/要求 |
 | --- | --- |
-| serverProtocolVersion | JSON 整数 1 |
-| type | LinkHello |
+| serverProtocolVersion | int32，值为 2 |
 | serviceId | 与证书映射完全一致的字符串 |
 | bootId | 非空 UUID，当前进程启动身份 |
 | role | Gateway、Auth、Lobby、Game，与证书映射一致 |
@@ -31,7 +38,7 @@ TLS 完成后双方各发送一条 `LinkHello`，使用同一 TCP 帧格式，�
 
 ## 内部信封与路由
 
-固定字段：`serverProtocolVersion,type,operationId,sourceServiceId,sourceBootId,targetServiceId,targetBootId,controlEpoch,payload`。operationId 为 UUID，所有业务计数使用无前导零非负 Int64 十进制字符串。UUID 为 36 字符 D 格式。
+内部信封携带版本、operationId、双方的 serviceId 和 bootId、controlEpoch，并用 body oneof 标识消息种类。具体字段号和分支见内部 schema。
 
 `ServerReceiveContext` 由认证链路与本地控制状态构造，不能从待验消息反推。来源、目标身份及 bootId 精确匹配；角色由上下文提供。通常要求本地已有 epoch 且信封完全一致。仅协议解析器在显式 AllowRegistration 的 RegisterWorker 请求中允许 null epoch；实际 ServerLink 拒绝打开该例外，必须由宿主先确认 epoch 再建立业务链路。应答使用已确认 epoch。
 
@@ -41,7 +48,7 @@ TLS 完成后双方各发送一条 `LinkHello`，使用同一 TCP 帧格式，�
 
 协议层核对 route 的 epoch、直接通信 Worker 的身份与 bootId，以及直接通信 Gateway 的身份与 bootId。成员意图和 activeMatch 的 epoch 也必须一致。它不替代权威目录与房间状态：房间 Actor 应调用 `ServerRouteValidation.CheckRoom` 或 `CheckPlayer`，传入自己当前的 RoomRoute/PlayerBinding，拒绝旧 incarnation、旧连接代次或其他玩家。绑定新连接的操作由 Auth 发起，由房间执行专门绑定状态转换，不能套用普通玩法的旧绑定检查代替它。
 
-RoomEnvelope 的 message 必须通过客户端 codec，只允许 RoomSnapshot、CommandResult、StateUpdate、RoomStatus、RoomLeft、Error 和房间级 ServiceStatus（ControlAvailable 或 ControlUnavailable）；嵌套 match 必须与外层 route 的 epoch/roomId 一致。它不能包装 Welcome 等身份消息。Gateway 还须以当前连接绑定检查最终收件人。
+RoomEnvelope 的 message 是完整公开信封的 bytes，须通过客户端 codec，只允许 RoomSnapshot、CommandResult、StateUpdate、RoomStatus、RoomLeft、Error 和房间级 ServiceStatus（ControlAvailable 或 ControlUnavailable）；嵌套 match 必须与外层 route 的 epoch/roomId 一致。它不能包装 Welcome 等身份消息。Gateway 以当前连接绑定检查最终收件人，通过后转发原公开正文。
 
 ## 内部消息字段表
 
@@ -51,7 +58,7 @@ RoomEnvelope 的 message 必须通过客户端 codec，只允许 RoomSnapshot、
 | --- | --- | --- |
 | RegisterWorker | Game → Lobby | gameId、gameVersion、configurationDigest（小写 SHA-256 hex）、maxRoomThreads（正计数） |
 | RegisterWorkerResult | Lobby → Game | code |
-| WorkerInventoryPage / ReconcileWorker | Game → Lobby | offset、rooms、draining。中间页和末页使用同一 operationId，offset 为此前条目数的十进制字符串。每项含 allocationId、roomId、roomIncarnation、endReason，活动房间的 endReason 为 null，epoch 和 Worker 身份取自认证信封 |
+| WorkerInventoryPage / ReconcileWorker | Game → Lobby | offset、rooms、draining。中间页和末页使用同一 operationId，offset 为此前条目数。每项含 allocationId、roomId、roomIncarnation、endReason，活动房间的 endReason 为 null，epoch 和 Worker 身份取自认证信封 |
 | WorkerInventoryPageResult | Lobby → Game | nextOffset。每页按两端较小帧限编码，等待上一页确认后才发送下一页。断链后使用新操作从第一页重新对账，恢复期限沿用首次失联时间 |
 | ReconcileWorkerResult | Lobby → Game | code。核验所有已知活动房间及其分配，拒绝陌生活跃房间、冲突的代次或已关闭的活跃项 |
 | WorkerResumed / WorkerResumeResult | Game → Lobby / Lobby → Game | 请求含 reconciliationId，双方沿用同一 operationId，回复含 code。Worker 仅在原期限内收到最终 Ok 后才解冻 |
@@ -86,7 +93,7 @@ RoomEnvelope 的 message 必须通过客户端 codec，只允许 RoomSnapshot、
 | RoomClosed | Game → Lobby | route、reason |
 | WorkerClosed | Lobby → Auth/Gateway | workerId、workerBootId、reason |
 
-intent 两种严格形状：`{type:"Create",gameId,gameVersion}` 或 `{type:"Join",match}`。Auth 分配候选连接代次，Gateway 不能把客户端输入直接作为内部 connection/route/playerId；首期服务端测试必须覆盖这条装配边界。
+intent 的 oneof 包含 Create（gameId、gameVersion）或 Join（match）。Auth 分配候选连接代次，Gateway 不能把客户端输入直接作为内部 connection/route/playerId；首期服务端测试必须覆盖这条装配边界。
 
 内部 code 当前枚举：Ok、Busy、Rejected、NotAllocated、NotAdmitted、Pending、OperationConflict、OperationExpired、RoomLost、StaleRoute、StaleConnection、InvalidResumeToken、SessionExpired、AlreadyInRoom、RoomFull、NotRoomMember、RoomNotFound、ControlUnavailable、ServiceUnavailable、OutcomeUnknown。各操作实际允许的状态转换仍由目标 Actor 规定；Unknown 不是“确定未执行”。成功条件不得仅凭收到 TCP 帧宣告。
 
@@ -98,10 +105,10 @@ Worker 已注册但通往目标 Gateway 的链路尚未建立或正在关闭时�
 
 分配或入席超过 5 秒未收到结果，Lobby 向原 workerBootId 查询同一 allocationId 或 membershipOperationId。查询使用单独的信封 operationId。查询自身的 Busy 保留预留，Worker 对此前已记录的 Busy 分配或入席分别返回 NotAllocated、NotAdmitted。收到终止事实后忽略迟到的成功回复。控制进程每秒检查单调时钟。
 
-登录请求的 connectionGeneration 为字符串 `"0"`，Auth 生成正代次。活动房间由权威目录返回，绑定在原 Worker 确认后对 Gateway 生效。Auth 持有凭证摘要及本进程随机签发密钥，支持同一登录操作重发原令牌。空闲身份先查询目录，再通过 ExpireIdleIdentity 与并发入席确定先后。S3 角色须使用同一套内部消息实现。
+登录请求的 connectionGeneration 为整数 0，Auth 生成正代次。活动房间由权威目录返回，绑定在原 Worker 确认后对 Gateway 生效。Auth 持有凭证摘要及本进程随机签发密钥，支持同一登录操作重发原令牌。空闲身份先查询目录，再通过 ExpireIdleIdentity 与并发入席确定先后。S3 角色须使用同一套内部消息实现。
 
 ## 验证边界
 
 协议测试覆盖客户端所有消息、内部字段表的成功编码与未知/缺失字段反例、源/目标 bootId 和 epoch 过期、Gateway 命令角色授权、嵌套路由与房间代次、内外 match 不一致。TLS 测试使用运行时临时证书和真实回环 TCP，覆盖双向身份、错误证书、过期/用途错误、冒用身份、TLS/应用握手超时及加密分帧数据。证据索引见实施记录。
 
-角色启动、传输与单 Worker 的历史验证见 [S1](server-s1-acceptance.md) 和 [S2](server-s2-acceptance.md)。双网关与六进程复现见 [S4 验收](server-s4-acceptance.md)。Unity 联机客户端留待 S6。
+角色启动、传输与单 Worker 的历史验证见 [S1](server-s1-acceptance.md) 和 [S2](server-s2-acceptance.md)。双网关与六进程复现见 [S4 验收](server-s4-acceptance.md)。原 JSON 客户端的对局记录见 [S6 验收](server-s6-acceptance.md)。Protobuf 的验证记录见 [迁移验收](server-protobuf-acceptance.md)。

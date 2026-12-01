@@ -1,0 +1,242 @@
+{
+  "date": "2026-12-01",
+  "jsonBaselineCommit": "8978ebd251e1ad1ec81bf2e4cfe19012ddddd512",
+  "environment": {
+    "runtime": ".NET 10.0.13",
+    "os": "Microsoft Windows 10.0.19044",
+    "architecture": "X64",
+    "configuration": "Debug",
+    "network": "loopback",
+    "unity": "6000.3.23f1",
+    "dotnetSdk": "10.0.202"
+  },
+  "schemasSha256": {
+    "src/AiNative.Multiplayer.Protocol/client.proto": "d2c69522590f61c0ae00c94b75c70a1e1cee7d052dced7f5b77f4b9ba2c9961b",
+    "src/AiNative.Server.Protocol/server.proto": "94777ba44e7cba219f91cf4195d7a676cda0fd7c3b969407371699a578e5f0a7",
+    "examples/AiNative.GridGame.Multiplayer.Protocol/grid.proto": "1a4f57a8a7cbf7251bb9854f4ca018a8b58a6e65b51749866ba5d71d5916fa00"
+  },
+  "unityPluginsSha256": {
+    "AiNative.GridGame.Hosting.dll": "f0fec5930969e856642ce8fd99d3b67c2980143e0b8ed864b8f154563739dd53",
+    "AiNative.GridGame.Multiplayer.Protocol.dll": "26edc5bda9af01d4e5584c4c7cead36768ae816ed35b0bc78d4be66498ded238",
+    "AiNative.Multiplayer.Protocol.dll": "80d5e6bd5a9aef5423b06dc7c4a859561e5541a8778eeb509d780b78bb2c8c78",
+    "Google.Protobuf.dll": "47f3d4534309a33fec7241e995151935628e54511142515a647d67d74710d67a"
+  },
+  "windowsPlayer": {
+    "backend": "IL2CPP",
+    "target": "StandaloneWindows64",
+    "sha256": {
+      "GridGameRemote.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "f58bb1cbb19deb6d6f6ed6f524431136547da23e7cc03caebe405ea813e4c018"
+    }
+  },
+  "tests": {
+    "server": {
+      "total": 335,
+      "passed": 335,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "engine": {
+      "total": 271,
+      "passed": 271,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "jsonV1PerformanceBaseline": {
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "unity": {
+      "play-cycles.xml": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      },
+      "reload-off/playmode.xml": {
+        "total": 16,
+        "passed": 16,
+        "failed": 0,
+        "skipped": 0
+      },
+      "reload-on/playmode.xml": {
+        "total": 16,
+        "passed": 16,
+        "failed": 0,
+        "skipped": 0
+      }
+    }
+  },
+  "duels": {
+    "reload-on": {
+      "runId": "protobuf-s6-final",
+      "frames": 16,
+      "workerCheckpoints": 13,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "workersAndServicesStoppedCleanly": 6,
+      "workerReplaySha256": "74edc2446880882ec363cec44d74c8c8cfb1987ff8986a7e2c3817877da4a3ec",
+      "renderedFramesSha256": "1e2b8bd46190db6a64c1ddbeda9415186d925b88bafd60267bab41dd77d99a1d"
+    },
+    "reload-off": {
+      "runId": "protobuf-s6-final",
+      "frames": 16,
+      "workerCheckpoints": 13,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "workersAndServicesStoppedCleanly": 6,
+      "workerReplaySha256": "74edc2446880882ec363cec44d74c8c8cfb1987ff8986a7e2c3817877da4a3ec",
+      "renderedFramesSha256": "1e2b8bd46190db6a64c1ddbeda9415186d925b88bafd60267bab41dd77d99a1d"
+    },
+    "editor": {
+      "runId": "protobuf-editors-final",
+      "frames": 16,
+      "workerCheckpoints": 13,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "workersAndServicesStoppedCleanly": 6,
+      "workerReplaySha256": "74edc2446880882ec363cec44d74c8c8cfb1987ff8986a7e2c3817877da4a3ec",
+      "renderedFramesSha256": "40d169a6a85135173aa2f6a4498f28c1dc6176f4a249d58b6fcbdd9ebfeebf8d",
+      "processIds": [
+        48760,
+        13724
+      ],
+      "exitCodes": [
+        0,
+        0
+      ],
+      "reconnectToOperableMs": 65.5725
+    },
+    "il2cpp": {
+      "runId": "protobuf-verified-player",
+      "frames": 16,
+      "workerCheckpoints": 13,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "workersAndServicesStoppedCleanly": 6,
+      "workerReplaySha256": "da7bd398fddb638952c208314dfc62c5191d7f34ac97ae03ab3c90b6feacf16b",
+      "renderedFramesSha256": "40d169a6a85135173aa2f6a4498f28c1dc6176f4a249d58b6fcbdd9ebfeebf8d",
+      "processIds": [
+        74856,
+        74588
+      ],
+      "exitCodes": [
+        0,
+        0
+      ],
+      "reconnectToOperableMs": 66.5302
+    }
+  },
+  "offlineCliComparisons": {
+    "on-fast": {
+      "code": "HostTracesMatched",
+      "checkpoints": 16
+    },
+    "on-slow": {
+      "code": "HostTracesMatched",
+      "checkpoints": 16
+    },
+    "off-fast": {
+      "code": "HostTracesMatched",
+      "checkpoints": 16
+    },
+    "off-slow": {
+      "code": "HostTracesMatched",
+      "checkpoints": 16
+    }
+  },
+  "codecBenchmark": {
+    "timedIterationsPerDirection": 4096,
+    "warmupIterations": 64,
+    "allocationSamplesPerDirection": 8,
+    "positiveControlBytes": {
+      "jsonV1": 8448,
+      "protobufV2": 8448
+    },
+    "frameHeaderBytes": 4
+  },
+  "s5": {
+    "jsonV1": {
+      "measuredAtUtc": "2026-12-01T07:20:16.8483291+00:00",
+      "reconnectToBaseline": {
+        "samples": 4,
+        "p50Ms": 127.731,
+        "p95Ms": 264.4472,
+        "p99Ms": 264.4472
+      },
+      "reconnectBackoffMs": [
+        43,
+        239,
+        164,
+        99
+      ]
+    },
+    "protobufV2": {
+      "measuredAtUtc": "2026-12-01T07:43:40.271345+00:00",
+      "reconnectToBaseline": {
+        "samples": 4,
+        "p50Ms": 198.3011,
+        "p95Ms": 255.8465,
+        "p99Ms": 255.8465
+      },
+      "reconnectBackoffMs": [
+        181,
+        18,
+        232,
+        172
+      ]
+    },
+    "fixedBodyBytesByRound": [
+      128,
+      128,
+      256,
+      256,
+      2048,
+      2048,
+      8192,
+      8192
+    ],
+    "firstPhaseGetRoomFrameBytes": [
+      54,
+      55
+    ]
+  }
+}

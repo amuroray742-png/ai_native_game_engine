@@ -6,6 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Core;
 using AiNative.GridGame.Hosting;
+using AiNative.GridGame.Multiplayer.Protocol;
+using Google.Protobuf;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
@@ -32,7 +34,7 @@ namespace AiNative.GridGame.Server
 
         private readonly List<Seat> _seats = new(2);
         private readonly RoomRoute _route;
-        private readonly JsonElement _board;
+        private readonly ByteString _board;
         private readonly Func<GridHost> _createHost;
         private readonly TimeProvider _clock;
         private readonly Action _requestStop;
@@ -49,13 +51,13 @@ namespace AiNative.GridGame.Server
         private long? _finished;
         private long _revision;
         private long? _tick;
-        private JsonElement? _observation;
+        private ByteString? _observation;
         private string _status = "WaitingForPlayers";
         private string? _endReason;
         private bool _controlAvailable = true;
         private bool Terminal => _status is "Closed" or "Faulted";
 
-        internal GridGameRoomState(RoomRoute route, JsonElement board, Func<GridHost> createHost, TimeProvider clock,
+        internal GridGameRoomState(RoomRoute route, ByteString board, Func<GridHost> createHost, TimeProvider clock,
             Action requestStop, Action wakeDeadline, Func<bool> overloaded, TaskCompletionSource<GridRoomSnapshot> closed,
             Dictionary<Guid, GridClosedMember> closedMembers, GridRoomTrace? trace, JsonElement configuration)
         {
@@ -223,7 +225,7 @@ namespace AiNative.GridGame.Server
                 catch { Terminate("SimulationFaulted", faulted: true); return Snapshot(admitted); }
                 try
                 {
-                    _observation = _host.Observe();
+                    _observation = GridWire.EncodeObservation(_host.CaptureObservation().State);
                     _trace?.Start(_configuration, _host);
                 }
                 catch { Terminate("ResultEncodingFailed", faulted: true); return Snapshot(admitted); }
@@ -432,14 +434,13 @@ namespace AiNative.GridGame.Server
             long start = ServerMetrics.Start(ServerMetrics.Simulation);
             TickResult<GridGameView> frame = host.AdvanceTick();
             ServerMetrics.Finish(ServerMetrics.Simulation, start);
-            JsonElement events;
-            JsonElement observation;
+            ByteString events;
+            ByteString observation;
             try
             {
-                JsonElement encoded = host.EncodeTick(frame);
-                _trace?.Advanced(encoded);
-                events = encoded.GetProperty("events");
-                observation = host.Observe();
+                _trace?.Advanced(host.EncodeTick(frame));
+                events = GridWire.EncodeEvents(frame.Events);
+                observation = GridWire.EncodeObservation(frame.Observation.State);
             }
             catch
             {

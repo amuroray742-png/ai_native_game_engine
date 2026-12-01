@@ -9,6 +9,7 @@ using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Transport;
 using Xunit;
+using AiNative.Server.Tests.Protocol;
 
 namespace AiNative.Server.Tests.Integration;
 
@@ -52,12 +53,14 @@ internal sealed class GameWorkerTestPeer : IDisposable
     internal async Task<Guid> Send(string type, object payload, Guid? operation = null)
     {
         Guid id = operation ?? Guid.NewGuid();
-        byte[] bytes = ServerCodec.Encode(type, id, Local, Worker, _epoch, JsonSerializer.SerializeToElement(payload), _epoch);
+        byte[] bytes = ServerCodec.Encode(TestWire.Body(type, JsonSerializer.SerializeToElement(payload)), id, Local, Worker, _epoch, _epoch);
         await _frames.WriteAsync(bytes, _deadline);
         return id;
     }
 
-    internal async Task<ServerMessage> Receive(string type, string? alternateType = null)
+    internal sealed record Reply(string Type, Guid OperationId, JsonElement Payload);
+
+    internal async Task<Reply> Receive(string type, string? alternateType = null)
     {
         while (true)
         {
@@ -65,15 +68,15 @@ internal sealed class GameWorkerTestPeer : IDisposable
             Assert.True(ServerCodec.TryDecode(frame.Body, new ServerReceiveContext(Local, Worker, _epoch),
                 out var message, out var error), error.ToString());
             if (message!.Type == type || message.Type == alternateType)
-            { return message; }
+            { return new Reply(message.Type, message.OperationId, TestWire.Payload(message.Envelope)); }
             if (message.Type == "LinkPing")
             {
-                await Send("LinkPong", message.Payload, message.OperationId);
+                await Send("LinkPong", TestWire.Payload(message.Envelope), message.OperationId);
                 continue;
             }
             if (message.Type == "ControlHeartbeat")
             {
-                await Send("ControlHeartbeatResult", message.Payload, message.OperationId);
+                await Send("ControlHeartbeatResult", TestWire.Payload(message.Envelope), message.OperationId);
                 continue;
             }
             Assert.Equal("CapacityReport", message.Type);

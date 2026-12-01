@@ -1,0 +1,117 @@
+syntax = "proto3";
+package ainative.multiplayer.v2;
+option csharp_namespace = "AiNative.Multiplayer.Protocol.Wire";
+
+// A complete TCP frame body. Message tags are stable and independent of the server-link protocol.
+message ClientEnvelope {
+  optional int32 protocol_version = 1;
+  optional string request_id = 2;
+  oneof body {
+    Hello hello = 10;
+    Welcome welcome = 11;
+    CreateRoom create_room = 12;
+    MatchRequest join_room = 13;
+    MatchRequest resume_room = 14;
+    MatchRequest get_room = 15;
+    MatchRequest leave_room = 16;
+    MatchRequest room_left = 17;
+    SubmitCommand submit_command = 18;
+    CommandResult command_result = 19;
+    RoomSnapshot room_snapshot = 20;
+    StateUpdate state_update = 21;
+    RoomStatus room_status = 22;
+    ServiceStatus service_status = 23;
+    Error error = 24;
+    Heartbeat ping = 25;
+    Heartbeat pong = 26;
+  }
+}
+
+// bytes IDs contain the 16 UUID octets in network order. Nullable required fields explicitly select
+// the value or their true null marker. An unset discriminator denotes a malformed message.
+message MatchRef {
+  optional bytes control_epoch = 1;
+  optional bytes room_id = 2;
+}
+message MatchRequest { MatchRef match = 1; }
+message Hello {
+  oneof resume_token_value { string resume_token = 1; bool resume_token_null = 2; }
+}
+message Welcome {
+  optional bytes control_epoch = 1;
+  optional bytes player_id = 2;
+  optional string resume_token = 3;
+  optional int64 connection_generation = 4;
+  oneof active_match_value { MatchRef active_match = 5; bool active_match_null = 6; }
+}
+message CreateRoom {
+  optional string game_id = 1;
+  optional string game_version = 2;
+}
+message SubmitCommand {
+  MatchRef match = 1;
+  optional int64 request_sequence = 2;
+  optional int64 expected_tick = 3;
+  optional bytes command = 4;
+}
+message CommandResult {
+  MatchRef match = 1;
+  optional int64 request_sequence = 2;
+  optional bool consumed = 3;
+  optional string code = 4;
+  oneof input_sequence_value { int64 input_sequence = 5; bool input_sequence_null = 6; }
+  oneof tick_value { int64 tick = 7; bool tick_null = 8; }
+  optional bool accepted = 9;
+  optional int64 revision = 10;
+  oneof rule_error_value { string rule_error = 11; bool rule_error_null = 12; }
+}
+message RoomPlayer {
+  optional bytes player_id = 1;
+  optional int32 seat = 2;
+  optional bool online = 3;
+}
+message RoomPlayers { repeated RoomPlayer items = 1; }
+message RoomSnapshot {
+  MatchRef match = 1;
+  optional int64 revision = 2;
+  optional string status = 3;
+  optional int32 seat = 4;
+  RoomPlayers players = 5;
+  optional bytes configuration = 6;
+  oneof tick_value { int64 tick = 7; bool tick_null = 8; }
+  oneof observation_value { bytes observation = 9; bool observation_null = 10; }
+  optional int64 last_request_sequence = 11;
+  oneof last_command_result_value { CommandResult last_command_result = 12; bool last_command_result_null = 13; }
+  oneof end_reason_value { string end_reason = 14; bool end_reason_null = 15; }
+}
+message StateUpdate {
+  MatchRef match = 1;
+  optional int64 revision = 2;
+  optional string status = 3;
+  optional int64 tick = 4;
+  optional int64 input_sequence = 5;
+  optional int32 actor_seat = 6;
+  optional int64 request_sequence = 7;
+  optional bool accepted = 8;
+  oneof rule_error_value { string rule_error = 9; bool rule_error_null = 10; }
+  optional bytes events = 11;
+  optional bytes observation = 12;
+  oneof end_reason_value { string end_reason = 13; bool end_reason_null = 14; }
+}
+message RoomStatus {
+  MatchRef match = 1;
+  optional int64 revision = 2;
+  optional string status = 3;
+  RoomPlayers players = 4;
+  oneof end_reason_value { string end_reason = 5; bool end_reason_null = 6; }
+}
+message ServiceStatus {
+  optional string code = 1;
+  oneof match_value { MatchRef match = 2; bool match_null = 3; }
+}
+message Error {
+  optional string code = 1;
+  oneof match_value { MatchRef match = 2; bool match_null = 3; }
+  optional string message = 4;
+}
+message Heartbeat { optional int64 nonce = 1; }

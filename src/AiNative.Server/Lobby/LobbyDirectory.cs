@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text.Json;
+using AiNative.Server.Protocol.Wire;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Configuration;
 using AiNative.Server.Game;
 using AiNative.Server.Lifecycle;
 using AiNative.Server.Protocol.Messages;
+
+using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Lobby;
 
@@ -23,18 +25,18 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         internal long Reported;
         internal Guid? Reconciliation;
         internal Guid? InventoryOperation;
-        internal readonly List<JsonElement> Inventory = new();
+        internal readonly List<InventoryEntry> Inventory = new();
     }
 
     // 每位已知玩家只保留最新一次认领结果；新代次阻止旧认领和旧网关预留迟到后生效。
     private sealed record Claim(Guid Operation, ConnectionRoute Attempt, ConnectionRoute? Active,
         string Code, Guid? Membership, RoomRoute? Route);
 
-    private sealed class Reservation(Guid id, Guid player, JsonElement intent, ServerMessage request, long now)
+    private sealed class Reservation(Guid id, Guid player, MembershipIntent intent, ServerMessage request, long now)
     {
         internal Guid Id { get; } = id;
         internal Guid Player { get; } = player;
-        internal JsonElement Intent { get; } = intent.Clone();
+        internal MembershipIntent Intent { get; } = intent.Clone();
         internal ServerPeer Caller { get; } = request.Source;
         internal Guid ReplyId { get; } = request.OperationId;
         internal Guid Allocation { get; } = Guid.NewGuid();
@@ -44,7 +46,7 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         internal string? Result;
         internal long Updated = now;
         internal Guid QueryId;
-        internal ConnectionRoute OriginalConnection { get; } = ConnectionRoute.Read(request.Payload.GetProperty("connection"));
+        internal ConnectionRoute OriginalConnection { get; } = request.Connection!;
         internal Guid? Abandoned;
         internal long? AbandonSent;
     }
@@ -71,49 +73,49 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
 
     internal override void Handle(ServerMessage message)
     {
-        JsonElement p = message.Payload;
-        switch (message.Type)
+        var p = message.Envelope;
+        switch (message.Envelope.BodyCase)
         {
-            case "WorkerInventoryPage":
-            case "ReconcileWorker":
+            case ServerBody.WorkerInventoryPage:
+            case ServerBody.ReconcileWorker:
                 Reconcile(message);
                 break;
-            case "WorkerResumed":
+            case ServerBody.WorkerResumed:
                 bool canResume = _workers.TryGetValue(message.Source.ServiceId, out var recovering) && recovering.Peer == message.Source &&
                     recovering.LostSince is long lost && !Elapsed(lost, 30) && recovering.Reconciliation == message.OperationId &&
-                    message.OperationId == p.GetProperty("reconciliationId").GetGuid();
-                if (Send(message.Source, "WorkerResumeResult", message.OperationId, new { code = canResume ? "Ok" : "Rejected" }) && canResume)
+                    message.OperationId == ServerUuid.Read(p.WorkerResumed.ReconciliationId);
+                if (Send(message.Source, message.OperationId, new ServerEnvelope { WorkerResumeResult = new() { Code = canResume ? "Ok" : "Rejected" } }) && canResume)
                 { recovering!.Reconciliation = null; recovering.LostSince = null; }
                 break;
-            case "RegisterWorker":
+            case ServerBody.RegisterWorker:
                 Register(message);
                 break;
-            case "GatewayReadyQuery":
+            case ServerBody.GatewayReadyQuery:
                 var workers = _workers.Values.Where(w => !_quiesced && !w.Draining && w.LostSince == null)
                     .OrderBy(w => w.Peer.ServiceId, StringComparer.Ordinal)
-                    .Select(w => new { workerId = w.Peer.ServiceId, workerBootId = w.Peer.BootId }).ToArray();
-                Send(message.Source, "GatewayReadyResult", message.OperationId, new { nonce = p.GetProperty("nonce"), workers });
+                    .Select(w => new WorkerIdentity { WorkerId = w.Peer.ServiceId, WorkerBootId = WireUuid.Encode(w.Peer.BootId) }).ToArray();
+                Send(message.Source, message.OperationId, new ServerEnvelope { GatewayReadyResult = new() { Nonce = p.GatewayReadyQuery.Nonce, Workers = new() { Items = { workers } } } });
                 break;
-            case "AbandonMembership":
+            case ServerBody.AbandonMembership:
                 {
-                    var id = p.GetProperty("membershipOperationId").GetGuid();
+                    var id = ServerUuid.Read(p.AbandonMembership.MembershipOperationId);
                     if (_operations.TryGetValue(id, out var op) && op.Caller == message.Source &&
-                        op.Player == p.GetProperty("playerId").GetGuid() && op.OriginalConnection == ConnectionRoute.Read(p.GetProperty("connection")))
+                        op.Player == ServerUuid.Read(p.PlayerField!) && op.OriginalConnection == message.Connection!)
                     { MarkAbandoned(op); }
                     break;
                 }
-            case "SeatAbandoned":
+            case ServerBody.SeatAbandoned:
                 {
-                    Guid id = p.GetProperty("membershipOperationId").GetGuid();
+                    Guid id = ServerUuid.Read(p.SeatAbandoned.MembershipOperationId);
                     if (_operations.TryGetValue(id, out var op) && op.Abandoned == message.OperationId &&
-                        MatchesMember(op, message) && ConnectionRoute.Read(p.GetProperty("connection")) == op.OriginalConnection &&
-                        p.GetProperty("code").GetString() is "Ok" or "StaleConnection" or "RoomLost" or "NotRoomMember")
+                        MatchesMember(op, message) && message.Connection! == op.OriginalConnection &&
+                        p.ResultCode is "Ok" or "StaleConnection" or "RoomLost" or "NotRoomMember")
                     { op.Abandoned = null; op.AbandonSent = null; }
                     break;
                 }
-            case "MembershipLeft":
+            case ServerBody.MembershipLeft:
                 {
-                    Guid id = p.GetProperty("membershipOperationId").GetGuid();
+                    Guid id = ServerUuid.Read(p.MembershipLeft.MembershipOperationId);
                     if (_operations.TryGetValue(id, out var op) && MatchesMember(op, message) &&
                         _members.GetValueOrDefault(op.Player) == op)
                     {
@@ -122,52 +124,46 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
                         op.Updated = Clock.GetTimestamp();
                     }
                     // 重复事实即使遇到已关闭房间或新关联也可确认，不解除别的席位。
-                    Send(message.Source, "MembershipLeftAck", message.OperationId, p);
+                    Send(message.Source, message.OperationId, new ServerEnvelope { MembershipLeftAck = new() { MembershipOperationId = p.MembershipLeft.MembershipOperationId, PlayerId = p.MembershipLeft.PlayerId, Route = p.MembershipLeft.Route } });
                     break;
                 }
-            case "ClaimSession":
+            case ServerBody.ClaimSession:
                 ClaimSession(message);
                 break;
-            case "CapacityReport":
+            case ServerBody.CapacityReport:
                 if (Registered(message.Source, out var worker))
                 {
-                    long active = long.Parse(p.GetProperty("activeThreads").GetString()!, CultureInfo.InvariantCulture);
-                    long reserved = long.Parse(p.GetProperty("reservedThreads").GetString()!, CultureInfo.InvariantCulture);
+                    long active = p.CapacityReport.ActiveThreads;
+                    long reserved = p.CapacityReport.ReservedThreads;
                     int max = worker.Config.Budgets.MaxRoomThreads;
                     worker.Reported = Math.Min(active, max) + Math.Min(reserved, max);
-                    worker.Draining |= p.GetProperty("draining").GetBoolean();
+                    worker.Draining |= p.CapacityReport.Draining;
                 }
                 break;
-            case "ControlHeartbeat":
+            case ServerBody.ControlHeartbeat:
                 if (Registered(message.Source, out _))
-                { Send(message.Source, "ControlHeartbeatResult", message.OperationId, p); }
+                { Send(message.Source, message.OperationId, new ServerEnvelope { ControlHeartbeatResult = new() { Nonce = p.ControlHeartbeat.Nonce } }); }
                 break;
-            case "ExpireIdleIdentity":
+            case ServerBody.ExpireIdleIdentity:
                 ExpireIdentity(message);
                 break;
-            case "ReserveMembership":
+            case ServerBody.ReserveMembership:
                 Reserve(message);
                 break;
-            case "ResolveMembership":
-                Guid playerId = p.GetProperty("playerId").GetGuid();
+            case ServerBody.ResolveMembership:
+                Guid playerId = ServerUuid.Read(p.PlayerField!);
                 _members.TryGetValue(playerId, out var member);
                 bool committed = member?.Result == "Ok";
-                Send(message.Source, "ResolveMembershipResult", message.OperationId, new
-                {
-                    playerId,
-                    code = member == null || committed ? "Ok" : "Pending",
-                    membershipOperationId = committed ? (Guid?)member!.Id : null,
-                    route = committed ? member!.Route : null
-                });
+                ClaimReply(message, playerId, member == null || committed ? "Ok" : "Pending", committed ? member!.Id : null, committed ? member!.Route : null);
                 break;
-            case "AllocationResult":
+            case ServerBody.AllocationResult:
                 AllocationResult(message);
                 break;
-            case "MembershipResult":
+            case ServerBody.MembershipResult:
                 MembershipResult(message);
                 break;
-            case "RoomClosed":
-                Close(RoomRoute.Read(p.GetProperty("route")), p.GetProperty("reason").GetString()!);
+            case ServerBody.RoomClosed:
+                Close(message.Room!, p.RoomClosed.Reason);
                 break;
         }
     }
@@ -181,16 +177,16 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
     {
         var peer = message.Source;
         var config = deployment.Services.Single(s => s.ServiceId == peer.ServiceId);
-        JsonElement p = message.Payload;
-        bool matches = p.GetProperty("gameId").GetString() == config.GameId &&
-            p.GetProperty("gameVersion").GetString() == config.GameVersion &&
-            p.GetProperty("configurationDigest").GetString() == config.ConfigurationDigest &&
-            p.GetProperty("maxRoomThreads").GetString() == config.Budgets.MaxRoomThreads.ToString(CultureInfo.InvariantCulture);
+        var p = message.Envelope;
+        bool matches = p.RegisterWorker.GameId == config.GameId &&
+            p.RegisterWorker.GameVersion == config.GameVersion &&
+            p.RegisterWorker.ConfigurationDigest == config.ConfigurationDigest &&
+            p.RegisterWorker.MaxRoomThreads == config.Budgets.MaxRoomThreads;
         bool accepted = matches && !_lost.Contains(peer) &&
             (!_workers.ContainsKey(peer.ServiceId) || Registered(peer, out _));
         if (accepted)
         { _workers.TryAdd(peer.ServiceId, new Worker(peer, config)); }
-        Send(peer, "RegisterWorkerResult", message.OperationId, new { code = accepted ? "Ok" : "Rejected" });
+        Send(peer, message.OperationId, new ServerEnvelope { RegisterWorkerResult = new() { Code = accepted ? "Ok" : "Rejected" } });
     }
 
     private void Reconcile(ServerMessage message)
@@ -198,43 +194,44 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         if (!_workers.TryGetValue(message.Source.ServiceId, out var worker) || worker.Peer != message.Source ||
             worker.LostSince is not long since || Elapsed(since, 30))
         {
-            Send(message.Source, "ReconcileWorkerResult", message.OperationId, new { code = "Rejected" });
+            Send(message.Source, message.OperationId, new ServerEnvelope { ReconcileWorkerResult = new() { Code = "Rejected" } });
             return;
         }
-        long offset = long.Parse(message.Payload.GetProperty("offset").GetString()!, CultureInfo.InvariantCulture);
+        var page = message.Envelope.WorkerInventoryPage;
+        var final = message.Envelope.ReconcileWorker;
+        long offset = page?.Offset ?? final.Offset;
         if (offset == 0)
         {
             worker.Inventory.Clear();
             worker.InventoryOperation = message.OperationId;
             worker.Reconciliation = null;
         }
-        var rooms = message.Payload.GetProperty("rooms");
+        var rooms = (page?.Rooms ?? final.Rooms).Items;
         bool validPage = worker.InventoryOperation == message.OperationId && offset == worker.Inventory.Count &&
-            rooms.GetArrayLength() <= worker.Config.Budgets.MaxRooms - worker.Inventory.Count;
+            rooms.Count <= worker.Config.Budgets.MaxRooms - worker.Inventory.Count;
         if (validPage)
-        { worker.Inventory.AddRange(rooms.EnumerateArray()); }
-        if (validPage && message.Type == "WorkerInventoryPage" && rooms.GetArrayLength() > 0)
+        { worker.Inventory.AddRange(rooms); }
+        if (validPage && message.Envelope.BodyCase == ServerBody.WorkerInventoryPage && rooms.Count > 0)
         {
-            Send(message.Source, "WorkerInventoryPageResult", message.OperationId, new
-            { nextOffset = worker.Inventory.Count.ToString(CultureInfo.InvariantCulture) });
+            Send(message.Source, message.OperationId, new ServerEnvelope { WorkerInventoryPageResult = new() { NextOffset = worker.Inventory.Count } });
             return;
         }
-        bool accepted = validPage && message.Type == "ReconcileWorker" && InventoryMatches(worker, message);
+        bool accepted = validPage && message.Envelope.BodyCase == ServerBody.ReconcileWorker && InventoryMatches(worker, message);
         if (accepted)
         {
             worker.Reconciliation = message.OperationId;
-            worker.Draining |= message.Payload.GetProperty("draining").GetBoolean();
+            worker.Draining |= final.Draining;
             worker.Reported = 0;
             foreach (var entry in worker.Inventory)
             {
                 var route = InventoryRoute(message, entry);
-                if (entry.GetProperty("endReason").GetString() is string reason)
-                { Close(route, reason); }
+                if (!entry.EndReasonNull)
+                { Close(route, entry.EndReason); }
             }
         }
         worker.Inventory.Clear();
         worker.InventoryOperation = null;
-        Send(message.Source, "ReconcileWorkerResult", message.OperationId, new { code = accepted ? "Ok" : "Rejected" });
+        Send(message.Source, message.OperationId, new ServerEnvelope { ReconcileWorkerResult = new() { Code = accepted ? "Ok" : "Rejected" } });
     }
 
     private bool InventoryMatches(Worker worker, ServerMessage message)
@@ -244,7 +241,7 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         foreach (var entry in worker.Inventory)
         {
             var route = InventoryRoute(message, entry);
-            Guid allocation = entry.GetProperty("allocationId").GetGuid();
+            Guid allocation = ServerUuid.Read(entry.AllocationId);
             if (!seen.Add(route.RoomId) || !allocations.Add(allocation))
             { return false; }
             if (_rooms.TryGetValue(route.RoomId, out var current))
@@ -261,24 +258,24 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
             {
                 // 关闭事实与旧清单交错时，要求 Worker 重新提供清单。
                 if (closed.Route != route || closed.Allocation != allocation ||
-                    entry.GetProperty("endReason").GetString() != closed.Reason)
+                    entry.EndReason != closed.Reason)
                 { return false; }
             }
-            else if (entry.GetProperty("endReason").ValueKind == JsonValueKind.Null)
+            else if (entry.EndReasonNull)
             { return false; }
         }
         return _rooms.Values.Where(r => r.WorkerId == worker.Peer.ServiceId && r.WorkerBootId == worker.Peer.BootId)
             .All(r => seen.Contains(r.RoomId));
     }
 
-    private static RoomRoute InventoryRoute(ServerMessage message, JsonElement entry) =>
-        new(message.ControlEpoch!.Value, entry.GetProperty("roomId").GetGuid(), message.Source.ServiceId, message.Source.BootId,
-            entry.GetProperty("roomIncarnation").GetGuid());
+    private static RoomRoute InventoryRoute(ServerMessage message, InventoryEntry entry) =>
+        new(message.ControlEpoch!.Value, ServerUuid.Read(entry.RoomId), message.Source.ServiceId, message.Source.BootId,
+            ServerUuid.Read(entry.RoomIncarnation));
 
     private void ClaimSession(ServerMessage message)
     {
-        Guid player = message.Payload.GetProperty("playerId").GetGuid();
-        var candidate = ConnectionRoute.Read(message.Payload.GetProperty("connection"));
+        Guid player = ServerUuid.Read(message.Envelope.PlayerField!);
+        var candidate = message.Connection!;
         _claims.TryGetValue(player, out var previous);
         if (_retiredPlayers.Contains(player))
         { ClaimReply(message, player, "SessionExpired"); return; }
@@ -303,13 +300,19 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         ClaimReply(message, player, claim.Code, claim.Membership, claim.Route);
     }
 
-    private void ClaimReply(ServerMessage message, Guid playerId, string code, Guid? membershipOperationId = null, RoomRoute? route = null) =>
-        Send(message.Source, "ResolveMembershipResult", message.OperationId, new { playerId, code, membershipOperationId, route });
+    private void ClaimReply(ServerMessage message, Guid playerId, string code, Guid? membershipOperationId = null, RoomRoute? route = null)
+    {
+        var body = new ResolveMembershipResultBody { PlayerId = WireUuid.Encode(playerId), Code = code };
+        if (membershipOperationId.HasValue) { body.MembershipOperationId = WireUuid.Encode(membershipOperationId.Value); }
+        else { body.MembershipOperationIdNull = true; }
+        if (route != null) { body.Route = route.ToWire(); } else { body.RouteNull = true; }
+        Send(message.Source, message.OperationId, new ServerEnvelope { ResolveMembershipResult = body });
+    }
 
     // 和新入席共用目录的串行顺序，避免认证服务先读到空目录、随后误删刚入席玩家的凭证。
     private void ExpireIdentity(ServerMessage message)
     {
-        Guid playerId = message.Payload.GetProperty("playerId").GetGuid();
+        Guid playerId = ServerUuid.Read(message.Envelope.PlayerField!);
         string code;
         if (_idleDecisions.TryGetValue(message.OperationId, out var prior))
         { code = prior.Player == playerId ? prior.Code : "OperationConflict"; }
@@ -322,18 +325,18 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
             { _retiredPlayers.Add(playerId); _claims.Remove(playerId); }
             _idleDecisions.Add(message.OperationId, (playerId, code));
         }
-        Send(message.Source, "ExpireIdleIdentityResult", message.OperationId, new { playerId, code });
+        Send(message.Source, message.OperationId, new ServerEnvelope { ExpireIdleIdentityResult = new() { PlayerId = WireUuid.Encode(playerId), Code = code } });
     }
 
     private void Reserve(ServerMessage message)
     {
-        JsonElement p = message.Payload;
-        Guid id = p.GetProperty("membershipOperationId").GetGuid();
-        Guid player = p.GetProperty("playerId").GetGuid();
-        JsonElement intent = p.GetProperty("intent");
+        var p = message.Envelope;
+        Guid id = ServerUuid.Read(p.ReserveMembership.MembershipOperationId);
+        Guid player = ServerUuid.Read(p.PlayerField!);
+        MembershipIntent intent = p.ReserveMembership.Intent;
         if (_retiredPlayers.Contains(player))
         { Reply(message.Source, message.OperationId, id, player, "SessionExpired", null); return; }
-        if (!_claims.TryGetValue(player, out var claim) || claim.Active != ConnectionRoute.Read(p.GetProperty("connection")))
+        if (!_claims.TryGetValue(player, out var claim) || claim.Active != message.Connection!)
         { Reply(message.Source, message.OperationId, id, player, "StaleConnection", null); return; }
         if (_quiesced && !_operations.ContainsKey(id) && !_expired.Contains(id) && !_envelopes.ContainsKey(message.OperationId))
         { Reply(message.Source, message.OperationId, id, player, "Busy", null); return; }
@@ -350,7 +353,7 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         }
         if (_operations.TryGetValue(id, out var existing))
         {
-            string code = existing.Player != player || !JsonElement.DeepEquals(existing.Intent, intent)
+            string code = existing.Player != player || !existing.Intent.Equals(intent)
                 ? "OperationConflict" : existing.Result ?? "Pending";
             Reply(message.Source, message.OperationId, id, player, code, code == "Ok" ? existing.Route : null);
             return;
@@ -365,9 +368,9 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         { Finish(op, current.Result == "Ok" ? "AlreadyInRoom" : "Busy"); return; }
         if (_members.Values.Count(r => r.Result == null) >= 1024)
         { Finish(op, "Busy"); return; }
-        if (intent.GetProperty("type").GetString() == "Join")
+        if (intent.Join != null)
         {
-            Guid room = intent.GetProperty("match").GetProperty("roomId").GetGuid();
+            Guid room = ServerUuid.Read(intent.Join.RoomId);
             if (!_joinable.Contains(room) || !_rooms.TryGetValue(room, out var route))
             {
                 bool formerMember = _closed.TryGetValue(room, out var summary) && summary.Reason == "RoomLost" &&
@@ -385,7 +388,7 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         {
             if (_rooms.Count + _allocations.Count + _closed.Count >= budgets.MaxDirectoryEntries)
             { Finish(op, "Busy"); return; }
-            op.Owner = SelectWorker(intent.GetProperty("gameId").GetString()!, intent.GetProperty("gameVersion").GetString()!);
+            op.Owner = SelectWorker(intent.Create.GameId, intent.Create.GameVersion);
             if (op.Owner == null)
             { Finish(op, "Busy"); return; }
             op.RoomId = Guid.NewGuid();
@@ -426,38 +429,38 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         if (op.Route == null)
         {
             if (query)
-            { Send(worker.Peer, "QueryAllocation", op.QueryId, new { allocationId = op.Allocation }); }
+            { Send(worker.Peer, op.QueryId, new ServerEnvelope { QueryAllocation = new() { AllocationId = WireUuid.Encode(op.Allocation) } }); }
             else
             {
-                Send(worker.Peer, "AllocateRoom", op.Allocation, new
-                {
-                    allocationId = op.Allocation,
-                    roomId = op.RoomId,
-                    worker.Config.GameId,
-                    worker.Config.GameVersion,
-                    worker.Config.ConfigurationDigest
-                });
+                Send(worker.Peer, op.Allocation, new ServerEnvelope { AllocateRoom = new() {
+                    AllocationId = WireUuid.Encode(op.Allocation), RoomId = WireUuid.Encode(op.RoomId),
+                    GameId = worker.Config.GameId, GameVersion = worker.Config.GameVersion, ConfigurationDigest = worker.Config.ConfigurationDigest
+                } });
             }
         }
         else
         {
-            Send(worker.Peer, query ? "QueryMembership" : "AdmitPlayer", query ? op.QueryId : op.Id,
-                new { membershipOperationId = op.Id, playerId = op.Player, route = op.Route });
+            var id = WireUuid.Encode(op.Id);
+            var player = WireUuid.Encode(op.Player);
+            var route = op.Route.ToWire();
+            Send(worker.Peer, query ? op.QueryId : op.Id, query
+                ? new ServerEnvelope { QueryMembership = new() { MembershipOperationId = id, PlayerId = player, Route = route } }
+                : new ServerEnvelope { AdmitPlayer = new() { MembershipOperationId = id, PlayerId = player, Route = route } });
         }
     }
 
     private void AllocationResult(ServerMessage message)
     {
-        JsonElement p = message.Payload;
-        Guid id = p.GetProperty("allocationId").GetGuid();
+        var p = message.Envelope;
+        Guid id = ServerUuid.Read(p.AllocationResult.AllocationId);
         if (!_allocations.TryGetValue(id, out var op) || (message.OperationId != id && message.OperationId != op.QueryId) || op.Owner!.Peer != message.Source)
         { return; }
-        string code = p.GetProperty("code").GetString()!;
+        string code = p.ResultCode!;
         if (Uncertain(code) || (message.OperationId == op.QueryId && code is "Busy" or "OperationConflict"))
         { return; }
         if (code != "Ok")
         { _allocations.Remove(id); Finish(op, code); return; }
-        RoomRoute route = RoomRoute.Read(p.GetProperty("route"));
+        RoomRoute route = message.Room!;
         if (route.RoomId != op.RoomId)
         { return; }
         _allocations.Remove(id);
@@ -470,8 +473,8 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
     }
 
     private static bool MatchesMember(Reservation op, ServerMessage message) =>
-        op.Owner?.Peer == message.Source && op.Player == message.Payload.GetProperty("playerId").GetGuid() &&
-        op.Route == RoomRoute.Read(message.Payload.GetProperty("route"));
+        op.Owner?.Peer == message.Source && op.Player == ServerUuid.Read(message.Envelope.PlayerField!) &&
+        op.Route == message.Room;
 
     private void MarkAbandoned(Reservation op)
     {
@@ -486,30 +489,20 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
     {
         var connection = op.OriginalConnection;
         op.AbandonSent = Clock.GetTimestamp();
-        Send(op.Owner!.Peer, "AbandonSeat", op.Abandoned!.Value, new
-        {
-            membershipOperationId = op.Id,
-            playerId = op.Player,
-            route = op.Route,
-            connection = new
-            {
-                connection.GatewayId,
-                connection.GatewayBootId,
-                connection.ConnectionId,
-                connectionGeneration = connection.ConnectionGeneration.ToString(CultureInfo.InvariantCulture)
-            }
-        });
+        Send(op.Owner!.Peer, op.Abandoned!.Value, new ServerEnvelope { AbandonSeat = new() {
+            MembershipOperationId = WireUuid.Encode(op.Id), PlayerId = WireUuid.Encode(op.Player), Route = op.Route!.ToWire(), Connection = connection.ToWire()
+        } });
     }
 
     private void MembershipResult(ServerMessage message)
     {
-        JsonElement p = message.Payload;
-        Guid id = p.GetProperty("membershipOperationId").GetGuid();
+        var p = message.Envelope;
+        Guid id = ServerUuid.Read(p.MembershipResult.MembershipOperationId);
         if (!_operations.TryGetValue(id, out var op) || (message.OperationId != id && message.OperationId != op.QueryId) || op.Result != null ||
-            op.Owner!.Peer != message.Source || op.Player != p.GetProperty("playerId").GetGuid() ||
-            op.Route != RoomRoute.Read(p.GetProperty("route")))
+            op.Owner!.Peer != message.Source || op.Player != ServerUuid.Read(p.PlayerField!) ||
+            op.Route != message.Room!)
         { return; }
-        string code = p.GetProperty("code").GetString()!;
+        string code = p.ResultCode!;
         if (Uncertain(code) || (message.OperationId == op.QueryId && code is "Busy" or "OperationConflict"))
         { return; }
         if (code == "Ok")
@@ -530,8 +523,12 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
         Reply(op.Caller, op.ReplyId, op.Id, op.Player, code, code == "Ok" ? op.Route : null);
     }
 
-    private void Reply(ServerPeer peer, Guid envelope, Guid membershipOperationId, Guid playerId, string code, RoomRoute? route) =>
-        Send(peer, "ReserveMembershipResult", envelope, new { membershipOperationId, playerId, code, route });
+    private void Reply(ServerPeer peer, Guid envelope, Guid membershipOperationId, Guid playerId, string code, RoomRoute? route)
+    {
+        var body = new ReserveMembershipResultBody { Code = code, PlayerId = WireUuid.Encode(playerId), MembershipOperationId = WireUuid.Encode(membershipOperationId) };
+        if (route == null) { body.RouteNull = true; } else { body.Route = route.ToWire(); }
+        Send(peer, envelope, new ServerEnvelope { ReserveMembershipResult = body });
+    }
 
     private void Close(RoomRoute route, string reason)
     {
@@ -603,8 +600,7 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
             { _allocations.Remove(pending.Allocation); Finish(pending, "RoomLost"); }
             foreach (var subscriber in _subscribers.Values)
             {
-                Send(subscriber, "WorkerClosed", Guid.NewGuid(), new
-                { workerId = worker.Peer.ServiceId, workerBootId = worker.Peer.BootId, reason = "RoomLost" });
+                Send(subscriber, Guid.NewGuid(), new ServerEnvelope { WorkerClosed = new() { WorkerId = worker.Peer.ServiceId, WorkerBootId = WireUuid.Encode(worker.Peer.BootId), Reason = "RoomLost" } });
             }
             if (MarkerCount >= 10000)
             { Retire(); return; }

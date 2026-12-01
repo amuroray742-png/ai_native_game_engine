@@ -1,12 +1,13 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using Google.Protobuf;
 using System.Threading;
-using System.Text.Json;
+using AiNative.Multiplayer.Protocol.Wire;
+using Body = AiNative.Multiplayer.Protocol.Wire.ClientEnvelope.BodyOneofCase;
 using AiNative.Core;
 using AiNative.GridGame;
-using AiNative.GridGame.Hosting;
+using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.Hosting;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
@@ -22,7 +23,8 @@ namespace AiNative.Examples.GridGame.Play
         private IMessageConnection? _connection;
         private CancellationTokenSource? _connecting;
         private CancellationTokenSource? _deadline;
-        private string? _requestId, _requestType, _resumeToken, _joiningRoom;
+        private string? _requestId, _resumeToken, _joiningRoom;
+        private Body _requestType;
         private long? _confirmedTick;
         private long _generation;
         private bool _disposed, _controlAvailable = true;
@@ -73,7 +75,10 @@ namespace AiNative.Examples.GridGame.Play
                 {
                     if (_generation == generation) { Retire(LastError ?? reason.ToString()); }
                 };
-                await RequestAsync("Hello", w => w.WriteString("resumeToken", _resumeToken));
+                var hello = new Hello();
+                if (_resumeToken == null) { hello.ResumeTokenNull = true; }
+                else { hello.ResumeToken = _resumeToken; }
+                await RequestAsync(new ClientEnvelope { Hello = hello });
             }
             catch (OperationCanceledException) when (generation != _generation) { }
             catch
@@ -113,11 +118,7 @@ namespace AiNative.Examples.GridGame.Play
         public UniTask CreateRoomAsync()
         {
             RequireLobby();
-            return RequestAsync("CreateRoom", writer =>
-            {
-                writer.WriteString("gameId", "grid-game");
-                writer.WriteString("gameVersion", "1");
-            });
+            return RequestAsync(new ClientEnvelope { CreateRoom = new CreateRoom { GameId = "grid-game", GameVersion = "1" } });
         }
 
         public UniTask JoinRoomAsync(string epoch, string roomId)
@@ -128,7 +129,7 @@ namespace AiNative.Examples.GridGame.Play
             { throw new ArgumentException("Invalid room address for this Gateway."); }
             if (_requestId != null) { throw new InvalidOperationException("Waiting for a Gateway response."); }
             _joiningRoom = room.ToString("D");
-            return RequestAsync("JoinRoom", w => WriteMatch(w, epoch, _joiningRoom));
+            return RequestAsync(new ClientEnvelope { JoinRoom = new MatchRequest { Match = Match(targetEpoch, room) } });
         }
 
         private void RequireLobby()
@@ -139,49 +140,43 @@ namespace AiNative.Examples.GridGame.Play
         public UniTask LeaveRoomAsync()
         {
             if (!Welcomed || RoomId == null) { throw new InvalidOperationException("No room is connected."); }
-            return RoomRequestAsync("LeaveRoom");
+            return RoomRequestAsync(Body.LeaveRoom);
         }
 
         public UniTask SubmitAsync(GridCommand command)
         {
             if (!CanSubmit) { throw new InvalidOperationException("Waiting for a synchronized turn."); }
-            var action = GridGameModule.EncodePlayCommand(command);
-            return RequestAsync("SubmitCommand", writer =>
+            return RequestAsync(new ClientEnvelope { SubmitCommand = new SubmitCommand {
+                Match = CurrentMatch(), RequestSequence = checked(LastRequestSequence + 1),
+                ExpectedTick = Tick!.Value, Command = GridWire.EncodeCommand(command)
+            } });
+        }
+
+        private static MatchRef Match(Guid epoch, Guid room) => new MatchRef {
+            ControlEpoch = WireUuid.Encode(epoch), RoomId = WireUuid.Encode(room)
+        };
+        private MatchRef CurrentMatch() => Match(Guid.Parse(ControlEpoch!), Guid.Parse(RoomId!));
+
+        private UniTask RoomRequestAsync(Body type)
+        {
+            var request = new MatchRequest { Match = CurrentMatch() };
+            return RequestAsync(type switch
             {
-                WriteMatch(writer, ControlEpoch!, RoomId!);
-                writer.WriteString("requestSequence", checked(LastRequestSequence + 1).ToString(CultureInfo.InvariantCulture));
-                writer.WriteString("expectedTick", Tick!.Value.ToString(CultureInfo.InvariantCulture));
-                writer.WriteStartObject("command");
-                foreach (JsonProperty field in action.EnumerateObject())
-                {
-                    if (field.Name != "side") { field.WriteTo(writer); }
-                }
-                writer.WriteEndObject();
+                Body.LeaveRoom => new ClientEnvelope { LeaveRoom = request },
+                Body.ResumeRoom => new ClientEnvelope { ResumeRoom = request },
+                Body.GetRoom => new ClientEnvelope { GetRoom = request },
+                _ => throw new ArgumentOutOfRangeException(nameof(type))
             });
         }
 
-        private UniTask RoomRequestAsync(string type) => RequestAsync(type, w => WriteMatch(w, ControlEpoch!, RoomId!));
-
-        private static void WriteMatch(Utf8JsonWriter writer, string epoch, string room)
-        {
-            writer.WriteStartObject("match");
-            writer.WriteString("controlEpoch", epoch);
-            writer.WriteString("roomId", room);
-            writer.WriteEndObject();
-        }
-
-        private UniTask RequestAsync(string type, Action<Utf8JsonWriter> fields)
+        private UniTask RequestAsync(ClientEnvelope message)
         {
             if (_requestId != null) { throw new InvalidOperationException("Waiting for a Gateway response."); }
             string id = Guid.NewGuid().ToString("N");
-            JsonElement payload = JsonData.Write(writer =>
-            {
-                writer.WriteStartObject();
-                fields(writer);
-                writer.WriteEndObject();
-            });
-            byte[] bytes = MultiplayerCodec.Encode(type, id, payload, MessageDirection.ClientToServer);
-            _requestType = type;
+            message.ProtocolVersion = MultiplayerCodec.Version;
+            message.RequestId = id;
+            byte[] bytes = MultiplayerCodec.Encode(message, MessageDirection.ClientToServer);
+            _requestType = message.BodyCase;
             _requestId = id;
             _deadline = new CancellationTokenSource();
             WatchReplyAsync(_deadline.Token).Forget();
@@ -210,7 +205,8 @@ namespace AiNative.Examples.GridGame.Play
 
         private void FinishRequest()
         {
-            _requestId = _requestType = _joiningRoom = null;
+            _requestId = _joiningRoom = null;
+            _requestType = Body.None;
             _confirmedTick = null;
             _deadline?.Cancel();
             _deadline?.Dispose();
@@ -220,64 +216,65 @@ namespace AiNative.Examples.GridGame.Play
         private void Receive(long generation, ReadOnlySpan<byte> bytes)
         {
             if (_generation != generation) { return; }
-            if (!MultiplayerCodec.TryDecode(bytes.ToArray(), MessageDirection.ServerToClient, out var message, out _) || message == null)
+            if (!MultiplayerCodec.TryDecodeSpan(bytes, MessageDirection.ServerToClient, out var message, out _) || message == null)
             { CloseAsync("InvalidMessage").Forget(); return; }
             try { Apply(message); }
             catch (ProtocolException) { CloseAsync("InvalidGridPayload").Forget(); }
         }
 
-        private void Apply(MultiplayerMessage message)
+        private void Apply(ClientEnvelope message)
         {
-            JsonElement p = message.Payload;
-            if (message.Type == "Ping")
+            if (message.BodyCase == Body.Ping)
             {
-                SendAsync(MultiplayerCodec.Encode("Pong", message.RequestId ?? "heartbeat", p,
-                    MessageDirection.ClientToServer)).Forget();
+                var pong = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version,
+                    RequestId = message.HasRequestId ? message.RequestId : "heartbeat", Pong = new Heartbeat { Nonce = message.Ping.Nonce } };
+                SendAsync(MultiplayerCodec.Encode(pong, MessageDirection.ClientToServer)).Forget();
                 return;
             }
-            if (message.RequestId != null && message.RequestId != _requestId) { return; }
-            switch (message.Type)
+            if (message.HasRequestId && message.RequestId != _requestId) { return; }
+            switch (message.BodyCase)
             {
-                case "Welcome" when _requestType == "Hello":
+                case Body.Welcome when _requestType == Body.Hello:
+                    var welcome = message.Welcome;
                     FinishRequest();
                     Welcomed = true;
-                    _resumeToken = p.GetProperty("resumeToken").GetString();
-                    PlayerId = p.GetProperty("playerId").GetString();
-                    ConnectionGeneration = Count(p, "connectionGeneration");
-                    ControlEpoch = p.GetProperty("controlEpoch").GetString();
-                    var active = p.GetProperty("activeMatch");
-                    if (active.ValueKind != JsonValueKind.Null)
+                    _resumeToken = welcome.ResumeToken;
+                    PlayerId = Id(welcome.PlayerId);
+                    ConnectionGeneration = welcome.ConnectionGeneration;
+                    ControlEpoch = Id(welcome.ControlEpoch);
+                    if (welcome.ActiveMatch != null)
                     {
-                        string room = active.GetProperty("roomId").GetString()!;
+                        string room = Id(welcome.ActiveMatch.RoomId);
                         if (RoomId != room) { ClearRoom(); }
                         RoomId = room;
-                        RoomRequestAsync("ResumeRoom").Forget();
+                        RoomRequestAsync(Body.ResumeRoom).Forget();
                     }
                     else { ClearRoom(); }
                     break;
-                case "Error":
-                    ApplyError(p.GetProperty("code").GetString()!);
+                case Body.Error:
+                    ApplyError(message.Error.Code);
                     break;
-                case "RoomSnapshot" when Welcomed:
-                    ApplySnapshot(message);
+                case Body.RoomSnapshot when Welcomed:
+                    ApplySnapshot(message.RoomSnapshot, message.HasRequestId);
                     break;
-                case "StateUpdate" when Matches(p) && HasBaseline:
-                    ApplyUpdate(p);
+                case Body.StateUpdate when Matches(message.StateUpdate.Match) && HasBaseline:
+                    ApplyUpdate(message.StateUpdate);
                     break;
-                case "RoomStatus" when Matches(p) && HasBaseline && Count(p, "revision") >= Revision:
-                    Status = p.GetProperty("status").GetString();
-                    EndReason = p.GetProperty("endReason").GetString();
-                    Revision = Count(p, "revision");
+                case Body.RoomStatus when Matches(message.RoomStatus.Match) && HasBaseline && message.RoomStatus.Revision >= Revision:
+                    var status = message.RoomStatus;
+                    Status = status.Status;
+                    EndReason = status.EndReasonNull ? null : status.EndReason;
+                    Revision = status.Revision;
                     break;
-                case "CommandResult" when Matches(p) && _requestType == "SubmitCommand":
-                    ApplyResult(p);
+                case Body.CommandResult when Matches(message.CommandResult.Match) && _requestType == Body.SubmitCommand:
+                    ApplyResult(message.CommandResult);
                     break;
-                case "RoomLeft" when Matches(p) && _requestType == "LeaveRoom":
+                case Body.RoomLeft when Matches(message.RoomLeft.Match) && _requestType == Body.LeaveRoom:
                     FinishRequest();
                     ClearRoom();
                     break;
-                case "ServiceStatus" when p.GetProperty("match").ValueKind == JsonValueKind.Null || Matches(p):
-                    string code = p.GetProperty("code").GetString()!;
+                case Body.ServiceStatus when message.ServiceStatus.MatchNull || Matches(message.ServiceStatus.Match):
+                    string code = message.ServiceStatus.Code;
                     if (code == "ControlUnavailable" || code == "ServiceUnavailable") { _controlAvailable = false; }
                     if (code == "ControlAvailable") { _controlAvailable = true; }
                     LastError = code == "ControlAvailable" ? null : code;
@@ -299,83 +296,72 @@ namespace AiNative.Examples.GridGame.Play
             _controlAvailable = true;
         }
 
-        private bool Matches(JsonElement payload)
-        {
-            JsonElement match = payload.GetProperty("match");
-            return match.ValueKind == JsonValueKind.Object && match.GetProperty("roomId").GetString() == RoomId &&
-                match.GetProperty("controlEpoch").GetString() == ControlEpoch;
-        }
+        private static string Id(ByteString value) => WireUuid.TryDecode(value, out Guid id)
+            ? id.ToString("D") : throw new ProtocolException("InvalidMessage", "Invalid UUID.");
 
-        private void ApplySnapshot(MultiplayerMessage message)
+        private bool Matches(MatchRef match) => Id(match.RoomId) == RoomId && Id(match.ControlEpoch) == ControlEpoch;
+
+        private void ApplySnapshot(RoomSnapshot snapshot, bool hasRequestId)
         {
-            JsonElement p = message.Payload;
-            if (message.RequestId == null)
+            if (!hasRequestId)
             {
-                // Worker may push the first board to the waiting creator. A resync still requires its own reply.
-                if (!HasBaseline || !Matches(p)) { return; }
+                // The server can push the first running board to the waiting creator.
+                if (!HasBaseline || !Matches(snapshot.Match)) { return; }
             }
-            else if (_requestType != "CreateRoom" && _requestType != "JoinRoom" && _requestType != "ResumeRoom" && _requestType != "GetRoom")
+            else if (_requestType != Body.CreateRoom && _requestType != Body.JoinRoom && _requestType != Body.ResumeRoom && _requestType != Body.GetRoom)
             { return; }
-
-            var match = p.GetProperty("match");
-            if (match.GetProperty("controlEpoch").GetString() != ControlEpoch || (RoomId != null && !Matches(p))) { return; }
-            if (_joiningRoom != null && match.GetProperty("roomId").GetString() != _joiningRoom) { return; }
-            long revision = Count(p, "revision");
-            if (revision < Revision) { return; }
-            var board = new GridRemoteBoard(p.GetProperty("configuration"));
-            long? tick = NullableCount(p, "tick");
+            if (Id(snapshot.Match.ControlEpoch) != ControlEpoch || (RoomId != null && !Matches(snapshot.Match))) { return; }
+            string room = Id(snapshot.Match.RoomId);
+            if (_joiningRoom != null && room != _joiningRoom || snapshot.Revision < Revision) { return; }
+            long? tick = snapshot.TickNull ? (long?)null : snapshot.Tick;
             if (Tick.HasValue && (!tick.HasValue || tick < Tick)) { return; }
-            if (message.RequestId == null && revision == Revision && tick == Tick) { return; }
-            var observation = p.GetProperty("observation");
-            if (tick.HasValue != (observation.ValueKind != JsonValueKind.Null))
+            if (!hasRequestId && snapshot.Revision == Revision && tick == Tick) { return; }
+            if (tick.HasValue == snapshot.ObservationNull)
             { throw new ProtocolException("InvalidProtocol", "Snapshot tick and observation must arrive together."); }
-            var view = tick.HasValue ? board.Read(observation, View) : null;
+            var board = new GridRemoteBoard(GridWire.ReadBoard(snapshot.Configuration));
+            var view = tick.HasValue ? board.Read(GridWire.ReadObservation(snapshot.Observation), View) : null;
 
-            if (message.RequestId != null) { FinishRequest(); }
+            if (hasRequestId) { FinishRequest(); }
             _board = board;
             View = view;
             Tick = tick;
-            Revision = revision;
-            RoomId = match.GetProperty("roomId").GetString();
-            Seat = p.GetProperty("seat").GetInt32();
-            Status = p.GetProperty("status").GetString();
-            EndReason = p.GetProperty("endReason").GetString();
-            LastRequestSequence = Count(p, "lastRequestSequence");
-            var last = p.GetProperty("lastCommandResult");
-            LastError = last.ValueKind == JsonValueKind.Object ? ResultError(last) : null;
+            Revision = snapshot.Revision;
+            RoomId = room;
+            Seat = snapshot.Seat;
+            Status = snapshot.Status;
+            EndReason = snapshot.EndReasonNull ? null : snapshot.EndReason;
+            LastRequestSequence = snapshot.LastRequestSequence;
+            LastError = snapshot.LastCommandResultNull ? null : ResultError(snapshot.LastCommandResult);
             HasBaseline = true;
             Frame?.Invoke(true, Array.Empty<GameEvent>());
         }
 
-        private void ApplyUpdate(JsonElement payload)
+        private void ApplyUpdate(StateUpdate update)
         {
-            long next = Count(payload, "tick");
+            long next = update.Tick;
             if (Tick.HasValue && next <= Tick.Value) { return; }
-            if (!Tick.HasValue || next - Tick.Value != 1 || Count(payload, "revision") <= Revision)
+            if (!Tick.HasValue || next - Tick.Value != 1 || update.Revision <= Revision)
             { Resync(); return; }
-            GridGameView view = _board!.Read(payload.GetProperty("observation"), View);
-            var events = new List<GameEvent>();
-            foreach (JsonElement item in payload.GetProperty("events").EnumerateArray())
-            { events.Add(GridGameModule.DecodePlayEvent(item)); }
+            GridGameView view = _board!.Read(GridWire.ReadObservation(update.Observation), View);
+            var events = GridWire.ReadEvents(update.Events);
             View = view;
             Tick = next;
-            Revision = Count(payload, "revision");
-            Status = payload.GetProperty("status").GetString();
-            EndReason = payload.GetProperty("endReason").GetString();
+            Revision = update.Revision;
+            Status = update.Status;
+            EndReason = update.EndReasonNull ? null : update.EndReason;
             if (_confirmedTick == next) { FinishRequest(); }
-            Frame?.Invoke(false, events.AsReadOnly());
+            Frame?.Invoke(false, events);
         }
 
-        private void ApplyResult(JsonElement payload)
+        private void ApplyResult(AiNative.Multiplayer.Protocol.Wire.CommandResult result)
         {
-            long sequence = Count(payload, "requestSequence");
-            LastError = ResultError(payload);
-            if (sequence != LastRequestSequence + 1)
+            LastError = ResultError(result);
+            if (result.RequestSequence != LastRequestSequence + 1)
             { FinishRequest(); Resync(); return; }
-            if (payload.GetProperty("consumed").GetBoolean()) { LastRequestSequence = sequence; }
-            if (payload.GetProperty("inputSequence").ValueKind != JsonValueKind.Null && HasBaseline)
+            if (result.Consumed) { LastRequestSequence = result.RequestSequence; }
+            if (!result.InputSequenceNull && HasBaseline)
             {
-                _confirmedTick = NullableCount(payload, "tick");
+                _confirmedTick = result.TickNull ? (long?)null : result.Tick;
                 if (_confirmedTick.HasValue && _confirmedTick > Tick) { return; }
             }
             FinishRequest();
@@ -383,20 +369,20 @@ namespace AiNative.Examples.GridGame.Play
             { Resync(); }
         }
 
-        private static string? ResultError(JsonElement payload) => payload.GetProperty("accepted").GetBoolean()
-            ? null : payload.GetProperty("ruleError").GetString() ?? payload.GetProperty("code").GetString();
+        private static string? ResultError(AiNative.Multiplayer.Protocol.Wire.CommandResult result) => result.Accepted
+            ? null : result.RuleErrorNull ? result.Code : result.RuleError;
 
         private void Resync()
         {
             HasBaseline = false;
             // If a command is awaiting confirmation the Gateway is busy. Its result releases the query.
             if (_confirmedTick.HasValue) { FinishRequest(); }
-            if (_requestId == null) { RoomRequestAsync("GetRoom").Forget(); }
+            if (_requestId == null) { RoomRequestAsync(Body.GetRoom).Forget(); }
         }
 
         private void ApplyError(string code)
         {
-            string? request = _requestType;
+            Body request = _requestType;
             FinishRequest();
             LastError = code;
             if (code == "SessionExpired" || code == "InvalidResumeToken")
@@ -408,15 +394,11 @@ namespace AiNative.Examples.GridGame.Play
             }
             if (code == "RoomLost" || code == "NotRoomMember" || code == "RoomNotFound")
             { ClearRoom(); }
-            if (request == "Hello" || request == "GetRoom" || request == "ResumeRoom" || code == "OutcomeUnknown" || code == "StaleConnection")
+            if (request == Body.Hello || request == Body.GetRoom || request == Body.ResumeRoom || code == "OutcomeUnknown" || code == "StaleConnection")
             { CloseAsync(code).Forget(); }
-            else if (request == "SubmitCommand" && !HasBaseline && RoomId != null)
+            else if (request == Body.SubmitCommand && !HasBaseline && RoomId != null)
             { Resync(); }
         }
-
-        private static long Count(JsonElement p, string name) => ProtocolJson.Int64(p.GetProperty(name), name);
-        private static long? NullableCount(JsonElement p, string name) => p.GetProperty(name).ValueKind == JsonValueKind.Null
-            ? (long?)null : Count(p, name);
 
         public void Dispose()
         {

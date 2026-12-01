@@ -1,14 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
+using AiNative.Server.Protocol.Wire;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Configuration;
 using AiNative.Server.Game;
 using AiNative.Server.Lifecycle;
 using AiNative.Server.Protocol.Messages;
+
+using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Auth;
 
@@ -34,8 +36,8 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
     {
         internal Guid Id { get; } = request.OperationId;
         internal ServerPeer Gateway { get; } = request.Source;
-        internal bool Login { get; } = request.Type == "Authenticate";
-        internal Guid? RequestedPlayer { get; } = request.Type == "PrepareBinding" ? request.Payload.GetProperty("playerId").GetGuid() : null;
+        internal bool Login { get; } = request.Envelope.BodyCase == ServerBody.Authenticate;
+        internal Guid? RequestedPlayer { get; } = request.Envelope.BodyCase == ServerBody.PrepareBinding ? ServerUuid.Read(request.Envelope.PrepareBinding.PlayerId) : null;
         internal ConnectionRoute Input { get; } = input;
         internal string? TokenDigest { get; } = tokenDigest;
         internal RoomRoute? Requested { get; } = requested;
@@ -60,25 +62,25 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
 
     internal override void Handle(ServerMessage message)
     {
-        switch (message.Type)
+        switch (message.Envelope.BodyCase)
         {
-            case "Authenticate":
-            case "PrepareBinding":
+            case ServerBody.Authenticate:
+            case ServerBody.PrepareBinding:
                 Begin(message);
                 break;
-            case "ResolveMembershipResult" when message.Source == lobby:
+            case ServerBody.ResolveMembershipResult when message.Source == lobby:
                 Resolved(message);
                 break;
-            case "WorkerClosed" when message.Source == lobby:
+            case ServerBody.WorkerClosed when message.Source == lobby:
                 foreach (var op in _operations.Values.Where(o => o.Result == null && o.Binding != null &&
-                    o.Binding.WorkerId == message.Payload.GetProperty("workerId").GetString() &&
-                    o.Binding.WorkerBootId == message.Payload.GetProperty("workerBootId").GetGuid()))
+                    o.Binding.WorkerId == message.Envelope.WorkerClosed.WorkerId &&
+                    o.Binding.WorkerBootId == ServerUuid.Read(message.Envelope.WorkerClosed.WorkerBootId)))
                 { Finish(op, "RoomLost"); }
                 break;
-            case "ExpireIdleIdentityResult" when message.Source == lobby:
+            case ServerBody.ExpireIdleIdentityResult when message.Source == lobby:
                 ExpirationResult(message);
                 break;
-            case "BindingResult":
+            case ServerBody.BindingResult:
                 Bound(message);
                 break;
         }
@@ -86,11 +88,10 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
 
     private void Begin(ServerMessage message)
     {
-        JsonElement p = message.Payload;
-        bool login = message.Type == "Authenticate";
-        var input = ConnectionRoute.Read(p.GetProperty("connection"));
-        RoomRoute? requested = login ? null : RoomRoute.Read(p.GetProperty("route"));
-        string? token = login ? p.GetProperty("resumeToken").GetString() : null;
+        bool login = message.Envelope.Authenticate != null;
+        var input = message.Connection!;
+        RoomRoute? requested = message.Room;
+        string? token = login && !message.Envelope.Authenticate!.ResumeTokenNull ? message.Envelope.Authenticate.ResumeToken : null;
         string? digest = token == null ? null : Digest(token);
         var op = new Operation(message, input, digest, requested, Clock.GetTimestamp());
         if (_operations.TryGetValue(op.Id, out var previous))
@@ -150,21 +151,21 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
         op.Updated = Clock.GetTimestamp();
         if (op.Binding == null && op.Login)
         {
-            Send(lobby, "ClaimSession", op.Id, new { playerId = op.Session!.Player, connection = Wire(op.Candidate) });
+            Send(lobby, op.Id, new ServerEnvelope { ClaimSession = new() { PlayerId = WireUuid.Encode(op.Session!.Player), Connection = op.Candidate.ToWire() } });
         }
         else if (op.Binding == null)
-        { Send(lobby, "ResolveMembership", op.Id, new { playerId = op.Session!.Player }); }
+        { Send(lobby, op.Id, new ServerEnvelope { ResolveMembership = new() { PlayerId = WireUuid.Encode(op.Session!.Player) } }); }
         else if (!Send(new ServerPeer(op.Binding.WorkerId, op.Binding.WorkerBootId, ServerRole.Game),
-            "BindPlayer", op.Id, new { playerId = op.Session!.Player, route = op.Binding, connection = Wire(op.Candidate) }))
+            op.Id, new ServerEnvelope { BindPlayer = new() { PlayerId = WireUuid.Encode(op.Session!.Player), Route = op.Binding.ToWire(), Connection = op.Candidate.ToWire() } }))
         { BindingUnavailable(op); }
     }
 
     private void Resolved(ServerMessage message)
     {
-        JsonElement p = message.Payload;
-        Guid player = p.GetProperty("playerId").GetGuid();
-        string code = p.GetProperty("code").GetString()!;
-        RoomRoute? route = p.GetProperty("route").ValueKind == JsonValueKind.Null ? null : RoomRoute.Read(p.GetProperty("route"));
+        var p = message.Envelope;
+        Guid player = ServerUuid.Read(p.PlayerField!);
+        string code = p.ResultCode!;
+        RoomRoute? route = message.Room;
         if (!_players.TryGetValue(player, out var session))
         { return; }
         if (session.IdleQuery == message.OperationId)
@@ -175,7 +176,7 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
             {
                 session.Retiring = true;
                 session.IdleSent = Clock.GetTimestamp();
-                Send(lobby, "ExpireIdleIdentity", session.IdleQuery.Value, new { playerId = player });
+                Send(lobby, session.IdleQuery.Value, new ServerEnvelope { ExpireIdleIdentity = new() { PlayerId = WireUuid.Encode(player) } });
             }
             else
             {
@@ -205,13 +206,13 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
 
     private void Bound(ServerMessage message)
     {
-        JsonElement p = message.Payload;
+        var p = message.Envelope;
         if (!_operations.TryGetValue(message.OperationId, out var op) || op.Result != null ||
             op.Binding == null || op.Binding.WorkerId != message.Source.ServiceId || op.Binding.WorkerBootId != message.Source.BootId ||
-            op.Binding != RoomRoute.Read(p.GetProperty("route")) || op.Session?.Player != p.GetProperty("playerId").GetGuid() ||
-            op.Candidate != ConnectionRoute.Read(p.GetProperty("connection")))
+            op.Binding != message.Room || op.Session?.Player != ServerUuid.Read(p.PlayerField!) ||
+            op.Candidate != message.Connection)
         { return; }
-        string code = p.GetProperty("code").GetString()!;
+        string code = p.ResultCode!;
         if (code is "Pending" or "OutcomeUnknown" or "ControlUnavailable")
         { op.Attempt = BindingAttempt.OutcomeUnknown; return; }
         if (code == "ServiceUnavailable")
@@ -245,48 +246,40 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
         if (code == "Ok" && op.Login && previous != null && previous != op.Candidate)
         {
             var oldGateway = new ServerPeer(previous.GatewayId, previous.GatewayBootId, ServerRole.Gateway);
-            Send(oldGateway, "SessionReplaced", op.Id, new { playerId = op.Session!.Player, connection = Wire(previous) });
+            Send(oldGateway, op.Id, new ServerEnvelope { SessionReplaced = new() { PlayerId = WireUuid.Encode(op.Session!.Player), Connection = previous.ToWire() } });
         }
     }
-
-    private static object Wire(ConnectionRoute route) => new
-    {
-        route.GatewayId,
-        route.GatewayBootId,
-        route.ConnectionId,
-        connectionGeneration = route.ConnectionGeneration.ToString(CultureInfo.InvariantCulture)
-    };
 
     private void Reply(Operation op, string code)
     {
         if (op.Login)
         {
             bool ok = code == "Ok";
-            Send(op.Gateway, "AuthenticateResult", op.Id, new
+            var body = new AuthenticateResultBody { Code = code, Connection = (ok ? op.Candidate : op.Input).ToWire() };
+            if (ok)
             {
-                code,
-                connection = Wire(ok ? op.Candidate : op.Input),
-                playerId = ok ? (Guid?)op.Session!.Player : null,
-                resumeToken = ok ? Token(op.Session!.Player) : null,
-                route = ok ? op.Binding : null,
-                activeMatch = ok && op.Binding != null ? new { op.Binding.ControlEpoch, op.Binding.RoomId } : null
-            });
+                body.PlayerId = WireUuid.Encode(op.Session!.Player);
+                body.ResumeToken = Token(op.Session.Player);
+            }
+            else { body.PlayerIdNull = true; body.ResumeTokenNull = true; }
+            if (ok && op.Binding != null) { body.ActiveMatch = op.Binding.ToMatch(); body.Route = op.Binding.ToWire(); }
+            else { body.ActiveMatchNull = true; body.RouteNull = true; }
+            Send(op.Gateway, op.Id, new ServerEnvelope { AuthenticateResult = body });
         }
         else
         {
-            Send(op.Gateway, "PrepareBindingResult", op.Id, new
-            { code, playerId = op.RequestedPlayer, route = op.Requested, connection = Wire(op.Input) });
+            Send(op.Gateway, op.Id, new ServerEnvelope { PrepareBindingResult = new() { Code = code, PlayerId = WireUuid.Encode(op.RequestedPlayer!.Value), Route = op.Requested!.ToWire(), Connection = op.Input.ToWire() } });
         }
     }
 
     private void ExpirationResult(ServerMessage message)
     {
-        Guid player = message.Payload.GetProperty("playerId").GetGuid();
+        Guid player = ServerUuid.Read(message.Envelope.ExpireIdleIdentityResult.PlayerId);
         if (!_players.TryGetValue(player, out var session) || session.IdleQuery != message.OperationId || !session.Retiring)
         { return; }
         session.IdleQuery = null;
         session.Retiring = false;
-        if (message.Payload.GetProperty("code").GetString() == "Ok")
+        if (message.Envelope.ResultCode == "Ok")
         {
             _players.Remove(player);
             _tokens.Remove(Digest(Token(player)));
@@ -309,7 +302,7 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
                 if (op.Binding != null)
                 {
                     op.Attempt = BindingAttempt.OutcomeUnknown;
-                    Send(lobby, "ResolveMembership", op.Id, new { playerId = op.Session!.Player });
+                    Send(lobby, op.Id, new ServerEnvelope { ResolveMembership = new() { PlayerId = WireUuid.Encode(op.Session!.Player) } });
                 }
                 Query(op);
             }
@@ -329,7 +322,10 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
                 session.IdleQuery = Guid.NewGuid();
             }
             session.IdleSent = Clock.GetTimestamp();
-            Send(lobby, session.Retiring ? "ExpireIdleIdentity" : "ResolveMembership", session.IdleQuery.Value, new { playerId = session.Player });
+            var id = WireUuid.Encode(session.Player);
+            Send(lobby, session.IdleQuery.Value, session.Retiring
+                ? new ServerEnvelope { ExpireIdleIdentity = new() { PlayerId = id } }
+                : new ServerEnvelope { ResolveMembership = new() { PlayerId = id } });
         }
     }
 }
