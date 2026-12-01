@@ -10,6 +10,12 @@ A 在 Tick 1 从 Gateway 1 断开，经 Gateway 2 以原身份恢复，连接代
 
 ## 对局与重连
 
+2026-12-01 在 Windows 的两个独立 MPPM 客户端复测了 Player 2 重连后切回主窗口的情况。旧设置下，Player 2 恢复到 Tick 1 后退到后台，连续三次没有回复心跳。网关在最后一次回包后 30.02 秒断开，Player 2 显示 `TransportError`。
+
+GridGame 现已启用 **Run In Background**。复测使用工程设置，验收驱动未覆盖后台选项。Player 2 从 Gateway 2 换到 Gateway 1，保留 B 席位，在后台等待 42 秒后仍处于 Running。轮到 B 时，它成功攻击并结束回合，双方在 Tick 6 显示 A 获胜。双方 16 条棋盘记录与 CLI 一致，Worker 回放匹配 13 个检查点。[本次复测记录](evidence/server-s6/p2-background-summary.json)
+
+常规回归 `p2-bg-02` 的两种 Domain Reload 设置各通过 16 项 PlayMode 测试，2 项 EditMode 测试通过，两局回放均与 CLI 一致。此前 `p2-background-regression` 的 Editor 测试也全部通过，但 Worker 停机报告 `EvidenceIncomplete`，缺少一局回放。该次归档失败的原因尚未确定。
+
 | 时刻 | 检查结果 |
 | --- | --- |
 | Tick 0 | A 在 Gateway 1 建房，B 经 Gateway 2 加入。双方看到相同的初始棋盘。 |
