@@ -11,6 +11,13 @@ namespace AiNative.Examples.GridGame.PlayTests
 {
     public sealed class PlayCycleTests
     {
+        [Test]
+        public void UnfocusedMultiplayerClientIsConfiguredToKeepRunning()
+        {
+            Assert.That(PlayerSettings.runInBackground, Is.True,
+                "The unfocused GridGame client must keep processing Gateway heartbeats.");
+        }
+
         [UnityTest]
         public IEnumerator TwoPlayEntriesCreateFreshSessionsAndReleaseOnBothExits()
         {

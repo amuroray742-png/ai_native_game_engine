@@ -1,0 +1,62 @@
+{
+  "unity": "6000.3.23f1",
+  "multiplayerPlayMode": "2.0.2",
+  "platform": "Windows x64",
+  "reproduction": {
+    "missedHeartbeats": 3,
+    "secondsFromLastPongToGatewayClose": 30.02,
+    "player2Hud": "TransportError"
+  },
+  "fixed": {
+    "mainEditorPid": 69304,
+    "player2Pid": 67012,
+    "roomId": "5bbbb5ea-fa1e-4b36-ab07-7eaeda6ee52b",
+    "player2Seat": "B",
+    "player2Gateways": [
+      "gateway-2",
+      "gateway-1"
+    ],
+    "player2ConnectionGenerations": [
+      1,
+      2
+    ],
+    "idleObservation": {
+      "pid": 67012,
+      "seconds": 42.0032308,
+      "Welcomed": true,
+      "Status": "Running",
+      "LastError": null,
+      "Tick": 1,
+      "HasBaseline": true,
+      "background": true,
+      "focus": false
+    },
+    "heartbeatsAnsweredOnResumedConnection": 6,
+    "player2ConfirmedCommands": [
+      {
+        "tick": 4,
+        "action": "Attack"
+      },
+      {
+        "tick": 5,
+        "action": "EndTurn"
+      }
+    ],
+    "boards": {
+      "frames": 16,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A"
+    },
+    "workerReplay": "ReplayMatched",
+    "matchedCheckpoints": 13
+  }
+}

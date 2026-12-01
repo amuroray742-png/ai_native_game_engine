@@ -135,10 +135,14 @@ def run_play_tests(output, gateway_ports=None):
         subprocess.run([editor, "-projectPath", str(project), "-runTests", "-testPlatform", "EditMode",
                         "-testFilter", "PlayCycleTests", "-testResults", str(cycles), "-logFile",
                         str(output / "play-cycles.log")], cwd=ROOT, timeout=240, check=True)
-        repeated = ET.parse(cycles).findall(".//test-case")
-        if len(repeated) != 1 or repeated[0].get("result") != "Passed":
-            raise RuntimeError(f"Play re-entry failed, see {cycles}")
-        results["reentry"] = repeated[0].get("name")
+        reentry = "TwoPlayEntriesCreateFreshSessionsAndReleaseOnBothExits"
+        background = "UnfocusedMultiplayerClientIsConfiguredToKeepRunning"
+        cases = ET.parse(cycles).findall(".//test-case")
+        passed = {case.get("name") for case in cases if case.get("result") == "Passed"}
+        if not {reentry, background} <= passed or any(case.get("result") != "Passed" for case in cases):
+            raise RuntimeError(f"GridGame EditMode checks failed, see {cycles}")
+        results["reentry"] = reentry
+        results["runInBackground"] = background
     return results
 
 
