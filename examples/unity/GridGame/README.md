@@ -4,6 +4,17 @@
 
 `python scripts/unity_grid.py prepare` 准备托管插件；`python scripts/unity_grid.py verify --output TestResults/grid-new` 在独立工程验证快慢表现、双 Domain Reload、重入及 CLI 权威轨迹。输出目录不得已存在，隔离工程位置记录在 `workspace.txt`。
 
+## 双人联机
+
+在仓库根目录运行 `python scripts/server/start_local.py --run-id grid-duel`，保留输出的 manifest 路径用于停机。执行下文的 prepare 和 UI 内容构建命令，打开 `Assets/Scenes/GridGameRemote.unity`。在 **Window → Play Mode → Scenarios** 创建场景配置，启用主 Editor 并添加 **1 个 Additional Editor**。选中该配置并进入 Play，两个窗口分别操作 A、B。[Unity 插件操作说明](https://docs.unity3d.com/Packages/com.unity.multiplayer.playmode@2.0/manual/instance-types/main-and-additional-editor-instances.html)
+
+1. A 连接 `127.0.0.1:18082`，点击 **Create room** 和 **Copy room code**。
+2. B 连接 `127.0.0.1:18083`，粘贴房间码并点击 **Join room**。
+3. 轮到自己时，先点己方棋子，再点相邻空格移动，或点敌方棋子攻击。**End turn** 将行动权交给对方。
+4. 体验换网关时，在同一个 Play 会话展开 **Connection**，点击 **Disconnect**，修改端口后点击 **Connect / resume**。双方凭服务器快照恢复到同一 Tick 后继续对局。退出 Play 会释放当前身份凭证。
+
+停机命令为 `python scripts/server/stop_local.py <manifest路径>`。自动验收可单独运行 `python scripts/server/verify_unity.py --run-id grid-duel-test`，它自建隔离工程和六个服务，归档逐 Tick 棋盘、重连截图和 Worker 回放。[S6 验收](../../../docs/server-s6-acceptance.md)
+
 ## UI 模块接入
 
 HUD 已改为 `Assets/UI/GridHud.prefab`，由 UnityCore UI 的 Hud 角色和 Assets 的真实 SBP Bundle 加载。场景只保留棋盘、相机和玩法宿主，不再内嵌 Canvas 或 EventSystem。参考分辨率保持 900×650，原有行动方、回合、AP、Tick、选中单位生命、结束回合和重开行为保持不变。

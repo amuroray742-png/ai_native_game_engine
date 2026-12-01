@@ -1,6 +1,6 @@
 # 服务器实施记录
 
-当前进度（2026-11-30）为 S5。本机运维入口支持六进程启停及验收归档，真实进程验证了单 Worker 故障、控制组重启、同进程分区恢复与容量。实测数据见 [S5 验收](server-s5-acceptance.md)及[负载基线](server-s5-performance.md)。
+当前进度（2026-11-30）为 S6。GridGame 远程场景通过公开协议接入 Gateway，棋盘与动画跟随 Worker 下发的快照和连续 Tick。双客户端、重连和单机回归见 [S6 验收](server-s6-acceptance.md)。六进程故障与容量见 [S5 验收](server-s5-acceptance.md)及[负载基线](server-s5-performance.md)。
 
 ## S4 网关与重连
 

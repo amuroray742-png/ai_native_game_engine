@@ -1,5 +1,9 @@
 # 通用框架 v2 验收
 
+## GridGame 双人联机（2026-11-30）
+
+Multiplayer Play Mode 2.0.2 的主玩家和虚拟玩家在两个独立 Windows Editor 进程中连接真实 Gateway，换网关后继续原局。双方棋盘、Worker 回放与 v2 CLI 的逐步对照见 [S6 验收](server-s6-acceptance.md)。
+
 ## NetworkDemo 工程拆分（2026-11-26）
 
 [NetworkDemo](../examples/unity/NetworkDemo/README.md) 独立拥有 Unity 工程设置、HTTP/TCP 场景、测试程序集和 Player 构建入口。项目使用 UnityCore、Network 和内置 IMGUI，UIDemo 的清单与测试程序集已移除网络依赖。

@@ -97,8 +97,17 @@ namespace AiNative.Server.Game
         {
             lock (_gate)
             {
-                if (!Expired || _draining)
+                if (_deadline == null || _lostAt is not long since || _draining)
                 { return; }
+                var remaining = RecoveryLimit - _clock.GetElapsedTime(since);
+                if (remaining > TimeSpan.Zero)
+                {
+                    // 单次定时器可能早于单调时钟的截止点唤醒，调度时向上取整到毫秒。
+                    _deadline.Change(TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds)), Timeout.InfiniteTimeSpan);
+                    return;
+                }
+                _deadline.Dispose();
+                _deadline = null;
                 _controlExpired();
             }
         }

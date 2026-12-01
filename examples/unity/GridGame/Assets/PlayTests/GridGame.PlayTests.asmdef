@@ -6,6 +6,7 @@
     "UnityEngine.UI",
     "AiNative.UnityCore",
     "AiNative.UnityCore.Assets",
+    "AiNative.UnityCore.Network",
     "AiNative.UnityCore.UI",
     "UniTask"
   ],
@@ -19,6 +20,7 @@
     "AiNative.Hosting.dll",
     "AiNative.GridGame.dll",
     "AiNative.GridGame.Hosting.dll",
+    "AiNative.Multiplayer.Protocol.dll",
     "System.Text.Json.dll",
     "System.Text.Encodings.Web.dll",
     "System.IO.Pipelines.dll"

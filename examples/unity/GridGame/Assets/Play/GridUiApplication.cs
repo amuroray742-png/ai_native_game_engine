@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using AiNative.UnityCore;
 using AiNative.UnityCore.Assets;
+using AiNative.UnityCore.Network;
 using AiNative.UnityCore.UI;
+using AiNative.Multiplayer.Protocol.Serialization;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -18,6 +20,7 @@ namespace AiNative.Examples.GridGame.Play
         internal AiNative.UnityCore.Core Core { get; private set; } = null!;
         internal UIModule UI { get; private set; } = null!;
         internal AssetsModule Assets { get; private set; } = null!;
+        internal IMessageClient Messages { get; private set; } = null!;
         internal EventSystem Events { get; private set; } = null!;
         internal bool Idle => _operation.IsCompleted;
         internal Exception? LastError { get; private set; }
@@ -57,7 +60,9 @@ namespace AiNative.Examples.GridGame.Play
             UI = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(900, 650)), Events);
             UI.Register(new UIWindowDefinition<GridHud>(HudAddress, UIRole.Hud,
                 (view, assets) => new GridHudPresenter(view, _presenterModel)));
-            core.RegisterModule(Assets).RegisterModule(UI);
+            var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
+            core.RegisterModule(Assets).RegisterModule(UI).RegisterModule(network);
+            Messages = network;
             Core = core;
             _operation = StartAsync().AsTask();
         }

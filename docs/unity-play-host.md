@@ -1,5 +1,7 @@
 # Unity Play 宿主
 
+GridGame 双人场景从服务器快照恢复画面，由 Worker 推进 Tick。远程入口、两客户端重连和单机回归见 [S6 验收](server-s6-acceptance.md)。
+
 GridGame HUD 已迁移到 UnityCore UI，当前装配与结果见[UI 接入验收](#gridgame-ui-模块接入2026-11-17)。下文早期场景 HUD 描述与截图保留历史含义。
 
 当前示例已迁移到 URP 17.3.0 的 3D Forward；新增说明与本轮验收见 [资源增强与 URP 示例](assets-enhancement-urp.md)。下文旧截图和测试归档保留历史含义。本轮 GridGame 已重跑双 Domain Reload、颜色像素、快慢表现及四组 CLI 轨迹比较，不扩大到 Player／IL2CPP。

@@ -108,6 +108,9 @@ namespace AiNative.GridGame.Hosting
         public GridHost CreatePlay(JsonElement configuration, ulong seed) => new GridHost(CreateRuntime(configuration, seed));
         public GridCommand DecodePlayCommand(JsonElement value) => GridData.ReadCommand(value, "$.command");
 
+        /// <summary>解码公开 Tick 事件供表现使用，无需创建模拟。</summary>
+        public static GameEvent DecodePlayEvent(JsonElement value) => GridData.ReadEvent(value, "$.events[]");
+
         /// <summary>创建一个对局和它的顺序表现队列。每次 Advance 推送同一 Tick 的隔离观察，宿主按自己的节奏消费。</summary>
         public IHostedGame CreateWithPresentation(JsonElement configuration, ulong seed, out SequentialPresentationQueue<GridGameView> frames)
         {
