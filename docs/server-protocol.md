@@ -94,6 +94,8 @@ DrainWorker/StopRole 属于本地运维入口到 Supervisor 的生命周期命�
 
 ### S3 查询与重试
 
+Worker 已注册但通往目标 Gateway 的链路尚未建立或正在关闭时，Worker 对 BindPlayer 回复 ServiceUnavailable。Auth 在操作开始后的前三秒内收到该回复，或发往 Worker 的绑定请求未能入队，会在下一次维护时向原 Worker 重发相同请求，保留 operationId 和连接代次。若每次都明确未能投递，窗口过后再次失败时向 Gateway 返回 ServiceUnavailable。若先前有绑定回包丢失或结果未知，Auth 继续向原 Worker 和目录查询。房间确认连接代次已经失效时仍返回 StaleConnection。
+
 分配或入席超过 5 秒未收到结果，Lobby 向原 workerBootId 查询同一 allocationId 或 membershipOperationId。查询使用单独的信封 operationId。查询自身的 Busy 保留预留，Worker 对此前已记录的 Busy 分配或入席分别返回 NotAllocated、NotAdmitted。收到终止事实后忽略迟到的成功回复。控制进程每秒检查单调时钟。
 
 登录请求的 connectionGeneration 为字符串 `"0"`，Auth 生成正代次。活动房间由权威目录返回，绑定在原 Worker 确认后对 Gateway 生效。Auth 持有凭证摘要及本进程随机签发密钥，支持同一登录操作重发原令牌。空闲身份先查询目录，再通过 ExpireIdleIdentity 与并发入席确定先后。S3 角色须使用同一套内部消息实现。

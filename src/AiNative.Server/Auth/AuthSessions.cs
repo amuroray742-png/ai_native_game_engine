@@ -28,6 +28,8 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
         internal long IdleSent;
     }
 
+    private enum BindingAttempt { AwaitingReply, LinkUnavailable, OutcomeUnknown }
+
     private sealed class Operation(ServerMessage request, ConnectionRoute input, string? tokenDigest, RoomRoute? requested, long now)
     {
         internal Guid Id { get; } = request.OperationId;
@@ -40,6 +42,8 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
         internal Session? Session;
         internal ConnectionRoute Candidate = input;
         internal RoomRoute? Binding;
+        internal long Started { get; } = now;
+        internal BindingAttempt Attempt;
         internal string? Result;
         internal long Updated = now;
     }
@@ -150,11 +154,9 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
         }
         else if (op.Binding == null)
         { Send(lobby, "ResolveMembership", op.Id, new { playerId = op.Session!.Player }); }
-        else
-        {
-            Send(new ServerPeer(op.Binding.WorkerId, op.Binding.WorkerBootId, ServerRole.Game),
-                "BindPlayer", op.Id, new { playerId = op.Session!.Player, route = op.Binding, connection = Wire(op.Candidate) });
-        }
+        else if (!Send(new ServerPeer(op.Binding.WorkerId, op.Binding.WorkerBootId, ServerRole.Game),
+            "BindPlayer", op.Id, new { playerId = op.Session!.Player, route = op.Binding, connection = Wire(op.Candidate) }))
+        { BindingUnavailable(op); }
     }
 
     private void Resolved(ServerMessage message)
@@ -210,9 +212,21 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
             op.Candidate != ConnectionRoute.Read(p.GetProperty("connection")))
         { return; }
         string code = p.GetProperty("code").GetString()!;
-        if (code is "Pending" or "OutcomeUnknown" or "ControlUnavailable" or "ServiceUnavailable")
-        { return; }
+        if (code is "Pending" or "OutcomeUnknown" or "ControlUnavailable")
+        { op.Attempt = BindingAttempt.OutcomeUnknown; return; }
+        if (code == "ServiceUnavailable")
+        { BindingUnavailable(op); return; }
         Finish(op, code);
+    }
+
+    private void BindingUnavailable(Operation op)
+    {
+        // 本次没进入房间，不能据此推断先前丢失的绑定回包。
+        if (op.Attempt == BindingAttempt.OutcomeUnknown)
+        { return; }
+        if (Elapsed(op.Started, 3))
+        { Finish(op, "ServiceUnavailable"); return; }
+        op.Attempt = BindingAttempt.LinkUnavailable;
     }
 
     private void Finish(Operation op, string code)
@@ -285,10 +299,18 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
     {
         foreach (var op in _operations.Values.ToArray())
         {
-            if (op.Result == null && Elapsed(op.Updated, 5))
+            if (op.Result == null && op.Attempt == BindingAttempt.LinkUnavailable)
+            {
+                op.Attempt = BindingAttempt.AwaitingReply;
+                Query(op);
+            }
+            else if (op.Result == null && Elapsed(op.Updated, 5))
             {
                 if (op.Binding != null)
-                { Send(lobby, "ResolveMembership", op.Id, new { playerId = op.Session!.Player }); }
+                {
+                    op.Attempt = BindingAttempt.OutcomeUnknown;
+                    Send(lobby, "ResolveMembership", op.Id, new { playerId = op.Session!.Player });
+                }
                 Query(op);
             }
             else if (op.Result != null && Elapsed(op.Updated, 120))

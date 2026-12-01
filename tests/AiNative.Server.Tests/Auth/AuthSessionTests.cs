@@ -12,8 +12,10 @@ public sealed class AuthSessionTests
 {
     private readonly ControlFixture _f = new();
     private readonly AuthSessions _auth;
+    private bool _workerLinkDown;
     public AuthSessionTests() => _auth = new AuthSessions(_f.Epoch, _f.Lobby, new ServerBudgets { MaxSessions = 1 },
-        _f.Send, _f, () => Assert.Fail());
+        (peer, type, id, payload) => _f.Send(peer, type, id, payload) && !(peer == _f.Worker && _workerLinkDown),
+        _f, () => Assert.Fail());
 
     [Fact]
     public void DuplicateLoginKeepsTokenGenerationAndConflictingBodyCannotCreateIdentity()
@@ -50,6 +52,12 @@ public sealed class AuthSessionTests
         _auth.Maintain();
         Assert.Equal(id, _f.Last("ResolveMembership").Id);
         Assert.True(JsonElement.DeepEquals(bind.Payload, _f.Last("BindPlayer").Payload));
+        // 再次发送时链路断开，只能确认这一次没有执行。
+        var unavailable = new { code = "ServiceUnavailable", playerId, route, connection = bind.Payload.GetProperty("connection") };
+        _f.Deliver(_auth, _f.Worker, "BindingResult", unavailable, id);
+        Assert.DoesNotContain(_f.Sent, m => m.Type == "AuthenticateResult" && m.Id == id);
+        Begin(_f.Connection(), Guid.NewGuid(), token);
+        Assert.Equal("Busy", Result());
         EmptyMembership(playerId, id);
         Assert.Equal("RoomLost", Result());
         var late = new { code = "Ok", playerId, route, connection = bind.Payload.GetProperty("connection") };
@@ -57,6 +65,37 @@ public sealed class AuthSessionTests
         Assert.Equal("RoomLost", Result());
         var recovered = Login(_f.Connection(), Guid.NewGuid(), token);
         Assert.Equal("3", recovered.GetProperty("connection").GetProperty("connectionGeneration").GetString());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TemporaryLinkFailureRetriesSameBindingBeforeWelcomingPlayer(bool authWorkerLinkDown)
+    {
+        var welcome = Login(_f.Connection(), Guid.NewGuid());
+        Guid playerId = welcome.GetProperty("playerId").GetGuid();
+        var route = new RoomRoute(_f.Epoch, Guid.NewGuid(), _f.Worker.ServiceId, _f.Worker.BootId, Guid.NewGuid());
+        Guid id = Guid.NewGuid();
+        Begin(_f.Connection(), id, welcome.GetProperty("resumeToken").GetString());
+        _workerLinkDown = authWorkerLinkDown;
+        _f.Deliver(_auth, _f.Lobby, "ResolveMembershipResult", new { code = "Ok", playerId, membershipOperationId = Guid.NewGuid(), route }, id);
+        var bind = _f.Last("BindPlayer");
+        var connection = bind.Payload.GetProperty("connection");
+        if (!authWorkerLinkDown)
+        { _f.Deliver(_auth, _f.Worker, "BindingResult", new { code = "ServiceUnavailable", playerId, route, connection }, id); }
+        Assert.DoesNotContain(_f.Sent, m => m.Id == id && m.Type == "AuthenticateResult");
+        _f.Sent.Clear();
+        _workerLinkDown = false;
+        _f.Advance(1);
+        _auth.Maintain();
+        var retry = Assert.Single(_f.Sent);
+        Assert.Equal((bind.Peer, bind.Type, bind.Id), (retry.Peer, retry.Type, retry.Id));
+        Assert.True(JsonElement.DeepEquals(bind.Payload, retry.Payload));
+        _f.Deliver(_auth, _f.Worker, "BindingResult", new { code = "Ok", playerId, route, connection }, id);
+        var resumed = _f.Last("AuthenticateResult").Payload;
+        Assert.Equal("Ok", ControlFixture.Code(resumed));
+        Assert.True(JsonElement.DeepEquals(connection, resumed.GetProperty("connection")));
+        Assert.Equal(playerId, resumed.GetProperty("playerId").GetGuid());
     }
 
     [Fact]

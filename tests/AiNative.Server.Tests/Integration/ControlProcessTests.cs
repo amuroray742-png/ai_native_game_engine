@@ -112,11 +112,14 @@ public sealed class ControlProcessTests
             Assert.Equal(new[] { opA, opB }.Order(), replies.Select(r => r.OperationId).Order());
             Assert.Equal(new[] { "Ok", "RoomFull" }, replies.Select(r => Code(r.Payload)).Order());
 
+            // 已分配房间，但 Gateway 到所属 Worker 的链路还没有建立。
+            var prepare = new { playerId = player, route, connection = first.GetProperty("connection") };
+            Assert.Equal("ServiceUnavailable", Code(await auth.Exchange("PrepareBinding", prepare, "PrepareBindingResult")));
             using var gatewayWorkerLink = await GameWorkerTestPeer.ConnectAsync(Port(4), gateway, epoch, certificates[0],
                 GameWorkerTestPeer.Identity("worker-1", ServerRole.Game, certificates[4]), token);
             // 同一链路上的 Ping 确认 Worker 已完成接入，再让 Auth 绑定到这个 Gateway。
             await gatewayWorkerLink.Exchange("LinkPing", new { nonce = "1" }, "LinkPong");
-            var bind = await auth.Exchange("PrepareBinding", new { playerId = player, route, connection = first.GetProperty("connection") }, "PrepareBindingResult");
+            var bind = await auth.Exchange("PrepareBinding", prepare, "PrepareBindingResult");
             Assert.Equal("Ok", Code(bind));
             var newConnectionId = Guid.NewGuid();
             var loginId = await auth.Send("Authenticate", LoginRequest(newConnectionId, first.GetProperty("resumeToken").GetString()));

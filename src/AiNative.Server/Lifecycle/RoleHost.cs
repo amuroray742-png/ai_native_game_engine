@@ -530,7 +530,7 @@ namespace AiNative.Server.Lifecycle
             if (!_bindingWindows.TryGetValue(target, out var bindings) || !bindings.TryEnter())
             {
                 var result = JsonSerializer.SerializeToElement(new
-                { code = "StaleConnection", playerId = p.GetProperty("playerId"), route = p.GetProperty("route"), connection = p.GetProperty("connection") });
+                { code = "ServiceUnavailable", playerId = p.GetProperty("playerId"), route = p.GetProperty("route"), connection = p.GetProperty("connection") });
                 TrySendWorkerMessage(request.Source, "BindingResult", request.OperationId, result);
                 return;
             }
