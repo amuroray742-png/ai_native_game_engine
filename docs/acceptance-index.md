@@ -12,7 +12,11 @@
 
 2026-12-01 在 Windows、.NET SDK 10.0.202、Unity 6000.3.23f1 验证了 `3462d7d`。从框架仓库外生成游戏，PlayMode 测试向 Main 场景的按钮发送点击，分数从 0 变为 1。只改游戏规则的一行后分数变为 2。将游戏递归克隆到另一路径，按 README 准备 DLL，点击仍得 2。三轮 CLI 的分数、回放与读档续局均符合预期，框架子模块保持干净。迁移使用本地 Git 对象提供被测提交。无头用例已加入 Windows/Linux 工作流，本次结果来自本机。[操作步骤](../templates/singleplayer/README.md) · [仓库迁移测试](../scripts/test_new_game.py) · [场景测试](../templates/singleplayer/Unity/Assets/Tests/ScorePlayTests.cs)
 
-可选物理与联机依赖的 Windows／Linux 无头验收入口为 `python scripts/test_game_features.py`，覆盖四种新建组合、PR #54 游戏升级、克隆恢复、Jolt 步进和 Protobuf 往返。Windows Editor 使用 `python scripts/verify_game_editor.py <框架仓库外的新目录>` 验证原计分场景与两种依赖。[无头矩阵](../scripts/test_game_features.py) · [Editor 验收](../scripts/verify_game_editor.py)
+### 可选物理与联机依赖
+
+2026-12-01 在 Windows x64 和 Ubuntu 24.04.3 x64（WSL 1）本机验证了 `7c1f003`。每个平台均通过 5 项脚手架用例和 3 项原模板用例。覆盖四种新建组合、两种添加顺序、PR #54 项目升级、跨目录克隆恢复、冲突重试和写入失败回滚。测试实际推进 Jolt 世界，往返编解码公开 Protobuf 消息，并用游戏 Runner 提供的身份和配置摘要生成并校验本机部署清单。复现命令为 `python scripts/test_game_features.py` 和 `python scripts/test_new_game.py`。[无头矩阵](../scripts/test_game_features.py)
+
+同一提交在 Windows Unity 6000.3.23f1 通过 3 项 PlayMode 检查。本次先将单机规则改为每次加 2，再添加两种依赖。原场景点击后显示 2，Jolt 步进和网络协议往返均通过。运行 `python scripts/verify_game_editor.py <框架仓库外的新目录>` 可在新游戏上复验这三项检查。[Editor 验收](../scripts/verify_game_editor.py)
 
 ### GridGame 联机服务器
 
