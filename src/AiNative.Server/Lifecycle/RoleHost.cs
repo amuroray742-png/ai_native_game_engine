@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Auth;
@@ -24,7 +25,11 @@ using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Lifecycle
 {
-    public sealed record HostStatus(string ServiceId, Guid BootId, RoleState State, bool Ready, string Event);
+    public sealed record HostStatus(string ServiceId, Guid BootId, RoleState State, bool Ready, string Event)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ServerPeer? Peer { get; init; }
+    }
 
     /// <summary>角色传输宿主。按部署角色装配控制服务；GameWorker 由示例入口显式提供。</summary>
     public sealed class RoleHost
@@ -464,6 +469,7 @@ namespace AiNative.Server.Lifecycle
                 Task run = _worker == null ? link.RunAsync(Deliver, heartbeatStop.Token) :
                     link.RunWorkerAsync(Deliver, () => _worker.Registered, heartbeatStop.Token);
                 _gateway?.Connected(stream.Remote.Peer);
+                Report("server-link-opened", stream.Remote.Peer);
                 if (stream.Remote.Peer.Role == ServerRole.Lobby)
                 { _lobbyConnected.TrySetResult(); }
                 Task heartbeat = HeartbeatAsync(link, heartbeatStop.Token);
@@ -584,15 +590,15 @@ namespace AiNative.Server.Lifecycle
             }
         }
         private static async Task ObserveSendAsync(Task written) { try { await written.ConfigureAwait(false); } catch (Exception) { } }
-        private void Report(string name)
+        private void Report(string name, ServerPeer? peer = null)
         {
             try
             {
                 RoleState state = _lifetime.State;
                 var level = name is "unclean-stop" or "startup-or-admission-failed" ? LogLevel.Error :
                     name is "unavailable" or "control-unavailable" or "peer-unavailable" or "connection-closed" ? LogLevel.Warn : LogLevel.Info;
-                _log?.Write(name, level);
-                _report(new HostStatus(_local.ServiceId, _local.BootId, state, state == RoleState.Ready, name));
+                _log?.Write(name, level, peer: peer);
+                _report(new HostStatus(_local.ServiceId, _local.BootId, state, state == RoleState.Ready, name) { Peer = peer });
             }
             catch (Exception) { _lifetime.ReportCriticalFailure(); }
         }
