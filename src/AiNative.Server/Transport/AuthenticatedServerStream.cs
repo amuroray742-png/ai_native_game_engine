@@ -14,7 +14,7 @@ namespace AiNative.Server.Transport
     /// <summary>拥有底层流的双向 TLS 链路。工厂失败同样关闭流；证书由调用方拥有，需活到握手结束。</summary>
     public sealed class AuthenticatedServerStream : IDisposable
     {
-        private static readonly SslApplicationProtocol ApplicationProtocol = new SslApplicationProtocol("ainative-server/1");
+        private static readonly SslApplicationProtocol ApplicationProtocol = new SslApplicationProtocol("ainative-server/2");
         private readonly SslStream _stream;
 
         private AuthenticatedServerStream(SslStream stream, ServerHello remote)

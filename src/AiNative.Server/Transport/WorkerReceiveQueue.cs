@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Protocol.Messages;
+
+using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Transport
 {
@@ -26,10 +27,10 @@ namespace AiNative.Server.Transport
             Func<ServerMessage, CancellationToken, Task> handle, CancellationToken token)
         {
             Key key;
-            if (message.Type is "AllocateRoom" or "QueryAllocation")
-            { key = new Key(message.Payload.GetProperty("allocationId").GetGuid(), true); }
-            else if (message.Payload.TryGetProperty("route", out JsonElement route) && route.ValueKind == JsonValueKind.Object)
-            { key = new Key(route.GetProperty("roomId").GetGuid(), false); }
+            if (message.Envelope.BodyCase is ServerBody.AllocateRoom or ServerBody.QueryAllocation)
+            { key = new Key(ServerUuid.Read((message.Envelope.AllocateRoom?.AllocationId ?? message.Envelope.QueryAllocation.AllocationId)), true); }
+            else if (message.Room is { } route)
+            { key = new Key(route.RoomId, false); }
             else
             { return false; }
 

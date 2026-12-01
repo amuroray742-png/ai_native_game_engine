@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.36.2" />
+    <PackageReference Include="Grpc.Tools" Version="2.86.0" PrivateAssets="all" />
+    <ProjectReference Include="../../src/AiNative.Multiplayer.Protocol/AiNative.Multiplayer.Protocol.csproj" />
+    <ProjectReference Include="../../src/AiNative.Hosting/AiNative.Hosting.csproj" />
+    <ProjectReference Include="../AiNative.GridGame.Hosting/AiNative.GridGame.Hosting.csproj" />
+    <Protobuf Include="grid.proto" GrpcServices="None" />
+  </ItemGroup>
+</Project>

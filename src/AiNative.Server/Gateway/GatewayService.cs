@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Messages;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Actors;
 using AiNative.Server.Configuration;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
+using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Gateway;
 
@@ -111,8 +111,7 @@ internal sealed class GatewayService
         _availability(ready);
     }
 
-    internal bool Send(ServerPeer target, string type, Guid id, object body) =>
-        _send(target, type, id, JsonSerializer.SerializeToElement(body, JsonSerializerOptions.Web));
+    internal bool Send(ServerPeer target, Guid id, ServerEnvelope body) => _send(target, id, body);
 
     internal bool Track(Guid operation, Guid client)
     {
@@ -125,25 +124,25 @@ internal sealed class GatewayService
 
     internal void Deliver(ServerMessage message)
     {
-        var p = message.Payload;
-        if (message.Type == "GatewayReadyResult" && message.Source == Lobby)
+        var p = message.Envelope;
+        if (message.Envelope.BodyCase == ServerBody.GatewayReadyResult && message.Source == Lobby)
         {
             lock (_gate)
             {
-                if (_probe != message.OperationId || p.GetProperty("nonce").GetString() != _sequence.ToString(CultureInfo.InvariantCulture))
+                if (_probe != message.OperationId || p.GatewayReadyResult.Nonce != _sequence)
                 { return; }
                 _probe = Guid.Empty;
                 _lastReport = Clock.GetTimestamp();
                 _registered.Clear();
-                foreach (var worker in p.GetProperty("workers").EnumerateArray())
-                { _registered.Add(new(worker.GetProperty("workerId").GetString()!, worker.GetProperty("workerBootId").GetGuid(), ServerRole.Game)); }
+                foreach (var worker in p.GatewayReadyResult.Workers.Items)
+                { _registered.Add(new(worker.WorkerId, ServerUuid.Read(worker.WorkerBootId), ServerRole.Game)); }
                 UpdateReady();
             }
             return;
         }
-        if (message.Type == "WorkerClosed" && message.Source == Lobby)
+        if (message.Envelope.BodyCase == ServerBody.WorkerClosed && message.Source == Lobby)
         {
-            var worker = new ServerPeer(p.GetProperty("workerId").GetString()!, p.GetProperty("workerBootId").GetGuid(), ServerRole.Game);
+            var worker = new ServerPeer(p.WorkerClosed.WorkerId, ServerUuid.Read(p.WorkerClosed.WorkerBootId), ServerRole.Game);
             lock (_gate)
             { _registered.Remove(worker); UpdateReady(); }
             foreach (var client in _clients.Values)
@@ -151,8 +150,8 @@ internal sealed class GatewayService
             return;
         }
         Guid clientId;
-        if (p.TryGetProperty("connection", out var connection))
-        { clientId = connection.GetProperty("connectionId").GetGuid(); }
+        if (message.Connection is { } connection)
+        { clientId = connection.ConnectionId; }
         else
         { lock (_operations) { if (!_operations.TryGetValue(message.OperationId, out clientId)) { return; } } }
         if (!_clients.TryGetValue(clientId, out var target) || !target.Deliver(message))
@@ -162,14 +161,14 @@ internal sealed class GatewayService
     // Auth 可能在客户端离开后才确认绑定。只离线应答携带的那一代，旧通知不能断开新客户端。
     internal void ReleaseOrphanBinding(ServerMessage message)
     {
-        if (message.Type is not ("AuthenticateResult" or "PrepareBindingResult") || message.Source != Auth ||
-            message.Payload.GetProperty("code").GetString() != "Ok" || GatewaySession.ReadRoute(message.Payload) is not { } route)
+        if (message.Envelope.BodyCase is not (ServerBody.AuthenticateResult or ServerBody.PrepareBindingResult) || message.Source != Auth ||
+            message.Envelope.ResultCode != "Ok" || message.Room is not { } route)
         { return; }
-        RouteLost(route, ConnectionRoute.Read(message.Payload.GetProperty("connection")));
+        RouteLost(route, message.Connection!);
     }
 
     private bool SendDeparture(RoomRoute route, ConnectionRoute connection) =>
-        Send(GatewaySession.Worker(route), "GatewayRouteLost", Guid.NewGuid(), new { route, connection = GatewaySession.Wire(connection) });
+        Send(GatewaySession.Worker(route), Guid.NewGuid(), new ServerEnvelope { GatewayRouteLost = new() { Route = route.ToWire(), Connection = connection.ToWire() } });
 
     internal void RouteLost(RoomRoute route, ConnectionRoute connection)
     {
@@ -224,7 +223,7 @@ internal sealed class GatewayService
                 UpdateReady();
             }
             if (probe != Guid.Empty)
-            { Send(Lobby, "GatewayReadyQuery", probe, new { nonce = nonce.ToString(CultureInfo.InvariantCulture) }); }
+            { Send(Lobby, probe, new ServerEnvelope { GatewayReadyQuery = new() { Nonce = nonce } }); }
             RetryDepartures();
             foreach (var client in _clients.Values)
             { client.Tick(); }
@@ -261,7 +260,7 @@ internal sealed class GatewayService
         }
     }
 
-    private Task Receive(Guid id, MultiplayerMessage message, CancellationToken token) =>
+    private Task Receive(Guid id, ClientEnvelope message, CancellationToken token) =>
         _clients.TryGetValue(id, out var actor) ? actor.ReceiveAsync(message, token) : Task.CompletedTask;
     private void Closed(Guid id)
     { if (_clients.TryGetValue(id, out var actor)) { actor.Close(); } }
@@ -298,7 +297,7 @@ internal sealed class GatewayService
 
     private sealed class ClientActor : IActorBehavior<object>
     {
-        private sealed record ClientInput(MultiplayerMessage Message, TaskCompletionSource Consumed);
+        private sealed record ClientInput(ClientEnvelope Message, TaskCompletionSource Consumed);
         private sealed record LostPeer(ServerPeer Peer);
         private enum Signal { Tick, Drain }
         private readonly GatewayService _service;
@@ -333,12 +332,12 @@ internal sealed class GatewayService
         internal void Tick() => Post(Signal.Tick, 32, true);
         internal void Drain() => Post(Signal.Drain, 32, true);
         internal void Lost(ServerPeer peer) => Post(new LostPeer(peer), 128, true);
-        internal bool Deliver(ServerMessage message) => Post(message, Encoding.UTF8.GetByteCount(message.Payload.GetRawText()) + 128);
-        internal async Task ReceiveAsync(MultiplayerMessage message, CancellationToken token)
+        internal bool Deliver(ServerMessage message) => Post(message, message.MailboxBytes);
+        internal async Task ReceiveAsync(ClientEnvelope message, CancellationToken token)
         {
             var consumed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             // 每个 socket 的 reader 等待这一步，下一帧留在 TCP。客户端输入使用独立于推送的预留位。
-            if (_actor.Reference.TryPostControl(new ClientInput(message, consumed), Encoding.UTF8.GetByteCount(message.Payload.GetRawText()) + 128) != PostResult.Accepted)
+            if (_actor.Reference.TryPostControl(new ClientInput(message, consumed), message.CalculateSize() + 128) != PostResult.Accepted)
             { Close(); _socket.Close(); return; }
             await Task.WhenAny(consumed.Task, Completion).WaitAsync(token).ConfigureAwait(false);
         }

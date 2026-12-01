@@ -14,7 +14,7 @@ public sealed class AuthSessionTests
     private readonly AuthSessions _auth;
     private bool _workerLinkDown;
     public AuthSessionTests() => _auth = new AuthSessions(_f.Epoch, _f.Lobby, new ServerBudgets { MaxSessions = 1 },
-        (peer, type, id, payload) => _f.Send(peer, type, id, payload) && !(peer == _f.Worker && _workerLinkDown),
+        (peer, id, body) => _f.Send(peer, id, body) && !(peer == _f.Worker && _workerLinkDown),
         _f, () => Assert.Fail());
 
     [Fact]

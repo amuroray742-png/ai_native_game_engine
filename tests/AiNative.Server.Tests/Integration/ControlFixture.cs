@@ -6,7 +6,9 @@ using AiNative.Server.Configuration;
 using AiNative.Server.Lifecycle;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Tests.Configuration;
+using AiNative.Server.Tests.Protocol;
 using Xunit;
 
 namespace AiNative.Server.Tests.Integration;
@@ -24,14 +26,14 @@ internal sealed class ControlFixture : TimeProvider
     internal void Advance(int seconds) => _ticks += TimeSpan.FromSeconds(seconds).Ticks;
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
     public override long GetTimestamp() => _ticks;
-    internal bool Send(ServerPeer peer, string type, Guid id, JsonElement payload)
-    { Sent.Add((peer, type, id, payload)); return true; }
+    internal bool Send(ServerPeer peer, Guid id, ServerEnvelope body)
+    { Sent.Add((peer, body.BodyCase.ToString(), id, TestWire.Payload(body))); return true; }
 
     internal void Deliver(ControlRole role, ServerPeer source, string type, object body, Guid? operation = null)
     {
         var target = role is Server.Lobby.LobbyDirectory ? Lobby : Auth;
         var json = JsonSerializer.SerializeToElement(body, JsonSerializerOptions.Web);
-        var bytes = ServerCodec.Encode(type, operation ?? Guid.NewGuid(), source, target, Epoch, json, Epoch);
+        var bytes = ServerCodec.Encode(TestWire.Body(type, json), operation ?? Guid.NewGuid(), source, target, Epoch, Epoch);
         Assert.True(ServerCodec.TryDecode(bytes, new ServerReceiveContext(target, source, Epoch), out var message, out var error), error.ToString());
         role.Handle(message!);
     }

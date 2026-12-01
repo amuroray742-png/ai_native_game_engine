@@ -46,7 +46,7 @@ public sealed class TransportLoadTests
         using (var warm = await receive.ReadAsync(stop))
         { Assert.Equal(128, warm!.Body.Length); }
         var rounds = new List<object>();
-        foreach (int bodySize in new[] { 128, 8192 })
+        foreach (int bodySize in new[] { 128, 256, 2048, 8192 })
         {
             for (int repeat = 0; repeat < 2; repeat++)
             {

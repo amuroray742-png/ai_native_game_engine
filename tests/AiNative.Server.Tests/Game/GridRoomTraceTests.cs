@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.GridGame.Hosting;
+using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Server;
 using AiNative.Hosting;
 using AiNative.Server.Diagnostics;
@@ -46,7 +47,7 @@ public sealed class GridRoomTraceTests : IDisposable
         var run = HostVerification.Record(module, record.Initial.Configuration, restored, record.Commands, _environment, record);
         Assert.Equal(2, run.Accepted);
         Assert.Equal(1, run.Rejected);
-        Assert.True(JsonElement.DeepEquals(win.Observation!.Value, run.Observation));
+        Assert.True(JsonElement.DeepEquals(GridWireJson.DecodeObservation(win.Observation!), run.Observation));
 
         JsonElement network = Read("network-trace.json");
         Assert.Equal(JsonValueKind.Null, network.GetProperty("failure").ValueKind);

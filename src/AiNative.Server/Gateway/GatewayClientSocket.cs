@@ -3,14 +3,15 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net.Sockets;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Transport;
+using Google.Protobuf;
 
 namespace AiNative.Server.Gateway;
 
@@ -22,7 +23,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
     private readonly TcpClient _tcp;
     private readonly FramedStream _frames;
     private readonly FrameBudget _outbound = new(64, 256 * 1024);
-    private readonly Channel<byte[]> _output = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions
+    private readonly Channel<ByteString> _output = Channel.CreateUnbounded<ByteString>(new UnboundedChannelOptions
     { SingleReader = true, AllowSynchronousContinuations = false });
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -66,8 +67,8 @@ internal sealed class GatewayClientSocket : IGatewayClient
         }
     }
 
-    /// <summary>接纳时复制正文。队列已满只关闭本客户端。</summary>
-    public bool TrySend(byte[] wire)
+    /// <summary>队列持有不可变正文直到写完，已满时只关闭本客户端。</summary>
+    public bool TrySend(ByteString wire)
     {
         lock (_lifecycle)
         {
@@ -75,7 +76,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
             { return false; }
             if (wire.Length == 0 || wire.Length > MultiplayerCodec.MaximumBytes || !_outbound.TryReserve(wire.Length))
             { RecordReason("send-queue-rejected"); Close(); return false; }
-            if (_output.Writer.TryWrite((byte[])wire.Clone()))
+            if (_output.Writer.TryWrite(wire))
             { return true; }
             _outbound.Release(wire.Length);
             return false;
@@ -117,7 +118,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
 
     internal void Finish() => _finished.TrySetResult();
 
-    internal async Task RunAsync(Func<GatewayClientSocket, bool> open, Func<Guid, MultiplayerMessage, CancellationToken, Task> receive)
+    internal async Task RunAsync(Func<GatewayClientSocket, bool> open, Func<Guid, ClientEnvelope, CancellationToken, Task> receive)
     {
         if (_stop.IsCancellationRequested || !open(this))
         { return; }
@@ -165,7 +166,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
     internal static bool IsConnectionEnd(Exception error) =>
         error is IOException or SocketException or OperationCanceledException or ObjectDisposedException or InvalidDataException;
 
-    private async Task ReadAsync(Func<Guid, MultiplayerMessage, CancellationToken, Task> receive, CancellationToken token)
+    private async Task ReadAsync(Func<Guid, ClientEnvelope, CancellationToken, Task> receive, CancellationToken token)
     {
         var rate = new GatewayMessageRate(TimeProvider.System);
         int turns = 0, bytes = 0;
@@ -186,7 +187,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
                 CloseAfterFlush("invalid-message");
                 return;
             }
-            MultiplayerMessage message = decoded!;
+            ClientEnvelope message = decoded!;
             if (!rate.Admit(out bool disconnect))
             {
                 SendError(message.RequestId, "RateLimited");
@@ -194,12 +195,12 @@ internal sealed class GatewayClientSocket : IGatewayClient
                 { CloseAfterFlush("rate-limited"); return; }
                 continue;
             }
-            if (message.Type is "Ping" or "Pong")
+            if (message.Ping != null || message.Pong != null)
             {
                 if (!Authenticated)
                 { SendError(message.RequestId, "InvalidMessage"); }
-                else if (message.Type == "Ping")
-                { TrySend(MultiplayerCodec.Encode("Pong", message.RequestId, message.Payload, MessageDirection.ServerToClient)); }
+                else if (message.Ping != null)
+                { SendPublic(new ClientEnvelope { Pong = message.Ping, RequestId = message.RequestId }); }
                 continue;
             }
             // 房间网关 Actor 消费当前输入后才读下一帧，排队压力留在该客户端的 TCP 连接上。
@@ -207,22 +208,32 @@ internal sealed class GatewayClientSocket : IGatewayClient
         }
     }
 
-    private void SendError(string? id, string code) =>
-        TrySend(MultiplayerCodec.Encode("Error", id, JsonSerializer.SerializeToElement(new { code, match = (object?)null }),
-            MessageDirection.ServerToClient));
+    private void SendError(string? id, string code)
+    {
+        var envelope = new ClientEnvelope { Error = new() { Code = code, MatchNull = true } };
+        if (id != null)
+        { envelope.RequestId = id; }
+        SendPublic(envelope);
+    }
+
+    private bool SendPublic(ClientEnvelope envelope)
+    {
+        envelope.ProtocolVersion = MultiplayerCodec.Version;
+        return TrySend(UnsafeByteOperations.UnsafeWrap(MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient)));
+    }
 
     private async Task WriteAsync(CancellationToken token)
     {
         try
         {
-            await foreach (byte[] body in _output.Reader.ReadAllAsync(token).ConfigureAwait(false))
+            await foreach (ByteString body in _output.Reader.ReadAllAsync(token).ConfigureAwait(false))
             {
                 try
                 {
                     using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                     deadline.CancelAfter(FrameTimeout);
                     long reply = ServerMetrics.Start(ServerMetrics.ClientReplyWrite);
-                    await _frames.WriteAsync(body, deadline.Token).ConfigureAwait(false);
+                    await _frames.WriteAsync(body.Memory, deadline.Token).ConfigureAwait(false);
                     ServerMetrics.Finish(ServerMetrics.ClientReplyWrite, reply);
                 }
                 finally { _outbound.Release(body.Length); }
@@ -231,7 +242,7 @@ internal sealed class GatewayClientSocket : IGatewayClient
         finally
         {
             _output.Writer.TryComplete();
-            while (_output.Reader.TryRead(out byte[]? body))
+            while (_output.Reader.TryRead(out ByteString? body))
             { _outbound.Release(body.Length); }
         }
     }
@@ -244,8 +255,8 @@ internal sealed class GatewayClientSocket : IGatewayClient
         {
             if (!Authenticated)
             { continue; }
-            var payload = JsonSerializer.SerializeToElement(new { nonce = (++nonce).ToString(CultureInfo.InvariantCulture) });
-            TrySend(MultiplayerCodec.Encode("Ping", "heartbeat-" + nonce.ToString(CultureInfo.InvariantCulture), payload, MessageDirection.ServerToClient));
+            nonce++;
+            SendPublic(new ClientEnvelope { RequestId = "heartbeat-" + nonce.ToString(CultureInfo.InvariantCulture), Ping = new() { Nonce = nonce } });
         }
     }
 }

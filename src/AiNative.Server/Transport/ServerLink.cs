@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Runtime.ExceptionServices;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Actors;
@@ -9,6 +8,7 @@ using AiNative.Server.Configuration;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 
 namespace AiNative.Server.Transport
 {
@@ -54,20 +54,20 @@ namespace AiNative.Server.Transport
         }
 
         /// <summary>只在循环已启动后接纳。route 消息沿同一 roomId 队列，路由无关消息走控制额度。</summary>
-        public SendAdmission TrySend(string type, Guid operationId, JsonElement payload, out Task? written)
+        public SendAdmission TrySend(Guid operationId, ServerEnvelope payload, out Task? written)
         {
             written = null;
             if (Volatile.Read(ref _started) == 0 || Volatile.Read(ref _disposed) != 0)
             { return SendAdmission.Stopped; }
             long encoding = ServerMetrics.Start(ServerMetrics.Encode);
-            byte[] bytes = ServerCodec.Encode(type, operationId, _context.Local, _context.Remote,
-                _context.ControlEpoch, payload, _context.ControlEpoch);
+            byte[] bytes = ServerCodec.Encode(payload, operationId, _context.Local, _context.Remote,
+                _context.ControlEpoch, _context.ControlEpoch);
             ServerMetrics.Finish(ServerMetrics.Encode, encoding);
             if (bytes.Length > _budgets.MaxFrameBytes)
             { throw new ArgumentException("消息超出本连接配置的帧上限。"); }
-            if (payload.TryGetProperty("route", out JsonElement route) && route.ValueKind == JsonValueKind.Object)
+            if (payload.RoomField is { } route)
             {
-                return _send.TryEnqueueRoute(route.GetProperty("roomId").GetGuid(), bytes, out written);
+                return _send.TryEnqueueRoute(ServerUuid.Read(route.RoomId), bytes, out written);
             }
             SendAdmission result = _send.TryEnqueueControl(bytes, out written);
             // 控制额度失败不能静默丢失监督/心跳；故障交给进程监督者。

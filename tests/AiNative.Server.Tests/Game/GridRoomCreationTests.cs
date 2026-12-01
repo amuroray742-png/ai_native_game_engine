@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Threading.Tasks;
+using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Server;
 using Xunit;
 
@@ -34,7 +35,7 @@ public sealed class GridRoomCreationTests
 
         void CheckBoard(GridRoomSnapshot snapshot)
         {
-            Assert.True(JsonElement.DeepEquals(board, snapshot.Configuration));
+            Assert.True(JsonElement.DeepEquals(board, GridWireJson.DecodeConfiguration(snapshot.Configuration)));
         }
     }
 

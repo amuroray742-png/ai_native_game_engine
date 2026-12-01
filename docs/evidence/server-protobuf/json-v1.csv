@@ -1,0 +1,5 @@
+type,frameBytes,encodeMicroseconds,decodeMicroseconds,encodeAllocatedBytes,decodeAllocatedBytes
+Ping,80,44.712,33.880,2627.0,1695.0
+SubmitCommand,287,151.993,146.343,9838.0,4039.0
+StateUpdate,597,436.962,265.458,15405.0,8989.0
+RoomSnapshot,702,301.312,213.392,16958.0,10329.0

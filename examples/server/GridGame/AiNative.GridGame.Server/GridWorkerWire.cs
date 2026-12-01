@@ -1,97 +1,155 @@
 using System;
-using System.Globalization;
-using System.Text.Json;
+using System.Collections.Generic;
+using AiNative.Multiplayer.Protocol.Messages;
+using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
+using Google.Protobuf;
 
 namespace AiNative.GridGame.Server;
 
-/// <summary>Worker 出站 v1 JSON。计数是十进制字符串，席位是 JSON 整数。</summary>
 internal static class GridWorkerWire
 {
-    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    internal static MatchRef Match(RoomRoute route) => new() { ControlEpoch = WireUuid.Encode(route.ControlEpoch), RoomId = WireUuid.Encode(route.RoomId) };
 
-    internal static JsonElement Payload(object value) => JsonSerializer.SerializeToElement(value, Options);
+    internal static ClientEnvelope Left(RoomRoute route) => new() { RoomLeft = new MatchRequest { Match = Match(route) } };
 
-    private static string? Counter(long? value) => value?.ToString(CultureInfo.InvariantCulture);
-
-    internal static object Match(RoomRoute route) => new { route.ControlEpoch, route.RoomId };
-
-    internal static object Connection(ConnectionRoute route) => new
+    internal static ServerEnvelope Envelope(RoomRoute route, ConnectionRoute target, string? requestId, ClientEnvelope message)
     {
-        route.GatewayId,
-        route.GatewayBootId,
-        route.ConnectionId,
-        connectionGeneration = Counter(route.ConnectionGeneration)
-    };
+        message.ProtocolVersion = MultiplayerCodec.Version;
+        if (requestId != null)
+        { message.RequestId = requestId; }
+        byte[] bytes = MultiplayerCodec.Encode(message, MessageDirection.ServerToClient);
+        // The codec returned a fresh array; only the immutable ByteString will retain it.
+        return new ServerEnvelope
+        {
+            RoomEnvelope = new RoomEnvelopeBody
+            {
+                Route = route.ToWire(),
+                Connection = target.ToWire(),
+                Message = UnsafeByteOperations.UnsafeWrap(bytes)
+            }
+        };
+    }
 
-    internal static JsonElement Envelope(RoomRoute route, ConnectionRoute target, string type, string? requestId, object payload) =>
-        Payload(new { route, connection = Connection(target), message = new { protocolVersion = 1, type, requestId, payload } });
-
-    internal static void SendError(SendWorkerMessage send, ServerMessage message, RoomRoute route, ConnectionRoute target, string code)
+    internal static void SendError(SendWorkerMessage send, ServerMessage request, RoomRoute route, ConnectionRoute connection, string code)
     {
-        string id = message.Payload.GetProperty("requestId").GetString()!;
+        string id = request.Envelope.RelayCommand?.RequestId ?? request.Envelope.RoomRequest.RequestId;
         try
         {
-            send(message.Source, "RoomEnvelope", message.OperationId, Envelope(route, target, "Error", id,
-                new { match = Match(route), code }));
+            var error = new ClientEnvelope { Error = new Error { Match = Match(route), Code = code } };
+            send(request.Source, request.OperationId, Envelope(route, connection, id, error));
         }
         catch (ArgumentException)
         {
-            // 连最小错误信封也无法交付时，调用方通过超时重同步，其他房间继续使用这条链路。
+            // The client can still resync after timeout if its error envelope also exceeds the budget.
         }
     }
 
-    internal static object CommandResult(RoomRoute route, GridRoomReply result) => new
-    {
-        match = Match(route),
-        requestSequence = Counter(result.RequestSequence),
-        result.Consumed,
-        result.Code,
-        inputSequence = Counter(result.InputSequence),
-        tick = Counter(result.Tick),
-        accepted = result.Accepted == true,
-        revision = Counter(result.Revision),
-        result.RuleError
-    };
+    internal static ClientEnvelope Result(RoomRoute route, GridRoomReply result) => new() { CommandResult = CommandResult(route, result) };
 
-    internal static object StateUpdate(RoomRoute route, GridRoomReply result) => new
+    private static CommandResult CommandResult(RoomRoute route, GridRoomReply result)
     {
-        match = Match(route),
-        revision = Counter(result.Revision),
-        result.Status,
-        tick = Counter(result.Tick),
-        inputSequence = Counter(result.InputSequence),
-        result.ActorSeat,
-        requestSequence = Counter(result.RequestSequence),
-        result.Accepted,
-        result.RuleError,
-        result.Events,
-        result.Observation,
-        result.EndReason
-    };
+        var body = new CommandResult
+        {
+            Match = Match(route),
+            RequestSequence = result.RequestSequence,
+            Consumed = result.Consumed,
+            Code = result.Code,
+            Accepted = result.Accepted == true,
+            Revision = result.Revision
+        };
+        if (result.InputSequence.HasValue)
+        { body.InputSequence = result.InputSequence.Value; }
+        else
+        { body.InputSequenceNull = true; }
+        if (result.Tick.HasValue)
+        { body.Tick = result.Tick.Value; }
+        else
+        { body.TickNull = true; }
+        if (result.RuleError != null)
+        { body.RuleError = result.RuleError; }
+        else
+        { body.RuleErrorNull = true; }
+        return body;
+    }
 
-    internal static object Snapshot(RoomRoute route, GridRoomSnapshot snapshot) => new
+    internal static ClientEnvelope StateUpdate(RoomRoute route, GridRoomReply result)
     {
-        match = Match(route),
-        revision = Counter(snapshot.Revision),
-        snapshot.Status,
-        snapshot.Seat,
-        snapshot.Players,
-        snapshot.Configuration,
-        tick = Counter(snapshot.Tick),
-        snapshot.Observation,
-        lastRequestSequence = Counter(snapshot.LastRequestSequence),
-        snapshot.EndReason,
-        lastCommandResult = snapshot.LastCommandResult == null ? null : CommandResult(route, snapshot.LastCommandResult)
-    };
+        var body = new StateUpdate
+        {
+            Match = Match(route),
+            Revision = result.Revision,
+            Status = result.Status!,
+            Tick = result.Tick!.Value,
+            InputSequence = result.InputSequence!.Value,
+            ActorSeat = result.ActorSeat!.Value,
+            RequestSequence = result.RequestSequence,
+            Accepted = result.Accepted!.Value,
+            Events = result.Events!,
+            Observation = result.Observation!
+        };
+        if (result.RuleError != null)
+        { body.RuleError = result.RuleError; }
+        else
+        { body.RuleErrorNull = true; }
+        if (result.EndReason != null)
+        { body.EndReason = result.EndReason; }
+        else
+        { body.EndReasonNull = true; }
+        return new ClientEnvelope { StateUpdate = body };
+    }
 
-    internal static object Status(RoomRoute route, GridRoomSnapshot snapshot) => new
+    internal static ClientEnvelope Snapshot(RoomRoute route, GridRoomSnapshot snapshot)
     {
-        match = Match(route),
-        revision = Counter(snapshot.Revision),
-        snapshot.Status,
-        snapshot.Players,
-        snapshot.EndReason
-    };
+        var body = new RoomSnapshot
+        {
+            Match = Match(route),
+            Revision = snapshot.Revision,
+            Status = snapshot.Status,
+            Seat = snapshot.Seat!.Value,
+            Players = Players(snapshot.Players),
+            Configuration = snapshot.Configuration,
+            LastRequestSequence = snapshot.LastRequestSequence
+        };
+        if (snapshot.Tick.HasValue)
+        { body.Tick = snapshot.Tick.Value; }
+        else
+        { body.TickNull = true; }
+        if (snapshot.Observation != null)
+        { body.Observation = snapshot.Observation; }
+        else
+        { body.ObservationNull = true; }
+        if (snapshot.LastCommandResult != null)
+        { body.LastCommandResult = CommandResult(route, snapshot.LastCommandResult); }
+        else
+        { body.LastCommandResultNull = true; }
+        if (snapshot.EndReason != null)
+        { body.EndReason = snapshot.EndReason; }
+        else
+        { body.EndReasonNull = true; }
+        return new ClientEnvelope { RoomSnapshot = body };
+    }
+
+    internal static ClientEnvelope Status(RoomRoute route, GridRoomSnapshot snapshot)
+    {
+        var status = new RoomStatus { Match = Match(route), Revision = snapshot.Revision, Status = snapshot.Status, Players = Players(snapshot.Players) };
+        if (snapshot.EndReason != null)
+        { status.EndReason = snapshot.EndReason; }
+        else
+        { status.EndReasonNull = true; }
+        return new ClientEnvelope { RoomStatus = status };
+    }
+
+    private static RoomPlayers Players(IReadOnlyList<GridRoomPlayer> players)
+    {
+        var result = new RoomPlayers();
+        foreach (GridRoomPlayer player in players)
+        {
+            result.Items.Add(new RoomPlayer { PlayerId = WireUuid.Encode(player.PlayerId), Seat = player.Seat, Online = player.Online });
+        }
+        return result;
+    }
 }

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Actors;
@@ -70,7 +69,7 @@ internal sealed class ControlMailbox
     {
         if (Volatile.Read(ref _stopping) != 0)
         { return; }
-        var result = _actor.Reference.TryPost(new Incoming(message), Encoding.UTF8.GetByteCount(message.Payload.GetRawText()) + 128);
+        var result = _actor.Reference.TryPost(new Incoming(message), message.MailboxBytes);
         if (result != PostResult.Accepted)
         { throw new IOException("控制服务消息队列已满或停止。"); }
     }

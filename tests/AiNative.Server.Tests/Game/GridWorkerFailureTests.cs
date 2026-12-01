@@ -8,7 +8,9 @@ using AiNative.GridGame.Server;
 using AiNative.Server.Configuration;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Tests.Configuration;
+using AiNative.Server.Tests.Protocol;
 using Xunit;
 
 namespace AiNative.Server.Tests.Game;
@@ -43,15 +45,15 @@ public sealed class GridWorkerFailureTests
             });
             var reply = await Read(gateway, "RoomEnvelope");
             Assert.Equal(operation, reply.OperationId);
-            Assert.True(JsonElement.DeepEquals(broken.route, reply.Payload.GetProperty("route")));
-            Assert.True(JsonElement.DeepEquals(broken.connection, reply.Payload.GetProperty("connection")));
-            var error = reply.Payload.GetProperty("message");
+            Assert.True(JsonElement.DeepEquals(broken.route, TestWire.Payload(reply.Envelope).GetProperty("route")));
+            Assert.True(JsonElement.DeepEquals(broken.connection, TestWire.Payload(reply.Envelope).GetProperty("connection")));
+            var error = TestWire.Payload(reply.Envelope).GetProperty("message");
             Assert.Equal("broken-baseline", error.GetProperty("requestId").GetString());
             Assert.Equal("Error", error.GetProperty("type").GetString());
             Assert.Equal("ResultEncodingFailed", error.GetProperty("payload").GetProperty("code").GetString());
             var closure = await Read(lobby, "RoomClosed");
-            Assert.True(JsonElement.DeepEquals(broken.route, closure.Payload.GetProperty("route")));
-            Assert.Equal("ResultEncodingFailed", closure.Payload.GetProperty("reason").GetString());
+            Assert.True(JsonElement.DeepEquals(broken.route, TestWire.Payload(closure.Envelope).GetProperty("route")));
+            Assert.Equal("ResultEncodingFailed", TestWire.Payload(closure.Envelope).GetProperty("reason").GetString());
 
             Guid next = await Deliver(gateway, "RoomRequest", new
             {
@@ -62,16 +64,16 @@ public sealed class GridWorkerFailureTests
                 requestType = "ResumeRoom"
             });
             var baseline = await Read(gateway, "RoomEnvelope");
-            if (baseline.Payload.GetProperty("message").GetProperty("type").GetString() == "RoomStatus")
+            if (TestWire.Payload(baseline.Envelope).GetProperty("message").GetProperty("type").GetString() == "RoomStatus")
             {
-                Assert.True(JsonElement.DeepEquals(broken.route, baseline.Payload.GetProperty("route")));
-                Assert.Equal("ResultEncodingFailed", baseline.Payload.GetProperty("message").GetProperty("payload")
+                Assert.True(JsonElement.DeepEquals(broken.route, TestWire.Payload(baseline.Envelope).GetProperty("route")));
+                Assert.Equal("ResultEncodingFailed", TestWire.Payload(baseline.Envelope).GetProperty("message").GetProperty("payload")
                     .GetProperty("endReason").GetString());
                 baseline = await Read(gateway, "RoomEnvelope");
             }
             Assert.Equal(next, baseline.OperationId);
-            Assert.True(JsonElement.DeepEquals(healthy.route, baseline.Payload.GetProperty("route")));
-            Assert.Equal("RoomSnapshot", baseline.Payload.GetProperty("message").GetProperty("type").GetString());
+            Assert.True(JsonElement.DeepEquals(healthy.route, TestWire.Payload(baseline.Envelope).GetProperty("route")));
+            Assert.Equal("RoomSnapshot", TestWire.Payload(baseline.Envelope).GetProperty("message").GetProperty("type").GetString());
         }
         finally { await service.StopAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)); }
 
@@ -86,8 +88,8 @@ public sealed class GridWorkerFailureTests
                 config.ConfigurationDigest
             });
             var allocation = await Read(lobby, "AllocationResult");
-            Assert.Equal("Ok", allocation.Payload.GetProperty("code").GetString());
-            var route = allocation.Payload.GetProperty("route");
+            Assert.Equal("Ok", TestWire.Payload(allocation.Envelope).GetProperty("code").GetString());
+            var route = TestWire.Payload(allocation.Envelope).GetProperty("route");
             Guid playerId = Guid.NewGuid();
             var connection = JsonSerializer.SerializeToElement(new
             {
@@ -97,9 +99,9 @@ public sealed class GridWorkerFailureTests
                 connectionGeneration = "1"
             });
             await Deliver(lobby, "AdmitPlayer", new { membershipOperationId = Guid.NewGuid(), route, playerId });
-            Assert.Equal("Ok", (await Read(lobby, "MembershipResult")).Payload.GetProperty("code").GetString());
+            Assert.Equal("Ok", TestWire.Payload((await Read(lobby, "MembershipResult")).Envelope).GetProperty("code").GetString());
             await Deliver(auth, "BindPlayer", new { route, playerId, connection });
-            Assert.Equal("Ok", (await Read(auth, "BindingResult")).Payload.GetProperty("code").GetString());
+            Assert.Equal("Ok", TestWire.Payload((await Read(auth, "BindingResult")).Envelope).GetProperty("code").GetString());
             return (playerId, route, connection);
         }
 
@@ -107,19 +109,18 @@ public sealed class GridWorkerFailureTests
         {
             Guid operation = Guid.NewGuid();
             var node = JsonSerializer.SerializeToElement(payload, JsonSerializerOptions.Web);
-            byte[] bytes = ServerCodec.Encode(type, operation, peer, worker, epoch, node, epoch);
+            byte[] bytes = ServerCodec.Encode(TestWire.Body(type, node), operation, peer, worker, epoch, epoch);
             Assert.True(ServerCodec.TryDecode(bytes, new ServerReceiveContext(worker, peer, epoch), out var message, out _));
             await service.HandleAsync(message!, deadline.Token);
             return operation;
         }
 
-        bool Send(ServerPeer peer, string type, Guid operation, JsonElement payload)
+        bool Send(ServerPeer peer, Guid operation, ServerEnvelope body)
         {
-            if (type == "RoomEnvelope" && payload.GetProperty("route").GetProperty("roomId").GetGuid() == brokenId &&
-                payload.GetProperty("message").GetProperty("type").GetString() == "RoomSnapshot")
-            { throw new ArgumentException("Injected snapshot encoding failure."); }
-            byte[] bytes = ServerCodec.Encode(type, operation, worker, peer, epoch, payload, epoch);
+            byte[] bytes = ServerCodec.Encode(body, operation, worker, peer, epoch, epoch);
             Assert.True(ServerCodec.TryDecode(bytes, new ServerReceiveContext(peer, worker, epoch), out var message, out _));
+            if (message!.Room?.RoomId == brokenId && message.ClientMessage?.RoomSnapshot != null)
+            { throw new ArgumentException("Injected snapshot encoding failure."); }
             return received[peer].Writer.TryWrite(message!);
         }
 

@@ -129,7 +129,7 @@ namespace AiNative.Server.Tests.Transport
             {
                 TargetHost = "lobby-1",
                 ClientCertificates = new X509CertificateCollection { clientCertificate },
-                ApplicationProtocols = new List<SslApplicationProtocol> { new SslApplicationProtocol("ainative-server/1") },
+                ApplicationProtocols = new List<SslApplicationProtocol> { new SslApplicationProtocol("ainative-server/2") },
                 EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
             }, deadline.Token);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => accepting);

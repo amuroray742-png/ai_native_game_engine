@@ -1,11 +1,14 @@
 using System;
-using System.Globalization;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AiNative.GridGame.Hosting;
+using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Server;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
+using Google.Protobuf;
 using Xunit;
 
 namespace AiNative.Server.Tests.Game;
@@ -42,40 +45,32 @@ internal sealed class GridRoomFixture
     }
 
     internal GridRoomRequest Request(PlayerBinding player, long sequence, long tick, string command,
-        string requestId = "action", RoomRoute? route = null, bool uppercaseMatch = false)
+        string requestId = "action", RoomRoute? route = null) =>
+        Request(player, sequence, tick, GridWireJson.EncodeCommand(JsonSerializer.Deserialize<JsonElement>(command)), requestId, route);
+
+    internal GridRoomRequest Request(PlayerBinding player, long sequence, long tick, ByteString command,
+        string requestId = "action", RoomRoute? route = null) =>
+        GridRoomRequest.FromRelay(Relay(player, sequence, tick, command, requestId, route));
+
+    internal ServerMessage Relay(PlayerBinding player, long sequence, long tick, ByteString command,
+        string requestId = "action", RoomRoute? route = null)
     {
         route ??= Route;
-        ConnectionRoute link = player.Connection;
+        var link = player.Connection;
         var gateway = new ServerPeer(link.GatewayId, link.GatewayBootId, ServerRole.Gateway);
         var worker = new ServerPeer(route.WorkerId, route.WorkerBootId, ServerRole.Game);
-        var payload = new
+        var relay = new RelayCommandBody
         {
-            playerId = player.PlayerId,
-            route = new
-            {
-                controlEpoch = FormatId(route.ControlEpoch),
-                roomId = FormatId(route.RoomId),
-                workerId = route.WorkerId,
-                workerBootId = route.WorkerBootId,
-                roomIncarnation = route.RoomIncarnation
-            },
-            connection = new
-            {
-                gatewayId = link.GatewayId,
-                gatewayBootId = link.GatewayBootId,
-                connectionId = link.ConnectionId,
-                connectionGeneration = link.ConnectionGeneration.ToString(CultureInfo.InvariantCulture)
-            },
-            requestId,
-            requestSequence = sequence.ToString(CultureInfo.InvariantCulture),
-            expectedTick = tick.ToString(CultureInfo.InvariantCulture),
-            command = JsonSerializer.Deserialize<JsonElement>(command)
+            PlayerId = WireUuid.Encode(player.PlayerId),
+            Route = route.ToWire(),
+            Connection = link.ToWire(),
+            RequestId = requestId,
+            RequestSequence = sequence,
+            ExpectedTick = tick,
+            Command = command
         };
-        byte[] frame = ServerCodec.Encode("RelayCommand", Guid.NewGuid(), gateway, worker, route.ControlEpoch,
-            JsonSerializer.SerializeToElement(payload), route.ControlEpoch);
-        Assert.True(ServerCodec.TryDecode(frame, new ServerReceiveContext(worker, gateway, route.ControlEpoch), out var message, out _));
-        return GridRoomRequest.FromRelay(message!);
-
-        string FormatId(Guid id) => uppercaseMatch ? id.ToString("D").ToUpperInvariant() : id.ToString("D");
+        byte[] frame = ServerCodec.Encode(new ServerEnvelope { RelayCommand = relay }, Guid.NewGuid(), gateway, worker, route.ControlEpoch, route.ControlEpoch);
+        Assert.True(ServerCodec.TryDecode(frame, new(worker, gateway, route.ControlEpoch), out var message, out _));
+        return message!;
     }
 }

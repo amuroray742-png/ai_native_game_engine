@@ -5,7 +5,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../AiNative.Server.TestClient/AiNative.Server.TestClient.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../AiNative.Server.TestClient/AiNative.Server.TestClient.csproj" />
     <ProjectReference Include="../../examples/server/GridGame/AiNative.GridGame.Server/AiNative.GridGame.Server.csproj" />
     <ProjectReference Include="../../examples/server/GridGame/AiNative.Examples.GameServer/AiNative.Examples.GameServer.csproj" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

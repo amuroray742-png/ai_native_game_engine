@@ -8,6 +8,7 @@ using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Tests.Integration;
+using AiNative.Server.Tests.Protocol;
 using Xunit;
 
 namespace AiNative.Server.Tests.Game;
@@ -101,7 +102,7 @@ public sealed class WorkerRecoveryTests
             Task Answer(string type)
             {
                 var json = System.Text.Json.JsonSerializer.SerializeToElement(new { code = "Ok" });
-                var bytes = ServerCodec.Encode(type, id, f.Lobby, f.Worker, f.Epoch, json, f.Epoch);
+                var bytes = ServerCodec.Encode(TestWire.Body(type, json), id, f.Lobby, f.Worker, f.Epoch, f.Epoch);
                 Assert.True(ServerCodec.TryDecode(bytes, new(f.Worker, f.Lobby, f.Epoch), out var msg, out _));
                 return session.DeliverAsync(msg!, () => ready = true, CancellationToken.None);
             }
@@ -155,7 +156,7 @@ public sealed class WorkerRecoveryTests
         Task Answer(string type, Guid operation)
         {
             var json = System.Text.Json.JsonSerializer.SerializeToElement(new { code = "Ok" });
-            byte[] bytes = ServerCodec.Encode(type, operation, f.Lobby, f.Worker, f.Epoch, json, f.Epoch);
+            byte[] bytes = ServerCodec.Encode(TestWire.Body(type, json), operation, f.Lobby, f.Worker, f.Epoch, f.Epoch);
             Assert.True(ServerCodec.TryDecode(bytes, new(f.Worker, f.Lobby, f.Epoch), out var message, out _));
             return session.DeliverAsync(message!, () => { }, CancellationToken.None);
         }

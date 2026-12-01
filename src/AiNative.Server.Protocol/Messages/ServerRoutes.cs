@@ -1,27 +1,45 @@
 using System;
-using System.Globalization;
-using System.Text.Json;
+using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
+using Google.Protobuf;
 
-namespace AiNative.Server.Protocol.Messages
+namespace AiNative.Server.Protocol.Messages;
+
+public static class ServerUuid
 {
-    public sealed record RoomRoute(Guid ControlEpoch, Guid RoomId, string WorkerId, Guid WorkerBootId, Guid RoomIncarnation)
-    {
-        /// <summary>从已通过内部协议校验的 route 字段读取房间路由。</summary>
-        public static RoomRoute Read(JsonElement value) => new RoomRoute(
-            value.GetProperty("controlEpoch").GetGuid(), value.GetProperty("roomId").GetGuid(),
-            value.GetProperty("workerId").GetString()!, value.GetProperty("workerBootId").GetGuid(),
-            value.GetProperty("roomIncarnation").GetGuid());
-    }
-
-    public sealed record ConnectionRoute(string GatewayId, Guid GatewayBootId, Guid ConnectionId, long ConnectionGeneration)
-    {
-        /// <summary>从已通过内部协议校验的 connection 字段读取连接路由。</summary>
-        public static ConnectionRoute Read(JsonElement value) => new ConnectionRoute(
-            value.GetProperty("gatewayId").GetString()!, value.GetProperty("gatewayBootId").GetGuid(),
-            value.GetProperty("connectionId").GetGuid(),
-            long.Parse(value.GetProperty("connectionGeneration").GetString()!, CultureInfo.InvariantCulture));
-    }
-
-    /// <summary>由房间维护的当前绑定。网络消息不能创建或覆盖它。</summary>
-    public sealed record PlayerBinding(Guid PlayerId, ConnectionRoute Connection);
+    public static Guid Read(ByteString value) => WireUuid.TryDecode(value, out var result)
+        ? result : throw new ArgumentException("无效 UUID。", nameof(value));
 }
+
+public sealed record RoomRoute(Guid ControlEpoch, Guid RoomId, string WorkerId, Guid WorkerBootId, Guid RoomIncarnation)
+{
+    public static RoomRoute Read(Room room) => new(ServerUuid.Read(room.ControlEpoch), ServerUuid.Read(room.RoomId),
+        room.WorkerId, ServerUuid.Read(room.WorkerBootId), ServerUuid.Read(room.RoomIncarnation));
+
+    public Room ToWire() => new()
+    {
+        ControlEpoch = WireUuid.Encode(ControlEpoch),
+        RoomId = WireUuid.Encode(RoomId),
+        WorkerId = WorkerId,
+        WorkerBootId = WireUuid.Encode(WorkerBootId),
+        RoomIncarnation = WireUuid.Encode(RoomIncarnation)
+    };
+
+    public Match ToMatch() => new() { ControlEpoch = WireUuid.Encode(ControlEpoch), RoomId = WireUuid.Encode(RoomId) };
+}
+
+public sealed record ConnectionRoute(string GatewayId, Guid GatewayBootId, Guid ConnectionId, long ConnectionGeneration)
+{
+    public static ConnectionRoute Read(Connection value) => new(value.GatewayId, ServerUuid.Read(value.GatewayBootId),
+        ServerUuid.Read(value.ConnectionId), value.ConnectionGeneration);
+
+    public Connection ToWire() => new()
+    {
+        GatewayId = GatewayId,
+        GatewayBootId = WireUuid.Encode(GatewayBootId),
+        ConnectionId = WireUuid.Encode(ConnectionId),
+        ConnectionGeneration = ConnectionGeneration
+    };
+}
+
+public sealed record PlayerBinding(Guid PlayerId, ConnectionRoute Connection);

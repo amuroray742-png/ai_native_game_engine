@@ -7,7 +7,6 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Auth;
@@ -18,8 +17,10 @@ using AiNative.Server.Gateway;
 using AiNative.Server.Lobby;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Transport;
 using NLog;
+using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Lifecycle
 {
@@ -433,22 +434,22 @@ namespace AiNative.Server.Lifecycle
                 using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 Task Deliver(ServerMessage message, CancellationToken token)
                 {
-                    if (message.Type == "LinkPing")
+                    if (message.Envelope.BodyCase == ServerBody.LinkPing)
                     {
-                        SendAdmission result = link.TrySend("LinkPong", message.OperationId, message.Payload, out Task? written);
+                        SendAdmission result = link.TrySend(message.OperationId, new ServerEnvelope { LinkPong = new() { Nonce = message.Envelope.LinkPing.Nonce } }, out Task? written);
                         if (written != null)
                         { _ = ObserveSendAsync(written); }
                         if (result != SendAdmission.Accepted)
                         { throw new IOException("心跳应答未获接纳。"); }
                         return Task.CompletedTask;
                     }
-                    if (message.Type == "LinkPong")
+                    if (message.Envelope.BodyCase == ServerBody.LinkPong)
                     { return Task.CompletedTask; }
                     if (_worker != null)
                     {
-                        if (message.Type == "RegisterWorkerResult" && Volatile.Read(ref _stopping) != 0)
+                        if (message.Envelope.BodyCase == ServerBody.RegisterWorkerResult && Volatile.Read(ref _stopping) != 0)
                         { return Task.CompletedTask; }
-                        if (message.Type == "BindPlayer" && _worker.Registered)
+                        if (message.Envelope.BodyCase == ServerBody.BindPlayer && _worker.Registered)
                         { return DeliverBindingAsync(message, _worker, token); }
                         return _worker.DeliverAsync(message, () => { if (_lifetime.SetAvailability(true)) { Report("ready"); } }, token);
                     }
@@ -529,14 +530,13 @@ namespace AiNative.Server.Lifecycle
 
         private async Task DeliverBindingAsync(ServerMessage request, GameWorkerSession worker, CancellationToken token)
         {
-            JsonElement p = request.Payload;
-            var connection = ConnectionRoute.Read(p.GetProperty("connection"));
+            var p = request.Envelope.BindPlayer;
+            var connection = request.Connection!;
             var target = new ServerPeer(connection.GatewayId, connection.GatewayBootId, ServerRole.Gateway);
             if (!_bindingWindows.TryGetValue(target, out var bindings) || !bindings.TryEnter())
             {
-                var result = JsonSerializer.SerializeToElement(new
-                { code = "ServiceUnavailable", playerId = p.GetProperty("playerId"), route = p.GetProperty("route"), connection = p.GetProperty("connection") });
-                TrySendWorkerMessage(request.Source, "BindingResult", request.OperationId, result);
+                var result = new ServerEnvelope { BindingResult = new() { Code = "ServiceUnavailable", PlayerId = p.PlayerId, Route = p.Route, Connection = p.Connection } };
+                TrySendWorkerMessage(request.Source, request.OperationId, result);
                 return;
             }
             try
@@ -550,14 +550,14 @@ namespace AiNative.Server.Lifecycle
             { link.Dispose(); }
         }
 
-        private bool TrySendWorkerMessage(ServerPeer target, string type, Guid operationId, JsonElement payload)
+        private bool TrySendWorkerMessage(ServerPeer target, Guid operationId, ServerEnvelope payload)
         {
             if (!_peerLinks.TryGetValue(target.ServiceId, out ServerLink? link) || link.Remote != target)
             { return false; }
             SendAdmission admission;
             Task? written;
             try
-            { admission = link.TrySend(type, operationId, payload, out written); }
+            { admission = link.TrySend(operationId, payload, out written); }
             catch (ArgumentException) when (target.Role == ServerRole.Lobby)
             {
                 link.Dispose();
@@ -577,8 +577,8 @@ namespace AiNative.Server.Lifecycle
             long sequence = 0;
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
-                JsonElement payload = JsonSerializer.SerializeToElement(new { nonce = checked(++sequence).ToString(System.Globalization.CultureInfo.InvariantCulture) });
-                if (link.TrySend("LinkPing", Guid.NewGuid(), payload, out Task? written) != SendAdmission.Accepted)
+                var payload = new ServerEnvelope { LinkPing = new() { Nonce = checked(++sequence) } };
+                if (link.TrySend(Guid.NewGuid(), payload, out Task? written) != SendAdmission.Accepted)
                 { return; }
                 await written!.ConfigureAwait(false);
             }

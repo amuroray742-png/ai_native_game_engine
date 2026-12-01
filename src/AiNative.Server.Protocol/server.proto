@@ -1,0 +1,419 @@
+syntax = "proto3";
+package ainative.server.v2;
+option csharp_namespace = "AiNative.Server.Protocol.Wire";
+
+message LinkHello {
+  optional int32 server_protocol_version = 1;
+  optional string service_id = 2;
+  optional bytes boot_id = 3;
+  optional string role = 4;
+  oneof control_epoch_value {
+    bytes control_epoch = 5;
+    bool control_epoch_null = 6;
+  }
+}
+
+message ServerEnvelope {
+  optional int32 server_protocol_version = 1;
+  optional bytes operation_id = 2;
+  optional string source_service_id = 3;
+  optional bytes source_boot_id = 4;
+  optional string target_service_id = 5;
+  optional bytes target_boot_id = 6;
+  oneof control_epoch_value {
+    bytes control_epoch = 7;
+    bool control_epoch_null = 8;
+  }
+  oneof body {
+    LinkPingBody link_ping = 10;
+    LinkPongBody link_pong = 11;
+    RegisterWorkerBody register_worker = 12;
+    RegisterWorkerResultBody register_worker_result = 13;
+    WorkerInventoryPageBody worker_inventory_page = 14;
+    ReconcileWorkerBody reconcile_worker = 15;
+    WorkerInventoryPageResultBody worker_inventory_page_result = 16;
+    WorkerResumedBody worker_resumed = 17;
+    WorkerResumeResultBody worker_resume_result = 18;
+    ReconcileWorkerResultBody reconcile_worker_result = 19;
+    CapacityReportBody capacity_report = 20;
+    ControlHeartbeatBody control_heartbeat = 21;
+    ControlHeartbeatResultBody control_heartbeat_result = 22;
+    AllocateRoomBody allocate_room = 23;
+    QueryAllocationBody query_allocation = 24;
+    AllocationResultBody allocation_result = 25;
+    GatewayReadyQueryBody gateway_ready_query = 26;
+    GatewayReadyResultBody gateway_ready_result = 27;
+    ClaimSessionBody claim_session = 28;
+    SessionReplacedBody session_replaced = 29;
+    AuthenticateBody authenticate = 30;
+    AuthenticateResultBody authenticate_result = 31;
+    ResolveMembershipBody resolve_membership = 32;
+    ResolveMembershipResultBody resolve_membership_result = 33;
+    ExpireIdleIdentityBody expire_idle_identity = 34;
+    ExpireIdleIdentityResultBody expire_idle_identity_result = 35;
+    ReserveMembershipBody reserve_membership = 36;
+    ReserveMembershipResultBody reserve_membership_result = 37;
+    AbandonMembershipBody abandon_membership = 38;
+    AbandonSeatBody abandon_seat = 39;
+    SeatAbandonedBody seat_abandoned = 40;
+    MembershipLeftBody membership_left = 41;
+    MembershipLeftAckBody membership_left_ack = 42;
+    AdmitPlayerBody admit_player = 43;
+    QueryMembershipBody query_membership = 44;
+    MembershipResultBody membership_result = 45;
+    PrepareBindingBody prepare_binding = 46;
+    BindPlayerBody bind_player = 47;
+    PrepareBindingResultBody prepare_binding_result = 48;
+    BindingResultBody binding_result = 49;
+    RelayCommandBody relay_command = 50;
+    RoomRequestBody room_request = 51;
+    RoomEnvelopeBody room_envelope = 52;
+    GatewayRouteLostBody gateway_route_lost = 53;
+    RoomClosedBody room_closed = 54;
+    WorkerClosedBody worker_closed = 55;
+  }
+}
+
+message Room {
+  optional bytes control_epoch = 1;
+  optional bytes room_id = 2;
+  optional string worker_id = 3;
+  optional bytes worker_boot_id = 4;
+  optional bytes room_incarnation = 5;
+}
+
+message Connection {
+  optional string gateway_id = 1;
+  optional bytes gateway_boot_id = 2;
+  optional bytes connection_id = 3;
+  optional int64 connection_generation = 4;
+}
+
+message Match {
+  optional bytes control_epoch = 1;
+  optional bytes room_id = 2;
+}
+
+message InventoryEntry {
+  optional bytes allocation_id = 1;
+  optional bytes room_id = 2;
+  optional bytes room_incarnation = 3;
+  oneof end_reason_value {
+    string end_reason = 4;
+    bool end_reason_null = 5;
+  }
+}
+
+message WorkerIdentity {
+  optional string worker_id = 1;
+  optional bytes worker_boot_id = 2;
+}
+
+message CreateIntent {
+  optional string game_id = 1;
+  optional string game_version = 2;
+}
+
+message Inventory { repeated InventoryEntry items = 1; }
+message WorkerList { repeated WorkerIdentity items = 1; }
+message MembershipIntent {
+  oneof kind {
+    CreateIntent create = 1;
+    Match join = 2;
+  }
+}
+
+message LinkPingBody {
+  optional int64 nonce = 1;
+}
+
+message LinkPongBody {
+  optional int64 nonce = 1;
+}
+
+message RegisterWorkerBody {
+  optional string game_id = 1;
+  optional string game_version = 2;
+  optional string configuration_digest = 3;
+  optional int64 max_room_threads = 4;
+}
+
+message RegisterWorkerResultBody {
+  optional string code = 1;
+}
+
+message WorkerInventoryPageBody {
+  optional int64 offset = 1;
+  Inventory rooms = 2;
+  optional bool draining = 3;
+}
+
+message ReconcileWorkerBody {
+  optional int64 offset = 1;
+  Inventory rooms = 2;
+  optional bool draining = 3;
+}
+
+message WorkerInventoryPageResultBody {
+  optional int64 next_offset = 1;
+}
+
+message WorkerResumedBody {
+  optional bytes reconciliation_id = 1;
+}
+
+message WorkerResumeResultBody {
+  optional string code = 1;
+}
+
+message ReconcileWorkerResultBody {
+  optional string code = 1;
+}
+
+message CapacityReportBody {
+  optional int64 active_threads = 1;
+  optional int64 reserved_threads = 2;
+  optional bool draining = 3;
+}
+
+message ControlHeartbeatBody {
+  optional int64 nonce = 1;
+}
+
+message ControlHeartbeatResultBody {
+  optional int64 nonce = 1;
+}
+
+message AllocateRoomBody {
+  optional bytes allocation_id = 1;
+  optional bytes room_id = 2;
+  optional string game_id = 3;
+  optional string game_version = 4;
+  optional string configuration_digest = 5;
+}
+
+message QueryAllocationBody {
+  optional bytes allocation_id = 1;
+}
+
+message AllocationResultBody {
+  optional bytes allocation_id = 1;
+  optional string code = 2;
+  oneof route_value {
+    Room route = 3;
+    bool route_null = 4;
+  }
+}
+
+message GatewayReadyQueryBody {
+  optional int64 nonce = 1;
+}
+
+message GatewayReadyResultBody {
+  optional int64 nonce = 1;
+  WorkerList workers = 2;
+}
+
+message ClaimSessionBody {
+  optional bytes player_id = 1;
+  Connection connection = 2;
+}
+
+message SessionReplacedBody {
+  optional bytes player_id = 1;
+  Connection connection = 2;
+}
+
+message AuthenticateBody {
+  Connection connection = 1;
+  oneof resume_token_value {
+    string resume_token = 2;
+    bool resume_token_null = 3;
+  }
+}
+
+message AuthenticateResultBody {
+  optional string code = 1;
+  Connection connection = 2;
+  oneof player_id_value {
+    bytes player_id = 3;
+    bool player_id_null = 4;
+  }
+  oneof resume_token_value {
+    string resume_token = 5;
+    bool resume_token_null = 6;
+  }
+  oneof active_match_value {
+    Match active_match = 7;
+    bool active_match_null = 8;
+  }
+  oneof route_value {
+    Room route = 9;
+    bool route_null = 10;
+  }
+}
+
+message ResolveMembershipBody {
+  optional bytes player_id = 1;
+}
+
+message ResolveMembershipResultBody {
+  optional string code = 1;
+  optional bytes player_id = 2;
+  oneof membership_operation_id_value {
+    bytes membership_operation_id = 3;
+    bool membership_operation_id_null = 4;
+  }
+  oneof route_value {
+    Room route = 5;
+    bool route_null = 6;
+  }
+}
+
+message ExpireIdleIdentityBody {
+  optional bytes player_id = 1;
+}
+
+message ExpireIdleIdentityResultBody {
+  optional bytes player_id = 1;
+  optional string code = 2;
+}
+
+message ReserveMembershipBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  MembershipIntent intent = 3;
+  Connection connection = 4;
+}
+
+message ReserveMembershipResultBody {
+  optional string code = 1;
+  optional bytes membership_operation_id = 2;
+  optional bytes player_id = 3;
+  oneof route_value {
+    Room route = 4;
+    bool route_null = 5;
+  }
+}
+
+message AbandonMembershipBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  Connection connection = 3;
+}
+
+message AbandonSeatBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  Connection connection = 3;
+  Room route = 4;
+}
+
+message SeatAbandonedBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  Connection connection = 3;
+  Room route = 4;
+  optional string code = 5;
+}
+
+message MembershipLeftBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  Room route = 3;
+}
+
+message MembershipLeftAckBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  Room route = 3;
+}
+
+message AdmitPlayerBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  Room route = 3;
+}
+
+message QueryMembershipBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  Room route = 3;
+}
+
+message MembershipResultBody {
+  optional bytes membership_operation_id = 1;
+  optional bytes player_id = 2;
+  Room route = 3;
+  optional string code = 4;
+  oneof seat_value {
+    int32 seat = 5;
+    bool seat_null = 6;
+  }
+}
+
+message PrepareBindingBody {
+  optional bytes player_id = 1;
+  Room route = 2;
+  Connection connection = 3;
+}
+
+message BindPlayerBody {
+  optional bytes player_id = 1;
+  Room route = 2;
+  Connection connection = 3;
+}
+
+message PrepareBindingResultBody {
+  optional bytes player_id = 1;
+  Room route = 2;
+  Connection connection = 3;
+  optional string code = 4;
+}
+
+message BindingResultBody {
+  optional bytes player_id = 1;
+  Room route = 2;
+  Connection connection = 3;
+  optional string code = 4;
+}
+
+message RelayCommandBody {
+  optional bytes player_id = 1;
+  Room route = 2;
+  Connection connection = 3;
+  optional string request_id = 4;
+  optional int64 request_sequence = 5;
+  optional int64 expected_tick = 6;
+  optional bytes command = 7;
+}
+
+message RoomRequestBody {
+  optional bytes player_id = 1;
+  Room route = 2;
+  Connection connection = 3;
+  optional string request_id = 4;
+  optional string request_type = 5;
+}
+
+message RoomEnvelopeBody {
+  Room route = 1;
+  Connection connection = 2;
+  optional bytes message = 3;
+}
+
+message GatewayRouteLostBody {
+  Room route = 1;
+  Connection connection = 2;
+}
+
+message RoomClosedBody {
+  Room route = 1;
+  optional string reason = 2;
+}
+
+message WorkerClosedBody {
+  optional string worker_id = 1;
+  optional bytes worker_boot_id = 2;
+  optional string reason = 3;
+}

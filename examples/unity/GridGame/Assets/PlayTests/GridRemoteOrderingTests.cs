@@ -2,9 +2,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text.Json;
+using AiNative.GridGame.Multiplayer.Protocol;
+using AiNative.GridGame.Multiplayer.Protocol.Wire;
+using AiNative.Multiplayer.Protocol.Wire;
+using Google.Protobuf;
 using System.Threading;
 using AiNative.Examples.GridGame.Play;
 using AiNative.GridGame;
@@ -23,7 +25,8 @@ namespace AiNative.Examples.GridGame.PlayTests
         private const string Room = "12345678-1234-1234-1234-123456782222";
         private const string Player = "12345678-1234-1234-1234-123456783333";
         private const string Opponent = "12345678-1234-1234-1234-123456784444";
-        private static object Match => new { controlEpoch = Epoch, roomId = Room };
+        private static ByteString Uuid(string value) => WireUuid.Encode(Guid.Parse(value));
+        private static MatchRef Match => new MatchRef { ControlEpoch = Uuid(Epoch), RoomId = Uuid(Room) };
 
         [UnityTest]
         public IEnumerator DuplicateGapAndOldConnectionNeverReplayAnimations()
@@ -41,7 +44,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             var first = transport.Current;
             first.Welcome(1);
             yield return session.JoinRoomAsync(Epoch, Room).ToCoroutine();
-            first.Reply("RoomSnapshot", "JoinRoom", Snapshot(0, 10));
+            first.Reply("JoinRoom", Snapshot(0, 10));
             first.Push(Update(1, 11));
             first.Push(Update(1, 11));
             CollectionAssert.AreEqual(new[] { "snapshot-0", "action-1" }, presented);
@@ -50,9 +53,9 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.IsFalse(session.CanSubmit);
             Assert.AreEqual(1, session.Tick, "A missing Tick must freeze the last rendered board");
             first.Push(Update(4, 14));
-            Assert.AreEqual(1, first.Requests.Count(message => message.Type == "GetRoom"),
+            Assert.AreEqual(1, first.Requests.Count(message => message.BodyCase == ClientEnvelope.BodyOneofCase.GetRoom),
                 "Resynchronization must have only one outstanding request");
-            first.Reply("RoomSnapshot", "GetRoom", Snapshot(4, 14));
+            first.Reply("GetRoom", Snapshot(4, 14));
             CollectionAssert.AreEqual(new[] { "snapshot-0", "action-1", "snapshot-4" }, presented);
 
             var lateMessage = first.CaptureReceiver();
@@ -65,7 +68,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             second.Push(Update(5, 17)); // arrives before the new connection's baseline
             Assert.AreEqual(3, presented.Count);
             Assert.IsFalse(session.HasBaseline);
-            second.Reply("RoomSnapshot", "ResumeRoom", Snapshot(4, 16));
+            second.Reply("ResumeRoom", Snapshot(4, 16));
             lateMessage(Update(5, 17));
             lateClose(DisconnectReason.TransportError);
             Assert.IsTrue(session.HasBaseline, "Old callbacks must not close or advance the new connection");
@@ -89,7 +92,7 @@ namespace AiNative.Examples.GridGame.PlayTests
                 var connection = transport.Current;
                 connection.Welcome(1);
                 yield return session.JoinRoomAsync(Epoch, Room).ToCoroutine();
-                connection.Reply("RoomSnapshot", "JoinRoom", Snapshot(0, 10));
+                connection.Reply("JoinRoom", Snapshot(0, 10));
                 var baseline = session.View;
                 connection.Push(Update(1, 11, identities.a, identities.b));
                 Assert.AreEqual("InvalidGridPayload", session.LastError);
@@ -103,44 +106,47 @@ namespace AiNative.Examples.GridGame.PlayTests
             }
         }
 
-        private static object Snapshot(int tick, int revision)
+        private static ClientEnvelope Snapshot(int tick, int revision)
         {
-            return new
+            var board = new Board { Width = 5, Height = 5, Obstacles = new Points() };
+            board.Obstacles.Items.Add(new Point { X = 2, Y = 2 });
+            var snapshot = new RoomSnapshot { Match = Match, Revision = revision, Status = "Running", Seat = 1,
+                Players = new RoomPlayers(), Configuration = board.ToByteString(), Tick = tick,
+                Observation = Observation(tick), LastRequestSequence = tick / 2, EndReasonNull = true };
+            snapshot.Players.Items.Add(new RoomPlayer { PlayerId = Uuid(Opponent), Seat = 0, Online = true });
+            snapshot.Players.Items.Add(new RoomPlayer { PlayerId = Uuid(Player), Seat = 1, Online = true });
+            if (tick == 0) { snapshot.LastCommandResultNull = true; }
+            else
             {
-                match = Match, revision = Count(revision), status = "Running", seat = 1,
-                players = new[] { new { playerId = Opponent, seat = 0, online = true }, new { playerId = Player, seat = 1, online = true } },
-                configuration = new { width = 5, height = 5, obstacles = new[] { new { x = 2, y = 2 } } },
-                tick = Count(tick), observation = Observation(tick),
-                lastRequestSequence = Count(tick / 2), lastCommandResult = tick == 0 ? null : new {
-                    match = Match, requestSequence = Count(tick / 2), consumed = true, code = "Ok", inputSequence = Count(tick),
-                    tick = Count(tick), accepted = true, revision = Count(10 + tick), ruleError = (string?)null },
-                endReason = (string?)null
-            };
+                snapshot.LastCommandResult = new CommandResult { Match = Match, RequestSequence = tick / 2, Consumed = true,
+                    Code = "Ok", InputSequence = tick, Tick = tick, Accepted = true, Revision = 10 + tick, RuleErrorNull = true };
+            }
+            return new ClientEnvelope { RoomSnapshot = snapshot };
         }
 
         private static byte[] Update(int tick, int revision, int unitA = 1, int unitB = 2)
         {
-            return Body("StateUpdate", null, new
-            {
-                match = Match, revision = Count(revision), status = "Running", tick = Count(tick),
-                inputSequence = Count(tick), actorSeat = (tick - 1) % 2, requestSequence = Count((tick + 1) / 2),
-                accepted = true, ruleError = (string?)null,
-                events = new[] { new { type = "TurnChanged", side = SideAfter(tick), turnIndex = Count(tick + 1) } },
-                observation = Observation(tick, unitA, unitB), endReason = (string?)null
-            });
+            var update = new StateUpdate { Match = Match, Revision = revision, Status = "Running", Tick = tick,
+                InputSequence = tick, ActorSeat = (tick - 1) % 2, RequestSequence = (tick + 1) / 2,
+                Accepted = true, RuleErrorNull = true, EndReasonNull = true, Observation = Observation(tick, unitA, unitB),
+                Events = GridWire.EncodeEvents(new[] { new TurnChanged(SideAfter(tick), tick + 1) }) };
+            return Body(new ClientEnvelope { StateUpdate = update });
         }
 
-        private static object Observation(int tick, int unitA = 1, int unitB = 2) => new
+        private static ByteString Observation(int tick, int unitA = 1, int unitB = 2)
         {
-            units = new[] { new { id = unitA, side = "A", x = 0, y = 0, health = 4 },
-                            new { id = unitB, side = "B", x = 2, y = 0, health = 4 } },
-            activeSide = SideAfter(tick), actionPoints = 2, turnIndex = Count(tick + 1), winner = (string?)null
-        };
+            var units = new[] { new UnitDefinition(unitA, Side.A, new GridPosition(0, 0), 4),
+                new UnitDefinition(unitB, Side.B, new GridPosition(2, 0), 4) };
+            var view = new GridGameView(5, 5, Array.Empty<GridPosition>(), units, SideAfter(tick), 2, tick + 1, null);
+            return GridWire.EncodeObservation(view);
+        }
 
-        private static string SideAfter(int tick) => tick % 2 == 0 ? "A" : "B";
-        private static string Count(int value) => value.ToString(CultureInfo.InvariantCulture);
-        private static byte[] Body(string type, string? id, object payload) =>
-            MultiplayerCodec.Encode(type, id, JsonSerializer.SerializeToElement(payload), MessageDirection.ServerToClient);
+        private static Side SideAfter(int tick) => tick % 2 == 0 ? Side.A : Side.B;
+        private static byte[] Body(ClientEnvelope envelope)
+        {
+            envelope.ProtocolVersion = MultiplayerCodec.Version;
+            return MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient);
+        }
 
         private sealed class ScriptedClient : IMessageClient
         {
@@ -154,20 +160,27 @@ namespace AiNative.Examples.GridGame.PlayTests
 
         private sealed class ScriptedConnection : IMessageConnection
         {
-            public readonly List<MultiplayerMessage> Requests = new List<MultiplayerMessage>();
+            public readonly List<ClientEnvelope> Requests = new List<ClientEnvelope>();
             public event MessageReceivedHandler? MessageReceived;
             public event Action<DisconnectReason>? Disconnected;
 
             public MessageReceivedHandler CaptureReceiver() => MessageReceived!;
             public Action<DisconnectReason> CaptureDisconnect() => Disconnected!;
             public void Push(byte[] bytes) => MessageReceived!(bytes);
-            public void Reply(string type, string request, object payload) =>
-                Push(Body(type, Requests.Last(message => message.Type == request).RequestId, payload));
-            public void Welcome(int generation) => Reply("Welcome", "Hello", new
+            public void Reply(string request, ClientEnvelope response)
             {
-                controlEpoch = Epoch, playerId = Player, resumeToken = "fixture-token",
-                connectionGeneration = Count(generation), activeMatch = generation == 1 ? null : Match
-            });
+                response.RequestId = Requests.Last(message => message.BodyCase.ToString() == request).RequestId;
+                Push(Body(response));
+            }
+
+            public void Welcome(int generation)
+            {
+                var welcome = new Welcome { ControlEpoch = Uuid(Epoch), PlayerId = Uuid(Player),
+                    ResumeToken = "fixture-token", ConnectionGeneration = generation };
+                if (generation == 1) { welcome.ActiveMatchNull = true; }
+                else { welcome.ActiveMatch = Match; }
+                Reply("Hello", new ClientEnvelope { Welcome = welcome });
+            }
 
             public UniTask SendAsync(byte[] message)
             {

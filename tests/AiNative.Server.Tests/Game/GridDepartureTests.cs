@@ -3,8 +3,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.GridGame.Server;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Tests.Integration;
 using Xunit;
 
@@ -25,15 +27,18 @@ public sealed class GridDepartureTests
         var connection = new ConnectionRoute(f.Gateway.ServiceId, f.Gateway.BootId, Guid.NewGuid(), 1);
         await room.AdmitAsync(first);
         await room.BindAsync(first, connection);
-        var request = GridWorkerWire.Payload(new
+        var request = new ServerEnvelope
         {
-            route,
-            playerId = first,
-            connection = GridWorkerWire.Connection(connection),
-            requestType = "ResumeRoom",
-            requestId = "first"
-        });
-        var bytes = ServerCodec.Encode("RoomRequest", Guid.NewGuid(), f.Gateway, f.Worker, f.Epoch, request, f.Epoch);
+            RoomRequest = new RoomRequestBody
+            {
+                Route = route.ToWire(),
+                PlayerId = WireUuid.Encode(first),
+                Connection = connection.ToWire(),
+                RequestType = "ResumeRoom",
+                RequestId = "first"
+            }
+        };
+        var bytes = ServerCodec.Encode(request, Guid.NewGuid(), f.Gateway, f.Worker, f.Epoch, f.Epoch);
         Assert.True(ServerCodec.TryDecode(bytes, new(f.Worker, f.Gateway, f.Epoch), out var message, out _));
         await delivery.DispatchAsync(message!, first, connection, CancellationToken.None);
         await room.AdmitAsync(second);
@@ -43,7 +48,11 @@ public sealed class GridDepartureTests
         await delivery.AbandonAdmissionAsync(second, unbound, CancellationToken.None);
         var status = Assert.Single(f.Sent, item => item.Type == "RoomEnvelope" &&
             item.Payload.GetProperty("message").GetProperty("type").GetString() == "RoomStatus");
-        Assert.Equal(connection, ConnectionRoute.Read(status.Payload.GetProperty("connection")));
+        var notified = status.Payload.GetProperty("connection");
+        Assert.Equal(connection.GatewayId, notified.GetProperty("gatewayId").GetString());
+        Assert.Equal(connection.GatewayBootId, notified.GetProperty("gatewayBootId").GetGuid());
+        Assert.Equal(connection.ConnectionId, notified.GetProperty("connectionId").GetGuid());
+        Assert.Equal("1", notified.GetProperty("connectionGeneration").GetString());
         Assert.Equal("WaitingForReconnect", status.Payload.GetProperty("message").GetProperty("payload").GetProperty("status").GetString());
     }
 
@@ -55,20 +64,23 @@ public sealed class GridDepartureTests
         var route = new RoomRoute(f.Epoch, Guid.NewGuid(), f.Worker.ServiceId, f.Worker.BootId, Guid.NewGuid());
         var socket = new ConnectionRoute(f.Gateway.ServiceId, f.Gateway.BootId, Guid.NewGuid(), 1);
         var outbox = new GridDepartureOutbox(f.Lobby, f.Send);
-        var request = Read("RoomRequest", f.Gateway, Guid.NewGuid(), new
+        var request = Read(f.Gateway, Guid.NewGuid(), new ServerEnvelope
         {
-            playerId = player,
-            route,
-            connection = GridWorkerWire.Connection(socket),
-            requestId = "leave",
-            requestType = "LeaveRoom"
+            RoomRequest = new RoomRequestBody
+            {
+                PlayerId = WireUuid.Encode(player),
+                Route = route.ToWire(),
+                Connection = socket.ToWire(),
+                RequestId = "leave",
+                RequestType = "LeaveRoom"
+            }
         });
         outbox.Publish(member, player, route, socket, request);
         outbox.RetryPending();
         Assert.Equal(2, f.Sent.Count(m => m.Peer == f.Lobby && m.Type == "MembershipLeft" && m.Id == member));
-        outbox.Confirm(Read("MembershipLeftAck", f.Lobby, member, new { membershipOperationId = member, playerId = Guid.NewGuid(), route }));
+        outbox.Confirm(Ack(Guid.NewGuid()));
         Assert.DoesNotContain(f.Sent, m => m.Type == "RoomEnvelope");
-        var ack = Read("MembershipLeftAck", f.Lobby, member, new { membershipOperationId = member, playerId = player, route });
+        var ack = Ack(player);
         outbox.Confirm(ack);
         outbox.Confirm(ack);
         outbox.RetryPending();
@@ -78,9 +90,19 @@ public sealed class GridDepartureTests
         Assert.Equal(f.Gateway, envelope.Peer);
         Assert.Equal("RoomLeft", envelope.Payload.GetProperty("message").GetProperty("type").GetString());
 
-        ServerMessage Read(string type, ServerPeer source, Guid operation, object body)
+        ServerMessage Ack(Guid playerId) => Read(f.Lobby, member, new ServerEnvelope
         {
-            byte[] bytes = ServerCodec.Encode(type, operation, source, f.Worker, f.Epoch, GridWorkerWire.Payload(body), f.Epoch);
+            MembershipLeftAck = new MembershipLeftAckBody
+            {
+                MembershipOperationId = WireUuid.Encode(member),
+                PlayerId = WireUuid.Encode(playerId),
+                Route = route.ToWire()
+            }
+        });
+
+        ServerMessage Read(ServerPeer source, Guid operation, ServerEnvelope body)
+        {
+            byte[] bytes = ServerCodec.Encode(body, operation, source, f.Worker, f.Epoch, f.Epoch);
             Assert.True(ServerCodec.TryDecode(bytes, new ServerReceiveContext(f.Worker, source, f.Epoch), out var message, out _));
             return message!;
         }

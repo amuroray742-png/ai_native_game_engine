@@ -31,13 +31,14 @@ internal sealed partial class GatewayProcessCluster : IAsyncDisposable
     private readonly JsonObject _config = DeploymentConfigurationTests.Sample();
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("ainative-gateways-");
     private readonly List<Child> _children = new();
-    private readonly Dictionary<string, TcpListener> _ports = new();
+    private readonly Dictionary<string, Socket> _ports = new();
     private readonly CancellationToken _deadline;
     private GatewayTestRelay? _workerLink;
     private GatewayTestRelay? _clientLink;
     internal GatewayTestRelay? LobbyLink { get; private set; }
     private readonly Dictionary<string, Guid> _boots = new();
-    private static readonly string[] StartOrder = { "lobby-1", "auth-1", "worker-1", "worker-2", "gateway-1", "gateway-2" };
+    // Worker 只主动连接 Lobby；Auth 和 Gateway 启动时都需要连接 Worker。
+    private static readonly string[] StartOrder = { "lobby-1", "worker-1", "worker-2", "auth-1", "gateway-1", "gateway-2" };
 
     internal string Root { get; } = HostProcessTests.Root();
     internal GatewayTestRelay WorkerLink => _workerLink!;
@@ -58,11 +59,12 @@ internal sealed partial class GatewayProcessCluster : IAsyncDisposable
             using var certificate = AuthenticatedServerStreamTests.Certificate(name);
             service["certificateSha256"] = certificate.GetCertHashString(HashAlgorithmName.SHA256);
             await File.WriteAllBytesAsync(Certificate(name), certificate.Export(X509ContentType.Pkcs12), _deadline);
-            var port = new TcpListener(IPAddress.Loopback, 0);
+            // 只预留地址。提前 Listen 会让其他角色连接到占位端口并等待无人响应的 TLS 握手。
+            var port = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ExclusiveAddressUse = true };
             _ports.Add(name, port);
-            port.Start();
+            port.Bind(new IPEndPoint(IPAddress.Loopback, 0));
             string field = service["role"]!.GetValue<string>() == "gateway" ? "clientPort" : "internalPort";
-            service[field] = ((IPEndPoint)port.LocalEndpoint).Port;
+            service[field] = ((IPEndPoint)port.LocalEndPoint!).Port;
             if (service["role"]!.GetValue<string>() == "game")
             {
                 service["gameId"] = "grid-game";
@@ -128,7 +130,7 @@ internal sealed partial class GatewayProcessCluster : IAsyncDisposable
     private async Task StartRoleAsync(string name, bool waitForReady = true)
     {
         if (_ports.Remove(name, out var reserved))
-        { reserved.Stop(); }
+        { reserved.Dispose(); }
         string role = Service(name)["role"]!.GetValue<string>();
         string deployment = name == "worker-1" && LobbyLink != null ? Path.Combine(_directory.FullName, "worker-one.json") : Deployment(name == "gateway-1");
         Process process;
@@ -253,7 +255,7 @@ internal sealed partial class GatewayProcessCluster : IAsyncDisposable
             if (_clientLink != null)
             { await _clientLink.DisposeAsync(); }
             foreach (var port in _ports.Values)
-            { port.Stop(); }
+            { port.Dispose(); }
             _directory.Delete(recursive: true);
         }
     }

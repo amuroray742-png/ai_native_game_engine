@@ -5,7 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using AiNative.Multiplayer.Protocol.Messages;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Configuration;
 
 namespace AiNative.Server.Gateway;
@@ -17,7 +17,7 @@ internal sealed class GatewayClientListener
     private readonly Dictionary<Guid, GatewayClientSocket> _clients = new();
     private readonly ServiceConfiguration _service;
     private readonly Func<GatewayClientSocket, bool> _open;
-    private readonly Func<Guid, MultiplayerMessage, CancellationToken, Task> _receive;
+    private readonly Func<Guid, ClientEnvelope, CancellationToken, Task> _receive;
     private readonly Action<Guid> _closed;
     private readonly TcpListener _listener;
     private readonly CancellationTokenSource _admission = new();
@@ -27,7 +27,7 @@ internal sealed class GatewayClientListener
     private bool _stopped;
 
     internal GatewayClientListener(ServiceConfiguration service, Func<GatewayClientSocket, bool> open,
-        Func<Guid, MultiplayerMessage, CancellationToken, Task> receive, Action<Guid> closed)
+        Func<Guid, ClientEnvelope, CancellationToken, Task> receive, Action<Guid> closed)
     {
         _service = service;
         _open = open;

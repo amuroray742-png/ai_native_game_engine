@@ -53,7 +53,7 @@ public sealed class GridLoadTests
                     phase = $"get-room-{count}-round-{round}";
                     const int slots = 12;
                     Task<JsonElement>[] reads = rooms.Select((room, index) => room.A.LoadAsync("GetRoom",
-                        new { match = room.Match }, frames: slots, perSecond: 12, minimumBytes: round == 1 ? 256 : 2048,
+                        new { match = room.Match }, frames: slots, perSecond: 12,
                         readDelayMs: count == 4 && index == 0 ? 180 : 0)).ToArray();
                     JsonElement[] series;
                     try
@@ -82,6 +82,9 @@ public sealed class GridLoadTests
                     {
                         int errors = s.GetProperty("rejected").EnumerateObject().Sum(p => p.Value.GetInt32());
                         int successes = s.GetProperty("latencyMs").GetArrayLength();
+                        JsonElement frameBytes = s.GetProperty("requestFrameBytes");
+                        CheckStream(frameBytes.GetArrayLength() == s.GetProperty("sent").GetInt32() &&
+                            frameBytes.EnumerateArray().All(item => item.GetInt32() > sizeof(int)), "MissingFrameSizes");
                         int failed = s.GetProperty("failed").GetInt32(), timeouts = s.GetProperty("timedOut").GetInt32();
                         CheckStream(slots == successes + errors + failed + timeouts + s.GetProperty("unsent").GetInt32(), "UnaccountedSlots");
                         CheckStream(s.GetProperty("protocolFailed").GetInt32() == 0, "InvalidResponse");

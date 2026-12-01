@@ -6,8 +6,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Hosting;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 
 namespace AiNative.Server.TestClient;
 
@@ -30,7 +32,7 @@ internal sealed partial class Program : IDisposable
                 await Console.Out.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, message }));
             }
             catch (Exception error) when (error is IOException or InvalidDataException or SocketException or OperationCanceledException or
-                JsonException or ArgumentException or InvalidOperationException or FormatException or System.Collections.Generic.KeyNotFoundException)
+                JsonException or ProtocolException or ArgumentException or InvalidOperationException or FormatException or System.Collections.Generic.KeyNotFoundException)
             {
                 // 不输出异常文本或原始消息，避免凭证出现在错误输出。流的半帧状态不能用于下一次操作。
                 client.Disconnect();
@@ -56,12 +58,16 @@ internal sealed partial class Program : IDisposable
                 bool resume = request.GetProperty("resume").GetBoolean();
                 if (resume && _resumeToken == null)
                 { throw new InvalidOperationException("尚无恢复凭证。"); }
-                await SendAsync("Hello", request.GetProperty("requestId").GetString()!,
-                    JsonSerializer.SerializeToElement(new { resumeToken = resume ? _resumeToken : null }), stop);
+                await SendAsync(new ClientEnvelope
+                {
+                    ProtocolVersion = MultiplayerCodec.Version,
+                    RequestId = request.GetProperty("requestId").GetString()!,
+                    Hello = resume ? new Hello { ResumeToken = _resumeToken } : new Hello { ResumeTokenNull = true }
+                }, stop);
                 break;
             case "send":
-                await SendAsync(request.GetProperty("type").GetString()!, request.GetProperty("requestId").GetString()!,
-                    request.GetProperty("payload"), stop);
+                await SendAsync(ClientWireJson.ReadRequest(request.GetProperty("type").GetString()!,
+                    request.GetProperty("requestId").GetString()!, request.GetProperty("payload")), stop);
                 break;
             case "load":
                 return await RunLoadAsync(request, stop);
@@ -75,22 +81,17 @@ internal sealed partial class Program : IDisposable
 
     private NetworkStream Stream => (_socket ?? throw new InvalidOperationException("尚未连接。")).GetStream();
 
-    private async Task SendAsync(string type, string requestId, JsonElement payload, CancellationToken stop, int minimumBytes = 0)
+    private async Task<int> SendAsync(ClientEnvelope request, CancellationToken stop)
     {
-        byte[] body = MultiplayerCodec.Encode(type, requestId, payload, MessageDirection.ClientToServer);
-        if (minimumBytes > body.Length)
-        {
-            int used = body.Length;
-            Array.Resize(ref body, minimumBytes);
-            body.AsSpan(used).Fill((byte)' ');
-        }
+        byte[] body = MultiplayerCodec.Encode(request, MessageDirection.ClientToServer);
         byte[] header = new byte[sizeof(int)];
         BinaryPrimitives.WriteInt32BigEndian(header, body.Length);
         await Stream.WriteAsync(header, stop);
         await Stream.WriteAsync(body, stop);
+        return header.Length + body.Length;
     }
 
-    private async Task<MultiplayerMessage> ReadMessageAsync(CancellationToken stop)
+    private async Task<ClientEnvelope> ReadMessageAsync(CancellationToken stop)
     {
         byte[] header = new byte[sizeof(int)];
         while (true)
@@ -103,9 +104,14 @@ internal sealed partial class Program : IDisposable
             await Stream.ReadExactlyAsync(body, stop);
             if (!MultiplayerCodec.TryDecode(body, MessageDirection.ServerToClient, out var reply, out _) || reply == null)
             { throw new InvalidDataException("服务端消息无效。"); }
-            if (reply.Type == "Ping")
+            if (reply.Ping != null)
             {
-                await SendAsync("Pong", reply.RequestId ?? "heartbeat", reply.Payload, stop);
+                await SendAsync(new ClientEnvelope
+                {
+                    ProtocolVersion = MultiplayerCodec.Version,
+                    RequestId = reply.HasRequestId ? reply.RequestId : "heartbeat",
+                    Pong = reply.Ping
+                }, stop);
                 continue;
             }
             return reply;
@@ -114,14 +120,14 @@ internal sealed partial class Program : IDisposable
 
     private async Task<object> ReceiveAsync(CancellationToken stop)
     {
-        MultiplayerMessage reply = await ReadMessageAsync(stop);
-        var payload = JsonObject.Create(reply.Payload)!;
-        if (reply.Type == "Welcome")
+        ClientEnvelope reply = await ReadMessageAsync(stop);
+        var payload = JsonObject.Create(ClientWireJson.WriteReply(reply))!;
+        if (reply.Welcome != null)
         {
-            _resumeToken = reply.Payload.GetProperty("resumeToken").GetString();
+            _resumeToken = reply.Welcome.ResumeToken;
             payload.Remove("resumeToken");
         }
-        return new { type = reply.Type, requestId = reply.RequestId, payload };
+        return new { type = reply.BodyCase.ToString(), requestId = reply.HasRequestId ? reply.RequestId : null, payload };
     }
 
     private void Disconnect()

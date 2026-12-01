@@ -2,8 +2,47 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
-      "ainative.multiplayer.protocol": {
+      "Google.Protobuf": {
+        "type": "Transitive",
+        "resolved": "3.36.2",
+        "contentHash": "Ci1q1iJg74qAE5riTA2FbMS0wPbpruPQI/JQ9DrAsRo2VsSxgt1e/pmxGxgrci+pXJEgrSYg2vPl8rrStZkclQ=="
+      },
+      "ainative.core": {
         "type": "Project"
+      },
+      "ainative.gridgame": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Core": "[1.0.0, )"
+        }
+      },
+      "ainative.gridgame.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.GridGame": "[1.0.0, )",
+          "AiNative.Hosting": "[1.0.0, )"
+        }
+      },
+      "ainative.gridgame.multiplayer.protocol": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.GridGame.Hosting": "[1.0.0, )",
+          "AiNative.Hosting": "[1.0.0, )",
+          "AiNative.Multiplayer.Protocol": "[1.0.0, )",
+          "Google.Protobuf": "[3.36.2, )"
+        }
+      },
+      "ainative.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Core": "[1.0.0, )"
+        }
+      },
+      "ainative.multiplayer.protocol": {
+        "type": "Project",
+        "dependencies": {
+          "Google.Protobuf": "[3.36.2, )"
+        }
       }
     }
   }

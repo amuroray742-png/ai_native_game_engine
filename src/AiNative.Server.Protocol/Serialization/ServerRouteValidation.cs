@@ -1,65 +1,42 @@
-using System.Text.Json;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
 
-namespace AiNative.Server.Protocol.Serialization
+namespace AiNative.Server.Protocol.Serialization;
+
+public static class ServerRouteValidation
 {
-    /// <summary>信封校验之后，目标 Actor 仍须以当前权威状态验证房间和玩家代次。</summary>
-    public static class ServerRouteValidation
+    public static ServerMessageError CheckRoom(ServerMessage message, RoomRoute currentRoom)
+        => message.Room == null ? ServerMessageError.InvalidMessage :
+            message.Room == currentRoom ? ServerMessageError.None : ServerMessageError.StaleRoute;
+
+    public static ServerMessageError CheckPlayer(ServerMessage message, RoomRoute currentRoom, PlayerBinding binding)
     {
-        public static ServerMessageError CheckRoom(ServerMessage message, RoomRoute currentRoom)
-        {
-            if (!message.Payload.TryGetProperty("route", out JsonElement value) || value.ValueKind == JsonValueKind.Null)
-            {
-                return ServerMessageError.InvalidMessage;
-            }
-            return RoomRoute.Read(value) == currentRoom ? ServerMessageError.None : ServerMessageError.StaleRoute;
-        }
+        var error = CheckRoom(message, currentRoom);
+        if (error != ServerMessageError.None)
+        { return error; }
+        if (message.Envelope.PlayerField == null || message.Connection == null)
+        { return ServerMessageError.InvalidMessage; }
+        if (ServerUuid.Read(message.Envelope.PlayerField) != binding.PlayerId)
+        { return ServerMessageError.Unauthorized; }
+        return message.Connection == binding.Connection ? ServerMessageError.None : ServerMessageError.StaleRoute;
+    }
 
-        public static ServerMessageError CheckPlayer(ServerMessage message, RoomRoute currentRoom, PlayerBinding currentBinding)
+    internal static bool MatchesEnvelope(ServerEnvelope envelope, ServerReceiveContext context)
+    {
+        if (envelope.RoomField is { } route)
         {
-            ServerMessageError roomError = CheckRoom(message, currentRoom);
-            if (roomError != ServerMessageError.None)
-            { return roomError; }
-            if (!message.Payload.TryGetProperty("playerId", out JsonElement player) ||
-                !message.Payload.TryGetProperty("connection", out JsonElement connection))
-            {
-                return ServerMessageError.InvalidMessage;
-            }
-            if (player.GetGuid() != currentBinding.PlayerId)
-            { return ServerMessageError.Unauthorized; }
-            return ConnectionRoute.Read(connection) == currentBinding.Connection ? ServerMessageError.None : ServerMessageError.StaleRoute;
+            var worker = context.Local.Role == ServerRole.Game ? context.Local : context.Remote.Role == ServerRole.Game ? context.Remote : null;
+            if (ServerUuid.Read(route.ControlEpoch) != context.ControlEpoch ||
+                worker != null && (route.WorkerId != worker.ServiceId || ServerUuid.Read(route.WorkerBootId) != worker.BootId))
+            { return false; }
         }
-
-        internal static bool MatchesEnvelope(JsonElement payload, ServerReceiveContext context)
+        if (envelope.ConnectionField is { } connection)
         {
-            if (payload.TryGetProperty("route", out JsonElement route) && route.ValueKind != JsonValueKind.Null)
-            {
-                RoomRoute room = RoomRoute.Read(route);
-                if (room.ControlEpoch != context.ControlEpoch)
-                { return false; }
-                ServerPeer? worker = context.Local.Role == ServerRole.Game ? context.Local :
-                    context.Remote.Role == ServerRole.Game ? context.Remote : null;
-                if (worker != null && (room.WorkerId != worker.ServiceId || room.WorkerBootId != worker.BootId))
-                { return false; }
-            }
-            if (payload.TryGetProperty("connection", out JsonElement connection) && connection.ValueKind != JsonValueKind.Null)
-            {
-                ConnectionRoute target = ConnectionRoute.Read(connection);
-                ServerPeer? gateway = context.Local.Role == ServerRole.Gateway ? context.Local :
-                    context.Remote.Role == ServerRole.Gateway ? context.Remote : null;
-                if (gateway != null && (target.GatewayId != gateway.ServiceId || target.GatewayBootId != gateway.BootId))
-                { return false; }
-            }
-            if (payload.TryGetProperty("match", out JsonElement match) && match.ValueKind != JsonValueKind.Null &&
-                match.GetProperty("controlEpoch").GetGuid() != context.ControlEpoch)
+            var gateway = context.Local.Role == ServerRole.Gateway ? context.Local : context.Remote.Role == ServerRole.Gateway ? context.Remote : null;
+            if (gateway != null && (connection.GatewayId != gateway.ServiceId || ServerUuid.Read(connection.GatewayBootId) != gateway.BootId))
             { return false; }
-            if (payload.TryGetProperty("activeMatch", out JsonElement activeMatch) && activeMatch.ValueKind != JsonValueKind.Null &&
-                activeMatch.GetProperty("controlEpoch").GetGuid() != context.ControlEpoch)
-            { return false; }
-            if (payload.TryGetProperty("intent", out JsonElement intent) && intent.TryGetProperty("match", out JsonElement intendedMatch) &&
-                intendedMatch.GetProperty("controlEpoch").GetGuid() != context.ControlEpoch)
-            { return false; }
-            return true;
         }
+        var match = envelope.AuthenticateResult?.ActiveMatch ?? envelope.ReserveMembership?.Intent?.Join;
+        return match == null || ServerUuid.Read(match.ControlEpoch) == context.ControlEpoch;
     }
 }

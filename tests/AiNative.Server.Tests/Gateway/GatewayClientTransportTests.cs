@@ -9,10 +9,13 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Configuration;
 using AiNative.Server.Gateway;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.TestClient;
 using AiNative.Server.Transport;
+using Google.Protobuf;
 using Xunit;
 
 namespace AiNative.Server.Tests.Gateway;
@@ -68,12 +71,12 @@ public sealed class GatewayClientTransportTests
             await bad.ConnectAsync(listener.LocalEndpoint, token);
             var rejected = await accepted.Reader.ReadAsync(token);
             var invalidFrames = Frames(bad);
-            byte[] wrongVersion = Encoding.UTF8.GetBytes("""{"protocolVersion":2,"type":"Hello","requestId":"test","payload":{"resumeToken":null}}""");
+            byte[] wrongVersion = new ClientEnvelope { ProtocolVersion = 9, RequestId = "test", Hello = new() { ResumeTokenNull = true } }.ToByteArray();
             await invalidFrames.WriteAsync(wrongVersion, token);
             using var diagnostic = Assert.IsType<ReceivedFrame>(await invalidFrames.ReadAsync(token));
             var error = Decode(diagnostic);
-            Assert.Equal("Error", error.Type);
-            Assert.Equal("UnsupportedProtocolVersion", error.Payload.GetProperty("code").GetString());
+            Assert.Equal("Error", error.BodyCase.ToString());
+            Assert.Equal("UnsupportedProtocolVersion", error.Error.Code);
             Assert.Null(await invalidFrames.ReadAsync(token));
             await rejected.Completion.WaitAsync(token);
             Assert.Equal("invalid-message", rejected.CloseReason);
@@ -81,12 +84,12 @@ public sealed class GatewayClientTransportTests
             listener.StopAccepting();
             await listener.Completion.WaitAsync(token);
             var ping = JsonSerializer.SerializeToElement(new { nonce = "11" });
-            await frames.WriteAsync(MultiplayerCodec.Encode("Ping", "keepalive", ping, MessageDirection.ClientToServer), token);
+            await frames.WriteAsync(MultiplayerCodec.Encode(ClientWireJson.ReadRequest("Ping", "keepalive", ping), MessageDirection.ClientToServer), token);
             using var pong = Assert.IsType<ReceivedFrame>(await frames.ReadAsync(token));
             var reply = Decode(pong);
-            Assert.Equal("Pong", reply.Type);
+            Assert.Equal("Pong", reply.BodyCase.ToString());
             Assert.Equal("keepalive", reply.RequestId);
-            Assert.Equal("11", reply.Payload.GetProperty("nonce").GetString());
+            Assert.Equal(11, reply.Pong.Nonce);
         }
         finally { await listener.StopAsync(token); }
     }
@@ -125,8 +128,8 @@ public sealed class GatewayClientTransportTests
             {
                 var body = new byte[bytes];
                 for (int i = 0; i < count; i++)
-                { Assert.True(socket.TrySend(body)); }
-                outcome.SetResult(socket.TrySend(body));
+                { Assert.True(socket.TrySend(ByteString.CopyFrom(body))); }
+                outcome.SetResult(socket.TrySend(ByteString.CopyFrom(body)));
             }
             else
             { socket.MarkAuthenticated(); }
@@ -141,10 +144,10 @@ public sealed class GatewayClientTransportTests
             using var next = new TcpClient();
             await next.ConnectAsync(listener.LocalEndpoint, timeout.Token);
             var frames = Frames(next);
-            await frames.WriteAsync(MultiplayerCodec.Encode("Ping", "new-client",
-                JsonSerializer.SerializeToElement(new { nonce = "1" }), MessageDirection.ClientToServer), timeout.Token);
+            await frames.WriteAsync(MultiplayerCodec.Encode(ClientWireJson.ReadRequest("Ping", "new-client",
+                JsonSerializer.SerializeToElement(new { nonce = "1" })), MessageDirection.ClientToServer), timeout.Token);
             using var pong = Assert.IsType<ReceivedFrame>(await frames.ReadAsync(timeout.Token));
-            Assert.Equal("Pong", Decode(pong).Type);
+            Assert.Equal("Pong", Decode(pong).BodyCase.ToString());
         }
         finally { await listener.StopAsync(timeout.Token); }
     }
@@ -179,7 +182,7 @@ public sealed class GatewayClientTransportTests
             var room = JsonSerializer.SerializeToElement(new { match = new { roomId = Guid.NewGuid(), controlEpoch = Guid.NewGuid() } });
             for (int i = 0; i < 24; i++)
             {
-                byte[] body = MultiplayerCodec.Encode("GetRoom", $"req-{i}", room, MessageDirection.ClientToServer);
+                byte[] body = MultiplayerCodec.Encode(ClientWireJson.ReadRequest("GetRoom", $"req-{i}", room), MessageDirection.ClientToServer);
                 await slowFrames.WriteAsync(body, token);
             }
             await entered.Task.WaitAsync(token);
@@ -187,10 +190,9 @@ public sealed class GatewayClientTransportTests
             await quick.ConnectAsync(listener.LocalEndpoint, token);
             await opened.Reader.ReadAsync(token);
             var quickFrames = Frames(quick);
-            await quickFrames.WriteAsync(MultiplayerCodec.Encode("Ping", "progress", JsonSerializer.SerializeToElement(new { nonce = "9" }),
-                MessageDirection.ClientToServer), token);
+            await quickFrames.WriteAsync(MultiplayerCodec.Encode(ClientWireJson.ReadRequest("Ping", "progress", JsonSerializer.SerializeToElement(new { nonce = "9" })), MessageDirection.ClientToServer), token);
             using var pong = Assert.IsType<ReceivedFrame>(await quickFrames.ReadAsync(token));
-            Assert.Equal("Pong", Decode(pong).Type);
+            Assert.Equal("Pong", Decode(pong).BodyCase.ToString());
             Assert.Equal(1, Volatile.Read(ref delivered));
             Assert.False(slowSocket.Completion.IsCompleted);
             resume.SetResult();
@@ -220,28 +222,27 @@ public sealed class GatewayClientTransportTests
             await client.ConnectAsync(listener.LocalEndpoint, token);
             var socket = await opened.Task.WaitAsync(token);
             var frames = Frames(client);
-            await frames.WriteAsync(MultiplayerCodec.Encode("CreateRoom", "held",
-                JsonSerializer.SerializeToElement(new { gameId = "grid", gameVersion = "1" }), MessageDirection.ClientToServer), token);
+            await frames.WriteAsync(MultiplayerCodec.Encode(ClientWireJson.ReadRequest("CreateRoom", "held",
+                JsonSerializer.SerializeToElement(new { gameId = "grid", gameVersion = "1" })), MessageDirection.ClientToServer), token);
             await entered.Task.WaitAsync(token);
-            byte[] final = MultiplayerCodec.Encode("Error", "held", JsonSerializer.SerializeToElement(new { code = "Busy", match = (object?)null }),
-                MessageDirection.ServerToClient);
-            Assert.True(socket.TrySend(final));
+            byte[] final = MultiplayerCodec.Encode(new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version, RequestId = "held", Error = new() { Code = "Busy", MatchNull = true } }, MessageDirection.ServerToClient);
+            Assert.True(socket.TrySend(ByteString.CopyFrom(final)));
             socket.CloseAfterFlush();
             using var frame = Assert.IsType<ReceivedFrame>(await frames.ReadAsync(token));
-            Assert.Equal("Busy", Decode(frame).Payload.GetProperty("code").GetString());
+            Assert.Equal("Busy", Decode(frame).Error.Code);
             Assert.Null(await frames.ReadAsync(token));
             await socket.Completion.WaitAsync(token);
         }
         finally { await listener.StopAsync(token); }
     }
 
-    private static Task UnexpectedMessage(Guid id, MultiplayerMessage message, CancellationToken token)
+    private static Task UnexpectedMessage(Guid id, ClientEnvelope message, CancellationToken token)
     {
         Assert.Fail("测试连接不应向业务层交付此消息。");
         return Task.CompletedTask;
     }
 
-    private static GatewayClientListener Create(Func<GatewayClientSocket, bool> open, Func<Guid, MultiplayerMessage, CancellationToken, Task> receive,
+    private static GatewayClientListener Create(Func<GatewayClientSocket, bool> open, Func<Guid, ClientEnvelope, CancellationToken, Task> receive,
         int handshakeSeconds = 5)
     {
         var service = new ServiceConfiguration("gateway", ServerRole.Gateway, IPAddress.Loopback, null, 0,
@@ -252,7 +253,7 @@ public sealed class GatewayClientTransportTests
     private static FramedStream Frames(TcpClient tcp) => new(tcp.GetStream(), MultiplayerCodec.MaximumBytes,
         new FrameBudget(16, 256 * 1024), new FrameBudget(1, MultiplayerCodec.MaximumBytes));
 
-    private static MultiplayerMessage Decode(ReceivedFrame frame)
+    private static ClientEnvelope Decode(ReceivedFrame frame)
     {
         Assert.True(MultiplayerCodec.TryDecode(frame.Body, MessageDirection.ServerToClient, out var message, out var error), error.ToString());
         return message!;

@@ -108,6 +108,9 @@ namespace AiNative.GridGame.Hosting
         public GridHost CreatePlay(JsonElement configuration, ulong seed) => new GridHost(CreateRuntime(configuration, seed));
         public GridCommand DecodePlayCommand(JsonElement value) => GridData.ReadCommand(value, "$.command");
 
+        /// <summary>将事件投影为工具和回放使用的游戏 JSON。</summary>
+        public static JsonElement EncodePlayEvent(GameEvent value) => JsonData.Write(writer => GridData.WriteEvent(writer, value));
+
         /// <summary>解码公开 Tick 事件供表现使用，无需创建模拟。</summary>
         public static GameEvent DecodePlayEvent(JsonElement value) => GridData.ReadEvent(value, "$.events[]");
 
