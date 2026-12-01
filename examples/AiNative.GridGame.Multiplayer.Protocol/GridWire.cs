@@ -15,13 +15,15 @@ namespace AiNative.GridGame.Multiplayer.Protocol
         private static T Read<T>(ByteString bytes, MessageParser<T> parser, MessageDescriptor descriptor) where T : IMessage<T>
         {
             Require(bytes.Length <= MultiplayerCodec.MaximumBytes && WireValidation.TryValidate(bytes.Span, descriptor, 16), descriptor.Name);
-            try { return parser.ParseFrom(bytes); }
+            try
+            { return parser.ParseFrom(bytes); }
             catch (InvalidProtocolBufferException e) { throw new ProtocolException("InvalidMessage", "Invalid GridGame message.", descriptor.Name, e); }
         }
 
         internal static void Require(bool condition, string field)
         {
-            if (!condition) { throw new ProtocolException("InvalidMessage", "Invalid GridGame message.", field); }
+            if (!condition)
+            { throw new ProtocolException("InvalidMessage", "Invalid GridGame message.", field); }
         }
 
         public static Command ReadCommand(ByteString bytes)
@@ -55,7 +57,8 @@ namespace AiNative.GridGame.Multiplayer.Protocol
         private static bool ValidSide(string value) => value == "A" || value == "B";
         internal static Side SideFrom(string value) => value switch
         {
-            "A" => Side.A, "B" => Side.B,
+            "A" => Side.A,
+            "B" => Side.B,
             _ => throw new ProtocolException("InvalidMessage", "Invalid GridGame side.")
         };
 
@@ -63,20 +66,33 @@ namespace AiNative.GridGame.Multiplayer.Protocol
         {
             Board board = Read(bytes, Board.Parser, Board.Descriptor);
             Require(board.HasWidth && board.HasHeight && board.Obstacles != null, "configuration");
-            foreach (Point p in board.Obstacles!.Items) { Require(ValidPoint(p), "obstacles"); }
+            foreach (Point p in board.Obstacles!.Items)
+            { Require(ValidPoint(p), "obstacles"); }
             return board;
         }
 
         public static ByteString EncodeObservation(GridGameView view)
         {
-            var observation = new Observation { Units = new Pawns(), ActiveSide = view.ActiveSide.ToString(),
-                ActionPoints = view.ActionPoints, TurnIndex = view.TurnIndex };
-            if (view.Winner.HasValue) { observation.Winner = view.Winner.Value.ToString(); }
-            else { observation.WinnerNull = true; }
+            var observation = new Observation
+            {
+                Units = new Pawns(),
+                ActiveSide = view.ActiveSide.ToString(),
+                ActionPoints = view.ActionPoints,
+                TurnIndex = view.TurnIndex
+            };
+            if (view.Winner.HasValue)
+            { observation.Winner = view.Winner.Value.ToString(); }
+            else
+            { observation.WinnerNull = true; }
             foreach (UnitDefinition unit in view.Units)
             {
-                observation.Units.Items.Add(new Pawn { Id = unit.Id, Side = unit.Side.ToString(),
-                    Position = Point(unit.Position), Health = unit.Health });
+                observation.Units.Items.Add(new Pawn
+                {
+                    Id = unit.Id,
+                    Side = unit.Side.ToString(),
+                    Position = Point(unit.Position),
+                    Health = unit.Health
+                });
             }
             return observation.ToByteString();
         }

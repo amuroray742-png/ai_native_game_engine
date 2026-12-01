@@ -5,10 +5,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.GridGame.Hosting;
 using AiNative.GridGame.Multiplayer.Protocol;
-using Google.Protobuf;
 using AiNative.Server.Actors;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using Google.Protobuf;
 
 namespace AiNative.GridGame.Server
 {

@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using AiNative.Server.Protocol.Wire;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Configuration;
 using AiNative.Server.Game;
 using AiNative.Server.Lifecycle;
 using AiNative.Server.Protocol.Messages;
-
+using AiNative.Server.Protocol.Wire;
 using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Lobby;
@@ -303,9 +302,14 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
     private void ClaimReply(ServerMessage message, Guid playerId, string code, Guid? membershipOperationId = null, RoomRoute? route = null)
     {
         var body = new ResolveMembershipResultBody { PlayerId = WireUuid.Encode(playerId), Code = code };
-        if (membershipOperationId.HasValue) { body.MembershipOperationId = WireUuid.Encode(membershipOperationId.Value); }
-        else { body.MembershipOperationIdNull = true; }
-        if (route != null) { body.Route = route.ToWire(); } else { body.RouteNull = true; }
+        if (membershipOperationId.HasValue)
+        { body.MembershipOperationId = WireUuid.Encode(membershipOperationId.Value); }
+        else
+        { body.MembershipOperationIdNull = true; }
+        if (route != null)
+        { body.Route = route.ToWire(); }
+        else
+        { body.RouteNull = true; }
         Send(message.Source, message.OperationId, new ServerEnvelope { ResolveMembershipResult = body });
     }
 
@@ -432,10 +436,17 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
             { Send(worker.Peer, op.QueryId, new ServerEnvelope { QueryAllocation = new() { AllocationId = WireUuid.Encode(op.Allocation) } }); }
             else
             {
-                Send(worker.Peer, op.Allocation, new ServerEnvelope { AllocateRoom = new() {
-                    AllocationId = WireUuid.Encode(op.Allocation), RoomId = WireUuid.Encode(op.RoomId),
-                    GameId = worker.Config.GameId, GameVersion = worker.Config.GameVersion, ConfigurationDigest = worker.Config.ConfigurationDigest
-                } });
+                Send(worker.Peer, op.Allocation, new ServerEnvelope
+                {
+                    AllocateRoom = new()
+                    {
+                        AllocationId = WireUuid.Encode(op.Allocation),
+                        RoomId = WireUuid.Encode(op.RoomId),
+                        GameId = worker.Config.GameId,
+                        GameVersion = worker.Config.GameVersion,
+                        ConfigurationDigest = worker.Config.ConfigurationDigest
+                    }
+                });
             }
         }
         else
@@ -489,9 +500,16 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
     {
         var connection = op.OriginalConnection;
         op.AbandonSent = Clock.GetTimestamp();
-        Send(op.Owner!.Peer, op.Abandoned!.Value, new ServerEnvelope { AbandonSeat = new() {
-            MembershipOperationId = WireUuid.Encode(op.Id), PlayerId = WireUuid.Encode(op.Player), Route = op.Route!.ToWire(), Connection = connection.ToWire()
-        } });
+        Send(op.Owner!.Peer, op.Abandoned!.Value, new ServerEnvelope
+        {
+            AbandonSeat = new()
+            {
+                MembershipOperationId = WireUuid.Encode(op.Id),
+                PlayerId = WireUuid.Encode(op.Player),
+                Route = op.Route!.ToWire(),
+                Connection = connection.ToWire()
+            }
+        });
     }
 
     private void MembershipResult(ServerMessage message)
@@ -526,7 +544,10 @@ internal sealed class LobbyDirectory(DeploymentConfiguration deployment, ServerB
     private void Reply(ServerPeer peer, Guid envelope, Guid membershipOperationId, Guid playerId, string code, RoomRoute? route)
     {
         var body = new ReserveMembershipResultBody { Code = code, PlayerId = WireUuid.Encode(playerId), MembershipOperationId = WireUuid.Encode(membershipOperationId) };
-        if (route == null) { body.RouteNull = true; } else { body.Route = route.ToWire(); }
+        if (route == null)
+        { body.RouteNull = true; }
+        else
+        { body.Route = route.ToWire(); }
         Send(peer, envelope, new ServerEnvelope { ReserveMembershipResult = body });
     }
 

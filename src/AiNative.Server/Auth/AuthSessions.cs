@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using AiNative.Server.Protocol.Wire;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Configuration;
 using AiNative.Server.Game;
 using AiNative.Server.Lifecycle;
 using AiNative.Server.Protocol.Messages;
-
+using AiNative.Server.Protocol.Wire;
 using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Auth;
@@ -261,9 +260,12 @@ internal sealed class AuthSessions(Guid epoch, ServerPeer lobby, ServerBudgets b
                 body.PlayerId = WireUuid.Encode(op.Session!.Player);
                 body.ResumeToken = Token(op.Session.Player);
             }
-            else { body.PlayerIdNull = true; body.ResumeTokenNull = true; }
-            if (ok && op.Binding != null) { body.ActiveMatch = op.Binding.ToMatch(); body.Route = op.Binding.ToWire(); }
-            else { body.ActiveMatchNull = true; body.RouteNull = true; }
+            else
+            { body.PlayerIdNull = true; body.ResumeTokenNull = true; }
+            if (ok && op.Binding != null)
+            { body.ActiveMatch = op.Binding.ToMatch(); body.Route = op.Binding.ToWire(); }
+            else
+            { body.ActiveMatchNull = true; body.RouteNull = true; }
             Send(op.Gateway, op.Id, new ServerEnvelope { AuthenticateResult = body });
         }
         else

@@ -2,10 +2,10 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
-using AiNative.Server.Game;
 using AiNative.Multiplayer.Protocol.Serialization;
-using AiNative.Server.Protocol.Wire;
+using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
 
 namespace AiNative.GridGame.Server;
 
@@ -30,9 +30,15 @@ internal sealed class GridDepartureOutbox(ServerPeer lobby, SendWorkerMessage se
     }
 
     private void Transmit(Departure item) =>
-        send(lobby, item.Membership, new ServerEnvelope { MembershipLeft = new MembershipLeftBody {
-            MembershipOperationId = WireUuid.Encode(item.Membership), PlayerId = WireUuid.Encode(item.Player), Route = item.Route.ToWire()
-        } });
+        send(lobby, item.Membership, new ServerEnvelope
+        {
+            MembershipLeft = new MembershipLeftBody
+            {
+                MembershipOperationId = WireUuid.Encode(item.Membership),
+                PlayerId = WireUuid.Encode(item.Player),
+                Route = item.Route.ToWire()
+            }
+        });
 
     internal async Task RetryAsync(CancellationToken stop)
     {

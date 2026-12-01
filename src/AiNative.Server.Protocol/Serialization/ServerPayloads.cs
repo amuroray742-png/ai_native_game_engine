@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
-using AiNative.Server.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Wire;
 using Google.Protobuf;
-
 using Body = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Protocol.Serialization;
@@ -130,7 +129,8 @@ internal static class ServerPayloads
     private static bool ValidAuthentication(AuthenticateResultBody p)
     {
         if (p.RouteNull != p.ActiveMatchNull || p.Route != null &&
-            (p.Route.RoomId != p.ActiveMatch.RoomId || p.Route.ControlEpoch != p.ActiveMatch.ControlEpoch)) { return false; }
+            (p.Route.RoomId != p.ActiveMatch.RoomId || p.Route.ControlEpoch != p.ActiveMatch.ControlEpoch))
+        { return false; }
         return p.Code == "Ok" ? !p.PlayerIdNull && !p.ResumeTokenNull && p.Connection.ConnectionGeneration > 0 :
             p.PlayerIdNull && p.ResumeTokenNull && p.ActiveMatchNull;
     }
@@ -145,7 +145,8 @@ internal static class ServerPayloads
 
     private static bool ValidInventory(Inventory? inventory)
     {
-        if (inventory == null) { return false; }
+        if (inventory == null)
+        { return false; }
         var allocations = new HashSet<ByteString>();
         var rooms = new HashSet<ByteString>();
         foreach (var item in inventory.Items)
@@ -159,11 +160,13 @@ internal static class ServerPayloads
 
     private static bool ValidWorkers(WorkerList? workers)
     {
-        if (workers == null || workers.Items.Count > 256) { return false; }
+        if (workers == null || workers.Items.Count > 256)
+        { return false; }
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var peer in workers.Items)
         {
-            if (!Text(peer.WorkerId) || !Uuid(peer.WorkerBootId) || !ids.Add(peer.WorkerId)) { return false; }
+            if (!Text(peer.WorkerId) || !Uuid(peer.WorkerBootId) || !ids.Add(peer.WorkerId))
+            { return false; }
         }
         return true;
     }

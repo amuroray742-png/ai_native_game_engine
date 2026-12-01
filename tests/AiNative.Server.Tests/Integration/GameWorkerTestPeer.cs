@@ -7,9 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Tests.Protocol;
 using AiNative.Server.Transport;
 using Xunit;
-using AiNative.Server.Tests.Protocol;
 
 namespace AiNative.Server.Tests.Integration;
 

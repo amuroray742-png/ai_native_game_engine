@@ -31,7 +31,8 @@ namespace AiNative.GridGame.Multiplayer.Protocol
                     ProtocolJson.Object(value, "command", "type");
                     command.EndTurn = new EndTurnIntent();
                     break;
-                default: throw new ProtocolException("InvalidMessage", "Unknown GridGame command.");
+                default:
+                    throw new ProtocolException("InvalidMessage", "Unknown GridGame command.");
             }
             return command.ToByteString();
         }
@@ -52,8 +53,10 @@ namespace AiNative.GridGame.Multiplayer.Protocol
                     w.WriteNumber("unitId", command.Attack.UnitId);
                     w.WriteNumber("targetId", command.Attack.TargetId);
                     break;
-                case Command.ActionOneofCase.EndTurn: break;
-                default: throw new ProtocolException("InvalidMessage", "Missing command.");
+                case Command.ActionOneofCase.EndTurn:
+                    break;
+                default:
+                    throw new ProtocolException("InvalidMessage", "Missing command.");
             }
             w.WriteEndObject();
         });
@@ -81,7 +84,9 @@ namespace AiNative.GridGame.Multiplayer.Protocol
                 w.WriteStartArray("obstacles");
                 foreach (Point point in board.Obstacles.Items)
                 {
-                    w.WriteStartObject(); WritePosition(w, point); w.WriteEndObject();
+                    w.WriteStartObject();
+                    WritePosition(w, point);
+                    w.WriteEndObject();
                 }
                 w.WriteEndArray();
                 w.WriteEndObject();
@@ -119,7 +124,8 @@ namespace AiNative.GridGame.Multiplayer.Protocol
             return JsonData.Write(w =>
             {
                 w.WriteStartArray();
-                foreach (GameEvent item in events) { GridGameModule.EncodePlayEvent(item).WriteTo(w); }
+                foreach (GameEvent item in events)
+                { GridGameModule.EncodePlayEvent(item).WriteTo(w); }
                 w.WriteEndArray();
             });
         }

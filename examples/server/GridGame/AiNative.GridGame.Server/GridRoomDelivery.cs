@@ -4,13 +4,13 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using AiNative.Server.Diagnostics;
 using AiNative.Hosting;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Multiplayer.Protocol.Wire;
-using AiNative.Server.Protocol.Wire;
+using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
 using NLog;
 
 namespace AiNative.GridGame.Server;
@@ -38,14 +38,20 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
                         _recipients[player] = new Recipient(player, connection, false, false);
                         await BroadcastAsync(GridWorkerWire.Status(route, binding));
                     }
-                    var bound = new BindingResultBody { PlayerId = WireUuid.Encode(player), Route = route.ToWire(),
-                        Connection = connection.ToWire(), Code = "Ok" };
+                    var bound = new BindingResultBody
+                    {
+                        PlayerId = WireUuid.Encode(player),
+                        Route = route.ToWire(),
+                        Connection = connection.ToWire(),
+                        Code = "Ok"
+                    };
                     if (!send(message.Source, message.OperationId, new ServerEnvelope { BindingResult = bound }))
                     { throw new IOException("绑定确认未能入队。"); }
                     break;
                 case ServerEnvelope.BodyOneofCase.RelayCommand:
                     GridRoomRequest request;
-                    try { request = GridRoomRequest.FromRelay(message); }
+                    try
+                    { request = GridRoomRequest.FromRelay(message); }
                     catch (ProtocolException)
                     {
                         GridWorkerWire.SendError(send, message, route, connection, "InvalidMessage");
@@ -216,9 +222,14 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
         await _order.WaitAsync();
         try
         {
-            await BroadcastAsync(new ClientEnvelope { ServiceStatus = new ServiceStatus {
-                Code = available ? "ControlAvailable" : "ControlUnavailable", Match = GridWorkerWire.Match(route)
-            } });
+            await BroadcastAsync(new ClientEnvelope
+            {
+                ServiceStatus = new ServiceStatus
+                {
+                    Code = available ? "ControlAvailable" : "ControlUnavailable",
+                    Match = GridWorkerWire.Match(route)
+                }
+            });
         }
         finally { _order.Release(); }
     }

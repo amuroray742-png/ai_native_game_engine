@@ -1,12 +1,11 @@
 using System;
 using System.IO;
-using AiNative.Server.Protocol.Wire;
-using AiNative.Multiplayer.Protocol.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Configuration;
 using AiNative.Server.Protocol.Messages;
-
+using AiNative.Server.Protocol.Wire;
 using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Game
@@ -56,10 +55,16 @@ namespace AiNative.Server.Game
 
         internal async Task RegisterAsync(CancellationToken cancellationToken)
         {
-            var payload = new ServerEnvelope { RegisterWorker = new() {
-                GameId = _service.GameId, GameVersion = _service.GameVersion,
-                ConfigurationDigest = _service.ConfigurationDigest, MaxRoomThreads = _service.Budgets.MaxRoomThreads
-            } };
+            var payload = new ServerEnvelope
+            {
+                RegisterWorker = new()
+                {
+                    GameId = _service.GameId,
+                    GameVersion = _service.GameVersion,
+                    ConfigurationDigest = _service.ConfigurationDigest,
+                    MaxRoomThreads = _service.Budgets.MaxRoomThreads
+                }
+            };
             if (!_send(_lobby, _registration, payload))
             { throw new IOException("Worker 注册消息未获接纳。"); }
             await _registered.Task.WaitAsync(TimeSpan.FromSeconds(_service.Budgets.ReadSeconds), cancellationToken).ConfigureAwait(false);

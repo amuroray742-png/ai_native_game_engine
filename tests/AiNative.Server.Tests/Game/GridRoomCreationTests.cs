@@ -1,6 +1,6 @@
-using AiNative.GridGame.Multiplayer.Protocol;
 using System.Text.Json;
 using System.Threading.Tasks;
+using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Server;
 using Xunit;
 

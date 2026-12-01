@@ -1,10 +1,10 @@
 using System;
-using Google.Protobuf;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Wire;
+using Google.Protobuf;
 
 namespace AiNative.Server.Protocol.Serialization;
 
@@ -23,7 +23,8 @@ public static class ServerCodec
         {
             var envelope = ServerEnvelope.Parser.ParseFrom(bytes.Span);
             error = Validate(envelope, context, out var epoch, out var client);
-            if (error != ServerMessageError.None) { return false; }
+            if (error != ServerMessageError.None)
+            { return false; }
             message = new(envelope, context, epoch, bytes.Length, client);
             return true;
         }
@@ -40,8 +41,10 @@ public static class ServerCodec
         envelope.SourceBootId = WireUuid.Encode(source.BootId);
         envelope.TargetServiceId = target.ServiceId;
         envelope.TargetBootId = WireUuid.Encode(target.BootId);
-        if (epoch.HasValue) { envelope.ControlEpoch = WireUuid.Encode(epoch.Value); }
-        else { envelope.ControlEpochNull = true; }
+        if (epoch.HasValue)
+        { envelope.ControlEpoch = WireUuid.Encode(epoch.Value); }
+        else
+        { envelope.ControlEpochNull = true; }
         var error = Validate(envelope, new(target, source, receiverEpoch, allowRegistration), out _, out _);
         if (error != ServerMessageError.None || envelope.CalculateSize() > MaximumBytes)
         { throw new ArgumentException($"内部消息校验失败：{error}。", nameof(body)); }
@@ -55,19 +58,25 @@ public static class ServerCodec
     {
         epoch = null;
         client = null;
-        if (!envelope.HasServerProtocolVersion) { return ServerMessageError.InvalidMessage; }
-        if (envelope.ServerProtocolVersion != Version) { return ServerMessageError.UnsupportedProtocolVersion; }
+        if (!envelope.HasServerProtocolVersion)
+        { return ServerMessageError.InvalidMessage; }
+        if (envelope.ServerProtocolVersion != Version)
+        { return ServerMessageError.UnsupportedProtocolVersion; }
         if (envelope.BodyCase == ServerEnvelope.BodyOneofCase.None || !ServerPayloads.Uuid(envelope.OperationId) ||
             !ServerPayloads.Text(envelope.SourceServiceId) || !ServerPayloads.Text(envelope.TargetServiceId) ||
             !WireUuid.TryDecode(envelope.SourceBootId, out var sourceBoot) || !WireUuid.TryDecode(envelope.TargetBootId, out var targetBoot) ||
-            !(envelope.ControlEpochNull || ServerPayloads.Uuid(envelope.ControlEpoch))) { return ServerMessageError.InvalidMessage; }
+            !(envelope.ControlEpochNull || ServerPayloads.Uuid(envelope.ControlEpoch)))
+        { return ServerMessageError.InvalidMessage; }
         if (envelope.SourceServiceId != context.Remote.ServiceId || sourceBoot != context.Remote.BootId ||
-            envelope.TargetServiceId != context.Local.ServiceId || targetBoot != context.Local.BootId) { return ServerMessageError.StaleRoute; }
-        if (!ServerPayloads.IsAllowed(envelope.BodyCase, context.Remote.Role, context.Local.Role)) { return ServerMessageError.Unauthorized; }
+            envelope.TargetServiceId != context.Local.ServiceId || targetBoot != context.Local.BootId)
+        { return ServerMessageError.StaleRoute; }
+        if (!ServerPayloads.IsAllowed(envelope.BodyCase, context.Remote.Role, context.Local.Role))
+        { return ServerMessageError.Unauthorized; }
         epoch = envelope.ControlEpochNull ? null : ServerUuid.Read(envelope.ControlEpoch);
         if (!(envelope.RegisterWorker != null && epoch == null && context.AllowRegistration) && (context.ControlEpoch == null || epoch != context.ControlEpoch))
         { return ServerMessageError.StaleRoute; }
-        if (!ServerPayloads.Validate(envelope)) { return ServerMessageError.InvalidMessage; }
+        if (!ServerPayloads.Validate(envelope))
+        { return ServerMessageError.InvalidMessage; }
         if (envelope.RoomEnvelope is { } room &&
             (!MultiplayerCodec.TryDecode(room.Message.Memory, MessageDirection.ServerToClient, out client, out _) || client == null || !MatchesRoom(client, room.Route)))
         { return ServerMessageError.InvalidMessage; }

@@ -1,12 +1,11 @@
 using System;
-using AiNative.Server.Protocol.Wire;
-using AiNative.Multiplayer.Protocol.Wire;
-using Google.Protobuf;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
+using Google.Protobuf;
 using NLog;
-
 using ClientBody = AiNative.Multiplayer.Protocol.Wire.ClientEnvelope.BodyOneofCase;
 using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
@@ -50,7 +49,10 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
             if (!service.AcceptsNewIdentities && message.Hello.ResumeTokenNull)
             { Error(id, "ServiceUnavailable"); return; }
             var login = new AuthenticateBody { Connection = _connection.ToWire() };
-            if (message.Hello.ResumeTokenNull) { login.ResumeTokenNull = true; } else { login.ResumeToken = message.Hello.ResumeToken; }
+            if (message.Hello.ResumeTokenNull)
+            { login.ResumeTokenNull = true; }
+            else
+            { login.ResumeToken = message.Hello.ResumeToken; }
             Forward("Authenticate", id, service.Auth, new ServerEnvelope { Authenticate = login });
             return;
         }
@@ -82,11 +84,19 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         {
             if (!_synchronized)
             { Error(id, "RoomNotRunning"); return; }
-            Forward("RelayCommand", id, Worker(route!), new ServerEnvelope { RelayCommand = new() {
-                Route = route!.ToWire(), PlayerId = WireUuid.Encode(_player), Connection = _connection.ToWire(), RequestId = id,
-                RequestSequence = command.RequestSequence, ExpectedTick = command.ExpectedTick,
-                Command = command.Command
-            } });
+            Forward("RelayCommand", id, Worker(route!), new ServerEnvelope
+            {
+                RelayCommand = new()
+                {
+                    Route = route!.ToWire(),
+                    PlayerId = WireUuid.Encode(_player),
+                    Connection = _connection.ToWire(),
+                    RequestId = id,
+                    RequestSequence = command.RequestSequence,
+                    ExpectedTick = command.ExpectedTick,
+                    Command = command.Command
+                }
+            });
             return;
         }
         if (type is ClientBody.GetRoom or ClientBody.LeaveRoom or ClientBody.ResumeRoom)
@@ -158,9 +168,17 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
                 { Error(id, "ServiceUnavailable"); EndConnection("worker-unavailable"); return; }
                 if (!client.MarkAuthenticated())
                 { return; }
-                var welcome = new Welcome { ControlEpoch = WireUuid.Encode(service.Epoch), PlayerId = WireUuid.Encode(_player),
-                    ResumeToken = p.AuthenticateResult.ResumeToken, ConnectionGeneration = confirmed.ConnectionGeneration };
-                if (_room == null) { welcome.ActiveMatchNull = true; } else { welcome.ActiveMatch = PublicMatch(_room); }
+                var welcome = new Welcome
+                {
+                    ControlEpoch = WireUuid.Encode(service.Epoch),
+                    PlayerId = WireUuid.Encode(_player),
+                    ResumeToken = p.AuthenticateResult.ResumeToken,
+                    ConnectionGeneration = confirmed.ConnectionGeneration
+                };
+                if (_room == null)
+                { welcome.ActiveMatchNull = true; }
+                else
+                { welcome.ActiveMatch = PublicMatch(_room); }
                 if (Output(id, new ClientEnvelope { Welcome = welcome }))
                 { Log(confirmed.ConnectionGeneration > 1 ? "player-reconnected" : "player-connected", LogLevel.Info); }
                 break;
@@ -292,14 +310,20 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         if (code == "StaleConnection")
         { Log("stale-connection-rejected", LogLevel.Warn); }
         var error = new Error { Code = code };
-        if (_room == null) { error.MatchNull = true; } else { error.Match = PublicMatch(_room); }
+        if (_room == null)
+        { error.MatchNull = true; }
+        else
+        { error.Match = PublicMatch(_room); }
         Output(id, new ClientEnvelope { Error = error });
     }
 
     private void Status(string code)
     {
         var status = new ServiceStatus { Code = code };
-        if (_room == null) { status.MatchNull = true; } else { status.Match = PublicMatch(_room); }
+        if (_room == null)
+        { status.MatchNull = true; }
+        else
+        { status.Match = PublicMatch(_room); }
         Output(null, new ClientEnvelope { ServiceStatus = status });
     }
 
@@ -309,7 +333,8 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
     private bool Output(string? id, ClientEnvelope envelope)
     {
         envelope.ProtocolVersion = MultiplayerCodec.Version;
-        if (id != null) { envelope.RequestId = id; }
+        if (id != null)
+        { envelope.RequestId = id; }
         if (client.TrySend(UnsafeByteOperations.UnsafeWrap(MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient))))
         { return true; }
         client.Close();

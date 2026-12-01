@@ -30,98 +30,236 @@ public sealed class ServerRoutingTests
         var route = Room.ToWire();
         var link = Connection.ToWire();
         var worker = new WorkerIdentity { WorkerId = Worker.ServiceId, WorkerBootId = route.WorkerBootId };
-        var inventory = new Inventory { Items = { new InventoryEntry { AllocationId = Allocation, RoomId = route.RoomId,
-            RoomIncarnation = route.RoomIncarnation, EndReasonNull = true } } };
-        yield return Row(Gateway, Auth, new ServerEnvelope { LinkPing = new LinkPingBody
-            { Nonce = 1 } });
-        yield return Row(Auth, Gateway, new ServerEnvelope { LinkPong = new LinkPongBody
-            { Nonce = 1 } });
-        yield return Row(Gateway, Lobby, new ServerEnvelope { AbandonMembership = new AbandonMembershipBody
-            { MembershipOperationId = Member, PlayerId = Player, Connection = link } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { AbandonSeat = new AbandonSeatBody
-            { MembershipOperationId = Member, PlayerId = Player, Connection = link, Route = route } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { SeatAbandoned = new SeatAbandonedBody
-            { MembershipOperationId = Member, PlayerId = Player, Connection = link, Route = route, Code = "Ok" } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { MembershipLeft = new MembershipLeftBody
-            { MembershipOperationId = Member, PlayerId = Player, Route = route } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { MembershipLeftAck = new MembershipLeftAckBody
-            { MembershipOperationId = Member, PlayerId = Player, Route = route } });
-        yield return Row(Auth, Lobby, new ServerEnvelope { ClaimSession = new ClaimSessionBody
-            { PlayerId = Player, Connection = link } });
-        yield return Row(Auth, Gateway, new ServerEnvelope { SessionReplaced = new SessionReplacedBody
-            { PlayerId = Player, Connection = link } });
-        yield return Row(Gateway, Lobby, new ServerEnvelope { GatewayReadyQuery = new GatewayReadyQueryBody
-            { Nonce = 1 } });
-        yield return Row(Lobby, Gateway, new ServerEnvelope { GatewayReadyResult = new GatewayReadyResultBody
-            { Nonce = 1, Workers = new WorkerList { Items = { worker } } } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { RegisterWorker = new RegisterWorkerBody
-            { GameId = "grid", GameVersion = "1", ConfigurationDigest = new string('a', 64), MaxRoomThreads = 100 } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { WorkerInventoryPageResult = new WorkerInventoryPageResultBody
-            { NextOffset = 1 } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { WorkerInventoryPage = new WorkerInventoryPageBody
-            { Offset = 0, Draining = false, Rooms = inventory } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { ReconcileWorker = new ReconcileWorkerBody
-            { Offset = 0, Draining = false, Rooms = inventory } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { WorkerResumeResult = new WorkerResumeResultBody
-            { Code = "Ok" } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { ReconcileWorkerResult = new ReconcileWorkerResultBody
-            { Code = "Ok" } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { WorkerResumed = new WorkerResumedBody
-            { ReconciliationId = Member } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { RegisterWorkerResult = new RegisterWorkerResultBody
-            { Code = "Ok" } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { CapacityReport = new CapacityReportBody
-            { ActiveThreads = 1, ReservedThreads = 0, Draining = false } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { ControlHeartbeat = new ControlHeartbeatBody
-            { Nonce = 1 } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { ControlHeartbeatResult = new ControlHeartbeatResultBody
-            { Nonce = 1 } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { AllocateRoom = new AllocateRoomBody
-            { AllocationId = Allocation, RoomId = route.RoomId, GameId = "grid", GameVersion = "1", ConfigurationDigest = new string('a', 64) } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { QueryAllocation = new QueryAllocationBody
-            { AllocationId = Allocation } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { AllocationResult = new AllocationResultBody
-            { AllocationId = Allocation, Code = "Ok", Route = route } });
-        yield return Row(Auth, Lobby, new ServerEnvelope { ExpireIdleIdentity = new ExpireIdleIdentityBody
-            { PlayerId = Player } });
-        yield return Row(Lobby, Auth, new ServerEnvelope { ExpireIdleIdentityResult = new ExpireIdleIdentityResultBody
-            { PlayerId = Player, Code = "Busy" } });
-        yield return Row(Auth, Lobby, new ServerEnvelope { ResolveMembership = new ResolveMembershipBody
-            { PlayerId = Player } });
-        yield return Row(Lobby, Auth, new ServerEnvelope { ResolveMembershipResult = new ResolveMembershipResultBody
-            { PlayerId = Player, Code = "Ok", MembershipOperationId = Member, Route = route } });
-        yield return Row(Gateway, Lobby, new ServerEnvelope { ReserveMembership = new ReserveMembershipBody
-            { MembershipOperationId = Member, PlayerId = Player, Connection = link, Intent = new MembershipIntent { Join = Room.ToMatch() } } });
-        yield return Row(Gateway, Lobby, new ServerEnvelope { ReserveMembership = new ReserveMembershipBody
-            { MembershipOperationId = Member, PlayerId = Player, Connection = link, Intent = new MembershipIntent { Create = new CreateIntent { GameId = "grid", GameVersion = "1" } } } });
-        yield return Row(Lobby, Gateway, new ServerEnvelope { ReserveMembershipResult = new ReserveMembershipResultBody
-            { MembershipOperationId = Member, PlayerId = Player, Code = "Ok", Route = route } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { AdmitPlayer = new AdmitPlayerBody
-            { MembershipOperationId = Member, PlayerId = Player, Route = route } });
-        yield return Row(Lobby, Worker, new ServerEnvelope { QueryMembership = new QueryMembershipBody
-            { MembershipOperationId = Member, PlayerId = Player, Route = route } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { MembershipResult = new MembershipResultBody
-            { MembershipOperationId = Member, PlayerId = Player, Route = route, Code = "Ok", Seat = 0 } });
-        yield return Row(Gateway, Auth, new ServerEnvelope { Authenticate = new AuthenticateBody
-            { Connection = link, ResumeTokenNull = true } });
-        yield return Row(Auth, Gateway, new ServerEnvelope { AuthenticateResult = new AuthenticateResultBody
-            { Code = "Ok", Connection = link, PlayerId = Player, ResumeToken = "opaque", ActiveMatch = Room.ToMatch(), Route = route } });
-        yield return Row(Gateway, Auth, new ServerEnvelope { PrepareBinding = new PrepareBindingBody
-            { PlayerId = Player, Route = route, Connection = link } });
-        yield return Row(Auth, Worker, new ServerEnvelope { BindPlayer = new BindPlayerBody
-            { PlayerId = Player, Route = route, Connection = link } });
-        yield return Row(Auth, Gateway, new ServerEnvelope { PrepareBindingResult = new PrepareBindingResultBody
-            { PlayerId = Player, Route = route, Connection = link, Code = "Ok" } });
-        yield return Row(Worker, Auth, new ServerEnvelope { BindingResult = new BindingResultBody
-            { PlayerId = Player, Route = route, Connection = link, Code = "Ok" } });
-        yield return Row(Gateway, Worker, new ServerEnvelope { RoomRequest = new RoomRequestBody
-            { PlayerId = Player, Route = route, Connection = link, RequestId = "resume-1", RequestType = "ResumeRoom" } });
-        yield return Row(Gateway, Worker, new ServerEnvelope { GatewayRouteLost = new GatewayRouteLostBody
-            { Route = route, Connection = link } });
-        yield return Row(Worker, Lobby, new ServerEnvelope { RoomClosed = new RoomClosedBody
-            { Route = route, Reason = "PlayerLeft" } });
-        yield return Row(Lobby, Gateway, new ServerEnvelope { WorkerClosed = new WorkerClosedBody
-            { WorkerId = Worker.ServiceId, WorkerBootId = route.WorkerBootId, Reason = "RoomLost" } });
+        var inventory = new Inventory
+        {
+            Items = { new InventoryEntry { AllocationId = Allocation, RoomId = route.RoomId,
+            RoomIncarnation = route.RoomIncarnation, EndReasonNull = true } }
+        };
+        yield return Row(Gateway, Auth, new ServerEnvelope
+        {
+            LinkPing = new LinkPingBody
+            { Nonce = 1 }
+        });
+        yield return Row(Auth, Gateway, new ServerEnvelope
+        {
+            LinkPong = new LinkPongBody
+            { Nonce = 1 }
+        });
+        yield return Row(Gateway, Lobby, new ServerEnvelope
+        {
+            AbandonMembership = new AbandonMembershipBody
+            { MembershipOperationId = Member, PlayerId = Player, Connection = link }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            AbandonSeat = new AbandonSeatBody
+            { MembershipOperationId = Member, PlayerId = Player, Connection = link, Route = route }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            SeatAbandoned = new SeatAbandonedBody
+            { MembershipOperationId = Member, PlayerId = Player, Connection = link, Route = route, Code = "Ok" }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            MembershipLeft = new MembershipLeftBody
+            { MembershipOperationId = Member, PlayerId = Player, Route = route }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            MembershipLeftAck = new MembershipLeftAckBody
+            { MembershipOperationId = Member, PlayerId = Player, Route = route }
+        });
+        yield return Row(Auth, Lobby, new ServerEnvelope
+        {
+            ClaimSession = new ClaimSessionBody
+            { PlayerId = Player, Connection = link }
+        });
+        yield return Row(Auth, Gateway, new ServerEnvelope
+        {
+            SessionReplaced = new SessionReplacedBody
+            { PlayerId = Player, Connection = link }
+        });
+        yield return Row(Gateway, Lobby, new ServerEnvelope
+        {
+            GatewayReadyQuery = new GatewayReadyQueryBody
+            { Nonce = 1 }
+        });
+        yield return Row(Lobby, Gateway, new ServerEnvelope
+        {
+            GatewayReadyResult = new GatewayReadyResultBody
+            { Nonce = 1, Workers = new WorkerList { Items = { worker } } }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            RegisterWorker = new RegisterWorkerBody
+            { GameId = "grid", GameVersion = "1", ConfigurationDigest = new string('a', 64), MaxRoomThreads = 100 }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            WorkerInventoryPageResult = new WorkerInventoryPageResultBody
+            { NextOffset = 1 }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            WorkerInventoryPage = new WorkerInventoryPageBody
+            { Offset = 0, Draining = false, Rooms = inventory }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            ReconcileWorker = new ReconcileWorkerBody
+            { Offset = 0, Draining = false, Rooms = inventory }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            WorkerResumeResult = new WorkerResumeResultBody
+            { Code = "Ok" }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            ReconcileWorkerResult = new ReconcileWorkerResultBody
+            { Code = "Ok" }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            WorkerResumed = new WorkerResumedBody
+            { ReconciliationId = Member }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            RegisterWorkerResult = new RegisterWorkerResultBody
+            { Code = "Ok" }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            CapacityReport = new CapacityReportBody
+            { ActiveThreads = 1, ReservedThreads = 0, Draining = false }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            ControlHeartbeat = new ControlHeartbeatBody
+            { Nonce = 1 }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            ControlHeartbeatResult = new ControlHeartbeatResultBody
+            { Nonce = 1 }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            AllocateRoom = new AllocateRoomBody
+            { AllocationId = Allocation, RoomId = route.RoomId, GameId = "grid", GameVersion = "1", ConfigurationDigest = new string('a', 64) }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            QueryAllocation = new QueryAllocationBody
+            { AllocationId = Allocation }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            AllocationResult = new AllocationResultBody
+            { AllocationId = Allocation, Code = "Ok", Route = route }
+        });
+        yield return Row(Auth, Lobby, new ServerEnvelope
+        {
+            ExpireIdleIdentity = new ExpireIdleIdentityBody
+            { PlayerId = Player }
+        });
+        yield return Row(Lobby, Auth, new ServerEnvelope
+        {
+            ExpireIdleIdentityResult = new ExpireIdleIdentityResultBody
+            { PlayerId = Player, Code = "Busy" }
+        });
+        yield return Row(Auth, Lobby, new ServerEnvelope
+        {
+            ResolveMembership = new ResolveMembershipBody
+            { PlayerId = Player }
+        });
+        yield return Row(Lobby, Auth, new ServerEnvelope
+        {
+            ResolveMembershipResult = new ResolveMembershipResultBody
+            { PlayerId = Player, Code = "Ok", MembershipOperationId = Member, Route = route }
+        });
+        yield return Row(Gateway, Lobby, new ServerEnvelope
+        {
+            ReserveMembership = new ReserveMembershipBody
+            { MembershipOperationId = Member, PlayerId = Player, Connection = link, Intent = new MembershipIntent { Join = Room.ToMatch() } }
+        });
+        yield return Row(Gateway, Lobby, new ServerEnvelope
+        {
+            ReserveMembership = new ReserveMembershipBody
+            { MembershipOperationId = Member, PlayerId = Player, Connection = link, Intent = new MembershipIntent { Create = new CreateIntent { GameId = "grid", GameVersion = "1" } } }
+        });
+        yield return Row(Lobby, Gateway, new ServerEnvelope
+        {
+            ReserveMembershipResult = new ReserveMembershipResultBody
+            { MembershipOperationId = Member, PlayerId = Player, Code = "Ok", Route = route }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            AdmitPlayer = new AdmitPlayerBody
+            { MembershipOperationId = Member, PlayerId = Player, Route = route }
+        });
+        yield return Row(Lobby, Worker, new ServerEnvelope
+        {
+            QueryMembership = new QueryMembershipBody
+            { MembershipOperationId = Member, PlayerId = Player, Route = route }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            MembershipResult = new MembershipResultBody
+            { MembershipOperationId = Member, PlayerId = Player, Route = route, Code = "Ok", Seat = 0 }
+        });
+        yield return Row(Gateway, Auth, new ServerEnvelope
+        {
+            Authenticate = new AuthenticateBody
+            { Connection = link, ResumeTokenNull = true }
+        });
+        yield return Row(Auth, Gateway, new ServerEnvelope
+        {
+            AuthenticateResult = new AuthenticateResultBody
+            { Code = "Ok", Connection = link, PlayerId = Player, ResumeToken = "opaque", ActiveMatch = Room.ToMatch(), Route = route }
+        });
+        yield return Row(Gateway, Auth, new ServerEnvelope
+        {
+            PrepareBinding = new PrepareBindingBody
+            { PlayerId = Player, Route = route, Connection = link }
+        });
+        yield return Row(Auth, Worker, new ServerEnvelope
+        {
+            BindPlayer = new BindPlayerBody
+            { PlayerId = Player, Route = route, Connection = link }
+        });
+        yield return Row(Auth, Gateway, new ServerEnvelope
+        {
+            PrepareBindingResult = new PrepareBindingResultBody
+            { PlayerId = Player, Route = route, Connection = link, Code = "Ok" }
+        });
+        yield return Row(Worker, Auth, new ServerEnvelope
+        {
+            BindingResult = new BindingResultBody
+            { PlayerId = Player, Route = route, Connection = link, Code = "Ok" }
+        });
+        yield return Row(Gateway, Worker, new ServerEnvelope
+        {
+            RoomRequest = new RoomRequestBody
+            { PlayerId = Player, Route = route, Connection = link, RequestId = "resume-1", RequestType = "ResumeRoom" }
+        });
+        yield return Row(Gateway, Worker, new ServerEnvelope
+        {
+            GatewayRouteLost = new GatewayRouteLostBody
+            { Route = route, Connection = link }
+        });
+        yield return Row(Worker, Lobby, new ServerEnvelope
+        {
+            RoomClosed = new RoomClosedBody
+            { Route = route, Reason = "PlayerLeft" }
+        });
+        yield return Row(Lobby, Gateway, new ServerEnvelope
+        {
+            WorkerClosed = new WorkerClosedBody
+            { WorkerId = Worker.ServiceId, WorkerBootId = route.WorkerBootId, Reason = "RoomLost" }
+        });
         yield return Row(Gateway, Worker, Command());
         yield return Row(Worker, Gateway, RoomEnvelope(Room.RoomId, Epoch));
     }
@@ -159,8 +297,11 @@ public sealed class ServerRoutingTests
         var claim = new ServerEnvelope { ClaimSession = new ClaimSessionBody { PlayerId = Player, Connection = Connection.ToWire() } };
         Assert.Throws<ArgumentException>(() => ServerCodec.Encode(claim, Guid.NewGuid(), Gateway, Lobby, Epoch, Epoch));
         var identity = new WorkerIdentity { WorkerId = Worker.ServiceId, WorkerBootId = WireUuid.Encode(Worker.BootId) };
-        var duplicates = new ServerEnvelope { GatewayReadyResult = new GatewayReadyResultBody
-            { Nonce = 1, Workers = new WorkerList { Items = { identity, identity } } } };
+        var duplicates = new ServerEnvelope
+        {
+            GatewayReadyResult = new GatewayReadyResultBody
+            { Nonce = 1, Workers = new WorkerList { Items = { identity, identity } } }
+        };
         Assert.Throws<ArgumentException>(() => ServerCodec.Encode(duplicates, Guid.NewGuid(), Lobby, Gateway, Epoch, Epoch));
     }
 
@@ -169,11 +310,18 @@ public sealed class ServerRoutingTests
     {
         var mismatch = Room.ToMatch();
         mismatch.RoomId = WireUuid.Encode(Guid.NewGuid());
-        var payload = new ServerEnvelope { AuthenticateResult = new AuthenticateResultBody
+        var payload = new ServerEnvelope
         {
-            Code = "Ok", Connection = Connection.ToWire(), PlayerId = Player, ResumeToken = "opaque",
-            ActiveMatch = mismatch, Route = Room.ToWire()
-        } };
+            AuthenticateResult = new AuthenticateResultBody
+            {
+                Code = "Ok",
+                Connection = Connection.ToWire(),
+                PlayerId = Player,
+                ResumeToken = "opaque",
+                ActiveMatch = mismatch,
+                Route = Room.ToWire()
+            }
+        };
         Assert.Throws<ArgumentException>(() => ServerCodec.Encode(payload, Guid.NewGuid(), Auth, Gateway, Epoch, Epoch));
     }
 
@@ -187,9 +335,15 @@ public sealed class ServerRoutingTests
         var obsolete = WireUuid.Encode(Guid.NewGuid());
         switch (field)
         {
-            case "controlEpoch": envelope.RelayCommand.Route.ControlEpoch = obsolete; break;
-            case "workerBootId": envelope.RelayCommand.Route.WorkerBootId = obsolete; break;
-            case "gatewayBootId": envelope.RelayCommand.Connection.GatewayBootId = obsolete; break;
+            case "controlEpoch":
+                envelope.RelayCommand.Route.ControlEpoch = obsolete;
+                break;
+            case "workerBootId":
+                envelope.RelayCommand.Route.WorkerBootId = obsolete;
+                break;
+            case "gatewayBootId":
+                envelope.RelayCommand.Connection.GatewayBootId = obsolete;
+                break;
         }
         Assert.False(ServerCodec.TryDecode(envelope.ToByteArray(), new(Worker, Gateway, Epoch), out _, out var error));
         Assert.Equal(ServerMessageError.StaleRoute, error);
@@ -227,23 +381,42 @@ public sealed class ServerRoutingTests
 
     private static ServerEnvelope RoomEnvelope(Guid roomId, Guid epoch)
     {
-        var client = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version, RoomStatus = new RoomStatus
+        var client = new ClientEnvelope
         {
-            Match = new MatchRef { ControlEpoch = WireUuid.Encode(epoch), RoomId = WireUuid.Encode(roomId) },
-            Revision = 1, Status = "Running", Players = new RoomPlayers(), EndReasonNull = true
-        } };
-        return new ServerEnvelope { RoomEnvelope = new RoomEnvelopeBody
+            ProtocolVersion = MultiplayerCodec.Version,
+            RoomStatus = new RoomStatus
+            {
+                Match = new MatchRef { ControlEpoch = WireUuid.Encode(epoch), RoomId = WireUuid.Encode(roomId) },
+                Revision = 1,
+                Status = "Running",
+                Players = new RoomPlayers(),
+                EndReasonNull = true
+            }
+        };
+        return new ServerEnvelope
         {
-            Route = Room.ToWire(), Connection = Connection.ToWire(),
-            Message = ByteString.CopyFrom(MultiplayerCodec.Encode(client, MessageDirection.ServerToClient))
-        } };
+            RoomEnvelope = new RoomEnvelopeBody
+            {
+                Route = Room.ToWire(),
+                Connection = Connection.ToWire(),
+                Message = ByteString.CopyFrom(MultiplayerCodec.Encode(client, MessageDirection.ServerToClient))
+            }
+        };
     }
 
-    private static ServerEnvelope Command() => new() { RelayCommand = new RelayCommandBody
+    private static ServerEnvelope Command() => new()
     {
-        PlayerId = Player, Connection = Connection.ToWire(), Route = Room.ToWire(), RequestId = "command-1",
-        RequestSequence = 1, ExpectedTick = 0, Command = ByteString.CopyFrom(0x1a, 0)
-    } };
+        RelayCommand = new RelayCommandBody
+        {
+            PlayerId = Player,
+            Connection = Connection.ToWire(),
+            Route = Room.ToWire(),
+            RequestId = "command-1",
+            RequestSequence = 1,
+            ExpectedTick = 0,
+            Command = ByteString.CopyFrom(0x1a, 0)
+        }
+    };
 
     private static object[] Row(ServerPeer source, ServerPeer target, ServerEnvelope body) => new object[] { source, target, body };
     private static byte[] CommandBytes() => ServerCodec.Encode(Command(), Guid.NewGuid(), Gateway, Worker, Epoch, Epoch);

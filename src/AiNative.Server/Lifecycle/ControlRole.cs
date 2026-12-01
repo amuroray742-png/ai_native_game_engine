@@ -1,7 +1,7 @@
 using System;
-using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
 
 namespace AiNative.Server.Lifecycle;
 

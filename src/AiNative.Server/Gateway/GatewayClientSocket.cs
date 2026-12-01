@@ -3,15 +3,15 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net.Sockets;
-using AiNative.Multiplayer.Protocol.Wire;
-using Google.Protobuf;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Transport;
+using Google.Protobuf;
 
 namespace AiNative.Server.Gateway;
 
@@ -211,7 +211,8 @@ internal sealed class GatewayClientSocket : IGatewayClient
     private void SendError(string? id, string code)
     {
         var envelope = new ClientEnvelope { Error = new() { Code = code, MatchNull = true } };
-        if (id != null) { envelope.RequestId = id; }
+        if (id != null)
+        { envelope.RequestId = id; }
         SendPublic(envelope);
     }
 

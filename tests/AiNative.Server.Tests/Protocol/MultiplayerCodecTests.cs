@@ -18,15 +18,30 @@ public sealed class MultiplayerCodecTests
 
     private static CommandResult Result() => new()
     {
-        Match = Match(), RequestSequence = 2, Consumed = true, Code = "Ok", InputSequence = 1, Tick = 1,
-        Accepted = true, Revision = 3, RuleErrorNull = true
+        Match = Match(),
+        RequestSequence = 2,
+        Consumed = true,
+        Code = "Ok",
+        InputSequence = 1,
+        Tick = 1,
+        Accepted = true,
+        Revision = 3,
+        RuleErrorNull = true
     };
 
     private static RoomSnapshot Snapshot() => new()
     {
-        Match = Match(), Revision = 0, Status = "WaitingForPlayers", Seat = 0, Players = new RoomPlayers(),
-        Configuration = ByteString.Empty, TickNull = true, ObservationNull = true,
-        LastRequestSequence = 0, LastCommandResultNull = true, EndReasonNull = true
+        Match = Match(),
+        Revision = 0,
+        Status = "WaitingForPlayers",
+        Seat = 0,
+        Players = new RoomPlayers(),
+        Configuration = ByteString.Empty,
+        TickNull = true,
+        ObservationNull = true,
+        LastRequestSequence = 0,
+        LastCommandResultNull = true,
+        EndReasonNull = true
     };
 
     public static IEnumerable<object[]> Requests()
@@ -39,16 +54,28 @@ public sealed class MultiplayerCodecTests
         yield return Request(new ClientEnvelope { ResumeRoom = match });
         yield return Request(new ClientEnvelope { GetRoom = match });
         yield return Request(new ClientEnvelope { LeaveRoom = match });
-        yield return Request(new ClientEnvelope { SubmitCommand = new SubmitCommand
-        { Match = Match(), ExpectedTick = 0, RequestSequence = 1, Command = ByteString.CopyFrom(0xff) } });
+        yield return Request(new ClientEnvelope
+        {
+            SubmitCommand = new SubmitCommand
+            { Match = Match(), ExpectedTick = 0, RequestSequence = 1, Command = ByteString.CopyFrom(0xff) }
+        });
         yield return Request(new ClientEnvelope { Ping = new Heartbeat { Nonce = long.MaxValue } });
         yield return Request(new ClientEnvelope { Pong = new Heartbeat { Nonce = 0 } });
     }
 
     public static IEnumerable<object[]> Replies()
     {
-        yield return Reply(new ClientEnvelope { Welcome = new Welcome { ControlEpoch = Match().ControlEpoch,
-            PlayerId = Match().RoomId, ResumeToken = "token", ConnectionGeneration = 1, ActiveMatchNull = true } }, "id");
+        yield return Reply(new ClientEnvelope
+        {
+            Welcome = new Welcome
+            {
+                ControlEpoch = Match().ControlEpoch,
+                PlayerId = Match().RoomId,
+                ResumeToken = "token",
+                ConnectionGeneration = 1,
+                ActiveMatchNull = true
+            }
+        }, "id");
         yield return Reply(new ClientEnvelope { RoomSnapshot = Snapshot() }, null);
         var snapshot = Snapshot();
         snapshot.Status = "Running";
@@ -58,11 +85,35 @@ public sealed class MultiplayerCodecTests
         yield return Reply(new ClientEnvelope { RoomSnapshot = snapshot }, "id");
         yield return Reply(new ClientEnvelope { RoomLeft = new MatchRequest { Match = Match() } }, "id");
         yield return Reply(new ClientEnvelope { CommandResult = Result() }, "id");
-        yield return Reply(new ClientEnvelope { StateUpdate = new StateUpdate { Match = Match(), Revision = 1,
-            Status = "Running", Tick = 1, InputSequence = 1, ActorSeat = 0, RequestSequence = 1, Accepted = true,
-            RuleErrorNull = true, Events = ByteString.Empty, Observation = ByteString.Empty, EndReasonNull = true } }, null);
-        yield return Reply(new ClientEnvelope { RoomStatus = new RoomStatus { Match = Match(), Revision = 1,
-            Status = "Running", Players = new RoomPlayers(), EndReasonNull = true } }, null);
+        yield return Reply(new ClientEnvelope
+        {
+            StateUpdate = new StateUpdate
+            {
+                Match = Match(),
+                Revision = 1,
+                Status = "Running",
+                Tick = 1,
+                InputSequence = 1,
+                ActorSeat = 0,
+                RequestSequence = 1,
+                Accepted = true,
+                RuleErrorNull = true,
+                Events = ByteString.Empty,
+                Observation = ByteString.Empty,
+                EndReasonNull = true
+            }
+        }, null);
+        yield return Reply(new ClientEnvelope
+        {
+            RoomStatus = new RoomStatus
+            {
+                Match = Match(),
+                Revision = 1,
+                Status = "Running",
+                Players = new RoomPlayers(),
+                EndReasonNull = true
+            }
+        }, null);
         yield return Reply(new ClientEnvelope { ServiceStatus = new ServiceStatus { Code = "ControlUnavailable", MatchNull = true } }, null);
         yield return Reply(new ClientEnvelope { Error = new Error { Code = "InvalidMessage", MatchNull = true, Message = "invalid" } }, null);
         yield return Reply(new ClientEnvelope { Ping = new Heartbeat { Nonce = 0 } }, null);
@@ -145,8 +196,13 @@ public sealed class MultiplayerCodecTests
         byte[] bytes = new ClientEnvelope { ProtocolVersion = 2, RequestId = "x", GetRoom = new MatchRequest { Match = Match() } }.ToByteArray();
         Assert.False(WireValidation.TryValidate(bytes, ClientEnvelope.Descriptor, 1));
         Assert.True(WireValidation.TryValidate(bytes, ClientEnvelope.Descriptor, 16));
-        var envelope = new ClientEnvelope { ProtocolVersion = 2, RequestId = "x", SubmitCommand = new SubmitCommand
-        { Match = Match(), RequestSequence = 1, ExpectedTick = 0, Command = ByteString.CopyFrom(0xff, 0xff) } };
+        var envelope = new ClientEnvelope
+        {
+            ProtocolVersion = 2,
+            RequestId = "x",
+            SubmitCommand = new SubmitCommand
+            { Match = Match(), RequestSequence = 1, ExpectedTick = 0, Command = ByteString.CopyFrom(0xff, 0xff) }
+        };
         Assert.True(MultiplayerCodec.TryDecode(envelope.ToByteArray(), MessageDirection.ClientToServer, out _, out _));
     }
 
@@ -169,7 +225,8 @@ public sealed class MultiplayerCodecTests
     private static object[] Reply(ClientEnvelope envelope, string? id)
     {
         envelope.ProtocolVersion = 2;
-        if (id != null) { envelope.RequestId = id; }
+        if (id != null)
+        { envelope.RequestId = id; }
         return new object[] { envelope, MessageDirection.ServerToClient };
     }
 

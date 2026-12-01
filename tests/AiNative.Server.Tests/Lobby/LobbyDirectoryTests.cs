@@ -6,8 +6,8 @@ using AiNative.Server.Lobby;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Tests.Integration;
-using Xunit;
 using AiNative.Server.Tests.Protocol;
+using Xunit;
 
 namespace AiNative.Server.Tests.Lobby;
 

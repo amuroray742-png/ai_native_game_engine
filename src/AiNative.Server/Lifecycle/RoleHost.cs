@@ -7,7 +7,6 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using AiNative.Server.Protocol.Wire;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Auth;
@@ -18,9 +17,9 @@ using AiNative.Server.Gateway;
 using AiNative.Server.Lobby;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Transport;
 using NLog;
-
 using ServerBody = AiNative.Server.Protocol.Wire.ServerEnvelope.BodyOneofCase;
 
 namespace AiNative.Server.Lifecycle

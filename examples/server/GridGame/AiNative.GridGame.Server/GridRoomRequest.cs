@@ -2,9 +2,9 @@ using System;
 using System.Globalization;
 using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Multiplayer.Protocol.Wire;
-using AiNative.Server.Protocol.Wire;
 using AiNative.Hosting;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
 
 namespace AiNative.GridGame.Server;
 

@@ -1,10 +1,10 @@
 using System;
 using System.Text.Json;
-using AiNative.GridGame.Multiplayer.Protocol;
-using Google.Protobuf;
 using AiNative.GridGame;
+using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Server;
 using AiNative.Hosting;
+using Google.Protobuf;
 using Xunit;
 
 namespace AiNative.Server.Tests.Game;

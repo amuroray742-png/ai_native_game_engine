@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using AiNative.Server.Protocol.Wire;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
 
 namespace AiNative.Server.Game
 {

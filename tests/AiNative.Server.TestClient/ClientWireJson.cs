@@ -41,10 +41,18 @@ public static class ClientWireJson
                 var request = new MatchRequest { Match = ReadMatch(payload.GetProperty("match")) };
                 switch (type)
                 {
-                    case "JoinRoom": result.JoinRoom = request; break;
-                    case "ResumeRoom": result.ResumeRoom = request; break;
-                    case "GetRoom": result.GetRoom = request; break;
-                    case "LeaveRoom": result.LeaveRoom = request; break;
+                    case "JoinRoom":
+                        result.JoinRoom = request;
+                        break;
+                    case "ResumeRoom":
+                        result.ResumeRoom = request;
+                        break;
+                    case "GetRoom":
+                        result.GetRoom = request;
+                        break;
+                    case "LeaveRoom":
+                        result.LeaveRoom = request;
+                        break;
                 }
                 break;
             case "SubmitCommand":
@@ -66,7 +74,8 @@ public static class ClientWireJson
                 else
                 { result.Pong = heartbeat; }
                 break;
-            default: throw new ArgumentException("未知的客户端请求。", nameof(type));
+            default:
+                throw new ArgumentException("未知的客户端请求。", nameof(type));
         }
         return result;
     }

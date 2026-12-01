@@ -6,10 +6,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Hosting;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Multiplayer.Protocol.Wire;
-using AiNative.Hosting;
 
 namespace AiNative.Server.TestClient;
 

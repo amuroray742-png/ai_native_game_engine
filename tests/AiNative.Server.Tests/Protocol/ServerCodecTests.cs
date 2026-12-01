@@ -44,8 +44,11 @@ public sealed class ServerCodecTests
     [Fact]
     public void NullEpochOnlyAllowedForExplicitWorkerRegistrationPhase()
     {
-        var body = new ServerEnvelope { RegisterWorker = new RegisterWorkerBody
-        { GameId = "grid", GameVersion = "1", ConfigurationDigest = new string('a', 64), MaxRoomThreads = 100 } };
+        var body = new ServerEnvelope
+        {
+            RegisterWorker = new RegisterWorkerBody
+            { GameId = "grid", GameVersion = "1", ConfigurationDigest = new string('a', 64), MaxRoomThreads = 100 }
+        };
         byte[] bytes = ServerCodec.Encode(body, Guid.NewGuid(), Worker, Lobby, null, Epoch, true);
         Assert.True(ServerCodec.TryDecode(bytes, Context() with { AllowRegistration = true }, out _, out _));
         AssertRejected(bytes, Context(), ServerMessageError.StaleRoute);
@@ -60,7 +63,8 @@ public sealed class ServerCodecTests
     public void MissingAndNegativeCounterCannotBeEncoded(long? nonce)
     {
         var payload = new ServerEnvelope { ControlHeartbeat = new ControlHeartbeatBody() };
-        if (nonce.HasValue) { payload.ControlHeartbeat.Nonce = nonce.Value; }
+        if (nonce.HasValue)
+        { payload.ControlHeartbeat.Nonce = nonce.Value; }
         Assert.Throws<ArgumentException>(() => ServerCodec.Encode(payload, Guid.NewGuid(), Worker, Lobby, Epoch, Epoch));
     }
 
@@ -107,7 +111,7 @@ public sealed class ServerCodecTests
     }
 
     private static byte[] Heartbeat() => ServerCodec.Encode(new ServerEnvelope
-        { ControlHeartbeat = new ControlHeartbeatBody { Nonce = 1 } }, Guid.NewGuid(), Worker, Lobby, Epoch, Epoch);
+    { ControlHeartbeat = new ControlHeartbeatBody { Nonce = 1 } }, Guid.NewGuid(), Worker, Lobby, Epoch, Epoch);
     private static ServerReceiveContext Context() => new(Lobby, Worker, Epoch);
 
     private static void AssertRejected(byte[] bytes, ServerReceiveContext context, ServerMessageError expected)

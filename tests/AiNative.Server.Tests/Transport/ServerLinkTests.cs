@@ -4,14 +4,14 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using AiNative.Multiplayer.Protocol.Serialization;
-using AiNative.Server.Protocol.Wire;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Actors;
 using AiNative.Server.Configuration;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Transport;
 using Xunit;
 
@@ -75,8 +75,14 @@ namespace AiNative.Server.Tests.Transport
                 {
                     if (operation == first)
                     {
-                        body.AllocateRoom = new AllocateRoomBody { AllocationId = WireUuid.Encode(key),
-                            RoomId = WireUuid.Encode(roomA), GameId = "grid", GameVersion = "1", ConfigurationDigest = new string('a', 64) };
+                        body.AllocateRoom = new AllocateRoomBody
+                        {
+                            AllocationId = WireUuid.Encode(key),
+                            RoomId = WireUuid.Encode(roomA),
+                            GameId = "grid",
+                            GameVersion = "1",
+                            ConfigurationDigest = new string('a', 64)
+                        };
                     }
                     else
                     { body.QueryAllocation = new QueryAllocationBody { AllocationId = WireUuid.Encode(key) }; }

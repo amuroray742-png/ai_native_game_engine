@@ -7,15 +7,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Configuration;
 using AiNative.Server.Game;
 using AiNative.Server.Gateway;
 using AiNative.Server.Protocol.Messages;
-using Xunit;
-using AiNative.Server.Tests.Protocol;
 using AiNative.Server.TestClient;
-using AiNative.Multiplayer.Protocol.Wire;
+using AiNative.Server.Tests.Protocol;
 using Google.Protobuf;
+using Xunit;
 
 namespace AiNative.Server.Tests.Gateway;
 

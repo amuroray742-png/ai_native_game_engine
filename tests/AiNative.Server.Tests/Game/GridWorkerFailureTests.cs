@@ -8,9 +8,9 @@ using AiNative.GridGame.Server;
 using AiNative.Server.Configuration;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Tests.Configuration;
 using AiNative.Server.Tests.Protocol;
-using AiNative.Server.Protocol.Wire;
 using Xunit;
 
 namespace AiNative.Server.Tests.Game;

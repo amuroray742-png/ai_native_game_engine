@@ -71,18 +71,26 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                         (welcome.ActiveMatchNull || Match(welcome.ActiveMatch));
                 case Body.CreateRoom:
                     return Text(value.CreateRoom.GameId) && Text(value.CreateRoom.GameVersion);
-                case Body.JoinRoom: return Match(value.JoinRoom.Match);
-                case Body.ResumeRoom: return Match(value.ResumeRoom.Match);
-                case Body.GetRoom: return Match(value.GetRoom.Match);
-                case Body.LeaveRoom: return Match(value.LeaveRoom.Match);
-                case Body.RoomLeft: return Match(value.RoomLeft.Match);
+                case Body.JoinRoom:
+                    return Match(value.JoinRoom.Match);
+                case Body.ResumeRoom:
+                    return Match(value.ResumeRoom.Match);
+                case Body.GetRoom:
+                    return Match(value.GetRoom.Match);
+                case Body.LeaveRoom:
+                    return Match(value.LeaveRoom.Match);
+                case Body.RoomLeft:
+                    return Match(value.RoomLeft.Match);
                 case Body.SubmitCommand:
                     SubmitCommand submit = value.SubmitCommand;
                     return Match(submit.Match) && submit.HasRequestSequence && submit.RequestSequence >= 0 &&
                         submit.HasExpectedTick && submit.ExpectedTick >= 0 && submit.HasCommand;
-                case Body.CommandResult: return ValidResult(value.CommandResult);
-                case Body.RoomSnapshot: return Snapshot(value.RoomSnapshot);
-                case Body.StateUpdate: return Update(value.StateUpdate);
+                case Body.CommandResult:
+                    return ValidResult(value.CommandResult);
+                case Body.RoomSnapshot:
+                    return Snapshot(value.RoomSnapshot);
+                case Body.StateUpdate:
+                    return Update(value.StateUpdate);
                 case Body.RoomStatus:
                     RoomStatus status = value.RoomStatus;
                     return Match(status.Match) && status.HasRevision && status.Revision >= 0 && Status(status.Status) &&
@@ -92,9 +100,12 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                 case Body.Error:
                     return Text(value.Error.Code) && (value.Error.MatchNull || Match(value.Error.Match)) &&
                         (!value.Error.HasMessage || Text(value.Error.Message, 1024));
-                case Body.Ping: return value.Ping.HasNonce && value.Ping.Nonce >= 0;
-                case Body.Pong: return value.Pong.HasNonce && value.Pong.Nonce >= 0;
-                default: return false;
+                case Body.Ping:
+                    return value.Ping.HasNonce && value.Ping.Nonce >= 0;
+                case Body.Pong:
+                    return value.Pong.HasNonce && value.Pong.Nonce >= 0;
+                default:
+                    return false;
             }
         }
 

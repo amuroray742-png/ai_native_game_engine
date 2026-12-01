@@ -1,14 +1,14 @@
 using System;
-using AiNative.GridGame.Multiplayer.Protocol;
-using AiNative.Multiplayer.Protocol.Serialization;
-using AiNative.Server.Protocol.Wire;
-using Google.Protobuf;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AiNative.GridGame.Hosting;
+using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Server;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
+using Google.Protobuf;
 using Xunit;
 
 namespace AiNative.Server.Tests.Game;
@@ -59,8 +59,16 @@ internal sealed class GridRoomFixture
         var link = player.Connection;
         var gateway = new ServerPeer(link.GatewayId, link.GatewayBootId, ServerRole.Gateway);
         var worker = new ServerPeer(route.WorkerId, route.WorkerBootId, ServerRole.Game);
-        var relay = new RelayCommandBody { PlayerId = WireUuid.Encode(player.PlayerId), Route = route.ToWire(),
-            Connection = link.ToWire(), RequestId = requestId, RequestSequence = sequence, ExpectedTick = tick, Command = command };
+        var relay = new RelayCommandBody
+        {
+            PlayerId = WireUuid.Encode(player.PlayerId),
+            Route = route.ToWire(),
+            Connection = link.ToWire(),
+            RequestId = requestId,
+            RequestSequence = sequence,
+            ExpectedTick = tick,
+            Command = command
+        };
         byte[] frame = ServerCodec.Encode(new ServerEnvelope { RelayCommand = relay }, Guid.NewGuid(), gateway, worker, route.ControlEpoch, route.ControlEpoch);
         Assert.True(ServerCodec.TryDecode(frame, new(worker, gateway, route.ControlEpoch), out var message, out _));
         return message!;

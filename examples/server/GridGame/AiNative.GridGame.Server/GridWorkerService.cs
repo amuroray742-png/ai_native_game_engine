@@ -1,15 +1,15 @@
 using System;
-using AiNative.Multiplayer.Protocol.Serialization;
-using AiNative.Server.Protocol.Wire;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Configuration;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Wire;
 
 namespace AiNative.GridGame.Server;
 
@@ -56,13 +56,18 @@ public sealed class GridWorkerService : IGameWorkerService
                 : await _directory.AllocateAsync(allocationId, ServerUuid.Read(allocate.RoomId),
                     allocate.GameId, allocate.GameVersion, allocate.ConfigurationDigest);
             var reply = new AllocationResultBody { AllocationId = WireUuid.Encode(allocationId), Code = result.Code };
-            if (result.Route != null) { reply.Route = result.Route.ToWire(); } else { reply.RouteNull = true; }
+            if (result.Route != null)
+            { reply.Route = result.Route.ToWire(); }
+            else
+            { reply.RouteNull = true; }
             Reply(message, new ServerEnvelope { AllocationResult = reply });
             return;
         }
-        if (body.ControlHeartbeatResult != null) { return; }
+        if (body.ControlHeartbeatResult != null)
+        { return; }
         RoomRoute route = message.Room!;
-        if (body.MembershipLeftAck != null) { _departures.Confirm(message); return; }
+        if (body.MembershipLeftAck != null)
+        { _departures.Confirm(message); return; }
         if (body.AbandonSeat is { } abandon)
         {
             Guid membership = ServerUuid.Read(abandon.MembershipOperationId);
@@ -80,10 +85,17 @@ public sealed class GridWorkerService : IGameWorkerService
                 }
             }
             catch (RoomAdmissionException e) { code = e.Code; }
-            Reply(message, new ServerEnvelope { SeatAbandoned = new SeatAbandonedBody {
-                MembershipOperationId = abandon.MembershipOperationId, PlayerId = abandon.PlayerId,
-                Route = route.ToWire(), Connection = lost.ToWire(), Code = code
-            } });
+            Reply(message, new ServerEnvelope
+            {
+                SeatAbandoned = new SeatAbandonedBody
+                {
+                    MembershipOperationId = abandon.MembershipOperationId,
+                    PlayerId = abandon.PlayerId,
+                    Route = route.ToWire(),
+                    Connection = lost.ToWire(),
+                    Code = code
+                }
+            });
             return;
         }
         if (body.AdmitPlayer != null || body.QueryMembership != null)
@@ -103,9 +115,17 @@ public sealed class GridWorkerService : IGameWorkerService
                 }
                 catch (RoomAdmissionException) { /* 入席已提交，终止通过 RoomClosed 独立交付。 */ }
             }
-            var reply = new MembershipResultBody { MembershipOperationId = WireUuid.Encode(operation),
-                PlayerId = WireUuid.Encode(player), Route = route.ToWire(), Code = result.Code };
-            if (result.Seat.HasValue) { reply.Seat = result.Seat.Value; } else { reply.SeatNull = true; }
+            var reply = new MembershipResultBody
+            {
+                MembershipOperationId = WireUuid.Encode(operation),
+                PlayerId = WireUuid.Encode(player),
+                Route = route.ToWire(),
+                Code = result.Code
+            };
+            if (result.Seat.HasValue)
+            { reply.Seat = result.Seat.Value; }
+            else
+            { reply.SeatNull = true; }
             Reply(message, new ServerEnvelope { MembershipResult = reply });
             return;
         }
@@ -129,8 +149,16 @@ public sealed class GridWorkerService : IGameWorkerService
             if (body.BindPlayer != null)
             {
                 string code = error.Code == "ResultEncodingFailed" ? "RoomLost" : error.Code;
-                Reply(message, new ServerEnvelope { BindingResult = new BindingResultBody { PlayerId = WireUuid.Encode(playerId),
-                    Route = route.ToWire(), Connection = connection.ToWire(), Code = code } });
+                Reply(message, new ServerEnvelope
+                {
+                    BindingResult = new BindingResultBody
+                    {
+                        PlayerId = WireUuid.Encode(playerId),
+                        Route = route.ToWire(),
+                        Connection = connection.ToWire(),
+                        Code = code
+                    }
+                });
             }
             else if (body.GatewayRouteLost == null)
             {
@@ -185,9 +213,14 @@ public sealed class GridWorkerService : IGameWorkerService
             {
                 await Delivery(closed.Source).PublishClosedAsync(closed);
             }
-            _send(_lobby, Guid.NewGuid(), new ServerEnvelope { RoomClosed = new RoomClosedBody {
-                Route = closed.Route.ToWire(), Reason = closed.Summary.EndReason!
-            } });
+            _send(_lobby, Guid.NewGuid(), new ServerEnvelope
+            {
+                RoomClosed = new RoomClosedBody
+                {
+                    Route = closed.Route.ToWire(),
+                    Reason = closed.Summary.EndReason!
+                }
+            });
         }
     }
 
@@ -204,9 +237,15 @@ public sealed class GridWorkerService : IGameWorkerService
     public async Task DrainRoomsAsync(CancellationToken token)
     {
         var capacity = await _directory.BeginDrainAsync();
-        if (!_send(_lobby, Guid.NewGuid(), new ServerEnvelope { CapacityReport = new CapacityReportBody {
-            ActiveThreads = capacity.Active, ReservedThreads = capacity.Reserved, Draining = true
-        } }))
+        if (!_send(_lobby, Guid.NewGuid(), new ServerEnvelope
+        {
+            CapacityReport = new CapacityReportBody
+            {
+                ActiveThreads = capacity.Active,
+                ReservedThreads = capacity.Reserved,
+                Draining = true
+            }
+        }))
         { throw new System.IO.IOException("排空通知未能交付 Lobby。"); }
         await _directory.RoomsDrained.WaitAsync(token);
     }

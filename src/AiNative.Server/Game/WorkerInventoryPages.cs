@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
-using AiNative.Server.Protocol.Wire;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 
 namespace AiNative.Server.Game;
 
@@ -26,9 +26,16 @@ internal sealed class WorkerInventoryPages(WorkerInventory inventory, ServerPeer
             var entries = new Inventory();
             foreach (var entry in inventory.Rooms.Skip(NextOffset).Take(count))
             {
-                var item = new InventoryEntry { AllocationId = WireUuid.Encode(entry.AllocationId), RoomId = WireUuid.Encode(entry.RoomId),
-                    RoomIncarnation = WireUuid.Encode(entry.RoomIncarnation) };
-                if (entry.EndReason == null) { item.EndReasonNull = true; } else { item.EndReason = entry.EndReason; }
+                var item = new InventoryEntry
+                {
+                    AllocationId = WireUuid.Encode(entry.AllocationId),
+                    RoomId = WireUuid.Encode(entry.RoomId),
+                    RoomIncarnation = WireUuid.Encode(entry.RoomIncarnation)
+                };
+                if (entry.EndReason == null)
+                { item.EndReasonNull = true; }
+                else
+                { item.EndReason = entry.EndReason; }
                 entries.Items.Add(item);
             }
             var page = final

@@ -39,13 +39,17 @@ public sealed class LoadFailureTests
         var reply = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version, RequestId = id };
         if (fault == "wrong-type")
         {
-            reply.RoomLeft = new MatchRequest { Match = new MatchRef
-                { ControlEpoch = WireUuid.Encode(Guid.NewGuid()), RoomId = WireUuid.Encode(Guid.NewGuid()) } };
+            reply.RoomLeft = new MatchRequest
+            {
+                Match = new MatchRef
+                { ControlEpoch = WireUuid.Encode(Guid.NewGuid()), RoomId = WireUuid.Encode(Guid.NewGuid()) }
+            };
         }
         else
         {
             reply.Pong = new Heartbeat { Nonce = fault == "wrong-nonce" ? 2 : 1 };
-            if (fault == "wrong-id") { reply.RequestId += "-old"; }
+            if (fault == "wrong-id")
+            { reply.RequestId += "-old"; }
         }
         byte[] response = fault == "truncated" ? [0x80] : MultiplayerCodec.Encode(reply, MessageDirection.ServerToClient);
         await wire.WriteAsync(response, deadline.Token);

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Runtime.ExceptionServices;
-using AiNative.Server.Protocol.Wire;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Server.Actors;
@@ -9,6 +8,7 @@ using AiNative.Server.Configuration;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 
 namespace AiNative.Server.Transport
 {
