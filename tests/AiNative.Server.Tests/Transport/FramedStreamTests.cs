@@ -307,6 +307,40 @@ namespace AiNative.Server.Tests.Transport
             Assert.True(timeout.WaitingForFirstByte);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task DisposingStreamDuringReadIsCancellationOnlyWhenRequested(bool cancel)
+        {
+            using var stream = new DisposedDuringReadStream();
+            using var stop = new CancellationTokenSource();
+            Task<ReceivedFrame?> pending = Create(stream).ReadAsync(stop.Token).AsTask();
+            Assert.False(pending.IsCompleted);
+            if (cancel)
+            { stop.Cancel(); }
+            stream.Dispose();
+            if (cancel)
+            {
+                var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+                Assert.Equal(stop.Token, error.CancellationToken);
+            }
+            else
+            { await Assert.ThrowsAsync<ObjectDisposedException>(() => pending); }
+        }
+
+        private sealed class DisposedDuringReadStream : MemoryStream
+        {
+            private readonly TaskCompletionSource<int> _read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+                new(_read.Task);
+
+            protected override void Dispose(bool disposing)
+            {
+                _read.TrySetException(new ObjectDisposedException(nameof(DisposedDuringReadStream)));
+                base.Dispose(disposing);
+            }
+        }
+
         private sealed class DrippingStream : MemoryStream
         {
             private int _position;

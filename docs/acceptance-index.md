@@ -8,6 +8,10 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 独立单机游戏模板
+
+2026-12-01 在 Windows、.NET SDK 10.0.202、Unity 6000.3.23f1 验证了 `3462d7d`。从框架仓库外生成游戏，PlayMode 测试向 Main 场景的按钮发送点击，分数从 0 变为 1。只改游戏规则的一行后分数变为 2。将游戏递归克隆到另一路径，按 README 准备 DLL，点击仍得 2。三轮 CLI 的分数、回放与读档续局均符合预期，框架子模块保持干净。迁移使用本地 Git 对象提供被测提交。无头用例已加入 Windows/Linux 工作流，本次结果来自本机。[操作步骤](../templates/singleplayer/README.md) · [仓库迁移测试](../scripts/test_new_game.py) · [场景测试](../templates/singleplayer/Unity/Assets/Tests/ScorePlayTests.cs)
+
 ### GridGame 联机服务器
 
 | 交付 | 实现与已验证范围 | 版本、环境与证据 |

@@ -92,6 +92,12 @@ namespace AiNative.Server.Transport
                 Interlocked.Exchange(ref _failed, 1);
                 throw new FrameReadTimeoutException(waitingForFirstByte, error);
             }
+            catch (ObjectDisposedException error) when (cancellationToken.IsCancellationRequested)
+            {
+                // 宿主先取消读取再关闭 TLS，Windows 上挂起的读取可能先观察到流已释放。
+                Interlocked.Exchange(ref _failed, 1);
+                throw new OperationCanceledException("关闭连接时已取消读取。", error, cancellationToken);
+            }
             catch
             {
                 Interlocked.Exchange(ref _failed, 1);

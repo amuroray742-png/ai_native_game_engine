@@ -4,10 +4,13 @@ GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
+| 在自己的仓库开发单机游戏 | 在框架根目录运行 `python scripts/new_game.py ../MyGame`，打开生成的 `MyGame/Unity` 并按 Play。需要 Git、Python 3.9+、本仓库指定的 .NET SDK 和 Unity 6000.3.23f1。[改规则、测试与升级](templates/singleplayer/README.md) |
 | 在命令行完成并回放一局 | [运行单机示例](#运行)；Unity 操作见 [GridGame](examples/unity/GridGame/README.md) 和 [PhysicsSandbox](examples/unity/PhysicsSandbox/README.md) |
 | 在本机玩双人 GridGame | [启动六进程服务器](examples/server/GridGame/README.md)，再按[双人联机步骤](examples/unity/GridGame/README.md#双人联机)连接两个客户端 |
 | 查某项能力在哪个版本和平台验过 | [验收总索引](docs/acceptance-index.md)按模块列出环境、证据和缺口。主线 `af47aed` 的 Windows、Linux 无头作业及平台比较已通过。[CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
 | 决定下一项工程工作 | [工程路线图](docs/roadmap.md)从六进程联机性能基线开始，列出测量口径、交付物和后续决策条件 |
+
+生成器使用当前 Git 提交和 `origin` 地址锁定框架。如果使用本地镜像，加 `--framework-url <可共享的框架仓库地址>`。新游戏可放在框架外的任意新目录或空目录。
 
 物理后端锁定 Jolt/joltc，支持 0–16 个工作线程。PhysicsSandbox 游戏版本为 2，示例配置 `workerThreads=2`。恢复与回放要求构建、环境及物理线程配置匹配。源码、NuGet 锁定恢复和 ABI 4 的迁移证据分别见[依赖说明](third_party/README.md)与[物理分层迁移](docs/managed-physics-migration.md)。[总设计](docs/ai-native-game-engine-design.md)
 

@@ -1,0 +1,30 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace ClickGame.Tests
+{
+    public sealed class ScorePlayTests
+    {
+        [UnityTest]
+        public IEnumerator ClickShowsTheScoreFromTheGameRules()
+        {
+            yield return SceneManager.LoadSceneAsync("Main");
+            var button = GameObject.Find("Add point").GetComponent<Button>();
+            var label = GameObject.Find("Score").GetComponent<Text>();
+            Assert.That(label.text, Is.EqualTo("0"));
+            var click = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+            Assert.That(ExecuteEvents.Execute(button.gameObject, click, ExecuteEvents.pointerClickHandler), Is.True);
+            using (var rules = new ScoreRules(0))
+            {
+                rules.Execute(new Click(), new AiNative.Core.DeterministicRandom(0));
+                Assert.That(label.text, Is.EqualTo(rules.GetState().ToString()));
+            }
+            Debug.Log("Score after click: " + label.text);
+        }
+    }
+}

@@ -41,6 +41,20 @@ class LocalPackageTests(unittest.TestCase):
             local_packages(self.project)
         self.assertEqual(edit.read_text(encoding="utf-8"), "local edit")
 
+    def test_game_repository_can_reference_its_pinned_submodule(self):
+        project = self.root / "My game/Unity"
+        for folder in ("Assets", "Packages", "ProjectSettings"):
+            (project / folder).mkdir(parents=True)
+        package = project.parent / "Framework/packages" / self.name
+        package.parent.mkdir(parents=True)
+        self.package.rename(package)
+        reference = "file:../../Framework/packages/" + self.name
+        (project / "Packages/manifest.json").write_text(
+            json.dumps({"dependencies": {self.name: reference}}), encoding="utf-8")
+        self.assertEqual(local_packages(project)[self.name], package)
+        copy = copy_verification_project(project, self.root / "verification")
+        self.assertEqual(local_packages(copy)[self.name], self.root / "verification/packages" / self.name)
+
 
 if __name__ == "__main__":
     unittest.main()

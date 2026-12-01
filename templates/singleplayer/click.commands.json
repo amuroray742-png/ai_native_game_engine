@@ -1,0 +1,7 @@
+{
+  "formatVersion": 2,
+  "operations": [
+    { "op": "submit", "command": { "type": "Click" } },
+    { "op": "advance" }
+  ]
+}

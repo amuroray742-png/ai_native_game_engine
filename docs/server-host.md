@@ -1,6 +1,6 @@
 # 角色 Host 与部署配置
 
-本机部署脚本按 Lobby → Auth → 两个 Worker → 两个 Gateway 启动并等待各角色 Ready。集成测试的 GatewayProcessCluster 按 Lobby → 两个 Worker → Auth → 两个 Gateway 启动，让 Worker 在 Auth 建立后台链路前就能接入。Ready 表示该角色的业务入口已满足条件，具体对端连接仍按角色建立。[本机脚本](../scripts/server/local_run.py) · [测试夹具](../tests/AiNative.Server.Tests/Integration/GatewayProcessCluster.cs)
+本机部署脚本按 Lobby → Auth → 两个 Worker → 两个 Gateway 启动并等待各角色 Ready。集成测试的 GatewayProcessCluster 按 Lobby → 两个 Worker → Auth → 两个 Gateway 启动。首次建房可能分到任一 Worker，因此夹具在开始业务测试前，额外等待每个 Worker 与 Auth、两个 Gateway 的两端均报告 `server-link-opened`。该状态事件的 `Peer` 标明通过认证的对端服务和启动 ID。网关对外 Ready 仍只要求连上可分配清单中的至少一个 Worker，并满足下文的控制服务条件。[本机脚本](../scripts/server/local_run.py) · [测试夹具](../tests/AiNative.Server.Tests/Integration/GatewayProcessCluster.cs)
 
 手动启动单个角色时，由部署环境提供清单和证书路径。以下两个命令分别在各自终端中运行。
 

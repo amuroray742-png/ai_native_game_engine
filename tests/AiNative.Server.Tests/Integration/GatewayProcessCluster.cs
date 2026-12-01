@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -24,6 +25,15 @@ internal sealed partial class GatewayProcessCluster : IAsyncDisposable
 {
     private sealed record Child(string Name, Process Process)
     {
+        private readonly ConcurrentDictionary<Guid, TaskCompletionSource> _openedLinks = new();
+        internal TaskCompletionSource LinkTo(Guid peerBoot) =>
+            _openedLinks.GetOrAdd(peerBoot, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
+        internal void ObserveLink(JsonElement status)
+        {
+            if (status.TryGetProperty("Peer", out var peer) && status.GetProperty("Event").GetString() == "server-link-opened")
+            { LinkTo(peer.GetProperty("BootId").GetGuid()).TrySetResult(); }
+        }
+
         internal readonly System.Threading.Channels.Channel<JsonElement> Metrics = System.Threading.Channels.Channel.CreateBounded<JsonElement>(2);
         internal Task Drain { get; set; } = Task.CompletedTask;
         internal TaskCompletionSource Unavailable { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -88,6 +98,20 @@ internal sealed partial class GatewayProcessCluster : IAsyncDisposable
         }
         foreach (string name in StartOrder)
         { await StartRoleAsync(name); }
+        // Gateway Ready 只要求任一可分配 Worker。测试的首个房间可能由另一 Worker 接收。
+        foreach (var worker in _children.Where(child => Service(child.Name)["role"]!.GetValue<string>() == "game"))
+        {
+            foreach (var peer in _children.Where(child => Service(child.Name)["role"]!.GetValue<string>() is "auth" or "gateway"))
+            {
+                try
+                {
+                    await Task.WhenAll(worker.LinkTo(_boots[peer.Name]).Task, peer.LinkTo(_boots[worker.Name]).Task)
+                        .WaitAsync(TimeSpan.FromSeconds(15), _deadline);
+                }
+                catch (TimeoutException error)
+                { throw new TimeoutException($"启动时 {worker.Name} 与 {peer.Name} 未完成双向链路登记。", error); }
+            }
+        }
     }
 
     internal int Port(string name)
@@ -155,6 +179,7 @@ internal sealed partial class GatewayProcessCluster : IAsyncDisposable
             while (await process.StandardOutput.ReadLineAsync(startup.Token) is string line)
             {
                 using var report = JsonDocument.Parse(line);
+                child.ObserveLink(report.RootElement);
                 lastEvent = report.RootElement.GetProperty("Event").GetString();
                 if (!(waitForReady ? report.RootElement.GetProperty("Ready").GetBoolean() : lastEvent == "live"))
                 { continue; }
@@ -173,6 +198,7 @@ internal sealed partial class GatewayProcessCluster : IAsyncDisposable
         while (await child.Process.StandardOutput.ReadLineAsync() is string line)
         {
             using var status = JsonDocument.Parse(line);
+            child.ObserveLink(status.RootElement);
             if (status.RootElement.TryGetProperty("Event", out var metric) && metric.GetString() is "metrics-started" or "metrics-stopped")
             { await child.Metrics.Writer.WriteAsync(status.RootElement.Clone()); }
             if (status.RootElement.TryGetProperty("Event", out var name) && name.GetString() == "unavailable")
