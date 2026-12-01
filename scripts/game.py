@@ -1,0 +1,111 @@
+"""Create a standalone Unity game, add optional dependencies, or restore them."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+from game_features import FEATURES, install_features, merge_network_packages, read_json
+from game_files import Changes, exclusive
+from new_game import ROOT, create, git
+from prepare_game import stage_dependencies
+
+
+def installed_features(root):
+    if (root / "Framework").resolve() != ROOT or not (root / "Runner/Runner.csproj").is_file():
+        raise ValueError("Run the command from the game root using its own Framework/scripts/game.py.")
+    if not git(root, "ls-files", "--stage", "--", "Framework").startswith("160000 "):
+        raise ValueError("Expected Framework to be the game's pinned Git submodule.")
+    if not (root / "game.json").exists():  # Games created by the original starter.
+        return set()
+    state = read_json(root, "game.json")
+    if not isinstance(state, dict) or type(state.get("formatVersion")) is not int or state["formatVersion"] != 1:
+        raise ValueError("Unsupported scaffold format in game.json. Expected formatVersion 1.")
+    features = state.get("features")
+    if not isinstance(features, list) or any(item not in FEATURES for item in features):
+        raise ValueError(f"Invalid game.json features: {features}")
+    return set(features)
+
+
+def configure(root, requested):
+    installed_features(root)  # Verify ownership before creating anything under this directory.
+    with exclusive(root / "artifacts/scaffold.lock"):
+        current = installed_features(root)
+        additions = set(requested or ()) - current
+        if requested is not None and not additions:
+            print("Selected features are already installed.")
+            return
+        changes = Changes(root)
+        if additions:
+            install_features(changes, additions)
+        features = current | additions
+        if "multiplayer" in current:
+            merge_network_packages(changes)
+        stage_dependencies(changes, features, additions)
+        if additions or not (root / "game.json").exists():
+            state = read_json(root, "game.json") if (root / "game.json").exists() else {"formatVersion": 1}
+            state["features"] = sorted(features)
+            changes.json("game.json", state)
+        changes.apply()
+    print(f"Dependencies ready (features: {', '.join(sorted(features)) or 'none'})")
+    for name in sorted(additions):
+        print(f"Integration guide: docs/{name}.md")
+
+
+def choose(prompt, answers, default):
+    while True:
+        value = input(prompt).strip().lower() or default
+        if value in answers:
+            return answers[value]
+        print("Choose one of: " + ", ".join(answers))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    new = commands.add_parser("create", help="create a game outside the framework checkout")
+    new.add_argument("directory", type=Path)
+    new.add_argument("--framework-url")
+    new.add_argument("--mode", choices=("singleplayer", "multiplayer"))
+    new.add_argument("--physics", action=argparse.BooleanOptionalAction, default=None)
+    new.add_argument("--non-interactive", action="store_true")
+    add = commands.add_parser("add", help="install physics and/or multiplayer in this game")
+    add.add_argument("features", nargs="*", metavar="FEATURE")
+    add.add_argument("--non-interactive", action="store_true")
+    commands.add_parser("prepare", help="restore installed dependencies after a clone or upgrade")
+    args = parser.parse_args()
+    root = Path.cwd().resolve()
+    try:
+        if args.action == "prepare":
+            configure(root, None)
+            return
+        interactive = sys.stdin.isatty() and not args.non_interactive
+        yes_no = {"y": True, "yes": True, "n": False, "no": False}
+        if args.action == "create":
+            mode = args.mode
+            if interactive and mode is None:
+                mode = choose("Game mode [1 singleplayer / 2 multiplayer] (1): ",
+                              {"1": "singleplayer", "2": "multiplayer"}, "1")
+            physics = args.physics
+            if interactive and physics is None:
+                physics = choose("Add Jolt physics? [y/N] ", yes_no, "n")
+            features = (["multiplayer"] if mode == "multiplayer" else []) + (["physics"] if physics else [])
+            game = create(args.directory, args.framework_url, features)
+            print(f"Open {game / 'Unity'} and play Assets/Scenes/Main.unity.")
+            return
+        selected = args.features
+        if any(item not in FEATURES for item in selected) or (not selected and not interactive):
+            add.error("specify one or more features: multiplayer, physics")
+        if not selected:
+            remaining = sorted(set(FEATURES) - installed_features(root))
+            selected = [name for name in remaining if choose(f"Add {name}? [y/N] ", yes_no, "n")]
+            if not selected:
+                print("No features selected.")
+                return
+        configure(root, selected)
+    except (OSError, ValueError, KeyError, ET.ParseError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"Could not {args.action} game: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

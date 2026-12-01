@@ -27,7 +27,7 @@ namespace AiNative.Headless
             string[] allowed = options.Mode switch
             {
                 "games" => Array.Empty<string>(),
-                "describe" => new[] { "--game" },
+                "describe" => new[] { "--game", "--scenario" },
                 "compare" => new[] { "--expected", "--actual" },
                 "inspect" => new[] { "--snapshot", "--expect-config" },
                 "replay" => new[] { "--input", "--expect-config" },
@@ -49,7 +49,10 @@ namespace AiNative.Headless
             switch (options.Mode)
             {
                 case "describe":
-                    options.Required("--game");
+                    if ((options.Get("--game") == null) == (options.Get("--scenario") == null))
+                    {
+                        throw Invalid("describe 需要 --game 或 --scenario 之一。");
+                    }
                     break;
                 case "compare":
                     options.Required("--expected");

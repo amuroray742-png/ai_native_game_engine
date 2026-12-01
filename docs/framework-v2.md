@@ -96,7 +96,7 @@ PhysicsSandbox 游戏 JSON 中的有限 binary32 数值沿用 .NET CLI 的最短
 
 ## CLI 和比较语义
 
-- games；describe --game ID。
+- `games` 列出模块，`describe --game ID` 描述模块。`describe --scenario FILE` 经游戏模块校验和规范化配置后输出 `ScenarioDescribed`，其中 `data` 提供游戏标识、整数版本和配置摘要，供部署工具复用。
 - run (--scenario FILE --seed N | --snapshot FILE) --commands FILE，可带 --snapshot-out / --replay-out。
 - inspect --snapshot FILE；replay --input FILE；恢复类入口可带 --expect-config SCENE。
 - compare --expected RECORD --actual RECORD。要求相同模块、配置摘要、初始状态摘要、规范操作序列；输入不一致为 ComparisonInputMismatch。

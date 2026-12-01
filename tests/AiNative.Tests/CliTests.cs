@@ -74,6 +74,7 @@ namespace AiNative.Tests
         [InlineData("replay")]
         [InlineData("compare")]
         [InlineData("describe")]
+        [InlineData("describe --game grid-game --scenario missing.json")]
         [InlineData("--help junk")]
         [InlineData("games --seed 1")]
         [InlineData("run --scenario a --seed 01 --commands b")]
@@ -101,6 +102,20 @@ namespace AiNative.Tests
             using var output = new StringWriter();
             Assert.Equal(0, new CliRunner(Fixtures.Registry(), _ => throw new Exception("Must not probe")).Run(arguments.Split(' '), output, TextWriter.Null));
             Assert.Equal("Completed", Fixtures.Json(output.ToString()).GetProperty("status").GetString());
+        }
+
+        [Fact]
+        public void DescribeScenarioUsesTheGameNormalizedConfigurationDigest()
+        {
+            using var directory = new TestDirectory();
+            JsonElement original = Fixtures.Read("grid.scenario.json");
+            JsonElement scenario = Fixtures.Json(original.GetRawText().Replace("\"A\"", "\"a\""));
+            string path = directory.Write("game.json", scenario);
+            var result = Fixtures.Invoke("describe", "--scenario", path);
+            Assert.Equal(0, result.Code);
+            string? digest = result.Result.GetProperty("data").GetProperty("configurationDigest").GetString();
+            Assert.Equal(JsonData.Hash(original.GetProperty("configuration")), digest);
+            Assert.NotEqual(JsonData.Hash(scenario.GetProperty("configuration")), digest);
         }
 
         [Fact]

@@ -23,7 +23,7 @@ namespace AiNative.Headless
                 CliOptions options = CliOptions.Parse(args);
                 if (options.Mode == "help")
                 {
-                    output.WriteLine("v2: games | describe --game ID | run (--scenario FILE --seed N | --snapshot FILE) --commands FILE [--snapshot-out FILE] [--replay-out FILE] | inspect --snapshot FILE | replay --input FILE | compare --expected FILE --actual FILE");
+                    output.WriteLine("v2: games | describe (--game ID | --scenario FILE) | run (--scenario FILE --seed N | --snapshot FILE) --commands FILE [--snapshot-out FILE] [--replay-out FILE] | inspect --snapshot FILE | replay --input FILE | compare --expected FILE --actual FILE");
                     return 0;
                 }
                 Execute(options, response);
@@ -91,6 +91,20 @@ namespace AiNative.Headless
 
         private void Execute(CliOptions options, CliResponse response)
         {
+            if (options.Mode == "describe" && options.Get("--scenario") is string path)
+            {
+                var (module, configuration) = ReadScene(path);
+                response.Code = "ScenarioDescribed";
+                response.Data = JsonData.Write(writer =>
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("gameId", module.Id);
+                    writer.WriteNumber("gameVersion", module.Version);
+                    writer.WriteString("configurationDigest", JsonData.Hash(configuration));
+                    writer.WriteEndObject();
+                });
+                return;
+            }
             if (options.Mode == "games" || options.Mode == "describe")
             {
                 response.Code = options.Mode == "games" ? "GamesListed" : "GameDescribed";

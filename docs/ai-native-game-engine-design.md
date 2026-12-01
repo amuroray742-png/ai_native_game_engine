@@ -47,7 +47,7 @@ flowchart TD
 
 游戏模块创建/恢复完整运行时，宿主不自行配对会话和规则。运行时独占游戏实例，物理示例独占物理世界。Dispose 幂等，释放后操作失败；候选恢复完全验证后才可替换旧对局。没有跨对局的可变玩法静态状态；Jolt 全局类型注册仅由原生世界引用计数管理。
 
-独立游戏通过 Git 子模块锁定框架。游戏仓库拥有规则、场景和模块注册，Unity 和 CLI 编译同一份规则源码。框架提供模拟、回放、Unity 宿主，以及按当前框架版本准备 DLL 的工具。单机接入步骤见[新项目模板](../templates/singleplayer/README.md)。
+独立游戏通过 Git 子模块锁定框架。游戏仓库拥有规则、场景和模块注册，Unity 和 CLI 编译同一份规则源码。脚手架按游戏的 `game.json` 准备可选的 Jolt 和联机依赖，创建后仍能逐项添加。服务端接入工程与部署配置归游戏仓库维护。[新项目模板](../templates/singleplayer/README.md)
 
 每个接入 Unity 的 Example Game 拥有独立工程，位于 `examples/unity/<Game>/`。该游戏独立维护 `Assets/`、`Packages/`、`ProjectSettings/` 和插件集合。GridGame 工程只装配 GridGame，PhysicsSandbox 在自己的工程装配 Jolt。两者复用 Core、Hosting 和无头验收工具，玩法及表现代码归各自示例。
 
