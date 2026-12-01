@@ -66,7 +66,7 @@ internal sealed class GatewayTestClientProcess : IAsyncDisposable
             if (reply.GetProperty("type").GetString() == "Welcome")
             { return payload; }
             Assert.Equal("Error", reply.GetProperty("type").GetString());
-            Assert.Contains(payload.GetProperty("code").GetString(), new[] { "ServiceUnavailable", "ControlUnavailable", "Busy", "StaleConnection" });
+            Assert.Contains(payload.GetProperty("code").GetString(), new[] { "ServiceUnavailable", "ControlUnavailable", "Busy" });
             await BackOffAsync();
         }
 
