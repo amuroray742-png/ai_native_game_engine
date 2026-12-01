@@ -2,11 +2,13 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import uuid
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +18,19 @@ def git(directory, *args):
     return subprocess.check_output(["git", "-C", str(directory), *args], text=True).strip()
 
 
-def create(target):
+def framework_origin(override):
+    url = override or git(ROOT, "config", "--get", "remote.origin.url")
+    parsed = urlsplit(url)
+    if parsed.scheme in ("http", "https") and (parsed.username is not None or parsed.query or parsed.fragment):
+        raise ValueError("Use a framework URL without embedded credentials or query parameters.")
+    if parsed.scheme in ("http", "https", "ssh", "git") and parsed.hostname:
+        return url
+    if re.fullmatch(r"(?:[\w.-]+@)?[\w.-]+:[^/\\].*", url) and not Path(url).drive:
+        return url  # Git's user@host:path syntax
+    raise ValueError("The game needs a portable framework URL. Supply --framework-url with its HTTPS or SSH address.")
+
+
+def create(target, framework_url=None):
     target = target.resolve()
     if target == ROOT or ROOT in target.parents:
         raise ValueError("Choose a game directory outside the framework checkout.")
@@ -24,10 +38,7 @@ def create(target):
         raise ValueError(f"Choose an empty or new directory: {target}")
 
     revision = git(ROOT, "rev-parse", "HEAD")
-    origin = git(ROOT, "remote", "get-url", "origin")
-    # Resolve a relative local origin before changing the working directory.
-    if (ROOT / origin).is_dir():
-        origin = str((ROOT / origin).resolve())
+    origin = framework_origin(framework_url)
     target.parent.mkdir(parents=True, exist_ok=True)
     # Stage alongside the target. A failed restore leaves the requested directory untouched.
     with tempfile.TemporaryDirectory(prefix=".new-game-", dir=target.parent) as temporary:
@@ -56,8 +67,10 @@ def create(target):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--framework-url", help="shareable framework repository URL for clones of the game")
     try:
-        game = create(parser.parse_args().directory)
+        args = parser.parse_args()
+        game = create(args.directory, args.framework_url)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"Could not create game: {error}")
     print(f"Game ready: {game}\nOpen {game / 'Unity'} and play Assets/Scenes/Main.unity.")

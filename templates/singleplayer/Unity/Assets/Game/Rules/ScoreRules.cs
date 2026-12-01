@@ -14,7 +14,12 @@ namespace ClickGame
 
         public CommandResult Execute(Click command, DeterministicRandom random)
         {
-            _score = checked(_score + 1);
+            long next = (long)_score + 1;
+            if (next > int.MaxValue)
+            {
+                return CommandResult.Rejected("ScoreLimit");
+            }
+            _score = (int)next;
             return CommandResult.Accepted();
         }
 

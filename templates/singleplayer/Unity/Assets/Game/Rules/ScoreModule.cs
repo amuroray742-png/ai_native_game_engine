@@ -56,10 +56,12 @@ namespace ClickGame
 
         public void ValidateResult(JsonElement result)
         {
-            JsonData.Require(result.GetProperty("events").GetArrayLength() == 0, "InvalidReplay", "$.events");
+            var events = ProtocolJson.Array(result.GetProperty("events"), "$.events");
+            JsonData.Require(!events.MoveNext(), "InvalidReplay", "$.events");
             foreach (JsonElement input in result.GetProperty("inputs").EnumerateArray())
             {
-                JsonData.Require(input.GetProperty("accepted").GetBoolean(), "InvalidReplay", "$.inputs");
+                JsonData.Require(input.GetProperty("accepted").GetBoolean() ||
+                    input.GetProperty("error").GetString() == "ScoreLimit", "InvalidReplay", "$.inputs");
             }
         }
 
