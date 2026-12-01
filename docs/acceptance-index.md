@@ -30,7 +30,7 @@
 | S6 Unity 联机 | 双客户端完成对局，换网关后棋盘与 Worker、CLI 回放一致，单机回归通过 | 2026-11-30 Windows Editor，含 Multiplayer Play Mode 双进程。[S6](server-s6-acceptance.md) |
 | Protobuf v2 迁移 | 公开、内部与玩法三份 schema；双 Editor 和双 IL2CPP Player 跨网关恢复，每局核对 16 份棋盘和 13 个 Worker 回放检查点 | 2026-12-01 Windows x64 回环，Unity 6000.3.23f1。公开帧编解码测量及重连小样本见[迁移验收](server-protobuf-acceptance.md)，被测 DLL、Player 和 schema 见[机器摘要](evidence/server-protobuf/summary.json) |
 
-部署与玩家操作见[本机六进程](../examples/server/GridGame/README.md)，字段、序号及版本升级规则见[线协议](server-protocol.md)。端到端同负载性能对照、多机与长期容量各自的启动条件见[路线图](roadmap.md)。
+部署与玩家操作见[本机六进程](../examples/server/GridGame/README.md)，字段、序号及版本升级规则见[线协议](server-protocol.md)。2026-12-01 的 Windows 六进程同负载复测完成六对运行、48 次恢复，并分别补测新 CLI 首次及重复登录、入房。详见[实测报告及原始记录](server-protocol-load-comparison.md)。多机与长期容量的启动条件见[路线图](roadmap.md)。
 
 ## 2. 模拟内核、物理与 Unity 宿主
 
@@ -77,7 +77,7 @@
 
 ## 5. 验收事项与剩余工作
 
-A2–A5 在 2026-11-18 的阶段 4 收口。A1 按每次交付执行，A6 的联机性能部分已列为[路线图首项](roadmap.md)。
+A2–A5 在 2026-11-18 的阶段 4 收口。A1 按每次交付执行，A6 的本机联机性能对照已完成，生产容量仍待目标明确后验收。[性能对照](server-protocol-load-comparison.md)
 
 | 编号 | 事项 | 收口依据 |
 | --- | --- | --- |
