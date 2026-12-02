@@ -44,6 +44,24 @@ public sealed class MultiplayerCodecTests
         EndReasonNull = true
     };
 
+    [Fact]
+    public void EightSeatsRequireEightDistinctPlayersInSeatOrder()
+    {
+        var snapshot = Snapshot();
+        snapshot.Seat = 7;
+        for (int i = 0; i < 8; i++)
+        {
+            snapshot.Players.Items.Add(new RoomPlayer { PlayerId = WireUuid.Encode(Guid.NewGuid()), Seat = i, Online = true });
+        }
+        var envelope = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version, RoomSnapshot = snapshot };
+        Assert.NotEmpty(MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient));
+        snapshot.Seat = 8;
+        Assert.Throws<ArgumentException>(() => MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient));
+        snapshot.Seat = 7;
+        snapshot.Players.Items[7].PlayerId = snapshot.Players.Items[0].PlayerId;
+        Assert.Throws<ArgumentException>(() => MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient));
+    }
+
     public static IEnumerable<object[]> Requests()
     {
         var match = new MatchRequest { Match = Match() };
