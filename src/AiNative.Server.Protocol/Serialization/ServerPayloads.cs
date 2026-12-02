@@ -96,7 +96,7 @@ internal static class ServerPayloads
         { AdmitPlayer: { } p } => Uuid(p.MembershipOperationId) && Uuid(p.PlayerId) && ValidRoom(p.Route),
         { QueryMembership: { } p } => Uuid(p.MembershipOperationId) && Uuid(p.PlayerId) && ValidRoom(p.Route),
         { MembershipResult: { } p } => Uuid(p.MembershipOperationId) && Uuid(p.PlayerId) && ValidRoom(p.Route) && Code(p.Code) &&
-            (p.SeatNull || (p.SeatValueCase == MembershipResultBody.SeatValueOneofCase.Seat && p.Seat is 0 or 1)) &&
+            (p.SeatNull || (p.SeatValueCase == MembershipResultBody.SeatValueOneofCase.Seat && p.Seat is >= 0 and < 8)) &&
             ((p.Code == "Ok") == !p.SeatNull),
         { PrepareBinding: { } p } => Uuid(p.PlayerId) && ValidRoom(p.Route) && ValidConnection(p.Connection),
         { BindPlayer: { } p } => Uuid(p.PlayerId) && ValidRoom(p.Route) && ValidConnection(p.Connection),
