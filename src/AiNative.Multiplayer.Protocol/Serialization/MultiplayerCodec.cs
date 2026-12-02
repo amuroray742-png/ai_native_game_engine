@@ -161,17 +161,16 @@ namespace AiNative.Multiplayer.Protocol.Serialization
 
         private static bool Players(RoomPlayers? list)
         {
-            if (list == null || list.Items.Count > 2)
+            if (list == null || list.Items.Count > 8)
             { return false; }
             int last = -1;
-            ByteString? previous = null;
+            var seen = new System.Collections.Generic.HashSet<ByteString>();
             foreach (RoomPlayer player in list.Items)
             {
                 if (!Uuid(player.PlayerId) || !player.HasSeat || !Seat(player.Seat) || !player.HasOnline ||
-                    player.Seat <= last || player.PlayerId.Equals(previous))
+                    player.Seat <= last || !seen.Add(player.PlayerId))
                 { return false; }
                 last = player.Seat;
-                previous = player.PlayerId;
             }
             return true;
         }
@@ -179,7 +178,7 @@ namespace AiNative.Multiplayer.Protocol.Serialization
         private static bool Match(MatchRef? match) => match != null && Uuid(match.ControlEpoch) && Uuid(match.RoomId);
         private static bool Uuid(ByteString value) => value.Length == 16;
         private static bool Text(string value, int limit = 128) => value.Length > 0 && value.Length <= limit;
-        private static bool Seat(int value) => value is 0 or 1;
+        private static bool Seat(int value) => value is >= 0 and < 8;
         private static bool Status(string value) => value is "WaitingForPlayers" or "WaitingForReconnect" or
             "Running" or "Finished" or "Closed" or "Faulted";
         private static bool Reason(string value) => value is "GameWon" or "PlayerLeft" or "ReconnectTimeout" or

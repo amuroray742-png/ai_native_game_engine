@@ -12,6 +12,8 @@
 
 构建从 schema 生成 C#，运行库为锁定的 Google.Protobuf，Grpc.Tools 仅在构建时运行。Unity 准备脚本将公开协议、GridGame 协议及运行库部署到插件目录。部署配置、CLI 标准输入输出、回放和命令规范摘要继续使用现有 JSON 表示。
 
+公开房间字段最多承载八名不同玩家，seat 为 0～7，按 seat 升序排列。游戏单独决定人数与开局条件，GridGame 仍为双人。超过两席的游戏需使用支持八席的客户端、网关与服务端。
+
 公开封包最多 64 KiB、嵌套 16 层，内部封包最多 256 KiB、嵌套 32 层。读取生成类型前，codec 按本地描述符检查字段号、线类型、重复单值、同一 oneof 的多个分支、非法 UTF-8 及深度；类型化校验负责必填、范围、方向和身份。发布过的字段号不得重新分配。由于接收方拒绝未知字段，新增字段也需要协调升级。
 
 UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求显式空值时，设置对应 oneof 的空值分支为 true。例如未开局快照有 tick_null，开局快照有值为 0 的 tick。request_id 是可选字段，其存在性由消息种类及方向约束。接收 DTO 拥有其数据，跨回调或 Actor 的读者不持有网络缓冲的借用切片。
@@ -83,7 +85,7 @@ RoomEnvelope 的 message 是完整公开信封的 bytes，须通过客户端 cod
 | AbandonSeat / SeatAbandoned | Lobby → Game / Game → Lobby | membershipOperationId、playerId、connection、route。回复另含 code。Lobby 在入席确认后通知原 Worker，直至确认 |
 | MembershipLeft / MembershipLeftAck | Game → Lobby / Lobby → Game | membershipOperationId、playerId、route。终局单方离席由 Lobby 解除成员关联，Worker 收到确认后向客户端发送 RoomLeft |
 | AdmitPlayer / QueryMembership | Lobby → Game | membershipOperationId、playerId、route |
-| MembershipResult | Game → Lobby | membershipOperationId、playerId、route、code、seat（Ok 为 0/1，其他码 null） |
+| MembershipResult | Game → Lobby | membershipOperationId、playerId、route、code、seat（Ok 为 0～7，其他码 null） |
 | PrepareBinding | Gateway → Auth | playerId、route、connection |
 | BindPlayer | Auth → Game | playerId、route、connection |
 | PrepareBindingResult / BindingResult | Auth → Gateway / Game → Auth | playerId、route、connection、code |
