@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.UnityCore.ThreeC",
+  "references": [
+    "AiNative.UnityCore",
+    "UniTask"
+  ]
+}
