@@ -24,21 +24,24 @@ namespace AiNative.Examples.GridGame.Play
         private int? _selected;
         private float _startedAt;
         private bool _animating;
+        internal GridUiApplication Application => _app;
+        internal event Action? Changed;
         internal GridRemoteSession Session { get; private set; } = null!;
         internal GridBoard? Display { get; private set; }
         internal Camera BoardCamera => boardCamera;
         internal long? DisplayedTick { get; private set; }
         internal string? DisplayError { get; private set; }
-        internal string TurnText => _presented?.Winner != null ? $"SIDE {_presented.Winner} WINS" :
-            _presented == null ? "" : $"SIDE {_presented.ActiveSide}   /   TURN {_presented.TurnIndex}";
+        internal bool ShowsWinner => _presented?.Winner != null;
+        internal string TurnText => _presented?.Winner != null ? $"{_presented.Winner} 方胜利" :
+            _presented == null ? "双人对战" : $"{_presented.ActiveSide} 方行动   /   第 {_presented.TurnIndex} 回合";
         internal string Counters
         {
             get
             {
                 if (_presented == null) { return ""; }
-                string text = $"{_presented.ActionPoints} AP   ·   TICK {DisplayedTick}";
+                string text = $"行动点 {_presented.ActionPoints}   ·   步数 {DisplayedTick}";
                 var unit = _presented.Units.FirstOrDefault(item => item.Id == _selected);
-                return unit == null ? text : $"{text}   ·   {unit.Side}{unit.Id} {unit.Health} HP";
+                return unit == null ? text : $"{text}   ·   {unit.Side}{unit.Id} 生命 {unit.Health}";
             }
         }
         internal bool CanAct => Session?.CanSubmit == true && _updates.Count == 0 && _presented != null &&
@@ -71,13 +74,17 @@ namespace AiNative.Examples.GridGame.Play
                 Session = new GridRemoteSession(_app.Messages);
                 Session.Frame += ReceiveFrame;
                 Session.Changed += Refresh;
+                Changed?.Invoke();
             }
             Present();
-            if (_panel.enabled && Input.GetMouseButtonDown(0) && !_panel.BlocksPointer(Input.mousePosition))
-            {
-                Vector3 local = board.transform.InverseTransformPoint(boardCamera.ScreenToWorldPoint(Input.mousePosition));
-                ChooseCell(new GridPosition(Mathf.FloorToInt(local.x + .5f), Mathf.FloorToInt(local.y + .5f)));
-            }
+            if (Input.GetMouseButtonDown(0)) { HandlePointer(Input.mousePosition); }
+        }
+
+        internal void HandlePointer(Vector2 screen)
+        {
+            if (!_panel.enabled || !_app.UI.TryGet<GridRemoteView>(out _, out _) || _app.BlocksPointer(screen)) { return; }
+            Vector3 local = board.transform.InverseTransformPoint(boardCamera.ScreenToWorldPoint(screen));
+            ChooseCell(new GridPosition(Mathf.FloorToInt(local.x + .5f), Mathf.FloorToInt(local.y + .5f)));
         }
 
         private void Refresh()
@@ -91,6 +98,7 @@ namespace AiNative.Examples.GridGame.Play
                 _selected = null;
                 if (_presented != null) { Display?.Draw(_presented, null, null, 1); }
             }
+            Changed?.Invoke();
         }
 
         private void ReceiveFrame(bool baseline, IReadOnlyList<GameEvent> events)
@@ -131,6 +139,7 @@ namespace AiNative.Examples.GridGame.Play
             _presented = next.View;
             DisplayedTick = next.Tick;
             if (!CanAct) { _selected = null; }
+            Changed?.Invoke();
             Display.Draw(_presented, _selected, null, 1);
         }
 
@@ -152,6 +161,7 @@ namespace AiNative.Examples.GridGame.Play
             if (input.SelectedUnit.HasValue) { _selected = input.SelectedUnit; }
             Display!.Draw(_presented, _selected, null, 1);
             if (input.Command != null) { Send(input.Command); }
+            Changed?.Invoke();
         }
 
         internal void EndTurn()
@@ -164,7 +174,7 @@ namespace AiNative.Examples.GridGame.Play
             var session = Session;
             session.SubmitAsync(command).Forget(error =>
             {
-                if (ReferenceEquals(Session, session)) { DisplayError = error.Message; }
+                if (ReferenceEquals(Session, session)) { DisplayError = error.Message; Changed?.Invoke(); }
             });
         }
     }

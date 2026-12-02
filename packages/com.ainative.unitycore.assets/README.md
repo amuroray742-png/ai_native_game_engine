@@ -2,7 +2,7 @@
 
 新增批量加载／优先级调度、所有权诊断、生产过滤／分析报告及可选 Shader 流程，参见 [资源增强与 URP 示例](../../docs/assets-enhancement-urp.md)。公共包不依赖 URP；GridGame、PhysicsSandbox、AssetsDemo 和 UIDemo 采用 URP 17.3.0，Built-in 渲染兼容性由隔离夹具验证。
 
-Local AssetBundle ownership for Unity 6000.3, Windows x64. Depends on UnityCore and UniTask 2.5.11. Register one `AssetsModule` explicitly before starting Core. Access it through `IAssets` during composition or dependency binding; retain that reference while running.
+Local AssetBundle ownership for Unity 6000.3 on Windows x64 and macOS. The Editor build buttons use the active target. In scripts, pass `AssetBuildOptions.Target` for macOS; existing calls default to `StandaloneWindows64`. The Player validates the catalog platform before loading content. Depends on UnityCore and UniTask 2.5.11. Register one `AssetsModule` explicitly before starting Core. Access it through `IAssets` during composition or dependency binding; retain that reference while running.
 
 ```csharp
 var assets = new AssetsModule(); // StreamingAssets/AiNativeAssets
@@ -78,7 +78,7 @@ SBP 构建期间关闭 `slimWriteResults`，在 finally 恢复；该设置参与
 
 原生 CRC 从原生构建结果查询；SBP 使用归档结果的 CRC，并在构建验证时用它实际打开 Bundle。文件大小、CRC、SHA-256 和目录格式对两个后端一致。校验后复制到未被 Unity 加载的发布暂存目录，再原子改名；验证暂存目录保留供追溯，因此成功构建也会占用额外磁盘空间，可在无构建运行时归档清理 `BuildArtifacts/Assets`。
 
-`build-metadata.json` 记录格式版本、后端、Unity/SBP 版本、缓存开关、裁剪文件及其 SHA-256。`AssetPlayerBuildSupport.BuildPlayer` 是显式 Windows Player 构建入口：原生使用 Manifest，SBP 使用生成的 `link.xml`；linker 回调仅在本次调用期间生效，finally 清理，不改用户的 link.xml。缺失、越界或损坏裁剪证据会失败。旧内容缺少构建元数据时仍可运行，但通过新辅助入口构建 Player 前须重建内容。
+`build-metadata.json` 记录格式版本、后端、Unity/SBP 版本、缓存开关、裁剪文件及其 SHA-256。`AssetPlayerBuildSupport.BuildPlayer` 是显式桌面 Player 构建入口：原生使用 Manifest，SBP 使用生成的 `link.xml`；linker 回调仅在本次调用期间生效，finally 清理，不改用户的 link.xml。缺失、越界或损坏裁剪证据会失败。旧内容缺少构建元数据时仍可运行，但通过新辅助入口构建 Player 前须重建内容。
 
 完整验收命令见仓库 `scripts/verify_unity_assets.py --help`。`--backend both --players` 依次验证 Builtin 与 SBP，分别用各后端的内容构建并运行 Windows Mono 和 IL2CPP Player。加 `--demo-only` 时每个内容后端只跑 IL2CPP Player。`--baseline-fixture` 只在隔离副本使用已提交的示例组配置，保留本地编辑。
 

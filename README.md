@@ -98,7 +98,7 @@ unity run examples/unity/GridGame -- -executeMethod AiNative.Examples.GridGame.P
 unity open examples/unity/GridGame
 ```
 
-在 Project 窗口双击 [Assets/Scenes/GridGame.unity](examples/unity/GridGame/Assets/Scenes/GridGame.unity)，点击工具栏 **Play**，在 **Game** 视图点击左下角的薄荷色棋子，再点右边一格移动，点珊瑚色棋子攻击。`End turn` 切换行动方，`New match` 重开。
+在 Project 窗口双击 [Assets/Scenes/GridGame.unity](examples/unity/GridGame/Assets/Scenes/GridGame.unity)，点击工具栏 **Play**，从主菜单选择「单机游戏」，在 **Game** 视图点击左下角的薄荷色棋子，再点右边一格移动，点珊瑚色棋子攻击。「结束回合」切换行动方，「重开」新开一局。「联机游戏」使用同一个客户端。Mac arm64 打包与双客户端实测见 [GridGame 说明](examples/unity/GridGame/README.md#在-mac-上打包和测试)。
 
 使用 `python scripts/unity_grid.py verify --output TestResults/grid-play` 执行 PlayMode 和 CLI 对照。脚本使用临时工程副本，分别验证开启和关闭 Domain Reload 的情况，输出目录必须是新的。[验收方式与证据](docs/unity-play-host.md)
 

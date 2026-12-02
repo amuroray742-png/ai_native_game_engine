@@ -19,6 +19,7 @@ namespace AiNative.Examples.GridGame.Play
         private string _peer = "";
         private string _output = "";
         private readonly List<JsonElement> _frames = new();
+        private GridRemoteView _panel = null!;
         private GridRemoteController _controller = null!;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -26,7 +27,9 @@ namespace AiNative.Examples.GridGame.Play
         {
             if (Argument("-remoteSmokeSeat") != null)
             {
-                new GameObject("Remote Player Acceptance").AddComponent<GridRemoteSmoke>();
+                var root = new GameObject("Remote Player Acceptance");
+                DontDestroyOnLoad(root);
+                root.AddComponent<GridRemoteSmoke>();
             }
         }
 
@@ -46,6 +49,9 @@ namespace AiNative.Examples.GridGame.Play
                 if (_seat != "A" && _seat != "B") { throw new ArgumentException("Invalid validation seat"); }
                 _peer = _seat == "A" ? "B" : "A";
                 _output = Argument("-remoteSmokeOutput")!;
+                var menu = await GridSmokeInput.Window<GridMenu>();
+                await GridSmokeInput.PressAsync(menu.online);
+                _panel = await GridSmokeInput.Window<GridRemoteView>();
                 _controller = FindFirstObjectByType<GridRemoteController>();
                 int first = int.Parse(Argument("-remoteGateway1")!, CultureInfo.InvariantCulture);
                 int second = int.Parse(Argument("-remoteGateway2")!, CultureInfo.InvariantCulture);
@@ -69,19 +75,27 @@ namespace AiNative.Examples.GridGame.Play
             await Until(() => _controller.Session != null, "scene initialization");
             GridRemoteSession session = _controller.Session;
             bool owner = _seat == "A";
-            await session.ConnectAsync("127.0.0.1", owner ? first : second);
+            _panel.port.text = (owner ? first : second).ToString(CultureInfo.InvariantCulture);
+            await GridSmokeInput.PressAsync(_panel.connect);
             await Until(() => session.Welcomed, "login");
             string roomFile = Path.Combine(_output, "remote-room.txt");
             if (owner)
             {
-                await session.CreateRoomAsync();
+                await GridSmokeInput.PressAsync(_panel.create);
                 await Until(() => session.RoomId != null, "room allocation");
+                await GridSmokeInput.PressAsync(_panel.copy);
+                await GridSmokeInput.Screenshot(Path.Combine(_output, "lobby.png"));
+                string code = GUIUtility.systemCopyBuffer;
+                if (code != session.ControlEpoch + "/" + session.RoomId) { throw new InvalidDataException("Clipboard room code differs."); }
                 File.WriteAllText(roomFile, session.RoomId);
+                File.WriteAllText(Path.Combine(_output, "invite.txt"), code);
             }
             else
             {
-                await Until(() => File.Exists(roomFile) && new FileInfo(roomFile).Length == 36, "owner room");
-                await session.JoinRoomAsync(session.ControlEpoch!, File.ReadAllText(roomFile));
+                string invite = Path.Combine(_output, "invite.txt");
+                await Until(() => File.Exists(invite) && new FileInfo(invite).Length == 73, "copied invitation");
+                _panel.code.text = File.ReadAllText(invite);
+                await GridSmokeInput.PressAsync(_panel.join);
             }
             await Until(() => session.Status == "Running" && _controller.DisplayedTick == 0, "initial board");
             string player = session.PlayerId!;
@@ -92,29 +106,43 @@ namespace AiNative.Examples.GridGame.Play
 
             for (int tick = 1; tick <= 6; tick++)
             {
+                if (tick == 6)
+                {
+                    if (!owner)
+                    {
+                        await GridSmokeInput.PressAsync(_panel.back);
+                        if (!_panel.confirmation.activeInHierarchy) { throw new InvalidDataException("Leave confirmation did not open."); }
+                    }
+                    await Barrier("before-final-attack");
+                }
                 if (owner == (tick <= 3 || tick == 6))
                 {
                     await Until(() => _controller.CanAct, "turn " + tick);
-                    if (tick == 3 || tick == 5) { _controller.EndTurn(); }
+                    if (tick == 3 || tick == 5) { await GridSmokeInput.PressAsync(_panel.endTurn); }
                     else
                     {
                         int from = tick == 1 ? 0 : owner ? 1 : 2;
                         int to = tick == 1 ? 1 : owner ? 2 : 1;
-                        _controller.ChooseCell(new GridPosition(from, 0));
-                        _controller.ChooseCell(new GridPosition(to, 0));
+                        _controller.HandlePointer(_controller.BoardCamera.WorldToScreenPoint(new Vector3(from, 0, 0)));
+                        _controller.HandlePointer(_controller.BoardCamera.WorldToScreenPoint(new Vector3(to, 0, 0)));
                     }
                 }
                 await Until(() => _controller.DisplayedTick == tick, "render Tick " + tick);
                 Record("tick", tick);
-                await Barrier("tick-" + tick);
+                if (tick < 6) { await Barrier("tick-" + tick); }
                 if (tick != 1) { continue; }
 
                 if (owner)
                 {
-                    await session.DisconnectAsync();
+                    await GridSmokeInput.PressAsync(_panel.back);
+                    await GridSmokeInput.PressAsync(_panel.cancel);
+                    if (_panel.confirmation.activeSelf || session.RoomId != match) { throw new InvalidDataException("Cancel left the room."); }
+                    await GridSmokeInput.PressAsync(_panel.details);
+                    await GridSmokeInput.PressAsync(_panel.disconnect);
                     await Until(() => File.Exists(Path.Combine(_output, "guest-saw-disconnect")), "disconnect observed");
                     long start = Stopwatch.GetTimestamp();
-                    await session.ConnectAsync("127.0.0.1", second);
+                    _panel.port.text = second.ToString(CultureInfo.InvariantCulture);
+                    await GridSmokeInput.PressAsync(_panel.connect);
                     await Until(() => session.HasBaseline && session.CanSubmit && _controller.DisplayedTick == 1, "reconnected baseline");
                     if (session.PlayerId != player || session.RoomId != match || session.Seat != 0 ||
                         session.LastRequestSequence != 1 || session.ConnectionGeneration <= generation)
@@ -143,9 +171,41 @@ namespace AiNative.Examples.GridGame.Play
                 foreach (JsonElement frame in _frames) { frame.WriteTo(writer); }
                 writer.WriteEndArray();
             }));
-            await session.LeaveRoomAsync();
-            await Until(() => session.RoomId == null, "leave room");
-            await session.DisconnectAsync();
+            if (!_panel.turn.gameObject.activeInHierarchy || _panel.confirmation.activeSelf || _panel.turn.text != "A 方胜利") { throw new InvalidDataException("The final board did not show the winner."); }
+            float resultShown = Time.realtimeSinceStartup;
+            await Until(() => session.RoomId == null && _controller.Display == null && _panel.form.activeInHierarchy &&
+                _panel.create.IsInteractable() && _panel.join.IsInteractable(), "automatic return to the connected lobby");
+            if (Time.realtimeSinceStartup - resultShown < GridUiApplication.ResultDisplaySeconds - 0.2f ||
+                session.PlayerId != player || !session.Welcomed)
+            { throw new InvalidDataException("The result closed too soon or the lobby lost its player."); }
+            await Barrier("finished-room-left");
+            // A second room verifies that a confirmed exit terminates a running game for the peer.
+            string next = Path.Combine(_output, "second-invite.txt");
+            if (owner)
+            {
+                await GridSmokeInput.PressAsync(_panel.create);
+                await Until(() => session.RoomId != null, "second room");
+                await GridSmokeInput.PressAsync(_panel.copy);
+                File.WriteAllText(next, GUIUtility.systemCopyBuffer);
+            }
+            else
+            {
+                await Until(() => File.Exists(next) && new FileInfo(next).Length == 73, "second invitation");
+                _panel.code.text = File.ReadAllText(next);
+                await GridSmokeInput.PressAsync(_panel.join);
+            }
+            await Until(() => session.Status == "Running", "second match");
+            await Barrier("second-running");
+            if (owner)
+            {
+                await GridSmokeInput.PressAsync(_panel.back);
+                await GridSmokeInput.PressAsync(_panel.confirm);
+                await GridSmokeInput.Window<GridMenu>();
+            }
+            else
+            {
+                await Until(() => session.EndReason == "PlayerLeft" || session.RoomId == null, "peer left the match");
+            }
         }
 
         private async UniTask Barrier(string phase)

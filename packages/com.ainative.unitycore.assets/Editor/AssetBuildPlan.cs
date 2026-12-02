@@ -14,6 +14,7 @@ namespace AiNative.UnityCore.Assets.Editor
         internal readonly SortedDictionary<string, string> Owners = new SortedDictionary<string, string>(StringComparer.Ordinal);
         internal readonly List<string> Excluded = new List<string>();
         internal readonly List<string> CollectionDecisions = new List<string>();
+        internal BuildTarget Target { get; private set; }
         internal AssetEntry[] Addresses;
         internal Dictionary<string, HashSet<string>> Dependencies;
         public AssetBundleBuild[] Definitions { get; private set; }
@@ -24,7 +25,7 @@ namespace AiNative.UnityCore.Assets.Editor
             if (!Enum.IsDefined(typeof(AssetBuildBackend), settings.BuildBackend)) { throw new AssetException("InvalidBuildBackend", "Unknown build backend."); }
             if (!Enum.IsDefined(typeof(BundleNamingMode), settings.BundleNaming)) { throw new AssetException("InvalidNamingMode", "Unknown bundle naming mode."); }
             if (!Enum.IsDefined(typeof(ResourceAddressMode), settings.AddressMode)) { throw new AssetException("InvalidAddressMode", "Unknown global address mode."); }
-            var result = new AssetBuildPlan();
+            var result = new AssetBuildPlan { Target = target };
             var groups = new Dictionary<string, ResourceGroup>(StringComparer.Ordinal);
             var explicitOwners = new Dictionary<string, string>(StringComparer.Ordinal);
             var references = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);

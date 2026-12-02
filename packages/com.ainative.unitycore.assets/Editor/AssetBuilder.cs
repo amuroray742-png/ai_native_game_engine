@@ -45,10 +45,12 @@ namespace AiNative.UnityCore.Assets.Editor
             if (options == null) { throw new ArgumentNullException(nameof(options)); }
             destination = Path.GetFullPath(destination);
             if (Directory.Exists(destination) || File.Exists(destination)) { throw new IOException("Output already exists: " + destination); }
-            var plan = AssetBuildPlan.Create(settings);
+            if (options.Target != BuildTarget.StandaloneWindows64 && options.Target != BuildTarget.StandaloneOSX)
+            { throw new AssetException("UnsupportedPlatform", options.Target.ToString()); }
+            var plan = AssetBuildPlan.Create(settings, options.Target);
             bool shaderProcessing = settings.Shaders != null && settings.Shaders.EnableProcessing;
             using var shaderSession = shaderProcessing ? new AssetShaderBuildSession(settings, plan) : null;
-            options = new AssetBuildOptions { UseCache = options.UseCache && !shaderProcessing };
+            options = new AssetBuildOptions { Target = plan.Target, UseCache = options.UseCache && !shaderProcessing };
             // Keep intermediate bundles outside Assets so Editor refresh cannot import partial products.
             string staging = Path.GetFullPath("BuildArtifacts/Assets/" + Guid.NewGuid().ToString("N"));
             if (!string.Equals(Path.GetPathRoot(staging), Path.GetPathRoot(destination), StringComparison.OrdinalIgnoreCase))
@@ -72,7 +74,7 @@ namespace AiNative.UnityCore.Assets.Editor
                 }
                 finally { bundle.Unload(true); }
             }
-            var catalog = new AssetCatalog { UnityVersion = Application.unityVersion, Assets = plan.Addresses };
+            var catalog = new AssetCatalog { Platform = plan.Target.ToString(), UnityVersion = Application.unityVersion, Assets = plan.Addresses };
             catalog.Bundles = dependencies.Keys.OrderBy(x => x, StringComparer.Ordinal).Select(name =>
             {
                 string path = Path.Combine(staging, name);
@@ -123,7 +125,7 @@ namespace AiNative.UnityCore.Assets.Editor
         {
             var manifest = BuildPipeline.BuildAssetBundles(staging, plan.Definitions,
                 BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle | BuildAssetBundleOptions.StrictMode,
-                BuildTarget.StandaloneWindows64);
+                plan.Target);
             if (manifest == null) { throw new AssetException("BuildFailed", "AssetBundle build failed; retained " + staging); }
             var report = BuildReport.GetLatestReport();
             if (report == null || report.summary.result != BuildResult.Succeeded) { throw new AssetException("MissingBuildReport", "A successful current BuildReport is required."); }
@@ -206,7 +208,7 @@ namespace AiNative.UnityCore.Assets.Editor
                 return args[index + 1];
             }
             var settings = AssetDatabase.LoadAssetAtPath<AssetGroups>(Read("-assetGroups"));
-            var options = new AssetBuildOptions { UseCache = !args.Contains("-assetCleanBuild") };
+            var options = new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget, UseCache = !args.Contains("-assetCleanBuild") };
             if (args.Contains("-assetOutput")) { Build(settings, Read("-assetOutput"), options); }
             else { Build(settings, options); }
         }

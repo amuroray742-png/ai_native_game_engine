@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.Assets.Editor
 {
-    /// <summary>Builds a Windows Player with preservation evidence from one published content build.</summary>
+    /// <summary>Builds a desktop Player with preservation evidence from one published content build.</summary>
     public static class AssetPlayerBuildSupport
     {
         private static bool _building;
@@ -21,7 +21,7 @@ namespace AiNative.UnityCore.Assets.Editor
         public static BuildReport BuildPlayer(string contentRoot, BuildPlayerOptions options)
         {
             if (_building || BuildPipeline.isBuildingPlayer) { throw new InvalidOperationException("A Player build is already active."); }
-            if (options.target != BuildTarget.StandaloneWindows64) { throw new AssetException("UnsupportedPlatform", "Assets currently supports Windows x64 only."); }
+            ValidateTarget(contentRoot, options.target);
             if (File.Exists(Path.Combine(DeploymentFiles.Destination, "catalog.json")))
             {
                 if (AssetBuilder.FileHash(Path.Combine(contentRoot, "catalog.json")) != AssetBuilder.FileHash(Path.Combine(DeploymentFiles.Destination, "catalog.json")))
@@ -48,8 +48,7 @@ namespace AiNative.UnityCore.Assets.Editor
         internal static void ValidatePlayerDeployment(BuildPlayerOptions options)
         {
             if (!Directory.Exists(DeploymentFiles.Destination)) { return; }
-            if (options.target != BuildTarget.StandaloneWindows64)
-            { throw new BuildFailedException("AiNativeAssets deployment supports Windows x64 only."); }
+            ValidateTarget(DeploymentFiles.Destination, options.target);
             // Explicit legacy helper builds may still use a full content directory.
             if (_building && File.Exists(Path.Combine(DeploymentFiles.Destination, "build-metadata.json"))) { return; }
             string root = DeploymentSnapshot.ValidateDeployed();
@@ -58,6 +57,14 @@ namespace AiNative.UnityCore.Assets.Editor
                 && (string.IsNullOrEmpty(options.assetBundleManifestPath)
                     || !string.Equals(Path.GetFullPath(options.assetBundleManifestPath), preservation, StringComparison.OrdinalIgnoreCase)))
             { throw new BuildFailedException("Builtin content requires AssetPlayerBuildSupport.BuildDeployedPlayer (or the matching deployment Manifest). SBP supports standard Player builds."); }
+        }
+
+        private static void ValidateTarget(string root, BuildTarget target)
+        {
+            if (target != BuildTarget.StandaloneWindows64 && target != BuildTarget.StandaloneOSX)
+            { throw new AssetException("UnsupportedPlatform", target.ToString()); }
+            var catalog = JsonUtility.FromJson<AssetCatalog>(File.ReadAllText(Path.Combine(root, "catalog.json")));
+            catalog.ValidatePlatform(target.ToString());
         }
 
         internal static string LinkerFileForCurrentBuild()

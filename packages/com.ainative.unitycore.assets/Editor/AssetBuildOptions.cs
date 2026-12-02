@@ -1,4 +1,5 @@
 using System;
+using UnityEditor;
 using UnityEngine;
 
 namespace AiNative.UnityCore.Assets.Editor
@@ -8,6 +9,7 @@ namespace AiNative.UnityCore.Assets.Editor
     public sealed class AssetBuildOptions
     {
         public bool UseCache = true;
+        public BuildTarget Target = BuildTarget.StandaloneWindows64;
     }
 
     [Serializable]

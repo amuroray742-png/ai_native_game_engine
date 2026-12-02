@@ -4,7 +4,7 @@
 
 `AssetGroups.BuildBackend` 默认 `ScriptableBuildPipeline`（枚举 0），`Builtin` 为 1。旧配置缺少字段时也默认 SBP。Assets 包固定依赖 Unity 官方 SBP 2.6.2，API 仅由 Editor 程序集引用；运行时仍读取既有 catalog、通过原生 AssetBundle 加载。已发布原生内容继续可运行，不生成地址别名，不静默切换失败后端。
 
-两后端共用目录收集、全局地址、共享依赖与命名计划。`AssetBuildOptions.UseCache` 默认 true；Inspector 干净构建按钮和批处理 `-assetCleanBuild` 关闭本次 SBP 缓存复用，不删除工程缓存。显式禁用远程缓存；原生后端继续强制重建。范围为 Unity 6000.3.23f1、Windows x64、LZ4。
+两后端共用目录收集、全局地址、共享依赖与命名计划。`AssetBuildOptions.UseCache` 默认 true；Inspector 干净构建按钮和批处理 `-assetCleanBuild` 关闭本次 SBP 缓存复用，不删除工程缓存。显式禁用远程缓存；原生后端继续强制重建。历史矩阵使用 Unity 6000.3.23f1、Windows x64、LZ4。GridGame 的 Mac 构建将 `AssetBuildOptions.Target` 设为 `StandaloneOSX`，使用同一目标收集、构建、部署和加载 SBP 资源。
 
 ## 实际产物证据
 
@@ -18,7 +18,7 @@ SBP 默认 `slimWriteResults` 会只保留每个序列化文件的部分对象�
 
 ## Player 与发布
 
-`build-metadata.json` 记录版本、后端、SBP 版本、缓存设置，以及裁剪文件和 SHA-256。`AssetPlayerBuildSupport.BuildPlayer(contentRoot, options)` 显式提供 Windows Player 构建入口：原生使用 Manifest，SBP 使用生成的 `link.xml`，只在本次构建期间经 linker 回调提供，finally 清理上下文。拒绝缺失、损坏或越界的裁剪证据，不改用户的 link.xml。
+`build-metadata.json` 记录版本、后端、SBP 版本、缓存设置，以及裁剪文件和 SHA-256。`AssetPlayerBuildSupport.BuildPlayer(contentRoot, options)` 显式提供 Windows 和 macOS Player 构建入口：原生使用 Manifest，SBP 使用生成的 `link.xml`，只在本次构建期间经 linker 回调提供，finally 清理上下文。拒绝缺失、损坏或越界的裁剪证据，不改用户的 link.xml。
 
 示例运行代码改用 `LoadAsync<ScriptableObject>`，通过类型名称和反射检查 DemoData.Value=42，不直接引用 DemoData 类型，以验证 Bundle-only 类型及序列化字段的保留。
 

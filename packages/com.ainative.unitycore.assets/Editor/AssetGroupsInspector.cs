@@ -8,7 +8,8 @@ namespace AiNative.UnityCore.Assets.Editor
     internal sealed class AssetGroupsInspector : UnityEditor.Editor
     {
         private string _deploymentResult;
-        private BuildTarget _previewTarget = BuildTarget.StandaloneWindows64;
+        private BuildTarget _previewTarget;
+        private void OnEnable() => _previewTarget = EditorUserBuildSettings.activeBuildTarget;
         [MenuItem("AI Native/Assets/Copy latest build to StreamingAssets")]
         private static void CopySelected()
         {
@@ -17,14 +18,14 @@ namespace AiNative.UnityCore.Assets.Editor
         [MenuItem("AI Native/Assets/Validate selected groups")]
         private static void ValidateSelected()
         {
-            AssetPackingWindow.Show(AssetBuildPlan.Create(Selection.activeObject as AssetGroups));
+            AssetPackingWindow.Show(AssetBuildPlan.Create(Selection.activeObject as AssetGroups, EditorUserBuildSettings.activeBuildTarget));
         }
         [MenuItem("AI Native/Assets/Build selected groups")]
         private static void BuildSelected()
         {
             var groups = Selection.activeObject as AssetGroups;
             if (groups == null) { throw new InvalidOperationException("Select an AssetGroups configuration first."); }
-            AssetBuilder.Build(groups);
+            AssetBuilder.Build(groups, new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget });
         }
         public override void OnInspectorGUI()
         {
@@ -84,7 +85,7 @@ namespace AiNative.UnityCore.Assets.Editor
             bool clean = GUILayout.Button("Build Windows bundles without cache");
             if (build || clean)
             {
-                try { AssetBuilder.Build((AssetGroups)target, new AssetBuildOptions { UseCache = !clean }); }
+                try { AssetBuilder.Build((AssetGroups)target, new AssetBuildOptions { UseCache = !clean, Target = EditorUserBuildSettings.activeBuildTarget }); }
                 catch (Exception error) { Debug.LogException(error); }
             }
         }
