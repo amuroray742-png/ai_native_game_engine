@@ -1,0 +1,4 @@
+{
+  "name": "AiNative.UnityCore.Audio",
+  "references": ["AiNative.UnityCore", "UniTask", "FMODUnity"]
+}

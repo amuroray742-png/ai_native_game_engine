@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-02",
+  "os": "Windows x64",
+  "unity": "6000.3.23f1",
+  "fmodForUnity": "2.02.30",
+  "player": "Windows x64 development, Mono",
+  "runs": [
+    {
+      "environment": "reload-on",
+      "reportSha256": "a0c8ad0cd88cc4cd01737d55968016bfa358b322b16c916263fb82e26777bd7c",
+      "tests": {
+        "BeforeStartup_PlaybackIsRejected": "Passed",
+        "RealBanks_OverlapReplaceStopAndRestart": "Passed"
+      }
+    },
+    {
+      "environment": "reload-off",
+      "reportSha256": "2d975365ef793c6e527c12120c7578094db966fa3a41bab9d586d8bf8f1cfa80",
+      "tests": {
+        "BeforeStartup_PlaybackIsRejected": "Passed",
+        "RealBanks_OverlapReplaceStopAndRestart": "Passed"
+      }
+    },
+    {
+      "environment": "player",
+      "reportSha256": "a735dd58343ae2bc7501729c07cdc578fec5c8025bb2eeb6045331b22a08c224",
+      "tests": {
+        "BeforeStartup_PlaybackIsRejected": "Passed",
+        "RealBanks_OverlapReplaceStopAndRestart": "Passed"
+      }
+    }
+  ],
+  "sourceSha256": {
+    "Runtime/AudioModule.cs": "d0857d03fea88544ba76d71f33bd121c4e793310465188457f53a72922fd0334",
+    "Runtime/IAudio.cs": "ca89c0a3a4c165a374811b855a416383c089e3d1b20d3c6d1e8886cf2a67d6f5",
+    "Tests/PlayMode/AudioPlaybackTests.cs": "0dc0d6f325fea704b74d5b09338bac17461f1e00eb1fe99155a0a87d2a1231db"
+  },
+  "fixture": "Local desktop banks supplied to the test process. Audio assets and third-party binaries are not distributed with this package.",
+  "note": "The test scene logs an FMOD Studio Listener warning after the listener is removed. Automated checks read native event instances and playback state. No manual listening test.",
+  "registration": "Only IAudio resolves. Real-bank playback exercises the resolved interface."
+}

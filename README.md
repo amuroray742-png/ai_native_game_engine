@@ -61,6 +61,7 @@ dotnet run --project examples/AiNative.Examples.Runner --no-build -- replay --in
 | packages/com.ainative.unitycore | Unity 应用模块生命周期、日志与表现回调，PhysicsSandbox 直接引用仓库中的源码及测试 |
 | packages/com.ainative.unitycore.assets | 本地资源句柄、作用域、共享 AssetBundle、实例池、场景及 Editor 分包/校验工具 |
 | packages/com.ainative.unitycore.ui | uGUI 窗口所有权、页面/模态导航、缓存、输入焦点与过渡；[包入口](packages/com.ainative.unitycore.ui/README.md) |
+| packages/com.ainative.unitycore.audio | 可选 FMOD 模块，播放二维音效和背景音乐。[接入步骤](packages/com.ainative.unitycore.audio/README.md) |
 | packages/com.ainative.unitycore.network | Unity 应用 HTTP 请求、TCP 有序二进制消息、显式重连与关闭清理。[接口与验收入口](packages/com.ainative.unitycore.network/README.md) |
 | examples/unity/UIDemo | 独立 UI 交互示例、真实 Bundle 集成与双 Domain Reload 验收 |
 | examples/unity/NetworkDemo | 独立 HTTP/TCP 回环示例、双 Domain Reload 验收与 Windows IL2CPP 冒烟。[启动与验收](examples/unity/NetworkDemo/README.md) |

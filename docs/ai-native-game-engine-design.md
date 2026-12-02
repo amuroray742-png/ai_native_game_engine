@@ -8,7 +8,7 @@
 
 工程为不同类型游戏提供可观察、可操作、可复现、可验证的玩法内核与工具链。通用性来自明确的游戏实现与宿主装配边界，不把网格、攻击、回合或刚体强加给所有游戏。GridGame 和 PhysicsSandbox 分别验证手动回合制与固定频率实时物理。
 
-模拟内核 AiNative.Core 保持纯 C#，不依赖 Unity、文件、网络、JSON、物理实现或任何 Example。物理由需要它的游戏显式调用。音频业务框架、通用 ECS、模拟系统调度与插件发现均在当前范围之外。Unity 应用侧由 Assets 管理资源，uGUI 模块基于 UnityCore 与 Assets 管理窗口和输入，两款游戏均已接入。[资源契约](unitycore-assets.md) · [UI 契约与验收](unitycore-ui.md)
+模拟内核 AiNative.Core 保持纯 C#，不依赖 Unity、文件、网络、JSON、物理实现或任何 Example。物理由需要它的游戏显式调用。Unity 表现层可以通过[可选 FMOD 模块](../packages/com.ainative.unitycore.audio/README.md)播放音效和音乐，游戏负责声音资源与触发时机。通用 ECS、模拟系统调度与插件发现均在当前范围之外。Unity 应用侧由 Assets 管理资源，uGUI 模块基于 UnityCore 与 Assets 管理窗口和输入，两款游戏均已接入。[资源契约](unitycore-assets.md) · [UI 契约与验收](unitycore-ui.md)
 
 联机 GridGame 的 Gateway、Auth、Lobby、GameWorker 分进程运行。Actor 各自拥有业务状态，Worker 的每个房间独占线程推进权威模拟。S1–S6 已验证角色基础、房间分配、故障隔离与跨网关恢复；迁移后的 Protobuf v2 双客户端在 Windows Editor 和 IL2CPP Player 中完成对局。[服务器架构](server-architecture.md) · [分阶段证据](acceptance-index.md#gridgame-联机服务器) · [迁移验收](server-protobuf-acceptance.md)
 
