@@ -1,0 +1,5 @@
+{
+  "name": "AiNative.UnityCore.Audio.PlayModeTests",
+  "references": ["AiNative.UnityCore.Audio", "AiNative.UnityCore", "UniTask", "FMODUnity"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}
