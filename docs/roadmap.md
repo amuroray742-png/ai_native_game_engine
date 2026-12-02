@@ -1,8 +1,8 @@
 # 工程路线图
 
-2026-12-01 以 `af47aed` 为基线。GridGame 联机已完成 S1–S6 和 Protobuf v2 迁移。Windows Editor 的四种固定消息在 v2 下缩小约 75%–81%，测量范围是公开帧编解码。六进程试验每版只有四个重连样本，且包含不同的随机退避。下一项工作是测量完整业务路径，确定带宽、处理耗时和用户等待时间各自发生了什么变化。[已有数据、测量范围与源码指纹](server-protobuf-acceptance.md) · [全仓验收索引](acceptance-index.md)
+2026-12-01 已完成 JSON v1 与 Protobuf v2 的六对 Windows 六进程业务负载对照，并对首次登录和入房分别补测。查房帧缩小约 71%，两版的断线恢复耗时接近。当前保留服务器实现与重连策略。下一款多人游戏在玩法确定后启动。[实测报告与原始证据](server-protocol-load-comparison.md) · [全仓验收索引](acceptance-index.md)
 
-## 1. 建立可重复的六进程性能基线
+## 1. 六进程性能基线与复测口径
 
 | 项目 | 执行与验收 |
 | --- | --- |
@@ -13,9 +13,9 @@
 
 起点为现有的六进程负载、TLS 传输和按角色采集指标的夹具。历史短时回环结果提供负载定义和复现命令。[六进程负载夹具](../tests/AiNative.Server.Tests/Performance/GridLoadTests.cs) · [传输夹具](../tests/AiNative.Server.Tests/Performance/TransportLoadTests.cs) · [S5 历史基线](server-s5-performance.md)
 
-## 2. 用基线决定是否优化
+## 2. 优化决定与后续测量
 
-按操作核对客户端耗时与服务端编码、Actor 排队、写帧、规则推进及网关回包。分别解释实际字节、慢读造成的未发请求、退避和服务处理时间。对能跨轮复现的瓶颈记录负载、影响、目标指标和可接受的回归范围，修改后以同一负载复测正确性、长尾和分配。样本量或阶段计时不足时，交付具体的补测问题，再决定是否改代码。
+当前证据支持 v2 节省传输字节与托管分配。首次使用的 Debug CLI 登录、入房较慢，重复操作的差距消失。若要优化玩家首次可操作时间，先在 Windows IL2CPP 计时 Hello、Welcome、房间快照的接收和解码、棋盘可操作这几个环节，明确目标等待时间，再决定改动及复测范围。[分段结果](server-protocol-load-comparison.md)
 
 ## 3. 按交付目标安排复验与扩展
 

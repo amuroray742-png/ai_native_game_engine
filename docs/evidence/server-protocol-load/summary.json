@@ -1,0 +1,1756 @@
+{
+  "failedRuns": [],
+  "byRun": {
+    "pair-01-json": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 187,
+          "p95": 188,
+          "p99": 188
+        },
+        "meanRequestBytes": 187.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.1435,
+          "p95": 183.9254,
+          "p99": 188.1507
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 8.0317,
+          "p95": 183.9302,
+          "p99": 194.4209
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 1.1235,
+        "p95": 1.9081,
+        "p99": 2.8691
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 146.7705,
+        "p95": 269.5724,
+        "p99": 269.5724
+      }
+    },
+    "pair-01-protobuf": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 54,
+          "p95": 55,
+          "p99": 55
+        },
+        "meanRequestBytes": 54.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 0.9943,
+          "p95": 179.9551,
+          "p99": 187.4843
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 7.912,
+          "p95": 179.9589,
+          "p99": 195.0903
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 0.9705,
+        "p95": 1.5973,
+        "p99": 2.3691
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 156.294,
+        "p95": 263.6451,
+        "p99": 263.6451
+      }
+    },
+    "pair-02-protobuf": {
+      "queries": {
+        "planned": 168,
+        "sent": 153,
+        "unsent": 15,
+        "busy": 15,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 153,
+        "requestFrameBytes": {
+          "n": 153,
+          "p50": 54,
+          "p95": 55,
+          "p99": 55
+        },
+        "meanRequestBytes": 54.163,
+        "latencyMs": {
+          "n": 153,
+          "p50": 1.0112,
+          "p95": 184.8171,
+          "p99": 188.0324
+        },
+        "scheduleToReplyMs": {
+          "n": 153,
+          "p50": 7.7164,
+          "p95": 186.8715,
+          "p99": 201.8719
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 0.9909,
+        "p95": 1.6218,
+        "p99": 2.2749
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 87.1684,
+        "p95": 227.4066,
+        "p99": 227.4066
+      }
+    },
+    "pair-02-json": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 187,
+          "p95": 188,
+          "p99": 188
+        },
+        "meanRequestBytes": 187.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.1286,
+          "p95": 182.9141,
+          "p99": 191.8982
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 7.9389,
+          "p95": 187.8095,
+          "p99": 193.9945
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 1.1055,
+        "p95": 1.8046,
+        "p99": 2.2298
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 86.2278,
+        "p95": 223.0525,
+        "p99": 223.0525
+      }
+    },
+    "pair-03-json": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 187,
+          "p95": 188,
+          "p99": 188
+        },
+        "meanRequestBytes": 187.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.1245,
+          "p95": 180.9666,
+          "p99": 186.9543
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 8.3393,
+          "p95": 180.9704,
+          "p99": 193.7641
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 1.107,
+        "p95": 1.6254,
+        "p99": 2.092
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 132.7227,
+        "p95": 271.6341,
+        "p99": 271.6341
+      }
+    },
+    "pair-03-protobuf": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 54,
+          "p95": 55,
+          "p99": 55
+        },
+        "meanRequestBytes": 54.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.0111,
+          "p95": 180.3981,
+          "p99": 188.6513
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 7.6523,
+          "p95": 180.402,
+          "p99": 194.2444
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 0.9909,
+        "p95": 1.6807,
+        "p99": 2.318
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 133.9405,
+        "p95": 274.5456,
+        "p99": 274.5456
+      }
+    },
+    "pair-04-protobuf": {
+      "queries": {
+        "planned": 168,
+        "sent": 153,
+        "unsent": 15,
+        "busy": 15,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 153,
+        "requestFrameBytes": {
+          "n": 153,
+          "p50": 54,
+          "p95": 55,
+          "p99": 55
+        },
+        "meanRequestBytes": 54.163,
+        "latencyMs": {
+          "n": 153,
+          "p50": 1.0128,
+          "p95": 184.7579,
+          "p99": 186.8851
+        },
+        "scheduleToReplyMs": {
+          "n": 153,
+          "p50": 7.6764,
+          "p95": 186.282,
+          "p99": 200.9603
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 1.0095,
+        "p95": 1.5265,
+        "p99": 2.2415
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 90.6818,
+        "p95": 210.6556,
+        "p99": 210.6556
+      }
+    },
+    "pair-04-json": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 187,
+          "p95": 188,
+          "p99": 188
+        },
+        "meanRequestBytes": 187.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.1013,
+          "p95": 182.2829,
+          "p99": 188.7366
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 8.4129,
+          "p95": 182.2878,
+          "p99": 194.0277
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 1.0906,
+        "p95": 1.7945,
+        "p99": 2.7069
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 84.7048,
+        "p95": 210.3508,
+        "p99": 210.3508
+      }
+    },
+    "pair-05-json": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 187,
+          "p95": 188,
+          "p99": 188
+        },
+        "meanRequestBytes": 187.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.089,
+          "p95": 180.9111,
+          "p99": 186.9163
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 8.2038,
+          "p95": 180.9154,
+          "p99": 196.5223
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 1.0735,
+        "p95": 1.7217,
+        "p99": 1.909
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 150.7068,
+        "p95": 270.4295,
+        "p99": 270.4295
+      }
+    },
+    "pair-05-protobuf": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 54,
+          "p95": 55,
+          "p99": 55
+        },
+        "meanRequestBytes": 54.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.0017,
+          "p95": 180.018,
+          "p99": 187.3668
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 8.5156,
+          "p95": 180.0226,
+          "p99": 198.0377
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 0.9869,
+        "p95": 1.5787,
+        "p99": 2.2432
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 152.2459,
+        "p95": 275.6056,
+        "p99": 275.6056
+      }
+    },
+    "pair-06-protobuf": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 54,
+          "p95": 55,
+          "p99": 55
+        },
+        "meanRequestBytes": 54.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.0264,
+          "p95": 184.7506,
+          "p99": 189.9229
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 7.9377,
+          "p95": 185.3206,
+          "p99": 192.3583
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 1.0133,
+        "p95": 1.6343,
+        "p99": 2.7031
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 80.5833,
+        "p95": 217.5895,
+        "p99": 217.5895
+      }
+    },
+    "pair-06-json": {
+      "queries": {
+        "planned": 168,
+        "sent": 152,
+        "unsent": 16,
+        "busy": 16,
+        "missedSchedule": 0,
+        "closed": 0,
+        "failed": 0,
+        "protocolFailed": 0,
+        "timedOut": 0,
+        "rejected": 0,
+        "success": 152,
+        "requestFrameBytes": {
+          "n": 152,
+          "p50": 187,
+          "p95": 188,
+          "p99": 188
+        },
+        "meanRequestBytes": 187.158,
+        "latencyMs": {
+          "n": 152,
+          "p50": 1.0723,
+          "p95": 183.9963,
+          "p99": 190.9283
+        },
+        "scheduleToReplyMs": {
+          "n": 152,
+          "p50": 8.1848,
+          "p95": 186.5626,
+          "p99": 193.0133
+        }
+      },
+      "normalLatencyMs": {
+        "n": 144,
+        "p50": 1.0662,
+        "p95": 1.8037,
+        "p99": 2.2879
+      },
+      "recoveryMs": {
+        "n": 4,
+        "p50": 91.681,
+        "p95": 217.8089,
+        "p99": 217.8089
+      }
+    }
+  },
+  "byVersion": {
+    "json": {
+      "queries": {
+        "1": {
+          "planned": 144,
+          "sent": 144,
+          "unsent": 0,
+          "busy": 0,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 144,
+          "requestFrameBytes": {
+            "n": 144,
+            "p50": 187,
+            "p95": 188,
+            "p99": 188
+          },
+          "meanRequestBytes": 187.167,
+          "latencyMs": {
+            "n": 144,
+            "p50": 1.5329,
+            "p95": 2.2879,
+            "p99": 3.257
+          },
+          "scheduleToReplyMs": {
+            "n": 144,
+            "p50": 7.9389,
+            "p95": 15.5828,
+            "p99": 17.4429
+          }
+        },
+        "all": {
+          "planned": 1008,
+          "sent": 912,
+          "unsent": 96,
+          "busy": 96,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 912,
+          "requestFrameBytes": {
+            "n": 912,
+            "p50": 187,
+            "p95": 188,
+            "p99": 188
+          },
+          "meanRequestBytes": 187.158,
+          "latencyMs": {
+            "n": 912,
+            "p50": 1.1086,
+            "p95": 182.2829,
+            "p99": 187.5627
+          },
+          "scheduleToReplyMs": {
+            "n": 912,
+            "p50": 8.2508,
+            "p95": 182.2878,
+            "p99": 194.1812
+          }
+        },
+        "normal": {
+          "planned": 864,
+          "sent": 864,
+          "unsent": 0,
+          "busy": 0,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 864,
+          "requestFrameBytes": {
+            "n": 864,
+            "p50": 187,
+            "p95": 188,
+            "p99": 188
+          },
+          "meanRequestBytes": 187.167,
+          "latencyMs": {
+            "n": 864,
+            "p50": 1.0933,
+            "p95": 1.7945,
+            "p99": 2.2879
+          },
+          "scheduleToReplyMs": {
+            "n": 864,
+            "p50": 7.6337,
+            "p95": 15.1799,
+            "p99": 15.9679
+          }
+        },
+        "2": {
+          "planned": 288,
+          "sent": 288,
+          "unsent": 0,
+          "busy": 0,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 288,
+          "requestFrameBytes": {
+            "n": 288,
+            "p50": 187,
+            "p95": 188,
+            "p99": 188
+          },
+          "meanRequestBytes": 187.167,
+          "latencyMs": {
+            "n": 288,
+            "p50": 1.1168,
+            "p95": 1.4681,
+            "p99": 1.8747
+          },
+          "scheduleToReplyMs": {
+            "n": 288,
+            "p50": 7.5077,
+            "p95": 15.2768,
+            "p99": 15.9005
+          }
+        },
+        "4": {
+          "planned": 576,
+          "sent": 480,
+          "unsent": 96,
+          "busy": 96,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 480,
+          "requestFrameBytes": {
+            "n": 480,
+            "p50": 187,
+            "p95": 188,
+            "p99": 188
+          },
+          "meanRequestBytes": 187.15,
+          "latencyMs": {
+            "n": 480,
+            "p50": 1.0475,
+            "p95": 185.9479,
+            "p99": 191.8982
+          },
+          "scheduleToReplyMs": {
+            "n": 480,
+            "p50": 8.7814,
+            "p95": 191.9214,
+            "p99": 196.5223
+          }
+        },
+        "slow": {
+          "planned": 144,
+          "sent": 48,
+          "unsent": 96,
+          "busy": 96,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 48,
+          "requestFrameBytes": {
+            "n": 48,
+            "p50": 187,
+            "p95": 187,
+            "p99": 187
+          },
+          "meanRequestBytes": 187,
+          "latencyMs": {
+            "n": 48,
+            "p50": 185.9479,
+            "p95": 193.4957,
+            "p99": 194.4164
+          },
+          "scheduleToReplyMs": {
+            "n": 48,
+            "p50": 191.9214,
+            "p95": 196.9294,
+            "p99": 199.9956
+          }
+        }
+      },
+      "operationsMs": {
+        "leave": {
+          "n": 24,
+          "p50": 0.9847,
+          "p95": 3.7536,
+          "p99": 3.76
+        },
+        "retry": {
+          "n": 24,
+          "p50": 0.8672,
+          "p95": 2.4875,
+          "p99": 2.4913
+        },
+        "join": {
+          "n": 24,
+          "p50": 4.2102,
+          "p95": 8.9165,
+          "p99": 10.1232
+        },
+        "login": {
+          "n": 48,
+          "p50": 76.974,
+          "p95": 85.0222,
+          "p99": 89.336
+        },
+        "create": {
+          "n": 24,
+          "p50": 4.7237,
+          "p95": 41.3665,
+          "p99": 42.7964
+        },
+        "reconnectToBaseline": {
+          "n": 24,
+          "p50": 147.3074,
+          "p95": 267.1617,
+          "p99": 269.0405
+        },
+        "move": {
+          "n": 24,
+          "p50": 5.8646,
+          "p95": 18.8876,
+          "p99": 18.8997
+        },
+        "actualBackoff": {
+          "n": 24,
+          "p50": 130.2152,
+          "p95": 256.0206,
+          "p99": 257.7363
+        },
+        "disconnectToPlayable": {
+          "n": 24,
+          "p50": 150.6821,
+          "p95": 270.4295,
+          "p99": 271.6341
+        },
+        "outsideBackoff": {
+          "n": 24,
+          "p50": 18.3476,
+          "p95": 26.8056,
+          "p99": 29.5761
+        }
+      },
+      "recoveryAttempts": {
+        "2": 24
+      },
+      "meanPerRole": {
+        "lobby-1": {
+          "cpuMs": 463.54,
+          "elapsedMs": 6736.93,
+          "framedBytesSent": 43100.67,
+          "allocatedBytes": 1985894.67,
+          "initialWorkingSetBytes": 49885184,
+          "workingSetBytes": 56236714.67,
+          "initialThreads": 17.17,
+          "threads": 18,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "auth-1": {
+          "cpuMs": 476.56,
+          "elapsedMs": 6735.8,
+          "framedBytesSent": 48774,
+          "allocatedBytes": 2145245.33,
+          "initialWorkingSetBytes": 50224469.33,
+          "workingSetBytes": 57214976,
+          "initialThreads": 21.17,
+          "threads": 21.17,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "worker-1": {
+          "cpuMs": 773.44,
+          "elapsedMs": 6736.04,
+          "framedBytesSent": 174970,
+          "allocatedBytes": 7151548,
+          "initialWorkingSetBytes": 52442453.33,
+          "workingSetBytes": 68965717.33,
+          "initialThreads": 19,
+          "threads": 19,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "worker-2": {
+          "cpuMs": 781.25,
+          "elapsedMs": 6735.79,
+          "framedBytesSent": 162523.33,
+          "allocatedBytes": 7810314.67,
+          "initialWorkingSetBytes": 49119914.67,
+          "workingSetBytes": 67882325.33,
+          "initialThreads": 18.5,
+          "threads": 20.33,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "gateway-1": {
+          "cpuMs": 731.77,
+          "elapsedMs": 6735.81,
+          "framedBytesSent": 280089,
+          "allocatedBytes": 12027676,
+          "initialWorkingSetBytes": 50747392,
+          "workingSetBytes": 70298282.67,
+          "initialThreads": 22.5,
+          "threads": 23.17,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "gateway-2": {
+          "cpuMs": 445.31,
+          "elapsedMs": 6735.5,
+          "framedBytesSent": 56122,
+          "allocatedBytes": 3160372,
+          "initialWorkingSetBytes": 50076330.67,
+          "workingSetBytes": 59487573.33,
+          "initialThreads": 22.5,
+          "threads": 22.83,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "stageBuckets": {
+        "server.encode": {
+          "n": 4358,
+          "p50UpperMs": 0.05,
+          "p95UpperMs": 0.5,
+          "p99UpperMs": 0.5
+        },
+        "server.actor.wait": {
+          "n": 4692,
+          "p50UpperMs": 0.01,
+          "p95UpperMs": 0.05,
+          "p99UpperMs": 0.5
+        },
+        "server.frame.write": {
+          "n": 5688,
+          "p50UpperMs": 0.1,
+          "p95UpperMs": 0.5,
+          "p99UpperMs": 0.5
+        },
+        "server.gateway.reply.write": {
+          "n": 1330,
+          "p50UpperMs": 0.05,
+          "p95UpperMs": 0.1,
+          "p99UpperMs": 0.5
+        },
+        "server.room.advance": {
+          "n": 24,
+          "p50UpperMs": 0.1,
+          "p95UpperMs": 5,
+          "p99UpperMs": 5
+        }
+      },
+      "fixedBodyTls": {
+        "128": {
+          "rounds": 12,
+          "controlPosition": [
+            1
+          ],
+          "sparsePosition": [
+            4
+          ],
+          "offered": 804,
+          "admitted": 792
+        },
+        "8192": {
+          "rounds": 12,
+          "controlPosition": [
+            1
+          ],
+          "sparsePosition": [
+            2
+          ],
+          "offered": 804,
+          "admitted": 792
+        }
+      }
+    },
+    "protobuf": {
+      "queries": {
+        "1": {
+          "planned": 144,
+          "sent": 144,
+          "unsent": 0,
+          "busy": 0,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 144,
+          "requestFrameBytes": {
+            "n": 144,
+            "p50": 54,
+            "p95": 55,
+            "p99": 55
+          },
+          "meanRequestBytes": 54.167,
+          "latencyMs": {
+            "n": 144,
+            "p50": 1.22,
+            "p95": 1.852,
+            "p99": 2.3197
+          },
+          "scheduleToReplyMs": {
+            "n": 144,
+            "p50": 7.9325,
+            "p95": 15.3746,
+            "p99": 16.2367
+          }
+        },
+        "all": {
+          "planned": 1008,
+          "sent": 914,
+          "unsent": 94,
+          "busy": 94,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 914,
+          "requestFrameBytes": {
+            "n": 914,
+            "p50": 54,
+            "p95": 55,
+            "p99": 55
+          },
+          "meanRequestBytes": 54.16,
+          "latencyMs": {
+            "n": 914,
+            "p50": 1.0117,
+            "p95": 181.4757,
+            "p99": 188.0324
+          },
+          "scheduleToReplyMs": {
+            "n": 914,
+            "p50": 7.877,
+            "p95": 181.4804,
+            "p99": 198.0383
+          }
+        },
+        "normal": {
+          "planned": 864,
+          "sent": 864,
+          "unsent": 0,
+          "busy": 0,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 864,
+          "requestFrameBytes": {
+            "n": 864,
+            "p50": 54,
+            "p95": 55,
+            "p99": 55
+          },
+          "meanRequestBytes": 54.167,
+          "latencyMs": {
+            "n": 864,
+            "p50": 0.9992,
+            "p95": 1.6236,
+            "p99": 2.326
+          },
+          "scheduleToReplyMs": {
+            "n": 864,
+            "p50": 7.5754,
+            "p95": 14.9768,
+            "p99": 15.864
+          }
+        },
+        "2": {
+          "planned": 288,
+          "sent": 288,
+          "unsent": 0,
+          "busy": 0,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 288,
+          "requestFrameBytes": {
+            "n": 288,
+            "p50": 54,
+            "p95": 55,
+            "p99": 55
+          },
+          "meanRequestBytes": 54.167,
+          "latencyMs": {
+            "n": 288,
+            "p50": 0.9882,
+            "p95": 1.5455,
+            "p99": 2.7031
+          },
+          "scheduleToReplyMs": {
+            "n": 288,
+            "p50": 7.7402,
+            "p95": 15.0917,
+            "p99": 15.864
+          }
+        },
+        "4": {
+          "planned": 576,
+          "sent": 482,
+          "unsent": 94,
+          "busy": 94,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 482,
+          "requestFrameBytes": {
+            "n": 482,
+            "p50": 54,
+            "p95": 55,
+            "p99": 55
+          },
+          "meanRequestBytes": 54.154,
+          "latencyMs": {
+            "n": 482,
+            "p50": 0.9492,
+            "p95": 186.4391,
+            "p99": 188.6513
+          },
+          "scheduleToReplyMs": {
+            "n": 482,
+            "p50": 7.9386,
+            "p95": 193.3984,
+            "p99": 200.353
+          }
+        },
+        "slow": {
+          "planned": 144,
+          "sent": 50,
+          "unsent": 94,
+          "busy": 94,
+          "missedSchedule": 0,
+          "closed": 0,
+          "failed": 0,
+          "protocolFailed": 0,
+          "timedOut": 0,
+          "rejected": 0,
+          "success": 50,
+          "requestFrameBytes": {
+            "n": 50,
+            "p50": 54,
+            "p95": 54,
+            "p99": 55
+          },
+          "meanRequestBytes": 54.04,
+          "latencyMs": {
+            "n": 50,
+            "p50": 186.4221,
+            "p95": 189.9229,
+            "p99": 194.2404
+          },
+          "scheduleToReplyMs": {
+            "n": 50,
+            "p50": 193.1954,
+            "p95": 201.5117,
+            "p99": 202.2735
+          }
+        }
+      },
+      "operationsMs": {
+        "leave": {
+          "n": 24,
+          "p50": 1.7844,
+          "p95": 4.562,
+          "p99": 4.6508
+        },
+        "retry": {
+          "n": 24,
+          "p50": 0.898,
+          "p95": 3.097,
+          "p99": 3.2587
+        },
+        "join": {
+          "n": 24,
+          "p50": 23.9924,
+          "p95": 31.2328,
+          "p99": 32.257
+        },
+        "login": {
+          "n": 48,
+          "p50": 120.5989,
+          "p95": 125.8053,
+          "p99": 129.7343
+        },
+        "create": {
+          "n": 24,
+          "p50": 22.9526,
+          "p95": 67.0524,
+          "p99": 67.3877
+        },
+        "reconnectToBaseline": {
+          "n": 24,
+          "p50": 149.6862,
+          "p95": 272.0724,
+          "p99": 273.079
+        },
+        "move": {
+          "n": 24,
+          "p50": 7.1765,
+          "p95": 23.398,
+          "p99": 23.5585
+        },
+        "actualBackoff": {
+          "n": 24,
+          "p50": 136.3762,
+          "p95": 256.7301,
+          "p99": 257.5288
+        },
+        "disconnectToPlayable": {
+          "n": 24,
+          "p50": 152.2459,
+          "p95": 274.5456,
+          "p99": 275.6056
+        },
+        "outsideBackoff": {
+          "n": 24,
+          "p50": 19.269,
+          "p95": 24.0243,
+          "p99": 24.1263
+        }
+      },
+      "recoveryAttempts": {
+        "2": 24
+      },
+      "meanPerRole": {
+        "lobby-1": {
+          "cpuMs": 223.96,
+          "elapsedMs": 7129.3,
+          "framedBytesSent": 13956,
+          "allocatedBytes": 508417.33,
+          "initialWorkingSetBytes": 55769088,
+          "workingSetBytes": 55743146.67,
+          "initialThreads": 17.33,
+          "threads": 18.17,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "worker-1": {
+          "cpuMs": 554.69,
+          "elapsedMs": 7127.79,
+          "framedBytesSent": 50680,
+          "allocatedBytes": 1715242.67,
+          "initialWorkingSetBytes": 59230890.67,
+          "workingSetBytes": 62395733.33,
+          "initialThreads": 19,
+          "threads": 19.17,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "worker-2": {
+          "cpuMs": 572.92,
+          "elapsedMs": 7127.72,
+          "framedBytesSent": 47188,
+          "allocatedBytes": 2512978.67,
+          "initialWorkingSetBytes": 55999146.67,
+          "workingSetBytes": 63152128,
+          "initialThreads": 18,
+          "threads": 19.5,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "auth-1": {
+          "cpuMs": 283.85,
+          "elapsedMs": 7126.97,
+          "framedBytesSent": 15873.33,
+          "allocatedBytes": 516838.67,
+          "initialWorkingSetBytes": 55289173.33,
+          "workingSetBytes": 55686485.33,
+          "initialThreads": 21,
+          "threads": 21,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "gateway-1": {
+          "cpuMs": 447.92,
+          "elapsedMs": 7126.52,
+          "framedBytesSent": 82112,
+          "allocatedBytes": 2256997.33,
+          "initialWorkingSetBytes": 57824597.33,
+          "workingSetBytes": 64562517.33,
+          "initialThreads": 22.83,
+          "threads": 23,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        },
+        "gateway-2": {
+          "cpuMs": 281.25,
+          "elapsedMs": 7126.61,
+          "framedBytesSent": 17131,
+          "allocatedBytes": 937014.67,
+          "initialWorkingSetBytes": 57311914.67,
+          "workingSetBytes": 61503488,
+          "initialThreads": 22.83,
+          "threads": 23.33,
+          "totalCollections": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "stageBuckets": {
+        "server.encode": {
+          "n": 4458,
+          "p50UpperMs": 0.05,
+          "p95UpperMs": 0.5,
+          "p99UpperMs": 0.5
+        },
+        "server.actor.wait": {
+          "n": 4743,
+          "p50UpperMs": 0.01,
+          "p95UpperMs": 0.05,
+          "p99UpperMs": 0.1
+        },
+        "server.frame.write": {
+          "n": 5804,
+          "p50UpperMs": 0.1,
+          "p95UpperMs": 0.5,
+          "p99UpperMs": 0.5
+        },
+        "server.gateway.reply.write": {
+          "n": 1346,
+          "p50UpperMs": 0.05,
+          "p95UpperMs": 0.1,
+          "p99UpperMs": 0.5
+        },
+        "server.room.advance": {
+          "n": 24,
+          "p50UpperMs": 0.5,
+          "p95UpperMs": 5,
+          "p99UpperMs": 5
+        }
+      },
+      "fixedBodyTls": {
+        "128": {
+          "rounds": 12,
+          "controlPosition": [
+            1
+          ],
+          "sparsePosition": [
+            4
+          ],
+          "offered": 804,
+          "admitted": 792
+        },
+        "256": {
+          "rounds": 12,
+          "controlPosition": [
+            1
+          ],
+          "sparsePosition": [
+            3
+          ],
+          "offered": 804,
+          "admitted": 792
+        },
+        "2048": {
+          "rounds": 12,
+          "controlPosition": [
+            1
+          ],
+          "sparsePosition": [
+            2
+          ],
+          "offered": 804,
+          "admitted": 792
+        },
+        "8192": {
+          "rounds": 12,
+          "controlPosition": [
+            1
+          ],
+          "sparsePosition": [
+            2
+          ],
+          "offered": 804,
+          "admitted": 792
+        }
+      }
+    }
+  },
+  "missingRuns": [],
+  "completePairs": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "loginFollowupMs": {
+    "json/Login/first": {
+      "connectMs": {
+        "n": 24,
+        "p50": 66.7563,
+        "p95": 74.0379,
+        "p99": 80.4646
+      },
+      "helloMs": {
+        "n": 24,
+        "p50": 5.3578,
+        "p95": 6.7359,
+        "p99": 6.8013
+      },
+      "welcomeMs": {
+        "n": 24,
+        "p50": 3.9489,
+        "p95": 4.4929,
+        "p99": 4.9741
+      },
+      "totalMs": {
+        "n": 24,
+        "p50": 75.7586,
+        "p95": 83.14,
+        "p99": 91.6934
+      }
+    },
+    "json/Login/repeat": {
+      "connectMs": {
+        "n": 48,
+        "p50": 0.3606,
+        "p95": 0.6884,
+        "p99": 2.5205
+      },
+      "helloMs": {
+        "n": 48,
+        "p50": 0.1464,
+        "p95": 0.2582,
+        "p99": 0.3023
+      },
+      "welcomeMs": {
+        "n": 48,
+        "p50": 0.9722,
+        "p95": 1.9293,
+        "p99": 2.1476
+      },
+      "totalMs": {
+        "n": 48,
+        "p50": 1.5337,
+        "p95": 2.6788,
+        "p99": 4.4156
+      }
+    },
+    "protobuf/Login/first": {
+      "connectMs": {
+        "n": 24,
+        "p50": 68.6658,
+        "p95": 75.4432,
+        "p99": 80.3247
+      },
+      "helloMs": {
+        "n": 24,
+        "p50": 41.9692,
+        "p95": 44.591,
+        "p99": 46.1274
+      },
+      "welcomeMs": {
+        "n": 24,
+        "p50": 10.0298,
+        "p95": 11.1482,
+        "p99": 11.4755
+      },
+      "totalMs": {
+        "n": 24,
+        "p50": 121.2212,
+        "p95": 128.7969,
+        "p99": 132.808
+      }
+    },
+    "protobuf/Login/repeat": {
+      "connectMs": {
+        "n": 48,
+        "p50": 0.4186,
+        "p95": 0.7674,
+        "p99": 1.2481
+      },
+      "helloMs": {
+        "n": 48,
+        "p50": 0.1489,
+        "p95": 0.2287,
+        "p99": 0.276
+      },
+      "welcomeMs": {
+        "n": 48,
+        "p50": 0.8984,
+        "p95": 1.3734,
+        "p99": 1.5877
+      },
+      "totalMs": {
+        "n": 48,
+        "p50": 1.4447,
+        "p95": 2.2997,
+        "p99": 2.6991
+      }
+    }
+  },
+  "roomFollowupMs": {
+    "json/CreateRoom/first": {
+      "sendMs": {
+        "n": 24,
+        "p50": 0.2183,
+        "p95": 0.3805,
+        "p99": 0.4253
+      },
+      "replyMs": {
+        "n": 24,
+        "p50": 4.337,
+        "p95": 5.8528,
+        "p99": 6.5236
+      },
+      "totalMs": {
+        "n": 24,
+        "p50": 4.6135,
+        "p95": 6.2312,
+        "p99": 6.9041
+      }
+    },
+    "json/JoinRoom/first": {
+      "sendMs": {
+        "n": 24,
+        "p50": 0.3498,
+        "p95": 0.4955,
+        "p99": 0.5506
+      },
+      "replyMs": {
+        "n": 24,
+        "p50": 3.69,
+        "p95": 6.1791,
+        "p99": 6.2289
+      },
+      "totalMs": {
+        "n": 24,
+        "p50": 3.9838,
+        "p95": 6.5504,
+        "p99": 6.6194
+      }
+    },
+    "json/SubmitCommand/first": {
+      "sendMs": {
+        "n": 24,
+        "p50": 0.143,
+        "p95": 0.2154,
+        "p99": 0.2193
+      },
+      "replyMs": {
+        "n": 24,
+        "p50": 1.1593,
+        "p95": 1.8942,
+        "p99": 2.9876
+      },
+      "totalMs": {
+        "n": 24,
+        "p50": 1.3023,
+        "p95": 2.1096,
+        "p99": 3.1282
+      }
+    },
+    "json/CreateRoom/repeat": {
+      "sendMs": {
+        "n": 48,
+        "p50": 0.1088,
+        "p95": 0.1885,
+        "p99": 0.2327
+      },
+      "replyMs": {
+        "n": 48,
+        "p50": 3.0663,
+        "p95": 4.0834,
+        "p99": 4.43
+      },
+      "totalMs": {
+        "n": 48,
+        "p50": 3.1706,
+        "p95": 4.2603,
+        "p99": 4.5813
+      }
+    },
+    "json/JoinRoom/repeat": {
+      "sendMs": {
+        "n": 48,
+        "p50": 0.1502,
+        "p95": 0.2374,
+        "p99": 0.2594
+      },
+      "replyMs": {
+        "n": 48,
+        "p50": 3.0463,
+        "p95": 5.7867,
+        "p99": 6.2168
+      },
+      "totalMs": {
+        "n": 48,
+        "p50": 3.1942,
+        "p95": 5.9043,
+        "p99": 6.4251
+      }
+    },
+    "json/SubmitCommand/repeat": {
+      "sendMs": {
+        "n": 48,
+        "p50": 0.1241,
+        "p95": 0.193,
+        "p99": 0.3566
+      },
+      "replyMs": {
+        "n": 48,
+        "p50": 0.8485,
+        "p95": 1.2815,
+        "p99": 1.5838
+      },
+      "totalMs": {
+        "n": 48,
+        "p50": 1.0036,
+        "p95": 1.5251,
+        "p99": 1.7335
+      }
+    },
+    "protobuf/CreateRoom/first": {
+      "sendMs": {
+        "n": 24,
+        "p50": 1.5773,
+        "p95": 2.3304,
+        "p99": 2.8755
+      },
+      "replyMs": {
+        "n": 24,
+        "p50": 20.7403,
+        "p95": 28.8456,
+        "p99": 34.1499
+      },
+      "totalMs": {
+        "n": 24,
+        "p50": 22.2824,
+        "p95": 31.152,
+        "p99": 35.7796
+      }
+    },
+    "protobuf/JoinRoom/first": {
+      "sendMs": {
+        "n": 24,
+        "p50": 2.2146,
+        "p95": 3.0078,
+        "p99": 3.9897
+      },
+      "replyMs": {
+        "n": 24,
+        "p50": 22.518,
+        "p95": 29.9242,
+        "p99": 53.2173
+      },
+      "totalMs": {
+        "n": 24,
+        "p50": 24.6922,
+        "p95": 33.9139,
+        "p99": 56.2251
+      }
+    },
+    "protobuf/SubmitCommand/first": {
+      "sendMs": {
+        "n": 24,
+        "p50": 2.7045,
+        "p95": 5.1919,
+        "p99": 5.8651
+      },
+      "replyMs": {
+        "n": 24,
+        "p50": 2.8975,
+        "p95": 5.4224,
+        "p99": 6.1057
+      },
+      "totalMs": {
+        "n": 24,
+        "p50": 5.7264,
+        "p95": 10.6143,
+        "p99": 11.9708
+      }
+    },
+    "protobuf/CreateRoom/repeat": {
+      "sendMs": {
+        "n": 48,
+        "p50": 0.114,
+        "p95": 0.2059,
+        "p99": 0.2782
+      },
+      "replyMs": {
+        "n": 48,
+        "p50": 2.2642,
+        "p95": 3.763,
+        "p99": 4.6426
+      },
+      "totalMs": {
+        "n": 48,
+        "p50": 2.3666,
+        "p95": 3.9689,
+        "p99": 4.8306
+      }
+    },
+    "protobuf/JoinRoom/repeat": {
+      "sendMs": {
+        "n": 48,
+        "p50": 0.1414,
+        "p95": 0.2877,
+        "p99": 0.299
+      },
+      "replyMs": {
+        "n": 48,
+        "p50": 1.911,
+        "p95": 3.029,
+        "p99": 3.3909
+      },
+      "totalMs": {
+        "n": 48,
+        "p50": 2.0576,
+        "p95": 3.2919,
+        "p99": 3.684
+      }
+    },
+    "protobuf/SubmitCommand/repeat": {
+      "sendMs": {
+        "n": 48,
+        "p50": 0.1234,
+        "p95": 0.229,
+        "p99": 0.2422
+      },
+      "replyMs": {
+        "n": 48,
+        "p50": 0.6264,
+        "p95": 1.0139,
+        "p99": 1.1861
+      },
+      "totalMs": {
+        "n": 48,
+        "p50": 0.7511,
+        "p95": 1.2429,
+        "p99": 1.2952
+      }
+    }
+  }
+}

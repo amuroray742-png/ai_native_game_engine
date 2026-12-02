@@ -1,0 +1,82 @@
+--- a/tests/AiNative.Server.Tests/Integration/GatewayTestClientProcess.cs
++++ b/tests/AiNative.Server.Tests/Integration/GatewayTestClientProcess.cs
+@@ -41,7 +41,7 @@
+     internal Task HelloAsync(string requestId, bool resume) => ExecuteAsync(new { op = "hello", requestId, resume });
+     internal Task SendAsync(string type, string requestId, object payload) => ExecuteAsync(new { op = "send", type, requestId, payload });
+ 
+-    internal async Task<JsonElement> ReconnectAsync(int port, string requestId, Action<int>? onRetry = null)
++    internal async Task<JsonElement> ReconnectAsync(int port, string requestId, Action<int>? onRetry = null, Random? jitter = null, Action<int, double>? onWait = null)
+     {
+         // TCP 转发端口恢复先于内部 TLS 重新完成；等待可接纳的新代次，拒绝其他业务错误。
+         using var reconnect = CancellationTokenSource.CreateLinkedTokenSource(_deadline);
+@@ -72,9 +72,11 @@
+ 
+         async Task BackOffAsync()
+         {
+-            int delayMs = Random.Shared.Next(1, backoffMs + 1);
++            int delayMs = (jitter ?? Random.Shared).Next(1, backoffMs + 1);
+             onRetry?.Invoke(delayMs);
++            long start = Stopwatch.GetTimestamp();
+             await Task.Delay(delayMs, reconnect.Token);
++            onWait?.Invoke(delayMs, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+             backoffMs = Math.Min(5000, 2 * backoffMs);
+         }
+     }
+--- a/tests/AiNative.Server.Tests/Performance/GridLoadTests.cs
++++ b/tests/AiNative.Server.Tests/Performance/GridLoadTests.cs
+@@ -27,6 +27,7 @@
+         var rooms = new List<Room>();
+         var timings = new ConcurrentDictionary<string, ConcurrentBag<double>>();
+         var phases = new List<object>();
++        var recoveries = new ConcurrentBag<object>();
+         var reconnectDelays = new ConcurrentBag<int>();
+         Dictionary<string, JsonElement>? metrics = null;
+         string phase = "warmup";
+@@ -97,19 +98,27 @@
+             }
+             phase = "submit-move";
+             var results = await Task.WhenAll(rooms.Select(room => Submit(room, "move")));
+-            await Task.WhenAll(rooms.Select(room => room.A.DisconnectAsync()));
++            long[] disconnectStarts = new long[rooms.Count];
++            await Task.WhenAll(rooms.Select((room, i) =>
++            {
++                disconnectStarts[i] = Stopwatch.GetTimestamp();
++                return room.A.DisconnectAsync();
++            }));
+             phase = "reconnect-and-retry";
+             await Task.WhenAll(rooms.Select(async (room, i) =>
+             {
+                 await using var relay = new GatewayTestRelay(second);
+                 relay.Cut();
+                 var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++                int seed = int.Parse(Environment.GetEnvironmentVariable("AINATIVE_PAIR") ?? "1") * 100 + i;
++                var waits = new List<double>();
++                var requested = new List<int>();
+                 long start = Stopwatch.GetTimestamp();
+                 Task<JsonElement> recovering = room.A.ReconnectAsync(relay.Port, "restore", delay =>
+                 {
+                     reconnectDelays.Add(delay);
+                     retry.TrySetResult();
+-                });
++                }, new Random(seed), (planned, actual) => { requested.Add(planned); waits.Add(actual); });
+                 // 首次失败后才恢复这条路径，确保真实覆盖退避与跨 Gateway 认证。
+                 await Task.WhenAny(recovering, retry.Task).WaitAsync(deadline.Token);
+                 if (recovering.IsCompleted)
+@@ -124,6 +133,8 @@
+                 Assert.Equal("1", baseline.GetProperty("tick").GetString());
+                 Assert.True(JsonElement.DeepEquals(results[i], baseline.GetProperty("lastCommandResult")));
+                 Record("reconnectToBaseline", start);
++                recoveries.Add(new { room = i, seed, attempts = waits.Count + 1, requested, waits,
++                    disconnectToPlayableMs = Stopwatch.GetElapsedTime(disconnectStarts[i]).TotalMilliseconds });
+                 JsonElement replay = await Submit(room, "retry");
+                 Assert.True(JsonElement.DeepEquals(results[i], replay));
+                 await Close(room);
+@@ -161,6 +172,8 @@
+                     v => PerformanceEvidence.Percentiles(v.Value)),
+                     expected = new { login = 8, create = 4, join = 4, move = 4, retry = 4, reconnectToBaseline = 4, leave = 4 },
+                     reconnectBackoffMs = reconnectDelays,
++                    recoveries,
++                    operationSamplesMs = timings,
+                     phases,
+                     roles = metrics
+                 });

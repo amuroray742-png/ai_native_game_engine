@@ -16,3 +16,6 @@ packages/com.ainative.unitycore.assets/package.json.meta whitespace=-blank-at-eo
 examples/unity/GridGame/**/*.meta whitespace=-blank-at-eol
 examples/unity/GridGame/**/*.asset whitespace=-blank-at-eol
 examples/unity/GridGame/**/*.prefab whitespace=-blank-at-eol
+
+# Unified diff context lines start with a space, including empty source lines.
+scripts/server/performance/*.patch whitespace=-blank-at-eol
