@@ -10,12 +10,16 @@ using AiNative.Multiplayer.Protocol.Serialization;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using System.Threading;
 
 namespace AiNative.Examples.GridGame.Play
 {
     // Explicit application composition, shared across scene reloads; no static service instance.
     public sealed class GridUiApplication : MonoBehaviour
     {
+        internal const float ResultDisplaySeconds = 3f;
         internal const string HudAddress = "Assets/UI/GridHud";
         internal AiNative.UnityCore.Core Core { get; private set; } = null!;
         internal UIModule UI { get; private set; } = null!;
@@ -29,6 +33,53 @@ namespace AiNative.Examples.GridGame.Play
         private GridHudModel? _current;
         private GridHudModel _presenterModel = null!;
         private readonly List<RaycastResult> _hits = new List<RaycastResult>();
+
+        private MonoBehaviour? _windowOwner;
+        private CancellationTokenSource? _windowLifetime;
+        private AsyncOperation? _navigation;
+        private Font _font = null!;
+
+        internal void Navigate(string scene)
+        {
+            if (_navigation != null && !_navigation.isDone) { return; }
+            _navigation = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
+        }
+
+        internal void ApplyFont(UIView view)
+        {
+            foreach (var label in view.GetComponentsInChildren<Text>(true)) { label.font = _font; }
+        }
+
+        internal void AttachWindow<T>(MonoBehaviour owner) where T : UIView
+        {
+            _windowOwner = owner;
+            _windowLifetime = new CancellationTokenSource();
+            _operation = OpenWindowAsync<T>(_operation, _windowLifetime.Token).AsTask();
+        }
+
+        private async UniTask OpenWindowAsync<T>(Task previous, CancellationToken token) where T : UIView
+        {
+            await previous;
+            if (token.IsCancellationRequested) { return; }
+            try
+            {
+                var result = typeof(T) == typeof(GridMenu) ? await UI.PushAsync<T>(token) : await UI.OpenAsync<T>(token);
+                if (!result.Succeeded && !token.IsCancellationRequested)
+                { throw new InvalidOperationException("Cannot open " + typeof(T).Name + ": " + result.Error); }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception error) { LastError = error; Debug.LogException(error); }
+        }
+
+        internal void DetachWindow(MonoBehaviour owner)
+        {
+            if (!ReferenceEquals(_windowOwner, owner)) { return; }
+            _windowOwner = null;
+            _windowLifetime!.Cancel();
+            _windowLifetime.Dispose();
+            _windowLifetime = null;
+            _operation = ClearAsync(_operation).AsTask();
+        }
 
         internal static GridUiApplication Create()
         {
@@ -59,7 +110,12 @@ namespace AiNative.Examples.GridGame.Play
             Assets = new AssetsModule();
             UI = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(900, 650)), Events);
             UI.Register(new UIWindowDefinition<GridHud>(HudAddress, UIRole.Hud,
-                (view, assets) => new GridHudPresenter(view, _presenterModel)));
+                (view, assets) => new GridHudPresenter(view, _presenterModel, this)));
+            _font = Font.CreateDynamicFontFromOSFont(new[] { "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Arial Unicode MS" }, 20);
+            UI.Register(new UIWindowDefinition<GridMenu>("Assets/UI/GridMenu", UIRole.Page,
+                (view, assets) => new GridMenuPresenter(view, this), opaqueFullscreen: true));
+            UI.Register(new UIWindowDefinition<GridRemoteView>("Assets/UI/GridRemoteView", UIRole.Hud,
+                (view, assets) => new GridRemotePresenter(view, _windowOwner!.GetComponent<GridRemoteController>())));
             var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
             core.RegisterModule(Assets).RegisterModule(UI).RegisterModule(network);
             Messages = network;
@@ -152,6 +208,7 @@ namespace AiNative.Examples.GridGame.Play
         private void OnDestroy()
         {
             _current?.Dispose();
+            if (_font != null) { Destroy(_font); }
             if (Core != null) { Core.CloseAsync().Forget(Debug.LogException); }
         }
     }

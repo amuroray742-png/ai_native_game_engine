@@ -1,25 +1,37 @@
 # GridGame
 
-使用 Unity 6000.3.23f1、URP 17.3.0、3D Forward。入口为 `Assets/Scenes/GridGame.unity`。正交相机、SpriteRenderer、排序层和运行时棋子纹理保持原有行为；GridBoard 显式接收 `Assets/Rendering/GridSprite.mat`，支持纹理、顶点色与透明混合。
+使用 Unity 6000.3.23f1、URP 17.3.0、3D Forward。入口为 `Assets/Scenes/GridGame.unity`。打开该场景并按 Play，或直接启动打包后的游戏，在主菜单选择「单机游戏」或「联机游戏」。单机可以离线玩，在棋盘上点己方棋子移动或攻击，点「返回菜单」可切换模式。单机分出胜负后，棋盘显示结果 3 秒，然后自动回到主菜单。正交相机、SpriteRenderer、排序层和运行时棋子纹理保持原有行为；GridBoard 显式接收 `Assets/Rendering/GridSprite.mat`，支持纹理、顶点色与透明混合。
 
 `python scripts/unity_grid.py prepare` 准备托管插件；`python scripts/unity_grid.py verify --output TestResults/grid-new` 在独立工程验证快慢表现、双 Domain Reload、重入及 CLI 权威轨迹。输出目录不得已存在，隔离工程位置记录在 `workspace.txt`。
 
 ## 双人联机
 
-在仓库根目录运行 `python scripts/server/start_local.py --run-id grid-duel`，保留输出的 manifest 路径用于停机。执行下文的 prepare 和 UI 内容构建命令，打开 `Assets/Scenes/GridGameRemote.unity`。在 **Window → Play Mode → Scenarios** 创建场景配置，启用主 Editor 并添加 **1 个 Additional Editor**。选中该配置并进入 Play，两个窗口分别操作 A、B。[Unity 插件操作说明](https://docs.unity3d.com/Packages/com.unity.multiplayer.playmode@2.0/manual/instance-types/main-and-additional-editor-instances.html)
+在仓库根目录运行 `python scripts/server/start_local.py --run-id grid-duel`，保留输出的 manifest 路径用于停机。执行下文的 prepare 和 UI 内容构建命令，打开 `Assets/Scenes/GridGame.unity`，从主菜单选择「联机游戏」。在 **Window → Play Mode → Scenarios** 创建场景配置，启用主 Editor 并添加 **1 个 Additional Editor**。选中该配置并进入 Play，两个窗口分别操作 A、B。[Unity 插件操作说明](https://docs.unity3d.com/Packages/com.unity.multiplayer.playmode@2.0/manual/instance-types/main-and-additional-editor-instances.html)
 
-1. A 连接 `127.0.0.1:18082`，点击 **Create room** 和 **Copy room code**。
-2. B 连接 `127.0.0.1:18083`，粘贴房间码并点击 **Join room**。
-3. 轮到自己时，先点己方棋子，再点相邻空格移动，或点敌方棋子攻击。**End turn** 将行动权交给对方。
-4. 体验换网关时，在同一个 Play 会话展开 **Connection**，点击 **Disconnect**，修改端口后点击 **Connect / resume**。双方凭服务器快照恢复到同一 Tick 后继续对局。退出 Play 会释放当前身份凭证。
+1. A 连接 `127.0.0.1:18082`，点击 **创建房间** 和 **复制房间码**。
+2. B 连接 `127.0.0.1:18083`，粘贴房间码并点击 **加入房间**。
+3. 轮到自己时，先点己方棋子，再点相邻空格移动，或点敌方棋子攻击。**结束回合** 将行动权交给对方。
+4. 体验换网关时，在同一个 Play 会话展开 **连接设置**，点击 **断开连接**，修改端口后点击 **连接 / 重连**。双方凭服务器快照恢复到同一 Tick 后继续对局。离线时先重连再离房。对局进行中点「返回菜单」会要求确认；确认离开后，对方会看到本局结束。退出 Play 会释放当前身份凭证。
+5. 正常分出胜负后，双方各自看到胜方 3 秒，然后自动回到联机大厅。连接会保留，可以直接建房或加入下一局。
 
 停机命令为 `python scripts/server/stop_local.py <manifest路径>`。自动验收可单独运行 `python scripts/server/verify_unity.py --run-id grid-duel-test`，它自建隔离工程和六个服务，归档逐 Tick 棋盘、重连截图和 Worker 回放。[S6 验收](../../../docs/server-s6-acceptance.md)
 
 运行 `python scripts/server/verify_remote_clients.py --clients il2cpp --run-id grid-player-duel` 可构建两个客户端共用的 Windows x64 IL2CPP Player，并验证对局与跨网关重连。将 `--clients` 设为 `editor` 可在两个独立 Editor 工程中运行同一局。客户端使用与服务器匹配的公开和 GridGame 协议程序集。两种运行方式的棋盘、回放检查点和 Player 指纹见[迁移验收](../../../docs/server-protobuf-acceptance.md)，协议版本与字段见[线协议](../../../docs/server-protocol.md)。
 
+## 在 Mac 上打包和测试
+
+在 Apple Silicon Mac 上安装 Unity 6000.3.23f1（含 Mac IL2CPP）、Xcode、.NET SDK 10.0.202、Python 3 和 OpenSSL。仓库根目录执行以下命令，使用新的 run-id。脚本创建隔离的 Unity 工程，部署 macOS 资源包，并生成使用 Metal 的 arm64 应用。
+
+```sh
+python3 scripts/server/verify_remote_clients.py --clients macos --run-id mac-duel-01
+open TestResults/server/mac-duel-01/macos/workspace/player/GridGame.app
+```
+
+脚本先在单机打完一局，检查自动回主菜单后能再开一局。随后启动本机六个服务和两个客户端，通过界面建房、加入、换网关重连并打完一局。双方都要自动回到可建房、可加入的大厅，才能继续开第二局，检查中途确认离房。结果在 `TestResults/server/<run-id>/`。已有包可加 `--built-player /路径/GridGame.app` 复测。手动联机时先按上节命令启动服务器，用 `open -n /路径/GridGame.app` 打开第二个客户端。
+
 ## UI 模块接入
 
-HUD 已改为 `Assets/UI/GridHud.prefab`，由 UnityCore UI 的 Hud 角色和 Assets 的真实 SBP Bundle 加载。场景只保留棋盘、相机和玩法宿主，不再内嵌 Canvas 或 EventSystem。参考分辨率保持 900×650，原有行动方、回合、AP、Tick、选中单位生命、结束回合和重开行为保持不变。
+主菜单使用 UnityCore UI 的 Page，单机和联机的 HUD 使用 Hud；对应预制体为 `GridMenu`、`GridHud` 和 `GridRemoteView`。三者由 Assets 从当前平台的 SBP Bundle 加载。场景只保留棋盘、相机和玩法宿主，不再内嵌 Canvas 或 EventSystem。参考分辨率保持 900×650，原有行动方、回合、AP、Tick、选中单位生命、结束回合和重开行为保持不变。
 
 首次本地试玩，先执行 prepare，再构建 UI 内容，然后打开场景：
 
@@ -29,7 +41,7 @@ unity run examples/unity/GridGame -- -executeMethod AiNative.Examples.GridGame.P
 unity open examples/unity/GridGame
 ```
 
-修改 HUD 预制体、棋盘图形或材质后需重新构建内容。`verify` 会在隔离副本中自动构建部署 Bundle，不使用旧部署内容充当本次构建。生成的 Bundle 与构建目录不提交 Git。`GridUiBuilder.Migrate` 是旧场景的迁移入口，仓库场景已迁移，正常试玩无需重复执行。
+Editor 已打开时，可直接使用 **GridGame → Build and deploy UI content**。修改界面预制体、棋盘图形或材质后，重新构建当前平台的内容。`verify` 会在隔离副本中自动构建部署 Bundle，不使用旧部署内容充当本次构建。生成的 Bundle 与构建目录不提交 Git。`GridUiBuilder.Migrate` 是旧场景的迁移入口，仓库场景已迁移，正常试玩无需重复执行。
 
 职责如下：
 

@@ -72,6 +72,8 @@ def run_play_tests(output, gateway_ports=None):
                    if entry["version"] == version), None)
     if not editor:
         raise RuntimeError(f"Install Unity Editor {version} to run PlayMode verification.")
+    if Path(editor).suffix == ".app":
+        editor = str(Path(editor) / "Contents/MacOS/Unity")
     results = {}
     with contextlib.nullcontext(verification_workspace(output)) as work:
         project = copy_verification_project(PROJECT, Path(work))
@@ -106,7 +108,8 @@ def run_play_tests(output, gateway_ports=None):
                             "-testResults", str(xml), "-logFile", str(report / "editor.log")],
                            env=env, cwd=ROOT, timeout=360, check=True)
             cases = ET.parse(xml).findall(".//test-case")
-            required = {"FastPresentationMatchesActualOperations", "SlowPresentationMatchesActualOperations",
+            required = {"BothModesStartFromMenuAndReleaseTheirWindows", "CatalogRequiresMatchingPlayerPlatform",
+                        "FastPresentationMatchesActualOperations", "SlowPresentationMatchesActualOperations",
                         "BoardAndHudFinishMatchAndReleaseOnRestartAndUnload",
                         "MovementAndHitFeedbackUseRenderedFramesWithoutExtraTicks",
                         "FixedPumpRetainsDebtDuringPauseAndPublishesOrderedInputsOnce",

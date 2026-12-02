@@ -27,7 +27,7 @@ python scripts/server/stop_local.py artifacts/server/manual-01/manifest.json
 
 ## 连接和查日志
 
-在 Unity 打开 GridGameRemote 场景，通过 Multiplayer Play Mode 启动 Player 2。主窗口连接 Gateway 1（默认 18082）并建房，Player 2 连接 Gateway 2（默认 18083）并使用房间码加入。完整操作见[双人联机说明](../../unity/GridGame/README.md#双人联机)。
+在 Unity 打开 GridGame 主菜单场景，通过 Multiplayer Play Mode 启动 Player 2，在两个窗口选择「联机游戏」。主窗口连接 Gateway 1（默认 18082）并建房，Player 2 连接 Gateway 2（默认 18083）并使用房间码加入。完整操作见[双人联机说明](../../unity/GridGame/README.md#双人联机)。
 
 每个服务将事件按行写入运行目录下的 `logs/service-<serviceId>/`。查一次重连时，先在新网关找到 `player-reconnected` 的 `playerId`，再汇总该玩家在所有进程的事件。以下命令在仓库根目录运行。
 

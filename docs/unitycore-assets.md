@@ -6,7 +6,7 @@
 
 ## 边界与任务
 
-`com.ainative.unitycore.assets` 是依赖 UnityCore 的 Unity 应用资源包，版本 0.1.0，Unity 6000.3.23f1、Windows x64。沿用 UniTask，使用 Unity 官方 SBP 2.6.2 为默认构建后端，保留原生后端；不引入 Addressables 或 YooAsset。具体使用见[包文档](../packages/com.ainative.unitycore.assets/README.md)。
+`com.ainative.unitycore.assets` 是依赖 UnityCore 的 Unity 应用资源包，版本 0.1.0，Unity 6000.3.23f1。Windows x64 保留原有资源目录兼容性，GridGame 在 macOS 上使用独立的 `StandaloneOSX` 资源目录。资源构建、Player 打包和运行时加载都核对目标平台，详见 [Mac 复验](../examples/unity/GridGame/README.md#在-mac-上打包和测试)。沿用 UniTask，使用 Unity 官方 SBP 2.6.2 为默认构建后端，保留原生后端；不引入 Addressables 或 YooAsset。具体使用见[包文档](../packages/com.ainative.unitycore.assets/README.md)。
 
 资源包不依赖模拟内核、Hosting、Jolt 或 Example，不持有权威游戏状态。资源异步操作、实例与场景的生命周期独立于 PlayHost 的模拟 Tick。目标是本地资源、自动共享依赖、可追踪所有权和真实 Player 闭环；远端更新、加密、跨平台及完整场景切换系统不在本轮。
 

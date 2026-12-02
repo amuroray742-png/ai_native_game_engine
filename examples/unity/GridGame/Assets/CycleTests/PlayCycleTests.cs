@@ -24,7 +24,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assume.That(EditorSettings.enterPlayModeOptionsEnabled &&
                 EditorSettings.enterPlayModeOptions.HasFlag(EnterPlayModeOptions.DisableDomainReload),
                 "This case exercises two entries in the same domain.");
-            EditorSceneManager.OpenScene("Assets/Scenes/GridGame.unity");
+            EditorSceneManager.OpenScene("Assets/Scenes/GridGameSingle.unity");
             for (int cycle = 0; cycle < 2; cycle++)
             {
                 yield return new EnterPlayMode(expectDomainReload: false);

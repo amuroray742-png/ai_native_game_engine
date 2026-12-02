@@ -8,6 +8,14 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### GridGame 统一菜单与 macOS 客户端
+
+2026-12-02 在 Apple Silicon Mac、Unity 6000.3.23f1 上验证了中文菜单、单机和双人联机。Mac Editor 开启、关闭 Domain Reload 各通过 18 项 PlayMode 检查，另有 2 项 EditMode 检查。四组单机记录各与 CLI 的 16 个检查点一致。两名联机客户端在每轮均完成跨网关恢复和对局。
+
+同一个 arm64、IL2CPP、Metal 的 `.app` 先独立完成移动、攻击、结束回合、重开和返回菜单，再启动两个进程，通过联机 UI 创建和加入房间，在第 1 步断开后换网关重连。双方 16 份棋盘记录和 Worker 回放的 13 个检查点与 CLI 相符。取消离房后可以继续对局，在第二场进行中确认离房后对方收到结束通知。两个客户端正常退出，六个服务均正常停机。输入框由程序填入，UI 按钮用 Unity 事件操作。最终包补充了等待启动画面淡出后再截图的处理，并重新执行了单机和联机验证。Windows 合并版本留待复验。[源码与制品指纹、实测结果](evidence/gridgame-macos/20261202/summary.json) · [菜单截图](evidence/gridgame-macos/20261202/menu.png) · [联机窗口](evidence/gridgame-macos/20261202/lobby.png) · [复现命令](../examples/unity/GridGame/README.md#在-mac-上打包和测试)
+
+同日在 Mac 上复验了胜负后的自动返回。单机显示胜方 3 秒后回到主菜单，可以重新开局。联机双方都看到胜方后自动回到仍保持连接的大厅，随后成功建房、加入第二局。复测还覆盖了对手最后一击时已打开离房确认框，以及在终局断线后重连。两种 Domain Reload 设置各通过 18 项 PlayMode 检查，2 项 EditMode 检查通过。[结算修复的实测记录和客户端指纹](evidence/gridgame-macos/20261202-result-return/summary.json)
+
 ### 独立单机游戏模板
 
 2026-12-01 在 Windows、.NET SDK 10.0.202、Unity 6000.3.23f1 验证了 `3462d7d`。从框架仓库外生成游戏，PlayMode 测试向 Main 场景的按钮发送点击，分数从 0 变为 1。只改游戏规则的一行后分数变为 2。将游戏递归克隆到另一路径，按 README 准备 DLL，点击仍得 2。三轮 CLI 的分数、回放与读档续局均符合预期，框架子模块保持干净。迁移使用本地 Git 对象提供被测提交。无头用例已加入 Windows/Linux 工作流，本次结果来自本机。[操作步骤](../templates/singleplayer/README.md) · [仓库迁移测试](../scripts/test_new_game.py) · [场景测试](../templates/singleplayer/Unity/Assets/Tests/ScorePlayTests.cs)
@@ -38,7 +46,7 @@
 | --- | --- | --- | --- |
 | Core／Hosting／Headless | 在主线无头 CI 验证规则、快照、回放、CLI 及原生损坏探针；2026-11-09 Windows 专项另有故障分类、恢复与编码边界的回归 | [主线 CI](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038)、[修复与复现](review-fixes-20261109.md)、[专项指纹](evidence/review-fixes-20261109/summary.json) | 严格恢复仍要求同构建与同环境 |
 | ABI 4 托管物理分层：已实现／有历史验收 | 2026-11-04 Windows／Linux CI 各 236 项测试、108 次 CLI，两类原生探针与五组平台比较 | 被测提交 `f746ead912ebb160643c9939e9ce838d11ee344f`；[迁移记录与 CI 41837315399](managed-physics-migration.md) | 原生 Add 内存耗尽回滚未做注入验收；该固定提交结果不替代后续代码验证 |
-| GridGame Unity Play：已实现／有历史验收 | 2026-11-10 URP Windows Editor：双 Domain Reload、同域重入、棋盘颜色像素；四条快慢表现轨迹各与 CLI 的 16 检查点一致 | [URP 记录](assets-enhancement-urp.md)及[源码指纹](evidence/assets-enhancement-urp/package-sources.json)；基础契约与历史证据见 [Play 宿主](unity-play-host.md) | Windows IL2CPP Player 已完成人工试玩，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收)。其他平台待验收 |
+| GridGame Unity Play：已实现／有历史验收 | 2026-11-10 URP Windows Editor：双 Domain Reload、同域重入、棋盘颜色像素；四条快慢表现轨迹各与 CLI 的 16 检查点一致 | [URP 记录](assets-enhancement-urp.md)及[源码指纹](evidence/assets-enhancement-urp/package-sources.json)；基础契约与历史证据见 [Play 宿主](unity-play-host.md) | Windows IL2CPP Player 已完成人工试玩，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收)。本轮 macOS 菜单与 Player 见[统一入口实测](#gridgame-统一菜单与-macos-客户端) |
 | PhysicsSandbox Unity Play：已实现／有历史验收 | 2026-11-10 URP Windows Editor：双重载各 27 项及退出／重入；暂停输入、Tick 90／91 恢复与十组 CLI 比较 | [URP 记录](assets-enhancement-urp.md)及[源码指纹](evidence/assets-enhancement-urp/package-sources.json)；基础场景与通过条件见 [PhysicsSandbox](phase-3-physics-sandbox-unity-plan.md) | Windows IL2CPP Player 已完成暂停、存读档人工试玩，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收)。其他平台待验收 |
 | UnityCore Audio | 2026-12-02 Windows x64、Unity 6000.3.23f1、FMOD for Unity 2.02.30。独立工程开启和关闭 Domain Reload，各通过两项 PlayMode 测试，Windows x64 Mono Player 同样两项通过、零跳过，覆盖仅注册 IAudio、经接口播放真实 Bank 的音效叠加、音乐换曲与停止、关闭和重启 | [接入与复验](../packages/com.ainative.unitycore.audio/README.md)、[接口重构复验](evidence/unitycore-audio/20261202/interface-registration.json)、[初版记录](evidence/unitycore-audio/20261202/summary.json) | 人工听感、IL2CPP 与其他平台待验 |
 | UnityCore Network / NetworkDemo | 2026-11-26 独立 NetworkDemo 在 Windows Editor 双 Domain Reload 各通过 34 项 PlayMode 和 1 项退出重入测试，Windows x64 IL2CPP Player 验证 HTTP 配置、TCP 推送、断开与重连 | [包契约](../packages/com.ainative.unitycore.network/README.md)、[回环与指纹](evidence/unitycore-network/20261126-standalone/summary.json)、[缓冲、队列与关闭的分轮记录](v2-acceptance.md#networkdemo-工程拆分2026-11-26) | 场景限定本机回环，其他平台、公网条件和 Unity CI 待验 |
@@ -70,7 +78,7 @@
 | 无头 CI | [工作流](../.github/workflows/build.yml)覆盖 Windows／Linux 原生构建、锁定恢复、构建、测试、只读格式、真实 CLI、Python 清理错误负对照及平台比较 | `af47aed` 的三个作业均通过。[主线运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
 | Unity CI | 待接入；当前工作流没有 Unity 作业 | 按授权与执行环境另行决定；本地脚本存在不等于 CI 已执行 |
 | 阶段 1／2／2.5 | 已有历史验收，当前执行统一 v2 | 查 [v2 索引](v2-acceptance.md)及其历史链接，不使用退役 v1 命令验证当前版本 |
-| 阶段 3 | 两个模拟示例已有 Windows Editor 证据；2026-11-18 补充 Windows Mono／IL2CPP Player 自动检查，见[本轮记录](phase-4-delivery.md#本轮执行记录2026-11-18) | Windows IL2CPP 人工体验通过。其他平台待验收 |
+| 阶段 3 | 两个模拟示例已有 Windows Editor 证据；2026-11-18 补充 Windows Mono／IL2CPP Player 自动检查，见[本轮记录](phase-4-delivery.md#本轮执行记录2026-11-18) | Windows IL2CPP 人工体验通过。GridGame 另有[macOS 实测](#gridgame-统一菜单与-macos-客户端) |
 | 阶段 4 | 已收口。[三类案例索引](phase-4-delivery.md)涵盖数值调整、规则变更与 Bug 修复，三项 Windows 人工验收与独立复核通过 | 每例可追溯到对应版本和验证范围。[A5 成本基线](phase-4-delivery.md#a5-成本基线)记录 Bootstrap 所有权问题的红绿复现及四项实测指标 |
 | 阶段 5 扩展 | 双人 GridGame 联机已实施并验收，详见[联机分阶段证据](#gridgame-联机服务器) | 高可用、更多平台、ECS／GAS 等扩展需产品需求或测量依据。[后续工作](roadmap.md) |
 

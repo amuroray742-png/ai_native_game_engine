@@ -106,12 +106,18 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.AreEqual(Side.A, owner.View!.Winner);
             Assert.AreEqual(Side.A, guest.View!.Winner);
             StringAssert.Contains("A", a.TurnText);
-            StringAssert.Contains("WINS", a.TurnText.ToUpperInvariant());
+            StringAssert.Contains("胜利", a.TurnText);
             Assert.AreEqual(a.TurnText, b.TurnText);
             File.WriteAllText(Path.Combine(output!, "remote-frames.json"), JsonSerializer.Serialize(frames));
-            yield return Write(owner.LeaveRoomAsync());
+            // The visible client reconnects to the final board. The additive peer has no interactive panel.
+            yield return Write(owner.DisconnectAsync());
+            yield return Write(owner.ConnectAsync("127.0.0.1", gateway1));
+            yield return Wait(() => owner.HasBaseline && a.ShowsWinner, "Reconnect must present the finished match");
             yield return Write(guest.LeaveRoomAsync());
-            yield return Wait(() => owner.RoomId == null && guest.RoomId == null, "Both seats must leave the completed room");
+            yield return Wait(() => owner.RoomId == null && guest.RoomId == null, "The visible client must automatically return to the lobby");
+            Assert.True(owner.Welcomed);
+            Assert.AreEqual(player, owner.PlayerId);
+            Assert.IsNull(a.Display);
             yield return Write(owner.DisconnectAsync());
             yield return Write(guest.DisconnectAsync());
             yield return SceneManager.UnloadSceneAsync(b.gameObject.scene);

@@ -24,6 +24,8 @@ MonoBehaviour:
     Folders: []
     Assets:
     - Asset: {fileID: 464018377322025680, guid: ecba31b5cc8a44646bc54695ac3b341d, type: 3}
+    - Asset: {fileID: 8826115144032587286, guid: 292fc49abfd7d4d0c8f94b83e436fbae, type: 3}
+    - Asset: {fileID: 5149602910741602326, guid: b5383cc5a9dcb4bdb8e733ef2b946c10, type: 3}
     Filter:
       ExcludedFolders: []
       IncludedTypes: []

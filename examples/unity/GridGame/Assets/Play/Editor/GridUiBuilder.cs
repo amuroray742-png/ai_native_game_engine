@@ -15,7 +15,7 @@ namespace AiNative.Examples.GridGame.Play.Editor
         [MenuItem("GridGame/Migrate scene HUD to UI module")]
         public static void Migrate()
         {
-            var scene = EditorSceneManager.OpenScene("Assets/Scenes/GridGame.unity");
+            var scene = EditorSceneManager.OpenScene("Assets/Scenes/GridGameSingle.unity");
             var legacy = UnityEngine.Object.FindFirstObjectByType<GridHud>();
             if (legacy != null)
             {
@@ -65,7 +65,10 @@ namespace AiNative.Examples.GridGame.Play.Editor
             if (board == null) { throw new InvalidOperationException("Grid board artwork is missing."); }
             settings.Groups = new[]
             {
-                new ResourceGroup { Id = "GridHud", Assets = new[] { new ResourceAddress { Asset = prefab } } },
+                new ResourceGroup { Id = "GridHud", Assets = new[] { prefab,
+                    AssetDatabase.LoadAssetAtPath<GameObject>("Assets/UI/GridMenu.prefab"),
+                    AssetDatabase.LoadAssetAtPath<GameObject>("Assets/UI/GridRemoteView.prefab") }
+                    .Select(window => new ResourceAddress { Asset = window }).ToArray() },
                 new ResourceGroup { Id = "GridBoard", Assets = new[] { new ResourceAddress { Asset = board } } }
             };
             settings.EditorLoadMode = EditorAssetLoadMode.AssetBundle;
@@ -84,7 +87,7 @@ namespace AiNative.Examples.GridGame.Play.Editor
             try
             {
                 string output = Path.GetFullPath("BuildArtifacts/GridUI/" + Guid.NewGuid().ToString("N"));
-                AssetBuilder.Build(settings, output);
+                AssetBuilder.Build(settings, output, new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget });
                 AssetDeployment.CopyLatestToStreamingAssets(settings);
             }
             finally { UnityEngine.Object.DestroyImmediate(settings); }

@@ -87,7 +87,7 @@ namespace AiNative.UnityCore.Assets.Editor
             return new AssetShaderCollectionReport
             {
                 UnityVersion = Application.unityVersion,
-                GraphicsApis = PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64).Select(x => x.ToString()).ToArray(),
+                GraphicsApis = PlayerSettings.GetGraphicsAPIs(plan.Target).Select(x => x.ToString()).ToArray(),
                 PackageVersions = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages()
                     .Where(x => x.name.StartsWith("com.unity.render-pipelines.", StringComparison.Ordinal) || x.name == "com.unity.shadergraph")
                     .OrderBy(x => x.name).Select(x => x.name + "@" + x.version).ToArray(),

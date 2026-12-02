@@ -7,9 +7,14 @@ namespace AiNative.Examples.GridGame.Play
     {
         private readonly GridHud _view;
         private readonly GridHudModel _model;
-        internal GridHudPresenter(GridHud view, GridHudModel model) { _view = view; _model = model; }
+        private readonly GridUiApplication _app;
+        internal GridHudPresenter(GridHud view, GridHudModel model, GridUiApplication app)
+        { _view = view; _model = model; _app = app; }
+        private void Back() { if (_model.Connected) { _app.Navigate("GridGame"); } }
         public override void Bind()
         {
+            _app.ApplyFont(_view);
+            _view.back.onClick.AddListener(Back);
             _view.EndTurn.onClick.AddListener(_model.EndTurn);
             _view.Restart.onClick.AddListener(_model.Restart);
         }
@@ -19,6 +24,7 @@ namespace AiNative.Examples.GridGame.Play
         {
             _model.Changed -= Refresh;
             if (_view == null) { return; }
+            _view.back.onClick.RemoveListener(Back);
             _view.EndTurn.onClick.RemoveListener(_model.EndTurn);
             _view.Restart.onClick.RemoveListener(_model.Restart);
         }

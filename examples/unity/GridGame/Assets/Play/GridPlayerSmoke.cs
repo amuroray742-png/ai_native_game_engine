@@ -16,8 +16,18 @@ namespace AiNative.Examples.GridGame.Play
             public bool success;
             public string message = "";
             public int completedTick;
+            public bool returnedToMenuAfterWin;
             public int bundlesAfterDisconnect;
             public int scopesAfterClose;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Attach()
+        {
+            if (Argument("-playerSmokeResult") == null) { return; }
+            var root = new GameObject("Grid Player Acceptance");
+            DontDestroyOnLoad(root);
+            root.AddComponent<GridPlayerSmoke>();
         }
 
         private async UniTaskVoid Start()
@@ -28,6 +38,11 @@ namespace AiNative.Examples.GridGame.Play
             GridGameBootstrap? game = null;
             try
             {
+                var menu = await GridSmokeInput.Window<GridMenu>();
+                if (!Application.isBatchMode)
+                { await GridSmokeInput.Screenshot(Path.Combine(Path.GetDirectoryName(resultPath), "menu.png")); }
+                await GridSmokeInput.PressAsync(menu.single);
+                await GridSmokeInput.Window<GridHud>();
                 game = FindFirstObjectByType<GridGameBootstrap>();
                 Check(game != null, "GridGame host is missing.");
                 game!.SecondsPerEvent = 0;
@@ -48,13 +63,42 @@ namespace AiNative.Examples.GridGame.Play
                 Check(game.Frames.Presented.State.Units.Single(unit => unit.Id == 2).Health == 2,
                     "Attack did not reduce enemy health.");
                 string screenshot = Path.ChangeExtension(resultPath, ".png");
-                CaptureScene(screenshot);
+                if (Application.isBatchMode) { CaptureScene(screenshot); }
+                else { await GridSmokeInput.Screenshot(screenshot); }
 
                 hud!.EndTurn.onClick.Invoke();
                 await Presented(game, 3);
+                Tile(2, 0);
+                Tile(1, 0);
+                await Presented(game, 4);
+                await GridSmokeInput.PressAsync(hud.EndTurn);
+                await Presented(game, 5);
+                Tile(1, 0);
+                Tile(2, 0);
+                await Presented(game, 6);
                 result.completedTick = (int)game.Session.Tick;
+                Check(game.Frames.Presented.State.Winner == AiNative.GridGame.Side.A &&
+                    hud.GetComponentsInChildren<UnityEngine.UI.Text>().Any(label => label.text == "A 方胜利"),
+                    "The final board did not show the winner.");
+                float resultShown = Time.realtimeSinceStartup;
+                menu = await GridSmokeInput.Window<GridMenu>();
+                Check(Time.realtimeSinceStartup - resultShown >= GridUiApplication.ResultDisplaySeconds - 0.2f,
+                    "The menu opened before the result could be read.");
+                result.returnedToMenuAfterWin = true;
+                await GridSmokeInput.PressAsync(menu.single);
+                hud = await GridSmokeInput.Window<GridHud>();
+                game = FindFirstObjectByType<GridGameBootstrap>();
+                Check(game.UIReady && game.Session.Tick == 0, "The finished game survived the return to the menu.");
+                await GridSmokeInput.PressAsync(hud.EndTurn);
+                await Presented(game, 1);
                 hud.Restart.onClick.Invoke();
                 Check(game.Session.Tick == 0, "Restart did not create a fresh match.");
+                await GridSmokeInput.PressAsync(hud.back);
+                menu = await GridSmokeInput.Window<GridMenu>();
+                await GridSmokeInput.PressAsync(menu.single);
+                await GridSmokeInput.Window<GridHud>();
+                game = FindFirstObjectByType<GridGameBootstrap>();
+                Check(game.UIReady && game.Session.Tick == 0, "Returning from menu retained an old match.");
                 game.enabled = false;
                 for (int frame = 0; !app.Idle && frame < 600; frame++) { await UniTask.NextFrame(); }
                 Check(app.Idle && app.LastError == null, "Grid HUD cleanup did not settle.");
@@ -65,7 +109,7 @@ namespace AiNative.Examples.GridGame.Play
                 result.scopesAfterClose = app.Assets.GetDiagnostics().Scopes.Count;
                 Check(result.scopesAfterClose == 0, "Grid application scope remained after close.");
                 result.success = true;
-                result.message = "Grid Player input, HUD, restart, screenshot and cleanup passed.";
+                result.message = "Single-player win, automatic menu return, new match, restart and cleanup passed.";
             }
             catch (Exception error)
             {

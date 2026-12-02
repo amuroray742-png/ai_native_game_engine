@@ -26,6 +26,7 @@ namespace AiNative.Examples.GridGame.Play
         private GridBoard? _display;
         private GridBoardArt? _art;
         private double _start;
+        private double? _returnToMenuAt;
         private int? _selected;
         private string _feedback = "";
         internal GridGameModule Module { get; } = new GridGameModule();
@@ -108,9 +109,10 @@ namespace AiNative.Examples.GridGame.Play
             _display.gameObject.SetActive(true);
             Session = candidate!;
             Configuration = config;
+            _returnToMenuAt = null;
             _selected = null;
             _active = null;
-            _feedback = "Select your unit";
+            _feedback = "选择己方棋子";
             Draw(0);
         }
 
@@ -155,12 +157,17 @@ namespace AiNative.Examples.GridGame.Play
                 if (progress >= 1)
                 {
                     var rejection = _active.Inputs.FirstOrDefault(input => !input.Result.Succeeded);
-                    _feedback = rejection?.Result.Error ?? "";
+                    _feedback = GridText.Error(rejection?.Result.Error);
                     Frames.Complete(_active);
                     _active = null;
                 }
             }
             Draw(progress);
+            if (Frames.Presented.State.Winner.HasValue)
+            {
+                _returnToMenuAt ??= Time.unscaledTimeAsDouble + GridUiApplication.ResultDisplaySeconds;
+                if (Time.unscaledTimeAsDouble >= _returnToMenuAt.Value) { UiApplication.Navigate("GridGame"); }
+            }
         }
 
         private void Draw(float progress)
@@ -184,7 +191,7 @@ namespace AiNative.Examples.GridGame.Play
             if (input.SelectedUnit.HasValue)
             {
                 _selected = input.SelectedUnit;
-                _feedback = "Choose an adjacent tile or an enemy";
+                _feedback = "选择相邻空格或敌方棋子";
             }
             if (input.Command != null) { Act(input.Command); }
         }

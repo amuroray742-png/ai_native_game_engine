@@ -15,9 +15,15 @@ namespace AiNative.UnityCore.Assets
         public AssetEntry[] Assets = Array.Empty<AssetEntry>();
         public BundleEntry[] Bundles = Array.Empty<BundleEntry>();
 
+        public void ValidatePlatform(string expected)
+        {
+            Validate();
+            if (Platform != expected) { throw new AssetException("CatalogIncompatible", $"Expected {expected} content, found {Platform}."); }
+        }
+
         public void Validate()
         {
-            if (FormatVersion != 1 || UnityVersion != Application.unityVersion || Platform != "StandaloneWindows64")
+            if (FormatVersion != 1 || UnityVersion != Application.unityVersion || (Platform != "StandaloneWindows64" && Platform != "StandaloneOSX"))
             {
                 throw new AssetException("CatalogIncompatible", "Catalog version, Unity version or platform differs.");
             }

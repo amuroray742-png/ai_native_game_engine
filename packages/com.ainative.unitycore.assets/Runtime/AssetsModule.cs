@@ -28,9 +28,13 @@ namespace AiNative.UnityCore.Assets
                 {
                     var catalog = JsonUtility.FromJson<AssetCatalog>(File.ReadAllText(Path.Combine(root, "catalog.json")));
                     if (catalog == null) { throw new AssetException("InvalidCatalog", "Catalog is empty.", stage: "initialize"); }
-                    catalog.Validate();
-                    if (Application.platform != RuntimePlatform.WindowsEditor && Application.platform != RuntimePlatform.WindowsPlayer)
-                    { throw new AssetException("CatalogIncompatible", "This content supports Windows only.", stage: "initialize"); }
+                    string platform = Application.platform switch
+                    {
+                        RuntimePlatform.WindowsEditor or RuntimePlatform.WindowsPlayer => "StandaloneWindows64",
+                        RuntimePlatform.OSXEditor or RuntimePlatform.OSXPlayer => "StandaloneOSX",
+                        _ => throw new AssetException("CatalogIncompatible", "Unsupported runtime platform: " + Application.platform)
+                    };
+                    catalog.ValidatePlatform(platform);
                     foreach (var bundle in catalog.Bundles)
                     {
                         if (bundle.Sha256 == null || bundle.Sha256.Length != 64 || bundle.Sha256.Any(c => !Uri.IsHexDigit(c)))

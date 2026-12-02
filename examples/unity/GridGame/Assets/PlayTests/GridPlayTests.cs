@@ -32,7 +32,7 @@ namespace AiNative.Examples.GridGame.PlayTests
         public IEnumerator LoadScene()
         {
             Assert.IsTrue(Application.isPlaying);
-            yield return SceneManager.LoadSceneAsync("GridGame");
+            yield return SceneManager.LoadSceneAsync("GridGameSingle");
             yield return null;
             _game = Object.FindFirstObjectByType<GridGameBootstrap>();
             Assert.NotNull(_game);
@@ -181,7 +181,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             var events = app.Events;
             var oldSession = _game.Session;
             Assert.True(app.UI.TryGet<GridHud>(out var oldHud, out var oldHandle));
-            yield return SceneManager.LoadSceneAsync("GridGame");
+            yield return SceneManager.LoadSceneAsync("GridGameSingle");
             _game = Object.FindFirstObjectByType<GridGameBootstrap>();
             yield return WaitForHud(_game);
             Assert.AreSame(app, _game.UiApplication);
@@ -201,7 +201,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             var view = Object.Instantiate(source);
             int restarts = 0;
             var model = new GridHudModel(() => Assert.Fail("No match may advance"), () => restarts++);
-            var presenter = new GridHudPresenter(view, model);
+            var presenter = new GridHudPresenter(view, model, _game.UiApplication);
             try
             {
                 presenter.Bind(); presenter.Resume();
@@ -508,12 +508,14 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.False(queue.Complete(stale));
             Assert.Throws<ObjectDisposedException>(() => old.CaptureObservation());
             var next = _game.Session;
+            yield return new WaitForSecondsRealtime(GridUiApplication.ResultDisplaySeconds + 0.2f);
+            Assert.True(_game != null && _game.Session == next, "The previous match returned the restarted game to the menu.");
             _game.enabled = false;
             Assert.Throws<ObjectDisposedException>(() => next.CaptureObservation());
             _game.enabled = true;
             yield return WaitForHud(_game);
             next = _game.Session;
-            yield return SceneManager.LoadSceneAsync("GridGame");
+            yield return SceneManager.LoadSceneAsync("GridGameSingle");
             Assert.Throws<ObjectDisposedException>(() => next.CaptureObservation());
         }
     }

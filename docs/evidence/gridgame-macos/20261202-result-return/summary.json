@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-02",
+  "unity": "6000.3.23f1",
+  "macOS": "26.7.3",
+  "graphics": "Metal",
+  "build": {
+    "backend": "IL2CPP",
+    "target": "StandaloneOSX",
+    "architecture": "arm64",
+    "sha256": {
+      "GridGame": "606a1f855c35174532c447b5b972e2cf2553f7029618a177ccfa1405881caa21",
+      "GameAssembly.dylib": "243f03b1f8ba0856a10083e53882b820bcd2b306c34132690bcd1a2dde773293"
+    }
+  },
+  "runIds": {
+    "editor": "grid-result-editor-final",
+    "builtPlayer": "grid-result-mac-final",
+    "deliveredPlayer": "grid-result-delivery"
+  },
+  "single": {
+    "success": true,
+    "message": "Single-player win, automatic menu return, new match, restart and cleanup passed.",
+    "completedTick": 6,
+    "returnedToMenuAfterWin": true,
+    "bundlesAfterDisconnect": 0,
+    "scopesAfterClose": 0
+  },
+  "bothClients": {
+    "before-final-attack": [
+      "A",
+      "B"
+    ],
+    "finished-room-left": [
+      "A",
+      "B"
+    ],
+    "second-running": [
+      "A",
+      "B"
+    ]
+  },
+  "exitCodes": [
+    0,
+    0
+  ],
+  "remoteComparison": {
+    "frames": 16,
+    "resumed": [
+      [
+        "A",
+        1
+      ],
+      [
+        "B",
+        1
+      ]
+    ],
+    "winner": "A",
+    "roomId": "06ba5b35-3c42-4477-973f-466e9face01b",
+    "workerCheckpoints": 13
+  },
+  "editor": {
+    "domainReloadOn": {
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    "domainReloadOff": {
+      "passed": 18,
+      "failed": 0,
+      "skipped": 0
+    },
+    "editMode": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "verifiedSourceSha256": {
+    "Play/GridGameBootstrap.cs": "0a0e9a188bca2b4dc4d4766cfbb4ed708670ad3bfc84c3e913baffc5b7aa3bc8",
+    "Play/GridHud.cs": "931c5d14a21b2c0c727983cf8e0e1f45c33c5a4c08ec197fdd8124a3aa4e0ba6",
+    "Play/GridUiApplication.cs": "3f558693c44661de7d6ce37a38be120a432340f88d2f81e90b139e2bca0001be",
+    "Play/GridRemotePresenter.cs": "50382a1cbe25f72f4d0fcc51e78a25ac078393e58be229fbe0868ea0afff3349",
+    "Play/GridRemoteController.cs": "639aafa065d39a343ed5f4ec9e4cf923a97c2c5d5e0184c29f4104d0e3b9c137",
+    "Play/GridPlayerSmoke.cs": "b688b5982a150603b8486d76a876b5f0c0abddb21fa1fe3127f1683f04d75388",
+    "Play/GridRemoteSmoke.cs": "5137e7b18dacd7c93342ea6fb44139aac06f91b5a4618544993dc3cf58cc45b5",
+    "PlayTests/GridPlayTests.cs": "652c6168a08439e60375dd7fa94a86c091a566e18954b28685511c513123751f",
+    "PlayTests/GridRemotePlayTests.cs": "f1ab35f9dcd63f5736143df54da0ee2cbc3cc1d12c80f9d71742ce8fbcbe1a96"
+  }
+}
