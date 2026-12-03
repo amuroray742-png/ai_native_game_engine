@@ -75,7 +75,11 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             CancelPending();
             foreach (var seat in _seats)
             { closedMembers[seat.Player] = new ClosedMember(seat.Connection, seat.Bound, Snapshot(seat), null); }
-            foreach (var pair in _left) { closedMembers.TryAdd(pair.Key, pair.Value); }
+            foreach (var pair in _left)
+            {
+                var archived = pair.Value.Snapshot with { Status = _status, EndReason = _reason, Revision = _revision };
+                closedMembers.TryAdd(pair.Key, pair.Value with { Snapshot = archived });
+            }
             closed.TrySetResult(Snapshot());
         }
         finally { _timer?.Dispose(); _game?.Dispose(); }
@@ -334,7 +338,14 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         if (request.RequestSequence <= last) { return Deny("SequenceTooOld"); }
         if (request.RequestSequence - last != 1) { return Deny("SequenceGap"); }
         var outstanding = _inputs.Find(i => i.Seat == seat);
-        if (outstanding != null) { return Deny("Busy"); }
+        if (outstanding != null)
+        {
+            if (outstanding.Request.Digest == request.Digest) { return ReplayPending(outstanding.Reply.Task, request.RequestId); }
+            _inputs.Remove(outstanding);
+            outstanding.Reply.TrySetResult(Reply(outstanding.Request, "SequenceConflict"));
+            Drop(seat);
+            return Deny("SequenceConflict");
+        }
 
         Task<RoomCommandReply> Complete(string code)
         {
@@ -357,6 +368,12 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         _inputs.Add(new Pending(seat, request, completion));
         if (!Ticking) { Advance(); }
         return completion.Task;
+    }
+
+    private static async Task<RoomCommandReply> ReplayPending(Task<RoomCommandReply> completion, string requestId)
+    {
+        var result = await completion.ConfigureAwait(false);
+        return result with { RequestId = requestId };
     }
 
     private void Advance()

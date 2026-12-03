@@ -68,13 +68,16 @@ public sealed class HostedRoomTests
         await Join(room, a);
         await Join(room, b);
         var aInput = room.SubmitAsync(Input(a, 1));
+        var aRetry = room.SubmitAsync(Input(a, 1));
         var bInput = room.SubmitAsync(Input(b, 1));
         var before = await room.SnapshotAsync(a.PlayerId);
         Assert.Equal(0, before.Tick);
         Assert.Equal(0, before.LastRequestSequence);
         clock.Milliseconds += 50;
         var after = await room.CheckTimeoutsAsync();
-        Assert.Equal(1, (await aInput.WaitAsync(TimeSpan.FromSeconds(2))).Tick);
+        var aResult = await aInput.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(1, aResult.Tick);
+        Assert.Equal(aResult, await aRetry.WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.Equal(1, (await bInput.WaitAsync(TimeSpan.FromSeconds(2))).Tick);
         Assert.Equal(1, after.Tick);
         var aFrame = await room.SnapshotAsync(a.PlayerId);
