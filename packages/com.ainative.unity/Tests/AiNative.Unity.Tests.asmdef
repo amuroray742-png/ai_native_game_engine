@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.Unity.Tests",
+  "references": ["AiNative.Unity"],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll", "AiNative.Hosting.dll", "AiNative.Core.dll", "System.Text.Json.dll"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

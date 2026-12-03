@@ -21,6 +21,8 @@ namespace GameRooms
         internal GameSessionView Game { get; private set; }
         internal JsonRoomSession Session { get; private set; }
         internal event Action Attached;
+        internal event Action LocalEnded;
+        private void OnLocalEnded() => LocalEnded?.Invoke();
         private IRoomPreview preview;
         private double receivedAt;
         internal bool CanSubmit => preview?.CanSubmit ?? Session.CanAct;
@@ -110,6 +112,7 @@ namespace GameRooms
             if (Game != null) { Detach(); }
             Game = game;
             Game.Closing += Detach;
+            Game.LocalEnded += OnLocalEnded;
             previousInput = EventSystem.current;
             if (previousInput != null && previousInput != input) { previousInput.enabled = false; }
             input.gameObject.SetActive(true);
@@ -121,7 +124,7 @@ namespace GameRooms
 
         private void Detach()
         {
-            if (Game != null) { Game.Closing -= Detach; }
+            if (Game != null) { Game.Closing -= Detach; Game.LocalEnded -= OnLocalEnded; }
             preview?.Dispose();
             preview = null;
             Game = null;

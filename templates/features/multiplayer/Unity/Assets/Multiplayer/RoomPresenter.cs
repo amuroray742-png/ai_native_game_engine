@@ -58,6 +58,7 @@ namespace GameRooms
         public override void Resume()
         {
             app.Attached += Rebind;
+            app.LocalEnded += Refresh;
             Rebind();
         }
 
@@ -84,7 +85,7 @@ namespace GameRooms
             session = null;
         }
 
-        public override void Suspend() { app.Attached -= Rebind; Unsubscribe(); }
+        public override void Suspend() { app.Attached -= Rebind; app.LocalEnded -= Refresh; Unsubscribe(); }
         public override void Unbind()
         {
             Suspend();
@@ -152,7 +153,7 @@ namespace GameRooms
             view.toolbar.SetActive(local || remote);
             if (local)
             {
-                view.playStatus.text = "单机游戏";
+                view.playStatus.text = app.Game.LocalFinished ? "本局结束" : "单机游戏";
                 view.exitGame.interactable = true;
             }
             if (!online) { return; }

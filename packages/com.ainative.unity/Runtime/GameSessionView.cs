@@ -11,6 +11,8 @@ namespace AiNative.Unity
     {
         public static event Action<GameSessionView> Opening;
         public event Action Closing;
+        public event Action LocalEnded;
+        public bool LocalFinished { get; private set; }
         private static readonly JsonElement EmptyEvents = JsonData.Parse(new byte[] { (byte)'[', (byte)']' });
         private IHostedGame local;
         private Action<JsonElement> remoteInput;
@@ -32,13 +34,19 @@ namespace AiNative.Unity
         public void StartLocal()
         {
             StopGame();
-            var module = Module;
-            string path = Path.Combine(Application.streamingAssetsPath, "game.scenario.json");
-            var scenario = new GameRegistry(module).ReadScenario(JsonData.Parse(File.ReadAllBytes(path)));
-            local = module.Create(scenario.Configuration, 0);
+            local = CreateLocalGame();
             SetPlaying(true);
             SetInputEnabled(true);
             Present(LocalObservation(), EmptyEvents);
+            CheckCompletion();
+        }
+
+        protected virtual IHostedGame CreateLocalGame()
+        {
+            var module = Module;
+            string path = Path.Combine(Application.streamingAssetsPath, "game.scenario.json");
+            var scenario = new GameRegistry(module).ReadScenario(JsonData.Parse(File.ReadAllBytes(path)));
+            return module.Create(scenario.Configuration, 0);
         }
 
         public void StartRemote(Action<JsonElement> input)
@@ -56,6 +64,7 @@ namespace AiNative.Unity
         {
             if (local != null)
             {
+                if (LocalFinished) { return; }
                 if (local is IPlayerGameInput input) { input.SubmitFor(0, command); }
                 else { local.Submit(command); }
                 if (local.Timing.TicksPerSecond == 0) { Step(); }
@@ -63,11 +72,13 @@ namespace AiNative.Unity
             else { remoteInput?.Invoke(command); }
         }
 
-        protected virtual void Update()
+        protected virtual void Update() => AdvanceLocal(Time.unscaledDeltaTime);
+
+        protected void AdvanceLocal(double deltaSeconds)
         {
-            if (local == null || local.Timing.TicksPerSecond == 0) { return; }
-            pendingSteps += Time.unscaledDeltaTime * local.Timing.TicksPerSecond;
-            for (int i = 0; i < 4 && pendingSteps >= 1; i++)
+            if (local == null || LocalFinished || local.Timing.TicksPerSecond == 0) { return; }
+            pendingSteps += deltaSeconds * local.Timing.TicksPerSecond;
+            for (int i = 0; i < 4 && pendingSteps >= 1 && local != null && !LocalFinished; i++)
             {
                 pendingSteps--;
                 Step();
@@ -82,6 +93,17 @@ namespace AiNative.Unity
             var events = local.Advance().GetProperty("events");
             if (local is IPlayerGameView view) { events = view.EventsFor(0, events); }
             Present(LocalObservation(), events);
+            CheckCompletion();
+        }
+
+        private void CheckCompletion()
+        {
+            if (local is IGameCompletion completed && completed.IsFinished)
+            {
+                LocalFinished = true;
+                SetInputEnabled(false);
+                LocalEnded?.Invoke();
+            }
         }
 
         public void StopGame()
@@ -89,6 +111,7 @@ namespace AiNative.Unity
             remoteInput = null;
             local?.Dispose();
             local = null;
+            LocalFinished = false;
             pendingSteps = 0;
             SetPlaying(false);
         }
