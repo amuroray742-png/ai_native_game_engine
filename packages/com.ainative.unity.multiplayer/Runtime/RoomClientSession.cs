@@ -22,7 +22,7 @@ namespace AiNative.Unity.Multiplayer
         private string? _requestId, _resumeToken, _joiningRoom;
         private Body _requestType;
         private long? _confirmedTick;
-        private long _generation;
+        private long _generation, _sentSequence, _snapshotRevision = -1;
         private bool _disposed, _controlAvailable = true;
         private readonly string _gameId, _version;
         protected abstract string PayloadError { get; }
@@ -49,9 +49,11 @@ namespace AiNative.Unity.Multiplayer
         public bool Welcomed { get; private set; }
         public bool HasBaseline { get; private set; }
         public bool Busy => _connecting != null || _requestId != null;
-        protected bool CanSendCommand => Welcomed && HasBaseline && _controlAvailable && !Busy && Status == "Running";
+        protected bool CanSendRoomRequest => Welcomed && HasBaseline && _controlAvailable && !Busy;
+        protected bool CanSendCommand => CanSendRoomRequest && Status == "Running";
         public event Action? Changed;
         protected abstract void ResetView();
+        protected virtual void OnDisconnected() { }
         protected abstract void ReadSnapshot(RoomSnapshot snapshot);
         protected virtual void AfterSnapshot() { }
         protected abstract void ReadUpdate(StateUpdate update);
@@ -116,6 +118,7 @@ namespace AiNative.Unity.Multiplayer
             HasBaseline = false;
             _controlAvailable = true;
             LastError = error;
+            OnDisconnected();
             Changed?.Invoke();
         }
 
@@ -147,12 +150,14 @@ namespace AiNative.Unity.Multiplayer
             return RoomRequestAsync(Body.LeaveRoom);
         }
 
-        protected UniTask SendCommandAsync(ByteString command)
+        protected UniTask SendCommandAsync(ByteString command, bool waitingForStart = false)
         {
-            if (!CanSendCommand) { throw new InvalidOperationException("Waiting for a synchronized turn."); }
+            if (!CanSendRoomRequest || Status != (waitingForStart ? "WaitingForPlayers" : "Running"))
+            { throw new InvalidOperationException("Waiting for a synchronized room."); }
+            _sentSequence = checked(LastRequestSequence + 1);
             return RequestAsync(new ClientEnvelope { SubmitCommand = new SubmitCommand {
-                Match = CurrentMatch(), RequestSequence = checked(LastRequestSequence + 1),
-                ExpectedTick = Tick!.Value, Command = command
+                Match = CurrentMatch(), RequestSequence = _sentSequence,
+                ExpectedTick = Tick ?? 0, Command = command
             } });
         }
 
@@ -300,6 +305,7 @@ namespace AiNative.Unity.Multiplayer
             RoomId = Status = EndReason = null;
             Seat = null;
             Revision = LastRequestSequence = 0;
+            _snapshotRevision = -1;
             Tick = null;
             ResetView();
             HasBaseline = false;
@@ -325,10 +331,11 @@ namespace AiNative.Unity.Multiplayer
             if (_joiningRoom != null && room != _joiningRoom || snapshot.Revision < Revision) { return; }
             long? tick = snapshot.TickNull ? (long?)null : snapshot.Tick;
             if (!UsesContinuousSnapshots && Tick.HasValue && (!tick.HasValue || tick < Tick)) { return; }
-            if (!hasRequestId && snapshot.Revision == Revision && tick == Tick) { return; }
+            if (!hasRequestId && snapshot.Revision == _snapshotRevision && tick == Tick) { return; }
             if (tick.HasValue == snapshot.ObservationNull)
             { throw new ProtocolException("InvalidProtocol", "Snapshot tick and observation must arrive together."); }
             ReadSnapshot(snapshot);
+            _snapshotRevision = snapshot.Revision;
             if (hasRequestId) { FinishRequest(); }
             Tick = tick;
             Revision = snapshot.Revision;
@@ -360,9 +367,9 @@ namespace AiNative.Unity.Multiplayer
         private void ApplyResult(AiNative.Multiplayer.Protocol.Wire.CommandResult result)
         {
             LastError = ResultError(result);
-            if (result.RequestSequence != LastRequestSequence + 1)
+            if (result.RequestSequence != _sentSequence)
             { FinishRequest(); Resync(); return; }
-            if (result.Consumed) { LastRequestSequence = result.RequestSequence; }
+            if (result.Consumed) { LastRequestSequence = Math.Max(LastRequestSequence, result.RequestSequence); }
             OnCommandResult(result);
             if (!UsesContinuousSnapshots && !result.InputSequenceNull && HasBaseline)
             {
