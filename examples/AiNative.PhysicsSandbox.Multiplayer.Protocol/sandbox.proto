@@ -1,0 +1,29 @@
+syntax = "proto3";
+package ainative.sandbox.v2;
+option csharp_namespace = "AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire";
+
+enum Action {
+  NONE = 0;
+  SPAWN_SPHERE = 1;
+  SPAWN_BOX = 2;
+  PUSH_X = 3;
+  PUSH_Y = 4;
+  REMOVE = 5;
+  PAUSE = 6;
+  RESUME = 7;
+  RESTART = 8;
+}
+message Command {
+  optional uint64 generation = 1;
+  optional Action action = 2;
+  optional uint64 target = 3;
+}
+// Packed columns keep the full 1024-body scene within the public 64 KiB envelope.
+// Per body: id, flags (box=1, dynamic=2), then size xyz, position xyz, rotation xyzw.
+message World {
+  optional uint64 generation = 1;
+  optional bool paused = 2;
+  repeated fixed64 ids = 3;
+  repeated uint32 flags = 4;
+  repeated float transforms = 5;
+}

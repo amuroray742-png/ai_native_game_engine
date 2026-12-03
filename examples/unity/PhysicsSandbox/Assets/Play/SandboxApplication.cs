@@ -4,6 +4,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.UnityCore.Assets;
 using AiNative.UnityCore.UI;
+using AiNative.UnityCore.Network;
+using AiNative.Multiplayer.Protocol.Serialization;
+using UnityEngine.UI;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -16,7 +19,9 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly AssetsModule _assets = new AssetsModule();
         private UIModule _ui = null!;
         private AppCore _core = null!;
-        private SandboxScene? _owner;
+        private MonoBehaviour? _owner;
+        private Font _font = null!;
+        internal IMessageClient Messages { get; private set; } = null!;
         private SandboxScene _presenterScene = null!;
         private CancellationToken _presenterToken;
         private AssetScope? _bodyScope;
@@ -52,13 +57,23 @@ namespace AiNative.Examples.PhysicsPlay
                 matchWidthOrHeight: .55f), input);
             _ui.Register(new UIWindowDefinition<SandboxHud>("Assets/Presentation/SandboxHud", UIRole.Hud,
                 (view, _) => new SandboxHudPresenter(view, _presenterScene, _presenterToken)));
+            _ui.Register(new UIWindowDefinition<SandboxFrontView>("Assets/Presentation/SandboxFrontView", UIRole.Page,
+                (view, _) => new SandboxFrontPresenter(view, (SandboxFrontend)_owner!, this)));
+            _font = Font.CreateDynamicFontFromOSFont(new[] { "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Arial Unicode MS" }, 20);
+            var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
+            Messages = network;
             var core = AppCore.Inst;
-            core.RegisterModule(_assets).RegisterModule(_ui);
+            core.RegisterModule(_assets).RegisterModule(_ui).RegisterModule(network);
             _operation = core.RunAsync().AsTask();
             _core = core;
         }
 
-        internal void Attach(SandboxScene scene)
+        internal void ApplyFont(UIView view)
+        {
+            foreach (var text in view.GetComponentsInChildren<Text>(true)) { text.font = _font; }
+        }
+
+        internal void Attach(MonoBehaviour scene)
         {
             if (_owner != null) { throw new InvalidOperationException("Another Sandbox scene is already connected."); }
             _owner = scene;
@@ -66,7 +81,7 @@ namespace AiNative.Examples.PhysicsPlay
             _operation = LoadAsync(_operation, scene, _lifetime.Token).AsTask();
         }
 
-        private async UniTask LoadAsync(Task previous, SandboxScene scene, CancellationToken token)
+        private async UniTask LoadAsync(Task previous, MonoBehaviour owner, CancellationToken token)
         {
             try
             {
@@ -77,6 +92,14 @@ namespace AiNative.Examples.PhysicsPlay
                 _bodyScope = _assets.CreateScope("Sandbox scene");
                 var box = await _bodyScope.LoadAsync<GameObject>("Assets/Presentation/Box", token);
                 var sphere = await _bodyScope.LoadAsync<GameObject>("Assets/Presentation/Sphere", token);
+                if (owner is SandboxFrontend front)
+                {
+                    front.Initialize(box.Value, sphere.Value);
+                    var page = await _ui.PushAsync<SandboxFrontView>(token);
+                    if (!page.Succeeded && !token.IsCancellationRequested) { throw new InvalidOperationException("Cannot open sandbox menu: " + page.Error); }
+                    return;
+                }
+                var scene = (SandboxScene)owner;
                 _presenterScene = scene;
                 _presenterToken = token;
                 var opened = await _ui.OpenAsync<SandboxHud>(token);
@@ -88,11 +111,12 @@ namespace AiNative.Examples.PhysicsPlay
             catch (Exception error)
             {
                 if (token.IsCancellationRequested) { Debug.LogException(error); }
-                else { scene.ReportStartupFailure(error); }
+                else if (owner is SandboxScene scene) { scene.ReportStartupFailure(error); }
+                else { Debug.LogException(error); }
             }
         }
 
-        internal void Detach(SandboxScene scene)
+        internal void Detach(MonoBehaviour scene)
         {
             if (!ReferenceEquals(scene, _owner)) { return; }
             _owner = null;

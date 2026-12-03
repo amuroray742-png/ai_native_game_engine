@@ -1,0 +1,10 @@
+{
+  "name": "com.ainative.unity.multiplayer",
+  "version": "0.1.0",
+  "displayName": "AI Native Multiplayer Rooms",
+  "description": "Unity client sessions for the multiplayer room protocol.",
+  "unity": "6000.3",
+  "dependencies": {
+    "com.ainative.unitycore.network": "0.1.0"
+  }
+}

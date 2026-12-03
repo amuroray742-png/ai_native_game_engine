@@ -23,7 +23,9 @@
     "com.ainative.unitycore.assets": "file:../../../../packages/com.ainative.unitycore.assets",
     "com.ainative.unitycore.ui": "file:../../../../packages/com.ainative.unitycore.ui",
     "com.unity.modules.audio": "1.0.0",
-    "com.unity.modules.ui": "1.0.0"
+    "com.unity.modules.ui": "1.0.0",
+    "com.ainative.unitycore.network": "file:../../../../packages/com.ainative.unitycore.network",
+    "com.ainative.unity.multiplayer": "file:../../../../packages/com.ainative.unity.multiplayer"
   },
   "testables": [
     "com.ainative.unitycore"

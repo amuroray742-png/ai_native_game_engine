@@ -90,8 +90,8 @@ def dll(name):
     return ROOT / parent / name / "bin/Debug/net10.0" / (name + ".dll")
 
 
-def provision(run, dynamic_ports, ports):
-    config = load(TEMPLATE)
+def provision(run, dynamic_ports, ports, game="grid-game"):
+    config = load(TEMPLATE if game == "grid-game" else ROOT / "examples/server/PhysicsSandbox/deployment.json")
     services = {s["serviceId"]: s for s in config["services"]}
     if set(services) != set(ORDER) or len(config["services"]) != len(ORDER):
         raise ValueError("Expected the six local service identities")
@@ -134,7 +134,8 @@ class Child:
                 "--deployment", str(run / "deployment.json"), "--certificate",
                 str(run / (self.name + ".pfx")), "--log-dir", str(run / "logs"), "--control-stdin"]
         if role == "game":
-            args += ["--scenario", str(ROOT / "examples/data/grid.scenario.json"), "--seed", "42"]
+            scenario = "physics.scenario.json" if service["gameId"] == "physics-sandbox" else "grid.scenario.json"
+            args += ["--scenario", str(ROOT / "examples/data" / scenario), "--seed", "42"]
             if room_evidence:
                 args += ["--evidence-dir", str(run / "rooms" / self.name)]
         self.log = run / (self.name + ".jsonl")

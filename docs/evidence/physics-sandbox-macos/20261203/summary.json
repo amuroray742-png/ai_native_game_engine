@@ -1,0 +1,281 @@
+{
+  "baseCommit": "08835997483d7da1eb70132c6b610c75e6d4b9c7",
+  "testedVersion": "Working tree based on baseCommit. Player inputs use the isolated build copy where available. Other fingerprints are from the checkout used for server, CLI and regression tests.",
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "hardware": "Apple M4 Pro",
+    "architecture": "arm64",
+    "unity": "6000.3.23f1",
+    "dotnetSdk": "10.0.202",
+    "playerBackend": "IL2CPP",
+    "graphics": "Metal",
+    "network": "local loopback"
+  },
+  "player": {
+    "buildRun": "TestResults/server/physics-mac-delivery",
+    "deliveredAppRun": "TestResults/server/physics-delivered-app",
+    "app": "artifacts/physics-mac/PhysicsSandbox.app",
+    "sha256": {
+      "AI Native PhysicsSandbox": "21bbe3564ebc2fce920a1202d4f9e30e685ce876318b9572693e628f197ca754",
+      "GameAssembly.dylib": "f97cae57ea6f46040f685bac623487a8fe6e3ed820ca996621d8388c27173f32",
+      "libainative_jolt.dylib": "4fd75972931b349bebac243f82d5a7649c1356b44ab8391562d7090b241f7fe1"
+    },
+    "singlePlayer": {
+      "success": true,
+      "message": "Physics Player pause, input, save, restore, screenshot and cleanup passed.",
+      "restoredTick": 1,
+      "restoredBodies": 4,
+      "worldsAfterDisconnect": 0
+    },
+    "multiplayer": {
+      "clients": 2,
+      "verifiedStages": [
+        "paused",
+        "spawn",
+        "push",
+        "denied",
+        "restarted",
+        "running-recovery",
+        "paused-recovery",
+        "lobby",
+        "second-ready",
+        "deleted",
+        "passed"
+      ],
+      "observerSawFrozenWorld": [
+        "running",
+        "paused"
+      ],
+      "pausedAndRecoveredWorldTickAndHash": "10/ff860f29a08ced437bdc758d5bd5e47d2e60d47e43f3058063435883616d0525",
+      "secondRoomHadNewInviteAndFormerGuestAsHost": true,
+      "servicesAfterRun": "stopped"
+    },
+    "screenshots": {
+      "menu.png": "84ad11e8d205f7498a47585ab9b68b4fdd35368a4b2c2af5eeff1313b6e450f3",
+      "shared-world.png": "dd2f8724ef53ddbb0a42bf7d47e43af6ec0f0ceb50f3335ab65b66f248b054e4"
+    }
+  },
+  "editor": {
+    "run": "TestResults/physics-editor-delivery",
+    "tests": {
+      "reload-on": {
+        "PlayMode": {
+          "passed": 29,
+          "failed": 0,
+          "skipped": 0,
+          "xmlSha256": "d826687d11e7ad9c0868fca161a207c73abb337bafef8efb2368425d21f42e8e"
+        },
+        "EditMode": {
+          "passed": 26,
+          "failed": 0,
+          "skipped": 0,
+          "xmlSha256": "88cc9d641caf4f0cbf54406a0dd7731c01b8fc0e95df1ec6c7128ea77948fbea"
+        }
+      },
+      "reload-off": {
+        "PlayMode": {
+          "passed": 29,
+          "failed": 0,
+          "skipped": 0,
+          "xmlSha256": "1665a4d1e3bb0397486170ddb29afb474a7bace12e19849687b24ac49280cb8f"
+        },
+        "EditMode": {
+          "passed": 26,
+          "failed": 0,
+          "skipped": 0,
+          "xmlSha256": "c4e6f1249f6ec5e7196ea229384d4d4edc00c16252d5d0605e9eca5924016c28"
+        }
+      }
+    },
+    "cliReplayComparisons": {
+      "on-uniform": 245,
+      "on-catchup": 245,
+      "on-pause": 14,
+      "on-from-90": 153,
+      "on-from-91": 150,
+      "off-uniform": 245,
+      "off-catchup": 245,
+      "off-pause": 14,
+      "off-from-90": 153,
+      "off-from-91": 150
+    },
+    "deliberatelyChangedReplaysDetected": {
+      "on": {
+        "operationIndex": 7,
+        "tick": 5,
+        "difference": {
+          "path": "$.result.inputs[1].error",
+          "expected": "\"UnknownBody\"",
+          "actual": "\"StaticBody\""
+        }
+      },
+      "off": {
+        "operationIndex": 7,
+        "tick": 5,
+        "difference": {
+          "path": "$.result.inputs[1].error",
+          "expected": "\"UnknownBody\"",
+          "actual": "\"StaticBody\""
+        }
+      }
+    },
+    "unityBuildHash": "31ab719556a168b1a72a0229b385ad298212801078de7b413a2a2bcfb45d2937",
+    "cliBuildHash": "1c56b01f2bca492ea7e8571f0fe9679c6097b00c627416d3860bcfaa9f0d4c1f"
+  },
+  "dotnet": {
+    "run": "TestResults/physics-solution-delivery",
+    "suites": {
+      "engine": {
+        "total": 273,
+        "passed": 273,
+        "failed": 0,
+        "notExecuted": 0,
+        "trxSha256": "749ead7ea8d4bf9903856b63496012fab1e3eb9c2d9fb18f955a9fb0c0624caf"
+      },
+      "server": {
+        "total": 341,
+        "passed": 341,
+        "failed": 0,
+        "notExecuted": 0,
+        "trxSha256": "ef1ca043d22a9484ad0e8d3b951a40e34529a49519d0781de56cc56c7bd54867"
+      }
+    }
+  },
+  "nativeThreadProbe": {
+    "failedStartIndices": [
+      0,
+      1,
+      3
+    ],
+    "candidateFailures": 3,
+    "recoveryWorkers": 2,
+    "liveWorkers": 0,
+    "liveAllocations": 0,
+    "worlds": 0
+  },
+  "gridGameRegression": {
+    "physics-grid-reg-a": {
+      "reload-on": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "winner": "A",
+        "workerCheckpoints": 13
+      },
+      "reload-off": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "winner": "A",
+        "workerCheckpoints": 13
+      }
+    },
+    "physics-grid-player-regression": {
+      "macos": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "winner": "A",
+        "workerCheckpoints": 13
+      }
+    }
+  },
+  "sourcesSha256": {
+    "AiNative.sln": "857ae535e826ba402ef9b2eb48eeddccb448f4e927da9258327a5d4423c24533",
+    "Directory.Build.targets": "a19c68c5eab46ebfa8b53992c0f68957d5d8dcc7748a336ddda3bdbc052d8a83",
+    "examples/AiNative.Examples.Runner/NativeBridgeLoader.cs": "5fd1cb174a74b82c997dbe6b155ba19ee4c2f16893afd43c6b0f24b10bbfb08b",
+    "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol/AiNative.PhysicsSandbox.Multiplayer.Protocol.csproj": "4dd25d68f5ef11394007c997827bc020da0473341d0bdd535e162c7add537be7",
+    "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol/SandboxWire.cs": "3e61bda08b11bf82df25c0b4e810074514692062153b5694818e33a42d9a6e25",
+    "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol/packages.lock.json": "c084b929449aa2deac5110eab709ba804f69dc7b8c800c2c1f232919820738ec",
+    "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol/sandbox.proto": "a8e5f95a72bb6283bbe33d226391be700c862fbd9e777b86154288deeb07f24b",
+    "examples/server/GridGame/AiNative.Examples.GameServer/AiNative.Examples.GameServer.csproj": "d72185cfc86f11b727442ff87fad55d8366583b6ea3141115001f36d3fbfb6ad",
+    "examples/server/GridGame/AiNative.Examples.GameServer/Program.cs": "265df4857f131bc7ed546b00e4e505827e48ab0980d980a652394fd17d8c78d5",
+    "examples/server/GridGame/AiNative.Examples.GameServer/packages.lock.json": "171a7f52fb7222ec7213b838da8cf72eb64b3dd644f198d8b5f48a550654adae",
+    "examples/server/GridGame/AiNative.GridGame.Server/GridGameRoom.cs": "f442d3567e3429a53a6f39a41394dcdb927ac6dddd8fe1e666d8a178e1ff0db5",
+    "examples/server/GridGame/AiNative.GridGame.Server/GridGameRoomState.cs": "24d2a112a76a99f8320a7cbb80e0147b66474d93178a18c113bef5d23af869d9",
+    "examples/server/GridGame/AiNative.GridGame.Server/GridRoomDelivery.cs": "1e9d5b0031e4ffb1ce2ad8c5cbe93c7bfcebc8f8cf551a7137daa7ed91714aa7",
+    "examples/server/GridGame/AiNative.GridGame.Server/GridRoomRequest.cs": "5316b9ca33293b429ea159bfab86297a9322c58e0b7a7f46b3c88a1fde5a59c6",
+    "examples/server/GridGame/AiNative.GridGame.Server/GridWorkerService.cs": "cf608dcc80f4ffe4ba099600cf3b78f7ebfc8cb171bdf95a8c7ca6848309ffb5",
+    "examples/server/GridGame/AiNative.GridGame.Server/IRealtimeRoomGame.cs": "d98997bf0f4f317002d80c1b2bdcdbac1349083a4b1e969d31e0ca7d2e21688a",
+    "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/AiNative.PhysicsSandbox.Server.csproj": "c8a81bf522a7cb5e5da72223f6a8bb13ef9c46088c3f59827bd2639322a94070",
+    "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/SandboxRoomGame.cs": "b2155e4c2f17bae3c6f80b478fac62415426e075775dc451925b8b0cafbad0cf",
+    "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/packages.lock.json": "da1b691377fbbd61c84131ad3cc6b5893608b98a77388b523f0a616794787a72",
+    "examples/server/PhysicsSandbox/deployment.json": "c08a7c0e67818e47502b1a1a1d9586497e891ac20d2e55627c7e22b9a62ac042",
+    "examples/unity/GridGame/Assets/Play/GridGame.Play.asmdef": "3d6b4762ce410602f1e33ecf22a8cd61d2f7b991ae74c6fcee68826bd52e640a",
+    "examples/unity/GridGame/Assets/Play/GridRemoteSession.cs": "d6a75cd74fa7e99d1b6e85c953b23bdcafc9e578307a1ff0d737629db83d6412",
+    "examples/unity/GridGame/Assets/PlayTests/GridGame.PlayTests.asmdef": "1ef9d8a30dba54e43f81d8e891e0b81aab435e3389def3261d2937264993d1a7",
+    "examples/unity/GridGame/Packages/manifest.json": "61829adbcd7ac636d60c61776b0c0350452e0aae37678b326a9f3e0749eb9a07",
+    "examples/unity/GridGame/Packages/packages-lock.json": "bac3529b1dbca4ff00f1b73c575400a0cf40b73f723f24864181c7cb97765526",
+    "examples/unity/PhysicsSandbox/Assets/CycleTests/WorldLifetimeTests.cs": "07d705012101bf5d81753c4dc3bad2704f43ca4f5a04b4c0443e0e7292e3b8b8",
+    "examples/unity/PhysicsSandbox/Assets/Play/AssemblyInfo.cs": "0d994b756d07cf43594240b4e721e5019d42d35865b35eaf7af435a1e78d9eff",
+    "examples/unity/PhysicsSandbox/Assets/Play/Editor/PhysicsPlayerBuild.cs": "53d77155f648dc0dead56d3d47deb72609d87781ef9d3483a63ecbe3a8540972",
+    "examples/unity/PhysicsSandbox/Assets/Play/Editor/PhysicsSandbox.Player.Editor.asmdef": "c8447312e0859cd910df64a9da75c3ffe6fc37b2d7a810dfebd5611b4c054e6e",
+    "examples/unity/PhysicsSandbox/Assets/Play/Editor/SandboxContent.cs": "83ca07305c5baca332261d53a0debc4825ccbe309f3cae4fe66e08f2e0c36f43",
+    "examples/unity/PhysicsSandbox/Assets/Play/Editor/SandboxUiBuilder.cs": "d61c5452ade7b0a79ec2992ca431f9386c47e4f5773c0d80522b3689d04b971b",
+    "examples/unity/PhysicsSandbox/Assets/Play/PhysicsPlayerSmoke.cs": "137b5f092cceb15a0224f1f0a1b048323bf280e19b26140c7818e4b0870a19e3",
+    "examples/unity/PhysicsSandbox/Assets/Play/PhysicsSandbox.Play.asmdef": "63d283c9366cf4031d177c3e25e9a721fbb64f6c1f205156458eebc243cef395",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxApplication.cs": "c7e9767dab7d9613c1bfba028f36b65a5eb4dcf4a6b48544f9473f48aa294c48",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxClientSmoke.cs": "665676c38798e28d62a49452f9c1930ee57ac4b9bc17d92b0feb5c6909cec386",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxDisplay.cs": "7eaaabebfca8686b14172ae23911c7a93a54dbe4bd36720bdd77715e7cb3a8e9",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs": "3cef1c5cbf1825b95068634b473341a642395d930eb83bda57c5222a6ae43ff9",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontView.cs": "31f18df7e1b1f6617df32c87093eee403bd2f580543afa6186dff4ebba39301d",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontend.cs": "050556f445b16fe6db846417225063e8e4a8d34340c9f462a38f21a40255758f",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxHud.cs": "f4868490091f898fe3ba1efc5ade87b6ad8fa687935d95a0a19d115f61704fae",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxHudPresenter.cs": "b305959fb7ae2b84430710d6781792e05946dea312afc5e8975c12e196a048be",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxIdentity.cs": "853621c1a33f9afb0b131c3ee2ee336c0b69f7826ccdd6f49db5f6906ca1ba47",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs": "ba667c9f0437d0ecc559e264a1af00782bd7e043b36440f8714a6f0974fcaaec",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxScene.cs": "63a0ba4652fd88b49c5757ad5a2d6c891f5ce49463234e72b3fb81669e7e6696",
+    "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxHudTests.cs": "ea70f48d7554e018caa47977a335e34a289b85196ec527359dbc5db0ef5c62ec",
+    "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs": "86bd3805015f00599edf942418ea835c1d62ab080ee17fa2c59e672baa6ff834",
+    "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPlayTests.cs": "82c2cd3624acaa76645cf153b097d0614b18eec34465e1cf37a279a090fc236a",
+    "examples/unity/PhysicsSandbox/Assets/Presentation/ResourceGroups.asset": "1989e7b3f60f90ee8d661276c8b5a087bf5567156e61648fa81558dd597676b9",
+    "examples/unity/PhysicsSandbox/Assets/Presentation/SandboxFrontView.prefab": "fb772b6fa31ae2a68c5446bd548fe4fd61c8681edc6621d19a8d12d6ef52ca62",
+    "examples/unity/PhysicsSandbox/Assets/Presentation/SandboxHud.prefab": "b475cd966739927df706a3ca3913a76fb6332225332b02d03be79dc6f9d76968",
+    "examples/unity/PhysicsSandbox/Assets/Scenes/PhysicsSandbox.unity": "5de2698b0c78e8e714b9490b9f0b3401cfa95a315056b0edb021ba71b9fce1f0",
+    "examples/unity/PhysicsSandbox/Assets/Scenes/PhysicsSandboxSingle.unity": "060cd57c955590ac8304c18fc8b29075cf7f2b966561a6ac4ebc5cae2f84a092",
+    "examples/unity/PhysicsSandbox/Packages/manifest.json": "7bb0f12d5cd272f8bd728ac0f939e8ea4f61e96a10d371217745f508ea0561fd",
+    "examples/unity/PhysicsSandbox/Packages/packages-lock.json": "3f709afe854c648fe77562ee5c58679fe5640531ca92f945f9270ded4accc75d",
+    "examples/unity/PhysicsSandbox/ProjectSettings/EditorBuildSettings.asset": "983b3844d8316975b7c22efef7ece0663aa0cda7751a2c7aab219fc1f563f257",
+    "examples/unity/PhysicsSandbox/ProjectSettings/ProjectSettings.asset": "5e999f53ac5082090713d712e6e0988db228c8a7733d86280cc4efa1683713b2",
+    "examples/unity/PhysicsSandbox/ProjectSettings/ScriptableBuildPipeline.json": "9ef5816157356c9b43513e33faf4c1e889d4d36d5acdce1a31a8db629d8db545",
+    "native/jolt/physics_world.cpp": "bb1cf75df31ef102eb65cf29f0dfcd0d3cacf0ffbbbf07ad9eb82c268f349f11",
+    "packages/com.ainative.unity.multiplayer/Runtime/AiNative.Unity.Multiplayer.asmdef": "3759359ba5961dfa8ce2160f005b28ee117819f111b3f83276aed809c2c8158d",
+    "packages/com.ainative.unity.multiplayer/Runtime/RoomClientSession.cs": "63ddcacad5cf2613027bdf930cf9e0333a61718c19283b72797322cf9a651157",
+    "packages/com.ainative.unity.multiplayer/package.json": "1e3a77e015165f088eee33ee6bfa2b2993c53a20537b884fb4bc5ebb94e9cf67",
+    "scripts/build_native.py": "5f415c65576cf35312467347bc172af34436de40b73a8cc9d3414e095d49441b",
+    "scripts/server/local_run.py": "5452c32edf1d452e9dd126225a9e931ba774c684bfdf41c59158dc6515124f70",
+    "scripts/server/start_local.py": "a8ac37aaba357f77991518bb6e0fbad8860f73c084f5324d64298e195a88d199",
+    "scripts/server/verify_physics_clients.py": "f4a083fd4ebe16d74f7587efa08f5bc3e85441cf05bb3e7e016e30f876d0a8bf",
+    "scripts/unity_physics.py": "3e66c7d2322f53077eeba7e0b15ae4a0b9df5a1ad497f18011e1785038c184f7",
+    "scripts/verify_unity_physics.py": "d41efb1473d67f7d26e75a9906a898f1aeeb47a8b0ea7e3afc26cf3e88138623",
+    "src/AiNative.Headless/BuildEnvironment.cs": "4f5de2a2925cb1ec767c0f3603c5411ef1e58a2c0f47b8b88ca661f8a53d65af",
+    "src/AiNative.Physics.Jolt/JoltWorldFactory.cs": "32ebd26d0fc89ec5e457da7e180b24d9fe1b8f475c8ac67a0efd2864f404068c",
+    "tests/AiNative.Server.Tests/AiNative.Server.Tests.csproj": "cae1fa8ea8f965354998ca56b38019189ec686037436ee4b68dfb21267bb8e34",
+    "tests/AiNative.Server.Tests/Game/SandboxRoomTests.cs": "fb5b9744a499bb1792099a7052d8c52c21fcf745432ef8f88954066a1325b16d",
+    "tests/AiNative.Server.Tests/packages.lock.json": "c12eef211d6328303f28dc5646b5b157e6a3c46549a9d933031ebc45fb79450a"
+  }
+}

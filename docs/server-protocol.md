@@ -9,6 +9,7 @@
 | 公开联机 | netstandard2.1 · [client.proto](../src/AiNative.Multiplayer.Protocol/client.proto) | 登录、房间、序号、Tick、公开结果。客户端与服务端复用同一个 codec。 |
 | 内部服务 | net10.0 · [server.proto](../src/AiNative.Server.Protocol/server.proto) | 服务身份、控制、房间路由、连接代次及消息中继。 |
 | GridGame | netstandard2.1 · [grid.proto](../examples/AiNative.GridGame.Multiplayer.Protocol/grid.proto) | 命令、棋盘配置、单位观察和事件。Gateway 将这些 bytes 交给对应的游戏端解析。 |
+| PhysicsSandbox | netstandard2.1 · [sandbox.proto](../examples/AiNative.PhysicsSandbox.Multiplayer.Protocol/sandbox.proto) | 物体操作、房主控制和世界观察。复用公开的房间信封。 |
 
 构建从 schema 生成 C#，运行库为锁定的 Google.Protobuf，Grpc.Tools 仅在构建时运行。Unity 准备脚本将公开协议、GridGame 协议及运行库部署到插件目录。部署配置、CLI 标准输入输出、回放和命令规范摘要继续使用现有 JSON 表示。
 
@@ -19,6 +20,14 @@
 UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求显式空值时，设置对应 oneof 的空值分支为 true。例如未开局快照有 tick_null，开局快照有值为 0 的 tick。request_id 是可选字段，其存在性由消息种类及方向约束。接收 DTO 拥有其数据，跨回调或 Actor 的读者不持有网络缓冲的借用切片。
 
 提交命令的外层错误由 Gateway 处理。Worker 在投递房间前读取游戏正文，未知字段、冲突分支或缺少必填参数返回 InvalidMessage，不消费序号。结构正确的无效意图仍由房间返回 InvalidCommand 并缓存；规则拒绝消耗输入并完成 Tick。Worker 根据 match、expectedTick 和类型化命令映射出原有规范摘要，同义字段重排或换 Gateway 重发仍命中缓存。
+
+### PhysicsSandbox 实时房间
+
+游戏身份为 `physics-sandbox`、版本 `2`。两个席位同步后由房间线程以 60 Hz 推进 Jolt。每三步推送完整 `RoomSnapshot`，两席各自带有自己的命令序号。运行、暂停、重开和断线冻结时也发送完整快照。慢客户端可直接显示最近收到的完整状态。
+
+每次重开递增世界代号，房间 revision 和席位请求序号继续递增，物理 Tick 从零开始。发送操作时携带世界代号和最近看到的 Tick。服务器在同一代接受已过去的 Tick，拒绝未来的 Tick 与旧世界的操作。物体操作按服务器接收顺序在下一步执行，命令回执包含实际结果。同请求重发复用已确认的回执。只有席位 0 可以暂停、继续或重开。控制链路中断时取消尚未执行的物体输入。客户端收到冻结快照后从同一物理步恢复。
+
+世界观察使用按 ID 排序的紧凑数组存放形状、动静标记、尺寸、位置和旋转，1024 个物体仍可放进现有 64 KiB 客户端帧。房间码格式为 `physics-sandbox/<epoch>/<roomId>`。两款游戏可以用各自的本地部署同时运行。[试玩与复现](../examples/unity/PhysicsSandbox/README.md)
 
 ## TLS 与启动身份
 

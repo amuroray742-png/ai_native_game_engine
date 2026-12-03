@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
+    <NativeBridgeRid Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)' == 'Arm64'">osx-arm64</NativeBridgeRid>
     <NativeBridgeRid Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-x64</NativeBridgeRid>
     <NativeBridgeRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-x64</NativeBridgeRid>
   </PropertyGroup>

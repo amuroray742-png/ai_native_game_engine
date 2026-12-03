@@ -6,6 +6,14 @@
       "source": "local",
       "dependencies": {}
     },
+    "com.ainative.unity.multiplayer": {
+      "version": "file:../../../../packages/com.ainative.unity.multiplayer",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.ainative.unitycore.network": "0.1.0"
+      }
+    },
     "com.ainative.unitycore": {
       "version": "file:../../../../packages/com.ainative.unitycore",
       "depth": 0,

@@ -11,10 +11,15 @@ using AiNative.GridGame.Hosting;
 using AiNative.GridGame.Server;
 using AiNative.Headless;
 using AiNative.Hosting;
+using AiNative.Physics.Jolt;
+using AiNative.PhysicsSandbox.Hosting;
+using AiNative.PhysicsSandbox.Multiplayer.Protocol;
+using AiNative.PhysicsSandbox.Server;
 using AiNative.Server.Configuration;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Lifecycle;
 using AiNative.Server.Protocol.Messages;
+using Google.Protobuf;
 
 namespace AiNative.Examples.GameServer
 {
@@ -24,7 +29,8 @@ namespace AiNative.Examples.GameServer
         {
             try
             {
-                var registry = new GameRegistry(new GridGameModule());
+                var physics = new PhysicsSandboxModule(new JoltWorldFactory(), "ainative_jolt");
+                var registry = new GameRegistry(new GridGameModule(), physics);
                 if (args.Length > 0 && args[0] is "replay" or "compare")
                 {
                     return new CliRunner(registry, WorkerEnvironment).Run(args, Console.Out, Console.Error);
@@ -39,6 +45,12 @@ namespace AiNative.Examples.GameServer
                     JsonData.Hash(configuration) != service.ConfigurationDigest)
                 { throw new ArgumentException("服务器场景与部署游戏身份、版本或配置摘要不匹配。"); }
 
+                if (module == physics)
+                {
+                    // Surface a missing native bridge at startup, before Lobby allocates a player to this Worker.
+                    _ = JoltWorldFactory.ActiveWorldCount;
+                }
+
                 string? password = options.TryGetValue("--password-env", out string? variable) ?
                     Environment.GetEnvironmentVariable(variable) ?? throw new ArgumentException("证书密码环境变量未设置。") : null;
                 using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12FromFile(options["--certificate"], password);
@@ -47,6 +59,12 @@ namespace AiNative.Examples.GameServer
                 var host = new RoleHost(deployment, service, certificate, status => Console.WriteLine(JsonSerializer.Serialize(status)),
                     (local, epoch, lobby, send) =>
                     {
+                        if (module == physics)
+                        {
+                            var realtime = new RealtimeWorkerOptions(() => new SandboxRoomGame(physics, configuration, seed),
+                                message => GridRoomRequest.FromPayload(message, SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command).ToByteString()));
+                            return new GridWorkerService(local, epoch, lobby, send, service, configuration, seed, log: log, realtime: realtime);
+                        }
                         GridRoomTraceOptions? trace = options.TryGetValue("--evidence-dir", out string? path)
                             ? new GridRoomTraceOptions(WorkerEnvironment(module), evidence = new RoomEvidenceWriter(path)) : null;
                         return new GridWorkerService(local, epoch, lobby, send, service, configuration, seed, trace, log);

@@ -7,7 +7,8 @@ namespace AiNative.Physics.Jolt
 {
     public sealed class JoltWorldFactory : IPhysicsWorldFactory
     {
-        public const string Identity = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;sse4;capacity=1024";
+        public static string Identity { get; } = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;" +
+            (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "neon" : "sse4") + ";capacity=1024";
         public string Backend => Identity;
         /// <summary>进程累计的工作线程碰撞回调数，仅用于诊断，不进入模拟状态。</summary>
         public static ulong WorkerContactCount => JoltNative.aj_worker_contact_count();

@@ -16,23 +16,42 @@ namespace AiNative.Examples.PhysicsPlay
 {
     internal static class SandboxIdentity
     {
+#if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
+        [DllImport("libSystem.B.dylib")]
+        private static extern uint _dyld_image_count();
+        [DllImport("libSystem.B.dylib")]
+        private static extern IntPtr _dyld_get_image_name(uint index);
+
+        private static string LoadedBridge()
+        {
+            for (uint i = 0; i < _dyld_image_count(); i++)
+            {
+                string path = Marshal.PtrToStringAnsi(_dyld_get_image_name(i));
+                if (Path.GetFileName(path) == "libainative_jolt.dylib") { return path; }
+            }
+            throw new InvalidOperationException("Cannot identify loaded libainative_jolt.dylib.");
+        }
+#else
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr GetModuleHandleW(string name);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetModuleFileNameW(IntPtr module, StringBuilder path, int capacity);
 
-        internal static HostEnvironment Read(IGameModule module)
+        private static string LoadedBridge()
         {
-            // Resolve the loaded image, including Unity's shadow-copy location.
-            _ = JoltWorldFactory.ActiveWorldCount;
             var path = new StringBuilder(32768);
             IntPtr library = GetModuleHandleW("ainative_jolt.dll");
             if (library == IntPtr.Zero || GetModuleFileNameW(library, path, path.Capacity) == 0)
-            {
-                throw new InvalidOperationException("Cannot identify loaded ainative_jolt.dll.");
-            }
+            { throw new InvalidOperationException("Cannot identify loaded ainative_jolt.dll."); }
+            return path.ToString();
+        }
+#endif
+        internal static HostEnvironment Read(IGameModule module)
+        {
+            _ = JoltWorldFactory.ActiveWorldCount;
+            string path = LoadedBridge();
             byte[] manifest = File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath, "native-build.json"));
-            string binaryHash = JsonData.Hash(File.ReadAllBytes(path.ToString()));
+            string binaryHash = JsonData.Hash(File.ReadAllBytes(path));
             if (JsonData.Parse(manifest).GetProperty("binaryHash").GetString() != binaryHash)
             {
                 throw new InvalidOperationException("Loaded Jolt library differs from the build manifest.");
@@ -64,17 +83,24 @@ namespace AiNative.Examples.PhysicsPlay
 #if ENABLE_IL2CPP
                     // AOT assemblies have no file location. The generated code and metadata are
                     // the executable identity used for strict Player restore in this backend.
+#if UNITY_STANDALONE_OSX
+                    writer.WriteString("GameAssembly.dylib", JsonData.Hash(File.ReadAllBytes(Path.Combine(
+                        Application.dataPath, "Frameworks", "GameAssembly.dylib"))));
+                    string dataDirectory = Path.Combine(Application.dataPath, "Resources", "Data");
+#else
                     string playerDirectory = Path.GetDirectoryName(Application.dataPath);
                     writer.WriteString("GameAssembly.dll", JsonData.Hash(File.ReadAllBytes(Path.Combine(playerDirectory, "GameAssembly.dll"))));
+                    string dataDirectory = Application.dataPath;
+#endif
                     writer.WriteString("global-metadata.dat", JsonData.Hash(File.ReadAllBytes(
-                        Path.Combine(Application.dataPath, "il2cpp_data", "Metadata", "global-metadata.dat"))));
+                        Path.Combine(dataDirectory, "il2cpp_data", "Metadata", "global-metadata.dat"))));
 #else
                     foreach (var assembly in assemblies.Distinct())
                     {
                         writer.WriteString(assembly.GetName().Name, JsonData.Hash(File.ReadAllBytes(assembly.Location)));
                     }
 #endif
-                    writer.WriteString("ainative_jolt.dll", binaryHash);
+                    writer.WriteString(Path.GetFileName(path), binaryHash);
                     writer.WriteString("ainative_jolt.build", JsonData.Hash(manifest));
                     writer.WriteEndObject();
                 }));

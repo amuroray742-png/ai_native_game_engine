@@ -3,6 +3,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Configuration;
@@ -14,6 +15,8 @@ using AiNative.Server.Protocol.Wire;
 namespace AiNative.GridGame.Server;
 
 /// <summary>已注册 GameWorker 的业务入口。按认证信封分派，房间只收到 C# 请求。</summary>
+public sealed record RealtimeWorkerOptions(Func<IRealtimeRoomGame> CreateGame, Func<ServerMessage, GridRoomRequest> ReadCommand);
+
 public sealed class GridWorkerService : IGameWorkerService
 {
     private readonly ServerPeer _lobby;
@@ -25,19 +28,27 @@ public sealed class GridWorkerService : IGameWorkerService
     private readonly CancellationTokenSource _retryStop = new();
     private readonly Task _retry;
     private readonly GridRoomTraceOptions? _trace;
+    private readonly ServerLog? _log;
 
     public GridWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
-        ServiceConfiguration service, JsonElement configuration, ulong seed, GridRoomTraceOptions? trace = null, ServerLog? log = null)
+        ServiceConfiguration service, JsonElement configuration, ulong seed, GridRoomTraceOptions? trace = null, ServerLog? log = null,
+        RealtimeWorkerOptions? realtime = null)
     {
         _trace = trace;
+        _log = log;
         _lobby = lobby;
         _send = send;
         _departures = new GridDepartureOutbox(lobby, send);
         _directory = new GridRoomDirectory(epoch, local.ServiceId, local.BootId, service.GameId!, service.GameVersion!,
             service.ConfigurationDigest!, service.Budgets.MaxRoomThreads, route =>
             {
-                GridGameRoom room = GridGameRoom.Create(route, configuration, seed, trace: trace);
-                _deliveries.Add(room, new GridRoomDelivery(route, room, send, _directory!, _departures, log));
+                var frames = realtime == null ? null : Channel.CreateBounded<bool>(1);
+                GridGameRoom room = realtime == null ? GridGameRoom.Create(route, configuration, seed, trace: trace)
+                    : new GridGameRoom(route, realtime.CreateGame, () => frames!.Writer.TryWrite(true), TimeProvider.System);
+                var delivery = new GridRoomDelivery(route, room, send, _directory!, _departures, log, realtime?.ReadCommand);
+                _deliveries.Add(room, delivery);
+                if (frames != null)
+                { delivery.StartPublishing(frames); }
                 return room;
             }, maxRooms: service.Budgets.MaxRooms);
         _closures = DeliverClosuresAsync();
@@ -211,7 +222,13 @@ public sealed class GridWorkerService : IGameWorkerService
         {
             if (closed.Source != null)
             {
-                await Delivery(closed.Source).PublishClosedAsync(closed);
+                try
+                { await Delivery(closed.Source).PublishClosedAsync(closed); }
+                catch (Exception error)
+                {
+                    // A failed client notification must not strand this or later rooms in Lobby.
+                    _log?.Write("room-close-notification-failed", NLog.LogLevel.Error, error.GetType().Name, room: closed.Route);
+                }
             }
             _send(_lobby, Guid.NewGuid(), new ServerEnvelope
             {

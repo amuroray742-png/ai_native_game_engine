@@ -8,7 +8,8 @@
     "AiNative.UnityCore.Assets",
     "AiNative.UnityCore.Network",
     "AiNative.UnityCore.UI",
-    "UniTask"
+    "UniTask",
+    "AiNative.Unity.Multiplayer"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"

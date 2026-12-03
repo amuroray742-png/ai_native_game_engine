@@ -1,6 +1,6 @@
 # 工程路线图
 
-2026-12-01 已完成 JSON v1 与 Protobuf v2 的六对 Windows 六进程业务负载对照，并对首次登录和入房分别补测。查房帧缩小约 71%，两版的断线恢复耗时接近。当前保留服务器实现与重连策略。下一款多人游戏在玩法确定后启动。[实测报告与原始证据](server-protocol-load-comparison.md) · [全仓验收索引](acceptance-index.md)
+2026-12-01 已完成 JSON v1 与 Protobuf v2 的六对 Windows 六进程业务负载对照，并对首次登录和入房分别补测。查房帧缩小约 71%，两版的断线恢复耗时接近。当前保留服务器实现与重连策略。PhysicsSandbox 双人自由沙盒的 Mac 客户端与本地部署见[试玩说明](../examples/unity/PhysicsSandbox/README.md)。[实测报告与原始证据](server-protocol-load-comparison.md) · [全仓验收索引](acceptance-index.md)
 
 ## 1. 六进程性能基线与复测口径
 
@@ -19,7 +19,7 @@
 
 ## 3. 按交付目标安排复验与扩展
 
-独立游戏可在创建时选择或随后添加 Jolt、联机开发依赖。[新项目入口](../templates/singleplayer/README.md)给出命令及接入说明。下一阶段使用另一款可玩的多人游戏验证房间人数、开局条件、Worker 装配和按配置启停服务，并复验 GridGame 的重连与回放。六进程性能对照继续使用上表指定的两个历史版本。
+独立游戏可在创建时选择或随后添加 Jolt、联机开发依赖。[新项目入口](../templates/singleplayer/README.md)给出命令及接入说明。PhysicsSandbox 已作为第二款游戏接入双席房间，验证了两人开局、实时物理 Worker 和按玩法启动本地部署。可变人数、混合部署和按需启停各服务角色仍待具体玩法与部署需求。六进程性能对照继续使用上表指定的两个历史版本。
 
 | 触发条件 | 下次交付需取得的证据 |
 | --- | --- |

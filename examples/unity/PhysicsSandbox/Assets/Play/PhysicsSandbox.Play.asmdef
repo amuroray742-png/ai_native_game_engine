@@ -6,6 +6,8 @@
     "AiNative.UnityCore",
     "AiNative.UnityCore.Assets",
     "AiNative.UnityCore.UI",
-    "UniTask"
+    "UniTask",
+    "AiNative.UnityCore.Network",
+    "AiNative.Unity.Multiplayer"
   ]
 }

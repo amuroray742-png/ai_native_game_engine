@@ -5,6 +5,7 @@ using AiNative.GridGame.Multiplayer.Protocol.Wire;
 using AiNative.Hosting;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Wire;
+using Google.Protobuf;
 
 namespace AiNative.GridGame.Server;
 
@@ -13,15 +14,8 @@ public sealed class GridRoomRequest
 {
     private readonly Intent? _intent;
 
-    private GridRoomRequest(ServerMessage message, RelayCommandBody relay, Command command)
+    private GridRoomRequest(ServerMessage message, RelayCommandBody relay, Command command) : this(message, relay)
     {
-        OperationId = message.OperationId;
-        Route = message.Room!;
-        Connection = message.Connection!;
-        PlayerId = ServerUuid.Read(relay.PlayerId);
-        RequestId = relay.RequestId;
-        RequestSequence = relay.RequestSequence;
-        ExpectedTick = relay.ExpectedTick;
         Digest = JsonData.Hash(JsonData.Write(writer =>
         {
             writer.WriteStartObject();
@@ -37,6 +31,29 @@ public sealed class GridRoomRequest
         _intent = DecodeIntent(command);
     }
 
+    private GridRoomRequest(ServerMessage message, RelayCommandBody relay)
+    {
+        OperationId = message.OperationId;
+        Route = message.Room!;
+        Connection = message.Connection!;
+        PlayerId = ServerUuid.Read(relay.PlayerId);
+        RequestId = relay.RequestId;
+        RequestSequence = relay.RequestSequence;
+        ExpectedTick = relay.ExpectedTick;
+    }
+
+    public ByteString Payload { get; private init; } = ByteString.Empty;
+
+    public static GridRoomRequest FromPayload(ServerMessage message, ByteString canonical)
+    {
+        var relay = message.Envelope.RelayCommand;
+        return new GridRoomRequest(message, relay)
+        {
+            Payload = canonical,
+            Digest = relay.ExpectedTick.ToString(CultureInfo.InvariantCulture) + "/" + canonical.ToBase64()
+        };
+    }
+
     public Guid OperationId { get; }
     public RoomRoute Route { get; }
     public ConnectionRoute Connection { get; }
@@ -44,11 +61,11 @@ public sealed class GridRoomRequest
     public string RequestId { get; }
     public long RequestSequence { get; }
     public long ExpectedTick { get; }
-    public string Digest { get; }
+    public string Digest { get; private init; } = "";
 
     // 固定预算覆盖请求、路由、意图及字符串对象头，另计保留的 UTF-16 内容。
     public int RetainedBytes => 512 + sizeof(char) *
-        (Route.WorkerId.Length + Connection.GatewayId.Length + RequestId.Length + Digest.Length);
+        (Route.WorkerId.Length + Connection.GatewayId.Length + RequestId.Length + Digest.Length) + Payload.Length;
 
     public static GridRoomRequest FromRelay(ServerMessage message)
     {

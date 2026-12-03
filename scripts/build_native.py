@@ -62,12 +62,14 @@ def main():
     parser.add_argument("--joltc-source", type=Path, default=ROOT / "third_party/joltc")
     parser.add_argument("--artifacts", type=Path, default=ROOT / "artifacts")
     args = parser.parse_args()
-    if platform.machine().lower() not in ("amd64", "x86_64"):
-        raise RuntimeError("This bridge build currently supports x64 only")
     system = platform.system()
-    if system not in ("Windows", "Linux"):
-        raise RuntimeError("This build currently supports Windows and Linux")
-    rid = "win-x64" if system == "Windows" else "linux-x64"
+    machine = platform.machine().lower()
+    if system == "Darwin" and machine == "arm64":
+        rid, name = "osx-arm64", "libainative_jolt.dylib"
+    elif system in ("Windows", "Linux") and machine in ("amd64", "x86_64"):
+        rid, name = ("win-x64", "ainative_jolt.dll") if system == "Windows" else ("linux-x64", "libainative_jolt.so")
+    else:
+        raise RuntimeError(f"Unsupported Jolt target: {system} {machine}")
     cmake, ninja, environment = toolchain(system)
     source = args.jolt_source.resolve()
     if not source.exists():
@@ -112,7 +114,6 @@ def main():
     (destination / "thread-start-probe.json").write_bytes(probe.stdout)
     (destination / "thread-start-probe.stderr.txt").write_bytes(probe.stderr)
     probe.check_returncode()
-    name = "ainative_jolt.dll" if system == "Windows" else "libainative_jolt.so"
     shutil.copy2(build / name, destination / name)
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
     settings = {line.split(":", 1)[0]: line.split("=", 1)[1] for line in cache.splitlines()

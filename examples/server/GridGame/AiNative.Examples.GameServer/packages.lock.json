@@ -63,6 +63,46 @@
           "Google.Protobuf": "[3.36.2, )"
         }
       },
+      "ainative.physics": {
+        "type": "Project"
+      },
+      "ainative.physics.jolt": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Physics": "[1.0.0, )"
+        }
+      },
+      "ainative.physicssandbox": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Core": "[1.0.0, )",
+          "AiNative.Physics": "[1.0.0, )"
+        }
+      },
+      "ainative.physicssandbox.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Hosting": "[1.0.0, )",
+          "AiNative.PhysicsSandbox": "[1.0.0, )"
+        }
+      },
+      "ainative.physicssandbox.multiplayer.protocol": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Hosting": "[1.0.0, )",
+          "AiNative.Multiplayer.Protocol": "[1.0.0, )",
+          "AiNative.PhysicsSandbox.Hosting": "[1.0.0, )",
+          "Google.Protobuf": "[3.36.2, )"
+        }
+      },
+      "ainative.physicssandbox.server": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.GridGame.Server": "[1.0.0, )",
+          "AiNative.Physics.Jolt": "[1.0.0, )",
+          "AiNative.PhysicsSandbox.Multiplayer.Protocol": "[1.0.0, )"
+        }
+      },
       "ainative.server": {
         "type": "Project",
         "dependencies": {

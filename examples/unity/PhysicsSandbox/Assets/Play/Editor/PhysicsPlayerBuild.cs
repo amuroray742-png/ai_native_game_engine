@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using AiNative.UnityCore.Assets.Editor;
-using AiNative.Examples.PhysicsPlay;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -15,8 +14,9 @@ namespace AiNative.Examples.PhysicsPlay.Editor
     {
         public static void Mono() => Build(ScriptingImplementation.Mono2x);
         public static void Il2Cpp() => Build(ScriptingImplementation.IL2CPP);
+        public static void MacIl2Cpp() => Build(ScriptingImplementation.IL2CPP, BuildTarget.StandaloneOSX);
 
-        private static void Build(ScriptingImplementation backend)
+        private static void Build(ScriptingImplementation backend, BuildTarget platform = BuildTarget.StandaloneWindows64)
         {
             string[] arguments = Environment.GetCommandLineArgs();
             int index = Array.IndexOf(arguments, "-playerOutput");
@@ -25,7 +25,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             string output = Path.GetFullPath(arguments[index + 1]);
             Directory.CreateDirectory(Path.GetDirectoryName(output));
 
-            var scene = EditorSceneManager.OpenScene("Assets/Scenes/PhysicsSandbox.unity");
+            var scene = EditorSceneManager.OpenScene("Assets/Scenes/PhysicsSandboxSingle.unity");
             if (UnityEngine.Object.FindFirstObjectByType<PhysicsPlayerSmoke>() == null)
             {
                 var marker = new GameObject("Physics Player Acceptance");
@@ -34,21 +34,25 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             }
 
             var target = NamedBuildTarget.Standalone;
+            bool mac = platform == BuildTarget.StandaloneOSX;
+            string platformName = BuildPipeline.GetBuildTargetName(platform);
+            string previousArch = mac ? EditorUserBuildSettings.GetPlatformSettings(platformName, "Architecture") : "";
             var previousBackend = PlayerSettings.GetScriptingBackend(target);
             var previousStripping = PlayerSettings.GetManagedStrippingLevel(target);
-            bool previousDefaultApis = PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64);
-            var previousApis = PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64);
+            bool previousDefaultApis = PlayerSettings.GetUseDefaultGraphicsAPIs(platform);
+            var previousApis = PlayerSettings.GetGraphicsAPIs(platform);
             try
             {
+                if (mac) { EditorUserBuildSettings.SetPlatformSettings(platformName, "Architecture", "ARM64"); }
                 PlayerSettings.SetScriptingBackend(target, backend);
                 PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal);
-                PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
-                PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 });
+                PlayerSettings.SetUseDefaultGraphicsAPIs(platform, false);
+                PlayerSettings.SetGraphicsAPIs(platform, new[] { mac ? GraphicsDeviceType.Metal : GraphicsDeviceType.Direct3D11 });
                 var options = new BuildPlayerOptions
                 {
-                    scenes = new[] { "Assets/Scenes/PhysicsSandbox.unity" },
+                    scenes = new[] { "Assets/Scenes/PhysicsSandbox.unity", "Assets/Scenes/PhysicsSandboxSingle.unity" },
                     locationPathName = output,
-                    target = BuildTarget.StandaloneWindows64,
+                    target = platform,
                     options = backend == ScriptingImplementation.Mono2x ? BuildOptions.Development : BuildOptions.None
                 };
                 BuildReport report = AssetPlayerBuildSupport.BuildDeployedPlayer(options);
@@ -57,10 +61,11 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             }
             finally
             {
+                if (mac) { EditorUserBuildSettings.SetPlatformSettings(platformName, "Architecture", previousArch); }
                 PlayerSettings.SetScriptingBackend(target, previousBackend);
                 PlayerSettings.SetManagedStrippingLevel(target, previousStripping);
-                PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, previousApis);
-                PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, previousDefaultApis);
+                PlayerSettings.SetGraphicsAPIs(platform, previousApis);
+                PlayerSettings.SetUseDefaultGraphicsAPIs(platform, previousDefaultApis);
             }
         }
     }

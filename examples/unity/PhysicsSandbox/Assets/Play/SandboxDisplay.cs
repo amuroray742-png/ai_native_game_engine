@@ -33,8 +33,12 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Draw(Observation<IReadOnlyList<ObservedBody>> fromFrame, Observation<IReadOnlyList<ObservedBody>> toFrame, float fraction)
         {
-            var previous = fromFrame.State;
-            var current = toFrame.State;
+            Draw(fromFrame.Tick, fromFrame.State, toFrame.Tick, toFrame.State, fraction);
+        }
+
+        internal void Draw(long fromTick, IReadOnlyList<ObservedBody> previous,
+            long toTick, IReadOnlyList<ObservedBody> current, float fraction)
+        {
             _visible.Clear();
             // Both observations are sorted by stable ID. Skip bodies removed between the two ticks.
             int prior = 0;
@@ -69,8 +73,8 @@ namespace AiNative.Examples.PhysicsPlay
                 Object.Destroy(_objects[id]);
                 _objects.Remove(id);
             }
-            FromTick = fromFrame.Tick;
-            ToTick = toFrame.Tick;
+            FromTick = fromTick;
+            ToTick = toTick;
             Fraction = fraction;
         }
         internal static Vector3 Vector(NVector value) => new Vector3(value.X, value.Y, value.Z);

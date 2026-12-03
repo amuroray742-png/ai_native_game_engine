@@ -6,6 +6,14 @@
       "source": "local",
       "dependencies": {}
     },
+    "com.ainative.unity.multiplayer": {
+      "version": "file:../../../../packages/com.ainative.unity.multiplayer",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.ainative.unitycore.network": "0.1.0"
+      }
+    },
     "com.ainative.unitycore": {
       "version": "file:../../../../packages/com.ainative.unitycore",
       "depth": 0,
@@ -24,6 +32,16 @@
         "com.unity.modules.assetbundle": "1.0.0",
         "com.unity.modules.jsonserialize": "1.0.0",
         "com.unity.scriptablebuildpipeline": "2.6.2"
+      }
+    },
+    "com.ainative.unitycore.network": {
+      "version": "file:../../../../packages/com.ainative.unitycore.network",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.ainative.unitycore": "0.1.0",
+        "com.cysharp.unitask": "2.5.11",
+        "com.unity.modules.unitywebrequest": "1.0.0"
       }
     },
     "com.ainative.unitycore.ui": {
@@ -275,6 +293,12 @@
         "com.unity.modules.hierarchycore": "1.0.0",
         "com.unity.modules.physics": "1.0.0"
       }
+    },
+    "com.unity.modules.unitywebrequest": {
+      "version": "1.0.0",
+      "depth": 1,
+      "source": "builtin",
+      "dependencies": {}
     }
   }
 }
