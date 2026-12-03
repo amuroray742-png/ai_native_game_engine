@@ -23,7 +23,7 @@ namespace AiNative.Hosting
         private readonly int _maximumLead;
         private readonly List<Input> _pending = new List<Input>();
         private Func<TWorld>? _restore;
-        private long _baseline, _processed, _lastIssued;
+        private long _baseline, _observedTick, _processed, _lastIssued;
 
         public RealtimePrediction(Action<TWorld, TCommand> apply, Action<TWorld> step, int maximumLead = 24)
         {
@@ -47,6 +47,7 @@ namespace AiNative.Hosting
             if (restoreVisibleState == null)
             { throw new ArgumentNullException(nameof(restoreVisibleState)); }
             _baseline = tick;
+            _observedTick = tick;
             _processed = processedRequest;
             _lastIssued = Math.Max(_lastIssued, processedRequest);
             _pending.RemoveAll(input => input.Sequence <= processedRequest || input.AppliedAt <= tick);
@@ -59,15 +60,35 @@ namespace AiNative.Hosting
             Rebuild(Tick);
         }
 
-        public void Predict(long requestSequence, TCommand command)
+        public void Predict(long requestSequence, TCommand command) =>
+            QueueInput(requestSequence, command, checked(Tick + 1));
+
+        public void Predict(long requestSequence, TCommand command, long requestedStep) =>
+            QueueInput(requestSequence, command, Math.Max(checked(_baseline + 1), Math.Min(requestedStep, Horizon)));
+
+        private void QueueInput(long requestSequence, TCommand command, long step)
         {
             if (_restore == null || requestSequence <= _lastIssued)
             { throw new InvalidOperationException("Local inputs require a baseline and an increasing request sequence."); }
             _lastIssued = requestSequence;
-            long step = checked(Tick + 1);
             _pending.Add(new Input(requestSequence, command, step));
-            AdvanceTo(step);
+            if (step <= Tick)
+            { Rebuild(Tick); }
+            else
+            { AdvanceTo(step); }
         }
+
+        // A partial receipt can advance the clock while its positions still omit another local input.
+        // Keep at most one extra window for this overlap, bounding the cost of a rebuild or rejection.
+        public bool HoldUnrevisedFrame(long tick)
+        {
+            long overlapLimit = AddLead(_baseline);
+            _observedTick = Math.Max(_observedTick, Math.Min(tick, overlapLimit));
+            return tick <= AddLead(overlapLimit);
+        }
+
+        private long AddLead(long tick) => tick + Math.Min(long.MaxValue - tick, _maximumLead);
+        private long Horizon => AddLead(_observedTick);
 
         public void Confirm(long sequence, bool accepted, long? appliedTick)
         {
@@ -99,7 +120,7 @@ namespace AiNative.Hosting
         {
             if (_restore == null || !HasPending)
             { return; }
-            long end = Math.Min(tick, _baseline + Math.Min(long.MaxValue - _baseline, _maximumLead));
+            long end = Math.Min(tick, Horizon);
             if (Tick >= end)
             { return; }
             World ??= _restore();
@@ -120,7 +141,7 @@ namespace AiNative.Hosting
         {
             _pending.Clear();
             _restore = null;
-            _baseline = _lastIssued = _processed = 0;
+            _baseline = _observedTick = _lastIssued = _processed = 0;
             Rebuild(0);
         }
 

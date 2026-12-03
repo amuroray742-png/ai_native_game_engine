@@ -31,15 +31,16 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly RealtimePrediction<IPhysicsWorld, Command> _prediction =
             new RealtimePrediction<IPhysicsWorld, Command>(SandboxWire.PredictPush, world => world.Step(1f / 60));
         private long _next, _processed;
-        private double _firstLocalPush;
+        private double _snapshotTime;
         private bool _hasMotion;
         internal SandboxRemoteSession(IMessageClient client) : base(client, "physics-sandbox", "2")
         { Changed += ServiceQueue; }
         protected override string PayloadError => "InvalidSandboxPayload";
         protected override bool UsesContinuousSnapshots => true;
         internal bool CanAct => CanSendCommand && Generation != 0;
-        internal bool CanPush => CanAct || (_pushes.Count > 0 && _pushes.Count < 16 && Welcomed &&
-            HasBaseline && Status == "Running" && !Paused);
+        internal bool CanPush => (!_prediction.HasPending || _next - _processed < 16) &&
+            (CanAct || (_pushes.Count > 0 && _pushes.Count < 16 && Welcomed &&
+            HasBaseline && Status == "Running" && !Paused));
         internal ulong Generation { get; private set; }
         internal bool Paused { get; private set; }
         internal IReadOnlyList<ObservedBody> Bodies { get; private set; } = Array.Empty<ObservedBody>();
@@ -48,12 +49,6 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal IReadOnlyList<ObservedBody>? PredictThrough(long tick)
         {
-            if (_prediction.HasPending && Tick.HasValue)
-            {
-                long unconfirmedSteps = (long)Math.Min(24,
-                    (UnityEngine.Time.unscaledTimeAsDouble - _firstLocalPush) * 60);
-                tick = Math.Max(tick, Tick.Value + unconfirmedSteps);
-            }
             _prediction.AdvanceTo(tick);
             return _prediction.World?.GetBodies();
         }
@@ -62,15 +57,18 @@ namespace AiNative.Examples.PhysicsPlay
         {
             var command = new Command { Action = action, Generation = Generation };
             if (target.HasValue) { command.Target = target.Value; }
-            if ((!_hasMotion && _pushes.Count == 0) || (action != SandboxAction.PushX && action != SandboxAction.PushY))
+            if (action != SandboxAction.PushX && action != SandboxAction.PushY)
             { return SendCommandAsync(command.ToByteString()); }
             if (!CanPush) { throw new InvalidOperationException("Cannot queue a push in this room."); }
 
+            long elapsedSteps = (long)Math.Min(SandboxWire.PushHistorySteps - 1,
+                (UnityEngine.Time.unscaledTimeAsDouble - _snapshotTime) * 60);
+            command.PushTick = checked(Tick!.Value + elapsedSteps + 1);
+            if (!_hasMotion && _pushes.Count == 0) { return SendCommandAsync(command.ToByteString()); }
             long sequence = checked(Math.Max(_next, LastRequestSequence) + 1);
             if (_hasMotion)
             {
-                if (!_prediction.HasPending) { _firstLocalPush = UnityEngine.Time.unscaledTimeAsDouble; }
-                _prediction.Predict(sequence, command);
+                _prediction.Predict(sequence, command, command.PushTick);
             }
             _next = sequence;
             _pushes.Enqueue(new Submission(sequence, command));
@@ -98,7 +96,8 @@ namespace AiNative.Examples.PhysicsPlay
         protected override void OnCommandResult(Receipt result)
         {
             LastAppliedTick = result.TickNull ? null : (long?)result.Tick;
-            _prediction.Confirm(result.RequestSequence, result.Accepted, LastAppliedTick);
+            // A successful receipt names the revised head, which can precede delivery of its positions.
+            if (!result.Accepted) { _prediction.Confirm(result.RequestSequence, false, null); }
             if (_pushes.Count == 0 || _pushes.Peek().Sequence != result.RequestSequence) { return; }
             _pushes.Dequeue();
             if (!result.Consumed) { ClearPrediction(); }
@@ -129,7 +128,11 @@ namespace AiNative.Examples.PhysicsPlay
             if (world.Generation != Generation || world.Paused || snapshot.Status != "Running") { ClearPrediction(); }
             Generation = world.Generation;
             Paused = world.Paused;
+            bool bodiesChanged = Bodies.Count != bodies.Count;
+            for (int i = 0; !bodiesChanged && i < bodies.Count; ++i)
+            { bodiesChanged = Bodies[i].Id != bodies[i].Id; }
             Bodies = bodies;
+            _snapshotTime = UnityEngine.Time.unscaledTimeAsDouble;
             if (Paused || snapshot.Status != "Running") { return; }
             if (world.PredictionMotion.Count == 0 || !JoltWorldFactory.SupportsPrediction)
             {
@@ -140,8 +143,16 @@ namespace AiNative.Examples.PhysicsPlay
             _hasMotion = true;
             // A reconnect carries the latest receipt even if the published physics frame is older.
             var receipt = snapshot.LastCommandResult;
+            long processed = _processed;
             if (receipt == null || (!receipt.TickNull && receipt.Tick <= snapshot.Tick))
-            { _processed = Math.Max(_processed, snapshot.LastRequestSequence); }
+            { processed = Math.Max(processed, snapshot.LastRequestSequence); }
+            // An unrevised frame still puts the ball at its old position. Keep advancing the click's timeline.
+            if (_prediction.HasPending && processed < _next && !bodiesChanged)
+            {
+                bool withinOverlap = _prediction.HoldUnrevisedFrame(snapshot.Tick);
+                if (processed == _processed || (withinOverlap && _next - _processed < 16)) { return; }
+            }
+            _processed = processed;
             _prediction.Correct(snapshot.Tick, _processed, () => _factory.CreatePredictionWorld(bodies));
         }
 

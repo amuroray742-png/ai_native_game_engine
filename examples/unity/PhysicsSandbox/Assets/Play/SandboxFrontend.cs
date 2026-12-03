@@ -105,7 +105,13 @@ namespace AiNative.Examples.PhysicsPlay
             double elapsed = Math.Max(0, now - _arrival);
             long lead = (long)Math.Min(24, elapsed * 60);
             var prediction = Session.PredictThrough(_to + lead);
-            if (_wasPredicting && prediction == null) { _smoothUntil = now + 0.12; }
+            if (_wasPredicting && prediction == null)
+            {
+                // The pre-replay frame belongs to the discarded trajectory.
+                _previous = _current;
+                _from = _to;
+                _smoothUntil = now + 0.12;
+            }
             _wasPredicting = prediction != null;
             float blend = prediction != null || now < _smoothUntil
                 ? 1f - Mathf.Exp(-Mathf.Max(Time.unscaledDeltaTime, 0.001f) * 45f) : 1f;

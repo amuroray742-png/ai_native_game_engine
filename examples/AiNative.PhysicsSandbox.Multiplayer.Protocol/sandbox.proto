@@ -17,6 +17,8 @@ message Command {
   optional uint64 generation = 1;
   optional Action action = 2;
   optional uint64 target = 3;
+  // Estimated server physics step at the click, retained while queued.
+  optional int64 push_tick = 4;
 }
 // Packed columns keep the full 1024-body scene within the public 64 KiB envelope.
 // Per body: id, flags (box=1, dynamic=2), then size xyz, position xyz, rotation xyzw.

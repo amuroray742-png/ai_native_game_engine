@@ -20,6 +20,8 @@
 
 ### PhysicsSandbox 统一菜单与 macOS 双人沙盒
 
+2026-12-03 在 `d0d35e2` 加本次回滚改动的工作区重新构建了 Mac IL2CPP 客户端。双人同时推球、上行额外延迟 350 毫秒时，A 在 99.6 毫秒看到箱子移动，383.7 毫秒收到回执。两人最终停在第 228 步，画面位置与服务器快照的误差均为 0。Unity PlayMode 另验证了球同时撞动两个箱子和三个箱子的连锁碰撞；两次都只给 A 发送过推球前的服务器快照。[被测版本、程序指纹及实测数据](evidence/physics-sandbox-macos/20261203/push-rollback.json) · [服务器回滚及窗口边界](realtime-prediction.md#晚到的推球怎样补算)
+
 在 Apple M4 Pro、macOS 26.7.3、Unity 6000.3.23f1 上打包并运行了 arm64 IL2CPP 客户端。交付的应用先从主菜单进入单机，完成暂停、输入、存档、读档和返回。随后打开两个客户端，通过联机界面建房、加入并共同操作物体。房主可以暂停、继续和重开，客人的重开请求被服务器拒绝。分别在运行中和暂停时断开连接并切换网关，双方看到同一份恢复结果。第一局离房后双方回到大厅，原客人建房，原房主加入了第二局。[应用和源码指纹](evidence/physics-sandbox-macos/20261203/summary.json) · [主菜单](evidence/physics-sandbox-macos/20261203/menu.png) · [双人沙盒](evidence/physics-sandbox-macos/20261203/shared-world.png) · [复现步骤](../examples/unity/PhysicsSandbox/README.md)
 
 2026-12-03 在本机用两个 Mac 客户端人工试玩，确认可以建房、加入，离房后也能再开第二局。
