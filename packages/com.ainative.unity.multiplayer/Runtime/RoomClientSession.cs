@@ -56,6 +56,7 @@ namespace AiNative.Unity.Multiplayer
         protected virtual void AfterSnapshot() { }
         protected abstract void ReadUpdate(StateUpdate update);
         protected virtual void AfterUpdate() { }
+        protected virtual void OnCommandResult(AiNative.Multiplayer.Protocol.Wire.CommandResult result) { }
 
         public async UniTask ConnectAsync(string host, int port)
         {
@@ -362,6 +363,7 @@ namespace AiNative.Unity.Multiplayer
             if (result.RequestSequence != LastRequestSequence + 1)
             { FinishRequest(); Resync(); return; }
             if (result.Consumed) { LastRequestSequence = result.RequestSequence; }
+            OnCommandResult(result);
             if (!UsesContinuousSnapshots && !result.InputSequenceNull && HasBaseline)
             {
                 _confirmedTick = result.TickNull ? (long?)null : result.Tick;
