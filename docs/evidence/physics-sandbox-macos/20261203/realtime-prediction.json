@@ -1,0 +1,122 @@
+{
+  "testedRuntimeCommit": "d352846c1ea91d1a9bf99fd890ad1e4343f1b655",
+  "environment": {
+    "hardware": "Apple M4 Pro",
+    "os": "macOS 26.7.3 (25G342)",
+    "architecture": "arm64",
+    "graphics": "Metal",
+    "playerBackend": "IL2CPP",
+    "unity": "6000.3.23f1",
+    "dotnetSdk": "10.0.202"
+  },
+  "network": {
+    "transport": "loopback TCP, two gateways, two standalone player processes",
+    "perClientOutboundFrameDelayMs": 350,
+    "simultaneousPushIssueDifferenceMs": 0.03
+  },
+  "playerBinarySHA256": {
+    "AI Native PhysicsSandbox": "8e4ff9be943e4e47413744815c58f23f086a923d35a81e20c7d0d6db1ff5b398",
+    "GameAssembly.dylib": "6c807ab00bb6df2b9ad8fed232a652ff2e862fa75e8edafbcaedfc8924728353",
+    "libainative_jolt.dylib": "45f3af9e38c9175660f7921d890964161449afc5c3d3c96dea1e1051aa706c5d"
+  },
+  "players": {
+    "A": {
+      "visibleChange": "box x",
+      "issuedUtcTicks": 639318835834000270,
+      "visibleUtcTicks": 639318835835083170,
+      "ackUtcTicks": 639318835837918170,
+      "appliedAtTick": 201,
+      "tick": 225,
+      "authority": "6516326074f4b7c8d93cc1225f1eba0333d06f9f02c081a035ce21d79111f836",
+      "positionError": 0,
+      "visibleAfterMs": 108.29,
+      "acknowledgedAfterMs": 391.79
+    },
+    "B": {
+      "visibleChange": "ball y",
+      "issuedUtcTicks": 639318835834000570,
+      "visibleUtcTicks": 639318835834166340,
+      "ackUtcTicks": 639318835838083720,
+      "appliedAtTick": 202,
+      "tick": 225,
+      "authority": "6516326074f4b7c8d93cc1225f1eba0333d06f9f02c081a035ce21d79111f836",
+      "positionError": 0,
+      "visibleAfterMs": 16.577,
+      "acknowledgedAfterMs": 408.315
+    }
+  },
+  "serverShutdownState": "stopped",
+  "singlePlayer": {
+    "success": true,
+    "message": "Physics Player pause, input, save, restore, screenshot and cleanup passed.",
+    "restoredTick": 1,
+    "restoredBodies": 4,
+    "worldsAfterDisconnect": 0
+  },
+  "secondRoom": true,
+  "pausedAndRecoveredWorld": "73/af00347e98d4d3ae82be36bc61b6b8c5acc96c2d5f7419e75f36a782732de6bb",
+  "workerCollisionSamples": {
+    "samples": [
+      {
+        "visibleBodyCount": 3,
+        "movableBoxes": 1,
+        "boxesMovedBeforeConfirmation": 1,
+        "firstBallCorrectionM": 0.04652,
+        "correctedNextStepMaxPositionErrorM": 0.0,
+        "correctedNextStepMaxRotationErrorOneMinusQuaternionDot": 0.0,
+        "correctedNextStepMaxVelocityErrorMPerSecond": 0.0,
+        "twoClientPreviewMs": 3.167,
+        "reconcileAndVerifyMs": 0.47,
+        "visibleWorldBytes": 267,
+        "framedSnapshotBytes": 391
+      },
+      {
+        "visibleBodyCount": 6,
+        "movableBoxes": 4,
+        "boxesMovedBeforeConfirmation": 4,
+        "firstBallCorrectionM": 0.040459,
+        "correctedNextStepMaxPositionErrorM": 8e-06,
+        "correctedNextStepMaxRotationErrorOneMinusQuaternionDot": 0.0,
+        "correctedNextStepMaxVelocityErrorMPerSecond": 0.000458,
+        "twoClientPreviewMs": 0.19,
+        "reconcileAndVerifyMs": 0.204,
+        "visibleWorldBytes": 524,
+        "framedSnapshotBytes": 648
+      },
+      {
+        "visibleBodyCount": 64,
+        "movableBoxes": 62,
+        "boxesMovedBeforeConfirmation": 16,
+        "firstBallCorrectionM": 0.03947,
+        "correctedNextStepMaxPositionErrorM": 0.000267,
+        "correctedNextStepMaxRotationErrorOneMinusQuaternionDot": 0.0,
+        "correctedNextStepMaxVelocityErrorMPerSecond": 0.016047,
+        "twoClientPreviewMs": 1.405,
+        "reconcileAndVerifyMs": 1.388,
+        "visibleWorldBytes": 5455,
+        "framedSnapshotBytes": 5579
+      }
+    ],
+    "framesInclude": "Protobuf public snapshot plus 4-byte TCP length prefix",
+    "timing": "One local test invocation with Stopwatch. Includes two prediction worlds. The first sample includes JIT warm-up."
+  },
+  "capacitySamples": {
+    "65": 3321,
+    "1024": 50316,
+    "64": 5579
+  },
+  "checks": {
+    "solutionTests": {
+      "engine": 273,
+      "server": 345
+    },
+    "additionalCollisionTestRun": {
+      "passed": 7,
+      "includesAllThreeCapacitySamples": true
+    },
+    "unityPlayMode": {
+      "passed": 2,
+      "suite": "SandboxPredictionPlayTests"
+    }
+  }
+}

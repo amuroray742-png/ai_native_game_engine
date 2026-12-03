@@ -7,6 +7,7 @@ using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Protocol.Wire;
+using AiNative.Server.Rooms;
 using AiNative.Server.Tests.Integration;
 using Xunit;
 
@@ -20,9 +21,9 @@ public sealed class GridDepartureTests
         var f = new ControlFixture();
         var route = new RoomRoute(f.Epoch, Guid.NewGuid(), f.Worker.ServiceId, f.Worker.BootId, Guid.NewGuid());
         await using var room = GridGameRoom.Create(route, GridRoomFixture.ScenarioConfiguration, 42);
-        await using var directory = new GridRoomDirectory(f.Epoch, f.Worker.ServiceId, f.Worker.BootId,
+        await using var directory = new RoomDirectory(f.Epoch, f.Worker.ServiceId, f.Worker.BootId,
             "grid-game", "1", new string('a', 64), 1, _ => room);
-        var delivery = new GridRoomDelivery(route, room, f.Send, directory, new GridDepartureOutbox(f.Lobby, f.Send));
+        var delivery = new RoomDelivery(route, room, f.Send, directory, new DepartureOutbox(f.Lobby, f.Send), GridRoomRequest.FromRelay);
         Guid first = Guid.NewGuid(), second = Guid.NewGuid();
         var connection = new ConnectionRoute(f.Gateway.ServiceId, f.Gateway.BootId, Guid.NewGuid(), 1);
         await room.AdmitAsync(first);
@@ -57,13 +58,13 @@ public sealed class GridDepartureTests
     }
 
     [Fact]
-    public void ClientLeaveIsConfirmedOnlyAfterMatchingLobbyReceiptAndRetriesKeepOriginalMembership()
+    public async Task ClientLeaveIsConfirmedOnlyAfterMatchingLobbyReceiptAndRetriesKeepOriginalMembership()
     {
         var f = new ControlFixture();
         Guid member = Guid.NewGuid(), player = Guid.NewGuid();
         var route = new RoomRoute(f.Epoch, Guid.NewGuid(), f.Worker.ServiceId, f.Worker.BootId, Guid.NewGuid());
         var socket = new ConnectionRoute(f.Gateway.ServiceId, f.Gateway.BootId, Guid.NewGuid(), 1);
-        var outbox = new GridDepartureOutbox(f.Lobby, f.Send);
+        var outbox = new DepartureOutbox(f.Lobby, f.Send);
         var request = Read(f.Gateway, Guid.NewGuid(), new ServerEnvelope
         {
             RoomRequest = new RoomRequestBody
@@ -78,12 +79,21 @@ public sealed class GridDepartureTests
         outbox.Publish(member, player, route, socket, request);
         outbox.RetryPending();
         Assert.Equal(2, f.Sent.Count(m => m.Peer == f.Lobby && m.Type == "MembershipLeft" && m.Id == member));
-        outbox.Confirm(Ack(Guid.NewGuid()));
+        var released = 0;
+        Task Release(RoomRoute room, Guid who, Guid operation)
+        {
+            Assert.Equal((route, player, member), (room, who, operation));
+            Assert.DoesNotContain(f.Sent, m => m.Type == "RoomEnvelope");
+            released++;
+            return Task.CompletedTask;
+        }
+        await outbox.ConfirmAsync(Ack(Guid.NewGuid()), Release);
         Assert.DoesNotContain(f.Sent, m => m.Type == "RoomEnvelope");
         var ack = Ack(player);
-        outbox.Confirm(ack);
-        outbox.Confirm(ack);
+        await outbox.ConfirmAsync(ack, Release);
+        await outbox.ConfirmAsync(ack, Release);
         outbox.RetryPending();
+        Assert.Equal(1, released);
         Assert.Equal(3, f.Sent.Count);
         var envelope = f.Last("RoomEnvelope");
         Assert.Equal(request.OperationId, envelope.Id);

@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Unity/Assets/Game/Rules/**/*.cs" Link="Rules/%(RecursiveDir)%(Filename)%(Extension)" />
+    <ProjectReference Include="../Rules/Game.Rules.csproj" />
     <ProjectReference Include="../Framework/src/AiNative.Headless/AiNative.Headless.csproj" />
   </ItemGroup>
 </Project>

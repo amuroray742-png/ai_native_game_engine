@@ -37,7 +37,7 @@ namespace AiNative.Examples.PhysicsPlay
         }
 
         internal void Draw(long fromTick, IReadOnlyList<ObservedBody> previous,
-            long toTick, IReadOnlyList<ObservedBody> current, float fraction)
+            long toTick, IReadOnlyList<ObservedBody> current, float fraction, float correctionBlend = 1f)
         {
             _visible.Clear();
             // Both observations are sorted by stable ID. Skip bodies removed between the two ticks.
@@ -45,7 +45,8 @@ namespace AiNative.Examples.PhysicsPlay
             foreach (var body in current)
             {
                 _visible.Add(body.Id);
-                if (!_objects.TryGetValue(body.Id, out var item))
+                bool created = !_objects.TryGetValue(body.Id, out var item);
+                if (created)
                 {
                     item = Object.Instantiate(body.Shape == ShapeKind.Box ? _box : _sphere, Root.transform, false);
                     item.name = "Body " + body.Id;
@@ -59,8 +60,14 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 while (prior < previous.Count && previous[prior].Id < body.Id) { prior++; }
                 var from = prior < previous.Count && previous[prior].Id == body.Id ? previous[prior] : body;
-                item.transform.SetPositionAndRotation(Vector3.Lerp(Vector(from.Position), Vector(body.Position), fraction),
-                    Quaternion.Slerp(Rotation(from.Rotation), Rotation(body.Rotation), fraction));
+                var position = Vector3.Lerp(Vector(from.Position), Vector(body.Position), fraction);
+                var rotation = Quaternion.Slerp(Rotation(from.Rotation), Rotation(body.Rotation), fraction);
+                if (!created && correctionBlend < 1)
+                {
+                    position = Vector3.Lerp(item.transform.position, position, correctionBlend);
+                    rotation = Quaternion.Slerp(item.transform.rotation, rotation, correctionBlend);
+                }
+                item.transform.SetPositionAndRotation(position, rotation);
             }
             _removed.Clear();
             foreach (ulong id in _objects.Keys)

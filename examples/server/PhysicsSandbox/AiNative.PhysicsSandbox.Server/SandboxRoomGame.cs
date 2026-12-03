@@ -20,7 +20,7 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
     public long Tick => _host.Tick;
     public bool Paused { get; private set; }
 
-    public ByteString Capture() => SandboxWire.EncodeWorld(_host.CaptureObservation().State, _generation, Paused);
+    public ByteString Capture() => SandboxWire.EncodeWorld(_host.CaptureObservation().State, _generation, Paused, prediction: true);
 
     public void Step()
     {
@@ -67,8 +67,7 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
         {
             SandboxAction.SpawnSphere => new SpawnBody(ShapeKind.Sphere, new Vector3(.45f), position),
             SandboxAction.SpawnBox => new SpawnBody(ShapeKind.Box, new Vector3(.45f), position),
-            SandboxAction.PushX => new ApplyImpulse(command.Target, Vector3.UnitX),
-            SandboxAction.PushY => new ApplyImpulse(command.Target, Vector3.UnitY),
+            SandboxAction.PushX or SandboxAction.PushY => new ApplyImpulse(command.Target, SandboxWire.PushImpulse(command.Action)),
             SandboxAction.Remove => new RemoveBody(command.Target),
             _ => throw new InvalidOperationException("Unrecognized validated action.")
         };

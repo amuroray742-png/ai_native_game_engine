@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.IO;
+using System.Text.Json;
 using AiNative.Hosting;
 using AiNative.Unity;
 using UnityEngine;
@@ -7,38 +7,31 @@ using UnityEngine.UI;
 
 namespace ClickGame
 {
-    public sealed class ScoreScreen : PlaySceneHost<Click, int>
+    public sealed class ScoreScreen : GameSessionView
     {
         [SerializeField] private Button clickButton;
         [SerializeField] private Text scoreLabel;
+        private readonly ScoreModule module = new ScoreModule();
+        public override IGameModule Module => module;
 
-        protected override void ConnectScene()
+        private void OnEnable() => clickButton.onClick.AddListener(AddPoint);
+        private void OnDisable() => clickButton.onClick.RemoveListener(AddPoint);
+        private void AddPoint() => Submit(JsonData.Write(writer =>
         {
-            var module = new ScoreModule();
-            string path = Path.Combine(Application.streamingAssetsPath, "game.scenario.json");
-            var scenario = new GameRegistry(module).ReadScenario(JsonData.Parse(File.ReadAllBytes(path)));
-            Host.Replace(() => module.CreatePlay(scenario.Configuration, 0));
-            scoreLabel.text = Host.Sequential.Presented.State.ToString(CultureInfo.InvariantCulture);
-            clickButton.onClick.AddListener(ClickButton);
+            writer.WriteStartObject();
+            writer.WriteString("type", "Click");
+            writer.WriteEndObject();
+        }));
+
+        protected override void Present(JsonElement observation, JsonElement events) =>
+            scoreLabel.text = observation.GetInt32().ToString(CultureInfo.InvariantCulture);
+
+        protected override void SetPlaying(bool playing)
+        {
+            scoreLabel.gameObject.SetActive(playing);
+            clickButton.gameObject.SetActive(playing);
         }
 
-        private void ClickButton()
-        {
-            Host.Submit(new Click());
-            Host.AdvanceManual();
-            PresentFrame();
-        }
-
-        protected override void PresentFrame()
-        {
-            var queue = Host.Sequential;
-            for (var frame = queue.BeginNext(); frame != null; frame = queue.BeginNext())
-            {
-                scoreLabel.text = frame.Observation.State.ToString(CultureInfo.InvariantCulture);
-                queue.Complete(frame);
-            }
-        }
-
-        protected override void DisconnectScene() => clickButton.onClick.RemoveListener(ClickButton);
+        protected override void SetInputEnabled(bool enabled) => clickButton.interactable = enabled;
     }
 }

@@ -1,8 +1,12 @@
 """Build and run the PhysicsSandbox single-player and two real multiplayer clients on Apple Silicon."""
 import argparse
+import contextlib
 from pathlib import Path
 import platform
 import plistlib
+import socket
+import socketserver
+import threading
 import subprocess
 import sys
 import time
@@ -17,7 +21,56 @@ from unity_packages import copy_verification_project, verification_workspace
 from verify_unity_players import run_unity, sha256
 
 
-def play_pair(executable, report, ports):
+@contextlib.contextmanager
+def delayed_gateways(ports, delay):
+    """Delay each outgoing TCP request while immediately forwarding the real Worker's frames."""
+    class Relay(socketserver.BaseRequestHandler):
+        def handle(self):
+            with socket.create_connection(("127.0.0.1", self.server.gateway_port)) as upstream:
+                def receive():
+                    try:
+                        while data := upstream.recv(65536):
+                            self.request.sendall(data)
+                    except OSError:
+                        pass
+                    finally:
+                        with contextlib.suppress(OSError):
+                            self.request.shutdown(socket.SHUT_RDWR)
+
+                sender = threading.Thread(target=receive, daemon=True)
+                sender.start()
+                try:
+                    with self.request.makefile("rb") as incoming:
+                        while header := incoming.read(4):
+                            if len(header) != 4:
+                                break
+                            size = int.from_bytes(header, "big")
+                            if not 0 < size <= 65536:
+                                break
+                            frame = incoming.read(size)
+                            if len(frame) != size:
+                                break
+                            time.sleep(delay)
+                            upstream.sendall(header + frame)
+                except OSError:
+                    pass
+                finally:
+                    with contextlib.suppress(OSError):
+                        upstream.shutdown(socket.SHUT_RDWR)
+                sender.join()
+
+    with contextlib.ExitStack() as stack:
+        proxies = {}
+        for name, port in ports.items():
+            proxy = stack.enter_context(socketserver.ThreadingTCPServer(("127.0.0.1", 0), Relay))
+            proxy.gateway_port = port
+            threading.Thread(target=proxy.serve_forever, daemon=True).start()
+            stack.callback(proxy.shutdown)
+            proxies[name] = proxy.server_address[1]
+        yield proxies
+
+
+def play_pair(executable, report, ports, prediction=False):
     clients = []
     try:
         for seat in ("A", "B"):
@@ -25,6 +78,8 @@ def play_pair(executable, report, ports):
                     "-screen-height", "600", "-sandboxSeat", seat, "-sandboxOutput", str(report),
                     "-sandboxPort1", str(ports["gateway-1"]), "-sandboxPort2", str(ports["gateway-2"]),
                     "-logFile", str(report / (seat + ".log"))]
+            if prediction:
+                args.extend(["-sandboxPrediction", "yes"])
             clients.append(subprocess.Popen(args, cwd=ROOT))
         deadline = time.monotonic() + 300
         while any(client.poll() is None for client in clients):
@@ -44,7 +99,7 @@ def play_pair(executable, report, ports):
     return checks[0]
 
 
-def verify(run_id, built_player):
+def verify(run_id, built_player, prediction=False):
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
         raise ValueError("Run on an Apple Silicon Mac.")
     report = RESULTS / run_path(run_id).name
@@ -74,7 +129,14 @@ def verify(run_id, built_player):
     manifest = start(run_id, dynamic_ports=True, game="physics-sandbox")
     try:
         ports = {s["serviceId"]: s["clientPort"] for s in load(manifest.parent / "deployment.json")["services"] if s["role"] == "gateway"}
-        frozen = play_pair(player, report, ports)
+        if prediction:
+            with delayed_gateways(ports, 0.35) as delayed:
+                frozen = play_pair(player, report, delayed, prediction=True)
+            a, b = [load(report / ("prediction-" + seat + ".json")) for seat in ("A", "B")]
+            if a["authority"] != b["authority"] or a["tick"] != b["tick"]:
+                raise RuntimeError("Predicted clients disagreed at the final authoritative tick")
+        else:
+            frozen = play_pair(player, report, ports)
     finally:
         stop(manifest)
     check_service_logs(manifest.parent, load(manifest)["services"])
@@ -95,5 +157,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", default=new_id())
     parser.add_argument("--built-player", type=Path, help="Verify an existing PhysicsSandbox.app.")
+    parser.add_argument("--prediction", action="store_true", help="delay client requests and verify simultaneous predicted pushes and collision correction")
     args = parser.parse_args()
-    verify(args.run_id, args.built_player)
+    verify(args.run_id, args.built_player, args.prediction)

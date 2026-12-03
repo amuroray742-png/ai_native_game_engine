@@ -10,6 +10,7 @@ using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 
 namespace AiNative.GridGame.Server
@@ -25,10 +26,10 @@ namespace AiNative.GridGame.Server
             public bool Connected;
             public bool Synchronized;
             public bool Left;
-            public GridLeaveReceipt? LeaveReceipt;
+            public LeaveReceipt? LeaveReceipt;
             public long? RecoveryStarted;
             public string? Digest;
-            public GridRoomReply? Result;
+            public RoomCommandReply? Result;
             public long HighWater => Result?.RequestSequence ?? 0;
         }
 
@@ -40,8 +41,8 @@ namespace AiNative.GridGame.Server
         private readonly Action _requestStop;
         private readonly Action _wakeDeadline;
         private readonly Func<bool> _overloaded;
-        private readonly TaskCompletionSource<GridRoomSnapshot> _closed;
-        private readonly Dictionary<Guid, GridClosedMember> _closedMembers;
+        private readonly TaskCompletionSource<RoomFrame> _closed;
+        private readonly Dictionary<Guid, ClosedMember> _closedMembers;
         private ITimer? _timer;
         private GridHost? _host;
         private readonly GridRoomTrace? _trace;
@@ -65,8 +66,8 @@ namespace AiNative.GridGame.Server
         private bool Terminal => _status is "Closed" or "Faulted";
 
         internal GridGameRoomState(RoomRoute route, ByteString board, Func<GridHost>? createHost, TimeProvider clock,
-            Action requestStop, Action wakeDeadline, Func<bool> overloaded, TaskCompletionSource<GridRoomSnapshot> closed,
-            Dictionary<Guid, GridClosedMember> closedMembers, GridRoomTrace? trace, JsonElement configuration,
+            Action requestStop, Action wakeDeadline, Func<bool> overloaded, TaskCompletionSource<RoomFrame> closed,
+            Dictionary<Guid, ClosedMember> closedMembers, GridRoomTrace? trace, JsonElement configuration,
             Func<IRealtimeRoomGame>? startRealtime = null, Action? frameReady = null)
         {
             _route = route;
@@ -146,7 +147,7 @@ namespace AiNative.GridGame.Server
                 { _status = "Closed"; _revision++; }
                 foreach (Seat seat in _seats)
                 {
-                    _closedMembers.Add(seat.Player, new GridClosedMember(seat.Binding, seat.Connected && !seat.Left,
+                    _closedMembers.Add(seat.Player, new ClosedMember(seat.Binding, seat.Connected && !seat.Left,
                         Snapshot(seat), seat.LeaveReceipt));
                 }
                 _closed.TrySetResult(Snapshot());
@@ -234,7 +235,7 @@ namespace AiNative.GridGame.Server
             _frameReady!();
         }
 
-        internal GridRoomSnapshot SetControlAvailable(bool available)
+        internal RoomFrame SetControlAvailable(bool available)
         {
             if (!available)
             { _realtime?.CancelPending("ControlUnavailable"); }
@@ -244,7 +245,7 @@ namespace AiNative.GridGame.Server
             return Snapshot();
         }
 
-        internal GridRoomSnapshot Admit(Guid player)
+        internal RoomFrame Admit(Guid player)
         {
             if (Terminal)
             { throw new RoomAdmissionException("RoomLost"); }
@@ -296,15 +297,15 @@ namespace AiNative.GridGame.Server
         private Seat Member(Guid player) =>
             _seats.Find(seat => seat.Player == player && !seat.Left) ?? throw new RoomAdmissionException("NotRoomMember");
 
-        internal GridRoomSnapshot MemberSnapshot(Guid player) => Snapshot(Member(player));
-        internal GridRoomSnapshot MemberSnapshot(Guid player, ConnectionRoute connection) => Snapshot(Bound(player, connection));
-        internal GridRoomSnapshot Snapshot() => Snapshot(null);
+        internal RoomFrame MemberSnapshot(Guid player) => Snapshot(Member(player));
+        internal RoomFrame MemberSnapshot(Guid player, ConnectionRoute connection) => Snapshot(Bound(player, connection));
+        internal RoomFrame Snapshot() => Snapshot(null);
 
-        private GridRoomSnapshot Snapshot(Seat? seat)
+        private RoomFrame Snapshot(Seat? seat)
         {
             var players = _seats.Where(item => !item.Left).Select(item =>
-                new GridRoomPlayer(item.Player, item.Index, item.Connected && item.Synchronized)).ToArray();
-            return new GridRoomSnapshot(_status, _endReason, _revision, _tick, _board, _observation, seat?.Index,
+                new RoomMember(item.Player, item.Index, item.Connected && item.Synchronized)).ToArray();
+            return new RoomFrame(_status, _endReason, _revision, _tick, _board, _observation, seat?.Index,
                 Array.AsReadOnly(players), seat?.HighWater ?? 0, seat?.Result);
         }
 
@@ -318,7 +319,7 @@ namespace AiNative.GridGame.Server
             return seat;
         }
 
-        internal GridRoomSnapshot Bind(Guid player, ConnectionRoute connection)
+        internal RoomFrame Bind(Guid player, ConnectionRoute connection)
         {
             if (Terminal)
             { throw new RoomAdmissionException("RoomLost"); }
@@ -339,7 +340,7 @@ namespace AiNative.GridGame.Server
             return Snapshot(seat);
         }
 
-        internal GridRoomSnapshot Synchronize(Guid player, ConnectionRoute connection)
+        internal RoomFrame Synchronize(Guid player, ConnectionRoute connection)
         {
             Seat seat = Bound(player, connection);
             if (!seat.Synchronized)
@@ -352,7 +353,7 @@ namespace AiNative.GridGame.Server
             return Snapshot(seat);
         }
 
-        internal (GridRoomSnapshot Snapshot, bool Changed) AbandonAdmission(Guid player, ConnectionRoute connection)
+        internal (RoomFrame Snapshot, bool Changed) AbandonAdmission(Guid player, ConnectionRoute connection)
         {
             if (Terminal)
             { throw new RoomAdmissionException("RoomLost"); }
@@ -369,7 +370,7 @@ namespace AiNative.GridGame.Server
             return (Snapshot(seat), changed);
         }
 
-        internal GridRoomSnapshot Disconnect(Guid player, ConnectionRoute connection)
+        internal RoomFrame Disconnect(Guid player, ConnectionRoute connection)
         {
             Seat seat = Bound(player, connection);
             Disconnect(seat);
@@ -409,7 +410,7 @@ namespace AiNative.GridGame.Server
             }
         }
 
-        internal GridRoomSnapshot Leave(Guid player, ConnectionRoute connection)
+        internal RoomFrame Leave(Guid player, ConnectionRoute connection)
         {
             Seat? previous = _seats.Find(item => item.Player == player && item.Left);
             if (previous != null)
@@ -428,14 +429,14 @@ namespace AiNative.GridGame.Server
             { Terminate("GameWon", faulted: false); }
             else
             { _revision++; }
-            seat.LeaveReceipt = new GridLeaveReceipt(_clock, _clock.GetTimestamp(), Snapshot(seat));
+            seat.LeaveReceipt = new LeaveReceipt(_clock, _clock.GetTimestamp(), Snapshot(seat));
             return seat.LeaveReceipt.Reply;
         }
 
-        internal Task<GridRoomReply> Submit(GridRoomRequest request)
+        internal Task<RoomCommandReply> Submit(GridRoomRequest request)
         {
-            var pending = new TaskCompletionSource<GridRoomReply>(TaskCreationOptions.RunContinuationsAsynchronously);
-            GridRoomReply? reply = Process(request, pending);
+            var pending = new TaskCompletionSource<RoomCommandReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+            RoomCommandReply? reply = Process(request, pending);
             if (reply == null)
             { return pending.Task; }
             if (_trace != null && reply.InputSequence == null && !_trace.RecordRejection(request, reply, _tick, _revision))
@@ -443,9 +444,9 @@ namespace AiNative.GridGame.Server
             return Task.FromResult(reply);
         }
 
-        private GridRoomReply? Process(GridRoomRequest request, TaskCompletionSource<GridRoomReply> pending)
+        private RoomCommandReply? Process(GridRoomRequest request, TaskCompletionSource<RoomCommandReply> pending)
         {
-            GridRoomReply DenyAccess(string code) => new(request.RequestId, request.RequestSequence,
+            RoomCommandReply DenyAccess(string code) => new(request.RequestId, request.RequestSequence,
                 code, false, null, null, null, null, 0);
             if (!_controlAvailable)
             { return DenyAccess("ControlUnavailable"); }
@@ -460,7 +461,7 @@ namespace AiNative.GridGame.Server
             { return DenyAccess("StaleConnection"); }
             if (!seat.Synchronized)
             { return DenyAccess("RoomNotRunning"); }
-            GridRoomReply Reject(string code, bool consumed = false) => new(request.RequestId, request.RequestSequence,
+            RoomCommandReply Reject(string code, bool consumed = false) => new(request.RequestId, request.RequestSequence,
                 code, consumed, null, _tick, null, null, _revision);
             if (request.RequestSequence == seat.HighWater && seat.Result != null)
             {
@@ -474,7 +475,7 @@ namespace AiNative.GridGame.Server
             if (request.RequestSequence - seat.HighWater != 1)
             { return Reject("SequenceGap"); }
 
-            GridRoomReply result;
+            RoomCommandReply result;
             if (_status != "Running")
             { result = Reject("RoomNotRunning", consumed: true); }
             else if (_realtime != null)
@@ -485,7 +486,7 @@ namespace AiNative.GridGame.Server
                     { _lastActivity = _clock.GetTimestamp(); }
                     if (!input.HasValue && error == null)
                     { ResetClock(); PublishRealtime(); }
-                    var reply = new GridRoomReply(request.RequestId, request.RequestSequence, error ?? "Ok",
+                    var reply = new RoomCommandReply(request.RequestId, request.RequestSequence, error ?? "Ok",
                         true, input, _realtime.Tick, error == null, error, _revision);
                     seat.Digest = request.Digest;
                     seat.Result = reply;
@@ -510,7 +511,7 @@ namespace AiNative.GridGame.Server
             return result;
         }
 
-        private GridRoomReply Advance(GridRoomRequest request, GridCommand command, int actorSeat)
+        private RoomCommandReply Advance(GridRoomRequest request, GridCommand command, int actorSeat)
         {
             GridHost host = _host!;
             long sequence = host.Submit(command);
@@ -543,7 +544,7 @@ namespace AiNative.GridGame.Server
             _tick = frame.Tick;
             _observation = observation;
             _revision++;
-            return new GridRoomReply(request.RequestId, request.RequestSequence,
+            return new RoomCommandReply(request.RequestId, request.RequestSequence,
                 input.Result.Succeeded ? "Ok" : "RuleRejected", true, input.Sequence, _tick,
                 input.Result.Succeeded, input.Result.Error, _revision, events, observation, actorSeat, _status, _endReason);
         }

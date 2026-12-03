@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AiNative.Server/AiNative.Server.csproj" />
+    <ProjectReference Include="../AiNative.Hosting/AiNative.Hosting.csproj" />
+    <InternalsVisibleTo Include="AiNative.GridGame.Server" />
+    <InternalsVisibleTo Include="AiNative.Server.Tests" />
+  </ItemGroup>
+</Project>

@@ -26,4 +26,7 @@ message World {
   repeated fixed64 ids = 3;
   repeated uint32 flags = 4;
   repeated float transforms = 5;
+  // Optional per-visible-body correction: velocity xyz, angular velocity xyz, mass, friction, restitution.
+  // The active bit lives in flags. A large room still receives its complete display frame.
+  repeated float prediction_motion = 6;
 }

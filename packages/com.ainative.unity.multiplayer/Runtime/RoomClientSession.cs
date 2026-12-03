@@ -22,7 +22,7 @@ namespace AiNative.Unity.Multiplayer
         private string? _requestId, _resumeToken, _joiningRoom;
         private Body _requestType;
         private long? _confirmedTick;
-        private long _generation;
+        private long _generation, _sentSequence, _snapshotRevision = -1;
         private bool _disposed, _controlAvailable = true;
         private readonly string _gameId, _version;
         protected abstract string PayloadError { get; }
@@ -45,17 +45,23 @@ namespace AiNative.Unity.Multiplayer
         public int? Seat { get; private set; }
         public long? Tick { get; private set; }
         public long Revision { get; private set; }
+        /// <summary>Highest request this room has confirmed for this player, across receipts and snapshots.</summary>
         public long LastRequestSequence { get; private set; }
+        /// <summary>Requests included in the snapshot currently being presented.</summary>
+        protected long SnapshotRequestSequence { get; private set; }
         public bool Welcomed { get; private set; }
         public bool HasBaseline { get; private set; }
         public bool Busy => _connecting != null || _requestId != null;
-        protected bool CanSendCommand => Welcomed && HasBaseline && _controlAvailable && !Busy && Status == "Running";
+        protected bool CanSendRoomRequest => Welcomed && HasBaseline && _controlAvailable && !Busy;
+        protected bool CanSendCommand => CanSendRoomRequest && Status == "Running";
         public event Action? Changed;
         protected abstract void ResetView();
+        protected virtual void OnDisconnected() { }
         protected abstract void ReadSnapshot(RoomSnapshot snapshot);
         protected virtual void AfterSnapshot() { }
         protected abstract void ReadUpdate(StateUpdate update);
         protected virtual void AfterUpdate() { }
+        protected virtual void OnCommandResult(AiNative.Multiplayer.Protocol.Wire.CommandResult result) { }
 
         public async UniTask ConnectAsync(string host, int port)
         {
@@ -115,6 +121,7 @@ namespace AiNative.Unity.Multiplayer
             HasBaseline = false;
             _controlAvailable = true;
             LastError = error;
+            OnDisconnected();
             Changed?.Invoke();
         }
 
@@ -146,12 +153,14 @@ namespace AiNative.Unity.Multiplayer
             return RoomRequestAsync(Body.LeaveRoom);
         }
 
-        protected UniTask SendCommandAsync(ByteString command)
+        protected UniTask SendCommandAsync(ByteString command, bool waitingForStart = false)
         {
-            if (!CanSendCommand) { throw new InvalidOperationException("Waiting for a synchronized turn."); }
+            if (!CanSendRoomRequest || Status != (waitingForStart ? "WaitingForPlayers" : "Running"))
+            { throw new InvalidOperationException("Waiting for a synchronized room."); }
+            _sentSequence = checked(LastRequestSequence + 1);
             return RequestAsync(new ClientEnvelope { SubmitCommand = new SubmitCommand {
-                Match = CurrentMatch(), RequestSequence = checked(LastRequestSequence + 1),
-                ExpectedTick = Tick!.Value, Command = command
+                Match = CurrentMatch(), RequestSequence = _sentSequence,
+                ExpectedTick = Tick ?? 0, Command = command
             } });
         }
 
@@ -242,9 +251,12 @@ namespace AiNative.Unity.Multiplayer
                     FinishRequest();
                     Welcomed = true;
                     _resumeToken = welcome.ResumeToken;
-                    PlayerId = Id(welcome.PlayerId);
+                    string epoch = Id(welcome.ControlEpoch);
+                    string player = Id(welcome.PlayerId);
+                    if (RoomId != null && (ControlEpoch != epoch || PlayerId != player)) { ClearRoom(); }
+                    PlayerId = player;
                     ConnectionGeneration = welcome.ConnectionGeneration;
-                    ControlEpoch = Id(welcome.ControlEpoch);
+                    ControlEpoch = epoch;
                     if (welcome.ActiveMatch != null)
                     {
                         string room = Id(welcome.ActiveMatch.RoomId);
@@ -298,7 +310,8 @@ namespace AiNative.Unity.Multiplayer
         {
             RoomId = Status = EndReason = null;
             Seat = null;
-            Revision = LastRequestSequence = 0;
+            Revision = LastRequestSequence = SnapshotRequestSequence = 0;
+            _snapshotRevision = -1;
             Tick = null;
             ResetView();
             HasBaseline = false;
@@ -314,20 +327,29 @@ namespace AiNative.Unity.Multiplayer
         {
             if (!hasRequestId)
             {
-                // The server can push the first running board to the waiting creator.
-                if (!HasBaseline || !Matches(snapshot.Match)) { return; }
+                // Full frames queued before an in-room refresh still carry live events. A new
+                // connection must wait for its own ResumeRoom baseline before accepting pushes.
+                bool refreshing = UsesContinuousSnapshots && _requestType == Body.GetRoom && _snapshotRevision >= 0;
+                if ((!HasBaseline && !refreshing) || !Matches(snapshot.Match)) { return; }
             }
             else if (_requestType != Body.CreateRoom && _requestType != Body.JoinRoom && _requestType != Body.ResumeRoom && _requestType != Body.GetRoom)
             { return; }
             if (Id(snapshot.Match.ControlEpoch) != ControlEpoch || (RoomId != null && !Matches(snapshot.Match))) { return; }
             string room = Id(snapshot.Match.RoomId);
-            if (_joiningRoom != null && room != _joiningRoom || snapshot.Revision < Revision) { return; }
+            if (_joiningRoom != null && room != _joiningRoom) { return; }
+            if (snapshot.Revision < Revision)
+            {
+                // A pushed complete frame may already have satisfied the refresh.
+                if (hasRequestId && _requestType == Body.GetRoom && HasBaseline) { FinishRequest(); }
+                return;
+            }
             long? tick = snapshot.TickNull ? (long?)null : snapshot.Tick;
             if (!UsesContinuousSnapshots && Tick.HasValue && (!tick.HasValue || tick < Tick)) { return; }
-            if (!hasRequestId && snapshot.Revision == Revision && tick == Tick) { return; }
+            if (!hasRequestId && snapshot.Revision == _snapshotRevision && tick == Tick) { return; }
             if (tick.HasValue == snapshot.ObservationNull)
             { throw new ProtocolException("InvalidProtocol", "Snapshot tick and observation must arrive together."); }
             ReadSnapshot(snapshot);
+            _snapshotRevision = snapshot.Revision;
             if (hasRequestId) { FinishRequest(); }
             Tick = tick;
             Revision = snapshot.Revision;
@@ -335,8 +357,12 @@ namespace AiNative.Unity.Multiplayer
             Seat = snapshot.Seat;
             Status = snapshot.Status;
             EndReason = snapshot.EndReasonNull ? null : snapshot.EndReason;
-            LastRequestSequence = snapshot.LastRequestSequence;
-            LastError = snapshot.LastCommandResultNull ? null : ResultError(snapshot.LastCommandResult);
+            SnapshotRequestSequence = snapshot.LastRequestSequence;
+            if (SnapshotRequestSequence >= LastRequestSequence)
+            {
+                LastRequestSequence = SnapshotRequestSequence;
+                LastError = snapshot.LastCommandResultNull ? null : ResultError(snapshot.LastCommandResult);
+            }
             HasBaseline = true;
             AfterSnapshot();
         }
@@ -359,9 +385,10 @@ namespace AiNative.Unity.Multiplayer
         private void ApplyResult(AiNative.Multiplayer.Protocol.Wire.CommandResult result)
         {
             LastError = ResultError(result);
-            if (result.RequestSequence != LastRequestSequence + 1)
+            if (result.RequestSequence != _sentSequence)
             { FinishRequest(); Resync(); return; }
-            if (result.Consumed) { LastRequestSequence = result.RequestSequence; }
+            if (result.Consumed) { LastRequestSequence = Math.Max(LastRequestSequence, result.RequestSequence); }
+            OnCommandResult(result);
             if (!UsesContinuousSnapshots && !result.InputSequenceNull && HasBaseline)
             {
                 _confirmedTick = result.TickNull ? (long?)null : result.Tick;

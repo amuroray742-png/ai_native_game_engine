@@ -1,10 +1,10 @@
 # 开发自己的游戏
 
-用 Unity **6000.3.23f1** 打开本仓库的 `Unity/`，双击 `Assets/Scenes/Main.unity`，按 **Play**。点击 **Add point**，中央的数字从 0 变成 1。创建工具已经准备好了 DLL。
+用 Unity **6000.3.23f1** 打开本仓库的 `Unity/`，双击 `Assets/Scenes/Main.unity`，按 **Play**。安装了联机功能时先在主菜单选择单机。点击 **Add point**，中央的数字从 0 变成 1。创建工具已经准备好了 DLL。
 
 ## 改第一条规则
 
-打开 [ScoreRules.cs](Unity/Assets/Game/Rules/ScoreRules.cs)，把 `_score + 1` 改为 `_score + 2`。回到 Unity，等脚本编译完成，再进入 Play 点击按钮。命令行也编译这同一份源码。
+打开 [ScoreRules.cs](Unity/Assets/Game/Rules/ScoreRules.cs)，把 `_score + 1` 改为 `_score + 2`。回到 Unity，等脚本编译完成，再进入 Play 点击按钮。Runner 和可选的 Server 都通过 [Game.Rules.csproj](Rules/Game.Rules.csproj) 编译同一份源码。联机项目还可以运行 `dotnet run --project Server -- demo` 查看服务器算出的分数。
 
 | 想改什么 | 在哪里改 |
 | --- | --- |
@@ -36,7 +36,7 @@ python Framework/scripts/game.py add physics
 python Framework/scripts/game.py add multiplayer
 ```
 
-两项可以一次添加。安装完成后，`docs/physics.md` 提供创建、推进和释放 Jolt 世界的代码，`docs/multiplayer.md` 说明如何使用 Unity 网络包、编译服务端和接入自己的房间逻辑。选择的功能记录在 `game.json`；把它和新增的源码、配置一起提交。此前用 `new_game.py` 创建的游戏升级到含此工具的框架提交后可直接使用相同命令。
+两项可以一次添加。安装完成后，`docs/physics.md` 提供创建、推进和释放 Jolt 世界的代码，`docs/multiplayer.md` 说明如何启动本地服务、用两个客户端建房以及更换房间界面。选择的功能记录在 `game.json`；把它和新增的源码、配置一起提交。此前用 `new_game.py` 创建的游戏升级到含此工具的框架提交后可直接使用相同命令。
 
 装好物理后，Unity 和 Runner 的游戏代码都可以这样执行一个物理步：
 

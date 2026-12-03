@@ -13,6 +13,7 @@ using AiNative.PhysicsSandbox.Hosting;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.PhysicsSandbox.Server;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 using Xunit;
 using SandboxAction = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action;
@@ -39,10 +40,10 @@ public sealed class SandboxRoomTests
         }).ToArray();
         var fixture = new GridRoomFixture();
         var frame = SandboxWire.EncodeWorld(bodies, ulong.MaxValue, false);
-        var snapshot = new GridRoomSnapshot("Running", null, long.MaxValue, long.MaxValue,
-            ByteString.Empty, frame, 0, new[] { new GridRoomPlayer(fixture.A.PlayerId, 0, true),
-                new GridRoomPlayer(fixture.B.PlayerId, 1, true) }, 0, null);
-        var envelope = GridWorkerWire.Snapshot(fixture.Route, snapshot);
+        var snapshot = new RoomFrame("Running", null, long.MaxValue, long.MaxValue,
+            ByteString.Empty, frame, 0, new[] { new RoomMember(fixture.A.PlayerId, 0, true),
+                new RoomMember(fixture.B.PlayerId, 1, true) }, 0, null);
+        var envelope = WorkerWire.Snapshot(fixture.Route, snapshot);
         envelope.ProtocolVersion = MultiplayerCodec.Version;
         Assert.InRange(MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient).Length, 1, MultiplayerCodec.MaximumBytes);
         SandboxWire.ReadWorld(frame, out var decoded);
@@ -90,7 +91,7 @@ public sealed class SandboxRoomTests
         await using var room = new GridGameRoom(f.Route, () => new SandboxRoomGame(module, config, 42), () => { }, clock);
         await f.Start(room);
 
-        async Task<GridRoomReply> Send(bool owner, SandboxAction action, long sequence)
+        async Task<RoomCommandReply> Send(bool owner, SandboxAction action, long sequence)
         {
             var player = owner ? f.A : f.B;
             var bytes = new Command { Generation = 1, Action = action }.ToByteString();

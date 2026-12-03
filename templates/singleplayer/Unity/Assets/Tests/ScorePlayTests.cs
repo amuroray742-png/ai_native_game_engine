@@ -14,6 +14,15 @@ namespace ClickGame.Tests
         public IEnumerator ClickShowsTheScoreFromTheGameRules()
         {
             yield return SceneManager.LoadSceneAsync("Main");
+            yield return null;
+            float deadline = Time.realtimeSinceStartup + 15;
+            while (GameObject.Find("Add point") == null && Time.realtimeSinceStartup < deadline)
+            {
+                var single = GameObject.Find("Single");
+                if (single != null) { single.GetComponent<Button>().onClick.Invoke(); }
+                yield return null;
+            }
+            Assert.That(GameObject.Find("Add point"), Is.Not.Null, "The game or its single-player menu failed to open.");
             var button = GameObject.Find("Add point").GetComponent<Button>();
             var label = GameObject.Find("Score").GetComponent<Text>();
             Assert.That(label.text, Is.EqualTo("0"));

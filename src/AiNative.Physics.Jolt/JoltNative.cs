@@ -42,6 +42,8 @@ namespace AiNative.Physics.Jolt
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int aj_add(WorldHandle handle, uint bodyId, in Definition definition);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int aj_remove(WorldHandle handle, uint bodyId);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int aj_impulse(WorldHandle handle, uint bodyId, Vector3 impulse);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int aj_prediction_api();
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int aj_prediction_motion(WorldHandle handle, uint bodyId, Vector3 linear, Vector3 angular, int active);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int aj_step(WorldHandle handle, float seconds);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int aj_contacts(WorldHandle handle, [Out] Contact[]? items, int capacity, out int count);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl)] internal static extern int aj_bodies(WorldHandle handle, [Out] BodyView[]? items, int capacity, out int count);

@@ -8,9 +8,9 @@ import uuid
 from local_run import load, run_path, save
 
 
-def stop(manifest):
+def stop(manifest, project=None):
     path = Path(manifest).absolute()
-    run = run_path(path.parent.name)
+    run = run_path(path.parent.name, project)
     if path != run / "manifest.json" or path.resolve(strict=True) != path:
         raise ValueError("Expected artifacts/server/<run-id>/manifest.json in this checkout")
     state = load(path)
@@ -38,6 +38,7 @@ def stop(manifest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", type=lambda path: Path(path).resolve())
     parser.add_argument("manifest")
     args = parser.parse_args()
-    print(f"{len(stop(args.manifest))} roles stopped cleanly")
+    print(f"{len(stop(args.manifest, args.project))} roles stopped cleanly")

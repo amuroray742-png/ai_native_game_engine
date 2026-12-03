@@ -133,8 +133,8 @@ namespace AiNative.Examples.PhysicsPlay
             _view.code.interactable = _view.create.interactable = _view.join.interactable = ready && connected && !room;
             _view.copy.interactable = room;
             _view.leaveLobby.interactable = _view.leave.interactable = ready && connected && room;
-            _view.sphere.interactable = _view.box.interactable = _view.remove.interactable =
-                _view.pushX.interactable = _view.pushY.interactable = edit;
+            _view.sphere.interactable = _view.box.interactable = _view.remove.interactable = edit;
+            _view.pushX.interactable = _view.pushY.interactable = live && Session.CanPush && !Session.Paused;
             _view.pause.gameObject.SetActive(Session.Seat == 0);
             _view.restart.gameObject.SetActive(Session.Seat == 0);
             _view.pause.interactable = _view.restart.interactable = act;

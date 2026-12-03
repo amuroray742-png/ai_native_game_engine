@@ -1,5 +1,5 @@
 {
   "name": "AiNative.Unity",
   "overrideReferences": true,
-  "precompiledReferences": ["AiNative.Core.dll", "AiNative.Hosting.dll"]
+  "precompiledReferences": ["AiNative.Core.dll", "AiNative.Hosting.dll", "System.Text.Json.dll"]
 }

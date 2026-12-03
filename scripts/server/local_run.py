@@ -45,10 +45,11 @@ def new_id():
     return time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:10]
 
 
-def run_path(run_id):
+def run_path(run_id, project=None):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}", run_id):
         raise ValueError("Invalid run ID")
-    return RUNS / run_id
+    directory = project / "artifacts/server" if project is not None else RUNS
+    return directory / run_id
 
 
 def load(path):
@@ -76,7 +77,11 @@ def save(path, value):
         Path(file.name).unlink(missing_ok=True)
 
 
-def build():
+def build(project=None):
+    if project is not None:
+        for target in (project / "Runner", project / "Server", ROOT / "src/AiNative.Server.Host"):
+            subprocess.run(["dotnet", "build", str(target), "--nologo"], cwd=project, check=True)
+        return
     subprocess.run(["dotnet", "restore", str(PROJECT), "--locked-mode"], cwd=ROOT, check=True)
     subprocess.run(["dotnet", "build", str(PROJECT), "--no-restore"], cwd=ROOT, check=True)
 
@@ -90,15 +95,39 @@ def dll(name):
     return ROOT / parent / name / "bin/Debug/net10.0" / (name + ".dll")
 
 
-def provision(run, dynamic_ports, ports, game="grid-game"):
-    config = load(TEMPLATE if game == "grid-game" else ROOT / "examples/server/PhysicsSandbox/deployment.json")
+def project_deployment(project):
+    config = load(project / "Server/deployment.local.json")
+    runner = project / "Runner/bin/Debug/net10.0/Runner.dll"
+    scenario = project / "Unity/Assets/StreamingAssets/game.scenario.json"
+    description = json.loads(subprocess.check_output(
+        ["dotnet", str(runner), "describe", "--scenario", str(scenario)], cwd=project))
+    if description["code"] != "ScenarioDescribed":
+        raise ValueError("Runner did not describe the game scenario")
+    identity = description["data"]
+    config["version"] = 1
+    for service in config["services"]:
+        if service["role"] == "game":
+            service.update(gameId=identity["gameId"], gameVersion=str(identity["gameVersion"]),
+                           configurationDigest=identity["configurationDigest"])
+    return config
+
+
+def provision(run, dynamic_ports, ports, game="grid-game", project=None):
+    if project is None:
+        config = load(TEMPLATE if game == "grid-game" else ROOT / "examples/server/PhysicsSandbox/deployment.json")
+    else:
+        config = project_deployment(project)
     services = {s["serviceId"]: s for s in config["services"]}
-    if set(services) != set(ORDER) or len(config["services"]) != len(ORDER):
-        raise ValueError("Expected the six local service identities")
-    for name in ORDER:
-        service = services[name]
-        if service.pop("certificateIdentity") != name or service["address"] != "127.0.0.1":
-            raise ValueError("Local identity and loopback address required")
+    if len(services) != len(config["services"]):
+        raise ValueError("Duplicate service IDs")
+    roles = [service["role"] for service in services.values()]
+    if (roles.count("auth") != 1 or roles.count("lobby") != 1 or
+            not {"auth", "lobby", "game", "gateway"} == set(roles)):
+        raise ValueError("Expected one Auth, one Lobby, and at least one Worker and Gateway")
+    for name, service in services.items():
+        if (not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name) or
+                service.pop("certificateIdentity", name) != name or service["address"] != "127.0.0.1"):
+            raise ValueError("Local service identity and loopback address required")
         # The host pins the leaf certificate and checks both TLS usages.
         with tempfile.TemporaryDirectory(dir=run) as temporary:
             key = Path(temporary) / "private.pem"
@@ -126,14 +155,19 @@ def provision(run, dynamic_ports, ports, game="grid-game"):
 
 
 class Child:
-    def __init__(self, run, service, dotnet, room_evidence=False):
+    def __init__(self, run, service, dotnet, room_evidence=False, project=None):
         self.name = service["serviceId"]
         role = service["role"]
         assembly = dll("AiNative.Examples.GameServer" if role == "game" else "AiNative.Server.Host")
+        if role == "game" and project is not None:
+            assembly = project / "Server/bin/Debug/net10.0/Server.dll"
         args = [dotnet, str(assembly), "--role", role, "--service", self.name,
                 "--deployment", str(run / "deployment.json"), "--certificate",
                 str(run / (self.name + ".pfx")), "--log-dir", str(run / "logs"), "--control-stdin"]
-        if role == "game":
+        if role == "game" and project is not None:
+            args += ["--scenario", str(project / "Unity/Assets/StreamingAssets/game.scenario.json"),
+                     "--seed", "42", "--room-settings", str(project / "Server/room.json")]
+        elif role == "game":
             scenario = "physics.scenario.json" if service["gameId"] == "physics-sandbox" else "grid.scenario.json"
             args += ["--scenario", str(ROOT / "examples/data" / scenario), "--seed", "42"]
             if room_evidence:

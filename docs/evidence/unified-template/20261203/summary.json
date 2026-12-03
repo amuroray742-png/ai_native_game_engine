@@ -1,0 +1,217 @@
+{
+  "platform": {
+    "os": "macOS 26.7.3",
+    "cpu": "Apple M4 Pro",
+    "editor": "6000.3.23f1",
+    "sdk": "10.0.202"
+  },
+  "sharedRules": {
+    "frameworkRevision": "e30c566b27b80f4b8752f88fef21ef131dc0b82e",
+    "singleEdit": "ScoreRules.cs: +1 to +2",
+    "unityScores": [
+      1,
+      2
+    ],
+    "runnerScores": [
+      1,
+      2
+    ],
+    "serverDemoScores": [
+      1,
+      2
+    ]
+  },
+  "macClients": {
+    "direct": {
+      "frameworkRevision": "8195dfae9eb69c6d41b8ddbd62b9900b043f4b8e",
+      "gameRulesAssemblySHA256": "57e2848c0a2484bc18ab68c5ad4515b61fb26bf19696b8879a3ba735fc14fb63",
+      "gamePresenterAssemblySHA256": "42e437bff7138d183a850dafd810a0c5f448d020f220d86e683d2acd53ec8ed7",
+      "serverAssemblySHA256": "04cf8c033e0b5394b49f10ab022f0ff58bb1d3b24a7a4873bb5c0d4805e04458",
+      "host": [
+        "Room UI smoke host round 1 (created): 0 -> 1 -> 2",
+        "Room UI smoke host round 2 (joined): 0 -> 1 -> 2"
+      ],
+      "guest": [
+        "Room UI smoke guest round 1 (joined): 0 -> 1 -> 2",
+        "Room UI smoke guest round 2 (created): 0 -> 1 -> 2"
+      ],
+      "cleanlyStoppedRoles": 4
+    },
+    "add": {
+      "frameworkRevision": "8195dfae9eb69c6d41b8ddbd62b9900b043f4b8e",
+      "gameRulesAssemblySHA256": "fbe4bf83147ab7a7f614e1929bd2cc73ea8567ba91e03f481bfb95a122d8a992",
+      "gamePresenterAssemblySHA256": "abfde6180af44545b3bebbde3593dc2f676b9170625952c34aa5b587d495c2b5",
+      "serverAssemblySHA256": "4fa5cd8659e6f142f924de00143cd0b6baf078f44072aa308df1bc4afcdbe067",
+      "host": [
+        "Room UI smoke host round 1 (created): 10 -> 8 -> 6",
+        "Room UI smoke host round 2 (joined): 10 -> 8 -> 6"
+      ],
+      "guest": [
+        "Room UI smoke guest round 1 (joined): 10 -> 8 -> 6",
+        "Room UI smoke guest round 2 (created): 10 -> 8 -> 6"
+      ],
+      "cleanlyStoppedRoles": 4
+    },
+    "clone": {
+      "frameworkRevision": "8195dfae9eb69c6d41b8ddbd62b9900b043f4b8e",
+      "gameRulesAssemblySHA256": "f8be305fc33ff9dff22b670beffd6283f6060d64e0ce20738c4e6fc8392e0508",
+      "gamePresenterAssemblySHA256": "e4b8d8976f4a175b6b955074a5d4394b98199a83169bf9aac093407b448958f9",
+      "serverAssemblySHA256": "30e813870bcf94bddf5a0f62ae57ca7981787099428e7cc3a6a053c24324b7ac",
+      "host": [
+        "Room UI smoke host round 1 (created): 10 -> 8 -> 6",
+        "Room UI smoke host round 2 (joined): 10 -> 8 -> 6"
+      ],
+      "guest": [
+        "Room UI smoke guest round 1 (joined): 10 -> 8 -> 6",
+        "Room UI smoke guest round 2 (created): 10 -> 8 -> 6"
+      ],
+      "cleanlyStoppedRoles": 4
+    },
+    "replaceCreateButton": {
+      "frameworkRevision": "63018ac1e0442695479fb87c4118b7131112cc3c",
+      "gameRulesAssemblySHA256": "56525b2f4b99a9464d59b3116379ea75cb542aa5206f349c7a21f0a7fb703921",
+      "gamePresenterAssemblySHA256": "67de0cb5644ca93d26ac9dddc88ea65c74cb9ddffab13501fe2c72751daf6aa7",
+      "serverAssemblySHA256": "85974ca36d545233205381e50ad25fd066c38c837df2009eed6f29522d227b9e",
+      "host": [
+        "Room UI smoke host round 1 (created): 0 -> 1 -> 2",
+        "Room UI smoke host round 2 (joined): 0 -> 1 -> 2"
+      ],
+      "guest": [
+        "Room UI smoke guest round 1 (joined): 0 -> 1 -> 2",
+        "Room UI smoke guest round 2 (created): 0 -> 1 -> 2"
+      ],
+      "cleanlyStoppedRoles": 4
+    }
+  },
+  "extraEditorTests": {
+    "single-play.xml": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "legacy-play.xml": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "gridGame": {
+    "runId": "unified-grid-regression-1203",
+    "comparisons": {
+      "macos": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "winner": "A",
+        "roomId": "fe585aa2-4e17-4748-b271-d61c391efc7a",
+        "workerCheckpoints": 13
+      }
+    },
+    "shutdown": [
+      {
+        "serviceId": "worker-1",
+        "exitCode": 0,
+        "forced": false,
+        "clean": true
+      },
+      {
+        "serviceId": "worker-2",
+        "exitCode": 0,
+        "forced": false,
+        "clean": true
+      },
+      {
+        "serviceId": "gateway-1",
+        "exitCode": 0,
+        "forced": false,
+        "clean": true
+      },
+      {
+        "serviceId": "gateway-2",
+        "exitCode": 0,
+        "forced": false,
+        "clean": true
+      },
+      {
+        "serviceId": "auth-1",
+        "exitCode": 0,
+        "forced": false,
+        "clean": true
+      },
+      {
+        "serviceId": "lobby-1",
+        "exitCode": 0,
+        "forced": false,
+        "clean": true
+      }
+    ]
+  },
+  "verification": {
+    "codeRevision": "73c5805",
+    "dotnet": {
+      "AiNative.Server.Tests.dll": {
+        "passed": 363,
+        "failed": 0
+      },
+      "AiNative.Tests.dll": {
+        "passed": 273,
+        "failed": 0
+      }
+    },
+    "scaffoldOnMac": {
+      "starter": 3,
+      "features": 6
+    },
+    "editor": {
+      "grid-verified/reload-off/playmode.xml": {
+        "passed": 17,
+        "failed": 0,
+        "skipped": 1
+      },
+      "grid-verified/reload-on/playmode.xml": {
+        "passed": 17,
+        "failed": 0,
+        "skipped": 1
+      },
+      "sandbox-verified/reload-off/exit.xml": {
+        "passed": 26,
+        "failed": 0,
+        "skipped": 0
+      },
+      "sandbox-verified/reload-off/play.xml": {
+        "passed": 33,
+        "failed": 0,
+        "skipped": 0
+      },
+      "sandbox-verified/reload-on/exit.xml": {
+        "passed": 26,
+        "failed": 0,
+        "skipped": 0
+      },
+      "sandbox-verified/reload-on/play.xml": {
+        "passed": 33,
+        "failed": 0,
+        "skipped": 0
+      }
+    },
+    "untested": [
+      "Windows x64 on this revision"
+    ],
+    "scaffoldOnLinux": {
+      "frameworkRevision": "8195dfae9eb69c6d41b8ddbd62b9900b043f4b8e",
+      "environment": "Ubuntu 24.04.4 LTS linux/amd64 in Colima on Apple Silicon (Rosetta)",
+      "sdk": "10.0.202",
+      "featuresIncludingJolt": 6,
+      "failed": 0,
+      "msbuild": "single-node, shared compilation disabled"
+    }
+  }
+}

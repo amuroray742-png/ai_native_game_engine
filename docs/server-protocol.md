@@ -21,6 +21,30 @@ UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求�
 
 提交命令的外层错误由 Gateway 处理。Worker 在投递房间前读取游戏正文，未知字段、冲突分支或缺少必填参数返回 InvalidMessage，不消费序号。结构正确的无效意图仍由房间返回 InvalidCommand 并缓存；规则拒绝消耗输入并完成 Tick。Worker 根据 match、expectedTick 和类型化命令映射出原有规范摘要，同义字段重排或换 Gateway 重发仍命中缓存。
 
+### 新游戏模板的房间
+
+GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的 `IGameModule`。每间房持有自己的规则实例、种子、席位和时钟。手动玩法收到有效操作后调用一次 `Advance()`，实时玩法按模块的 `Timing.TicksPerSecond` 推进。处于同一步的操作按房间线程的接收顺序结算。
+
+游戏的房间配置使用以下字段。人数上限由公开 v2 协议决定。
+
+| 字段 | 默认值 | 用途 |
+| --- | --- | --- |
+| `minPlayers` / `maxPlayers` | `2` / `2` | 最小和最大人数，范围 1 到 8 |
+| `startMode` | `"full"` | `full` 在所有席位已满且同步完成时开局。选 `host` 时，当前玩家达到最低人数并同步完成后，房主可以开始 |
+| `continueOnDisconnect` | `false` | 等待重连时默认暂停，设为 `true` 后其余玩家可继续 |
+| `continueOnLeave` | `false` | 开局后有人主动离开或超过重连期限，默认结束本局。设为 `true` 时保留剩余玩家，最后一人离开后关闭 |
+| `reconnectSeconds` | `120` | 重连保留时间，范围 1 到 86400 秒。手动游戏同样由服务端定时处理 |
+
+开局后锁定本局名单。原玩家恢复连接后继续使用原席位，其他人尝试加入会收到 `RoomFull`。房主掉线仍保留权限。房主永久退出时，最早加入且在线的剩余玩家接任。
+
+公开 v2 的 `SubmitCommand.command` 字节中存放 UTF-8 JSON。房主开始发送 `{"op":"start"}`，玩法操作发送 `{"op":"input","command":<规则命令>}`。房间从认证连接取得玩家席位，以 `IGameModule.ReadCommand` 校验命令。在同一席位重复发送相同序号和命令会收到同一次结算结果。手动模式比较玩家见到的 Tick，实时模式接受已过去的 Tick，未来的 Tick 会收到 `StaleTick`。
+
+`RoomSnapshot.configuration` 包含 `hostSeat`、`minPlayers`、`maxPlayers`、`startMode` 和本席在该次推送的 `events` 数组。主动刷新和重连只恢复当前状态，事件数组为空。本次推送的事件由房间排队按序投递。无房主时 `hostSeat` 为 -1。等待开局时 `observation` 为空，开局后保存玩法观察 JSON。默认每个席位都看到 `Observe()` 及该步的事件。有私有信息的规则会实现 `AiNative.Hosting.IPlayerGameView`，通过 `ObserveFor(seat)` 和 `EventsFor(seat, events)` 分别提供观察和事件。同一席位的首次同步、推送、主动刷新和重连均使用这个投影。固定步快照的 `tick`、`lastRequestSequence` 和观察取自同一房间线程，操作在规则结算后才算已处理。
+
+在线玩家刷新或再次同步时，服务端先按顺序投递截至该次快照的可见事件，再回复快照。投递期间新产生的事件进入后续帧。新连接从当前观察开始，终局通知排在该连接已产生的可见事件之后。
+
+玩法需要认证身份时可实现 `IPlayerGameInput.SubmitFor(seat, command)`。实现 `IGameCompletion.IsFinished` 后，规则报告结束的那一步会发布 `Finished`、`GameWon` 和最后一帧可见结果。离房和断线超时关闭分别用 `PlayerLeft` 和 `ReconnectTimeout`。
+
 ### PhysicsSandbox 实时房间
 
 游戏身份为 `physics-sandbox`、版本 `2`。两个席位同步后由房间线程以 60 Hz 推进 Jolt。每三步推送完整 `RoomSnapshot`，两席各自带有自己的命令序号。运行、暂停、重开和断线冻结时也发送完整快照。慢客户端可直接显示最近收到的完整状态。
@@ -28,6 +52,8 @@ UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求�
 每次重开递增世界代号，房间 revision 和席位请求序号继续递增，物理 Tick 从零开始。发送操作时携带世界代号和最近看到的 Tick。服务器在同一代接受已过去的 Tick，拒绝未来的 Tick 与旧世界的操作。物体操作按服务器接收顺序在下一步执行，命令回执包含实际结果。同请求重发复用已确认的回执。只有席位 0 可以暂停、继续或重开。控制链路中断时取消尚未执行的物体输入。客户端收到冻结快照后从同一物理步恢复。
 
 世界观察使用按 ID 排序的紧凑数组存放形状、动静标记、尺寸、位置和旋转，1024 个物体仍可放进现有 64 KiB 客户端帧。房间码格式为 `physics-sandbox/<epoch>/<roomId>`。两款游戏可以用各自的本地部署同时运行。[试玩与复现](../examples/unity/PhysicsSandbox/README.md)
+
+在可见刚体不超过 64 个时，沙盒世界帧附带速度、材质和活动状态。客户端用这一帧和自己的命令回执预测碰撞，并在新权威帧到达时校正。通用 Unity 会话和双人推球验证见[固定步玩法的客户端预测](realtime-prediction.md)。
 
 ## TLS 与启动身份
 

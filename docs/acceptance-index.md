@@ -8,6 +8,16 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 统一游戏模板与联机房间
+
+2026-12-03，Apple M4 Pro、macOS 26.7.3、Unity 6000.3.23f1 和 .NET SDK 10.0.202。外部游戏的规则从每次加 1 改为加 2 后，Unity 场景、Runner 和服务端演示都算出了新分数。直接创建联机游戏、给定制单机游戏添加联机、换目录递归克隆后执行 `prepare` 三条路径，都各用两个独立 Mac 玩家进程建房、加入、执行操作、离房，再交换房主开第二局。测试同时替换过房间预制体上的建房按钮，并在旧版生成器的原始项目升级后通过了 PlayMode。每组结束后检查了四个本地服务正常关闭。[三条路径的版本、程序指纹和逐玩家结果](evidence/unified-template/20261203/summary.json) · [复验脚本](../scripts/test_generated_room_clients.py)
+
+定制项目从 10 分开始，新增接受数量参数的 Deduct 操作。A、B 依次扣 2 分时，两端都显示 10 → 8 → 6。另用真实网络重复提交 A 的序号 1，服务端返回了相同的第 1 步回执，B 刷新仍为 8。随后 B 用自己的序号 1 扣分，双方在第 2 步看到 6。[网关回执及双方权威快照](evidence/unified-template/20261203/deduct-retry.json)
+
+房间回归检查了四人到齐自动开始、达到最低人数由房主开始、锁定名单、掉线和正式退出、按加入顺序移交房主、初始即结束时保留第 0 步。私牌用例解码了双方实际收到的协议字节。固定步预测另外用两个带延迟的 Mac 客户端验证了球和箱子在回执前移动，并量化了校正效果。[房间测试](../tests/AiNative.Server.Tests/Game/HostedRoomTests.cs) · [双人碰撞实测](evidence/physics-sandbox-macos/20261203/realtime-prediction.json)
+
+本次在 `73c5805` 通过 273 项引擎测试、363 项服务端测试。Mac 通过 3 项基础生成器测试和 6 项功能测试。选装 Jolt 的脚手架矩阵在 `8195dfa`、Ubuntu 24.04.4 x64 容器中通过全部 6 项，容器运行在 Apple Silicon 上。Windows x64 本次未复验。GridGame 双 Mac 玩家对局及 Worker 回放与 CLI 一致，PhysicsSandbox 在两种域重载设置下的 PlayMode、EditMode 和读档续局比较通过。
+
 ### PhysicsSandbox 统一菜单与 macOS 双人沙盒
 
 在 Apple M4 Pro、macOS 26.7.3、Unity 6000.3.23f1 上打包并运行了 arm64 IL2CPP 客户端。交付的应用先从主菜单进入单机，完成暂停、输入、存档、读档和返回。随后打开两个客户端，通过联机界面建房、加入并共同操作物体。房主可以暂停、继续和重开，客人的重开请求被服务器拒绝。分别在运行中和暂停时断开连接并切换网关，双方看到同一份恢复结果。第一局离房后双方回到大厅，原客人建房，原房主加入了第二局。[应用和源码指纹](evidence/physics-sandbox-macos/20261203/summary.json) · [主菜单](evidence/physics-sandbox-macos/20261203/menu.png) · [双人沙盒](evidence/physics-sandbox-macos/20261203/shared-world.png) · [复现步骤](../examples/unity/PhysicsSandbox/README.md)

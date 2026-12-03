@@ -22,6 +22,17 @@ namespace AiNative.Physics.Jolt
         public void Add(BodyDefinition definition) => AddBody(definition, null);
         internal void AddRestored(BodyEntry entry) => AddBody(entry.Definition, entry.BodyId);
 
+        internal void AddPredictionBody(ObservedBody body)
+        {
+            Add(new BodyDefinition(body.Id, body.Shape, body.Dynamic, body.Size, body.Position, body.Rotation,
+                body.Mass, body.Friction, body.Restitution));
+            if (body.Dynamic)
+            {
+                JoltNative.Check(JoltNative.aj_prediction_motion(_handle, _bodies.Find(body.Id).BodyId,
+                    body.Velocity, body.AngularVelocity, body.Active ? 1 : 0));
+            }
+        }
+
         private void AddBody(BodyDefinition definition, uint? restoredId)
         {
             EnsureAvailable();

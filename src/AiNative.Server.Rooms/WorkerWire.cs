@@ -8,9 +8,9 @@ using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Wire;
 using Google.Protobuf;
 
-namespace AiNative.GridGame.Server;
+namespace AiNative.Server.Rooms;
 
-internal static class GridWorkerWire
+internal static class WorkerWire
 {
     internal static MatchRef Match(RoomRoute route) => new() { ControlEpoch = WireUuid.Encode(route.ControlEpoch), RoomId = WireUuid.Encode(route.RoomId) };
 
@@ -48,9 +48,9 @@ internal static class GridWorkerWire
         }
     }
 
-    internal static ClientEnvelope Result(RoomRoute route, GridRoomReply result) => new() { CommandResult = CommandResult(route, result) };
+    internal static ClientEnvelope Result(RoomRoute route, RoomCommandReply result) => new() { CommandResult = CommandResult(route, result) };
 
-    private static CommandResult CommandResult(RoomRoute route, GridRoomReply result)
+    private static CommandResult CommandResult(RoomRoute route, RoomCommandReply result)
     {
         var body = new CommandResult
         {
@@ -76,7 +76,7 @@ internal static class GridWorkerWire
         return body;
     }
 
-    internal static ClientEnvelope StateUpdate(RoomRoute route, GridRoomReply result)
+    internal static ClientEnvelope StateUpdate(RoomRoute route, RoomCommandReply result)
     {
         var body = new StateUpdate
         {
@@ -102,7 +102,7 @@ internal static class GridWorkerWire
         return new ClientEnvelope { StateUpdate = body };
     }
 
-    internal static ClientEnvelope Snapshot(RoomRoute route, GridRoomSnapshot snapshot)
+    internal static ClientEnvelope Snapshot(RoomRoute route, RoomFrame snapshot)
     {
         var body = new RoomSnapshot
         {
@@ -133,7 +133,7 @@ internal static class GridWorkerWire
         return new ClientEnvelope { RoomSnapshot = body };
     }
 
-    internal static ClientEnvelope Status(RoomRoute route, GridRoomSnapshot snapshot)
+    internal static ClientEnvelope Status(RoomRoute route, RoomFrame snapshot)
     {
         var status = new RoomStatus { Match = Match(route), Revision = snapshot.Revision, Status = snapshot.Status, Players = Players(snapshot.Players) };
         if (snapshot.EndReason != null)
@@ -143,10 +143,10 @@ internal static class GridWorkerWire
         return new ClientEnvelope { RoomStatus = status };
     }
 
-    private static RoomPlayers Players(IReadOnlyList<GridRoomPlayer> players)
+    private static RoomPlayers Players(IReadOnlyList<RoomMember> players)
     {
         var result = new RoomPlayers();
-        foreach (GridRoomPlayer player in players)
+        foreach (RoomMember player in players)
         {
             result.Items.Add(new RoomPlayer { PlayerId = WireUuid.Encode(player.PlayerId), Seat = player.Seat, Online = player.Online });
         }

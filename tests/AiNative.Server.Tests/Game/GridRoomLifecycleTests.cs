@@ -7,6 +7,7 @@ using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Server;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Rooms;
 using Xunit;
 using static AiNative.Server.Tests.Game.GridRoomFixture;
 
@@ -364,7 +365,7 @@ public sealed class GridRoomLifecycleTests
         Assert.Null(closed.Observation);
     }
 
-    private static async Task<GridRoomSnapshot> AssertClosed(GridGameRoom room, string reason)
+    private static async Task<RoomFrame> AssertClosed(GridGameRoom room, string reason)
     {
         await room.Completion.WaitAsync(TimeSpan.FromSeconds(5));
         var result = await room.ClosedSummary;

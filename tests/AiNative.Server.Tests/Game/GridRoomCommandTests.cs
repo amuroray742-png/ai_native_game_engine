@@ -10,6 +10,7 @@ using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Wire;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 using Xunit;
 using static AiNative.Server.Tests.Game.GridRoomFixture;
@@ -71,7 +72,7 @@ public sealed class GridRoomCommandTests
         await using var room = new GridGameRoom(_match.Route, ScenarioConfiguration, CreateHost);
         await _match.Start(room);
         var route = _match.Route;
-        await using var directory = new GridRoomDirectory(route.ControlEpoch, route.WorkerId, route.WorkerBootId,
+        await using var directory = new RoomDirectory(route.ControlEpoch, route.WorkerId, route.WorkerBootId,
             "grid-game", "1", new string('a', 64), 1, _ => room);
         ClientEnvelope? delivered = null;
         bool Send(ServerPeer peer, Guid operation, ServerEnvelope envelope)
@@ -80,8 +81,8 @@ public sealed class GridRoomCommandTests
                 out delivered, out _));
             return true;
         }
-        var delivery = new GridRoomDelivery(route, room, Send, directory,
-            new GridDepartureOutbox(new ServerPeer("lobby", Guid.NewGuid(), ServerRole.Lobby), Send));
+        var delivery = new RoomDelivery(route, room, Send, directory,
+            new DepartureOutbox(new ServerPeer("lobby", Guid.NewGuid(), ServerRole.Lobby), Send), GridRoomRequest.FromRelay);
         var malformed = _match.Relay(_match.A, 1, 0, ByteString.CopyFrom(Convert.FromHexString("1A020801")));
         await delivery.DispatchAsync(malformed, _match.A.PlayerId, _match.A.Connection, CancellationToken.None);
         Assert.Equal("InvalidMessage", delivered!.Error.Code);
@@ -197,7 +198,7 @@ public sealed class GridRoomCommandTests
         await _match.Start(room);
         var request = _match.Request(_match.A, 1, 0, EndTurn);
         var retry = _match.Request(_match.A, 1, 0, EndTurn, "retry");
-        GridRoomReply[] replies = await Task.WhenAll(room.SubmitAsync(request), room.SubmitAsync(retry));
+        RoomCommandReply[] replies = await Task.WhenAll(room.SubmitAsync(request), room.SubmitAsync(retry));
         Assert.All(replies, reply => Assert.Equal("Ok", reply.Code));
         Assert.Single(replies, reply => reply.Events != null);
         Assert.Equal(replies[0].Revision, replies[1].Revision);

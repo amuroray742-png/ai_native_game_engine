@@ -1,6 +1,6 @@
 {
   "name": "ScorePlayTests",
-  "references": ["Game.Play", "UnityEngine.UI"],
+  "references": ["Game.Play", "Game.Rules", "UnityEngine.UI"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll", "AiNative.Core.dll"],
   "optionalUnityReferences": ["TestAssemblies"]
