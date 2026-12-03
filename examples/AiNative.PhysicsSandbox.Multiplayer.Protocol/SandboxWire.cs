@@ -135,7 +135,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
 
         private static void ValidateTrails(World world, IReadOnlyList<ObservedBody> bodies)
         {
-            if (world.Trails.Count == 0 && !world.HasTrailFirstTick) { return; }
+            if (world.Trails.Count == 0 && !world.HasTrailFirstTick)
+            { return; }
             if (!world.HasTrailFirstTick || world.TrailFirstTick < 0 || world.Trails.Count == 0 ||
                 world.PredictionMotion.Count == 0 || world.Trails.Count > bodies.Count)
             { throw new ProtocolException("InvalidMessage", "Invalid physics trail header."); }
@@ -147,7 +148,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             long lastTick = world.TrailFirstTick + count / 7 - 1;
             foreach (var trail in world.Trails)
             {
-                while (bodyIndex < bodies.Count && bodies[bodyIndex].Id < trail.Id) { bodyIndex++; }
+                while (bodyIndex < bodies.Count && bodies[bodyIndex].Id < trail.Id)
+                { bodyIndex++; }
                 if (bodyIndex == bodies.Count || bodies[bodyIndex].Id != trail.Id || !bodies[bodyIndex++].Dynamic ||
                     trail.Poses.Count != count || (trail.SettledA == 0 && trail.SettledB == 0) ||
                     !ValidStamp(trail.PushedA, trail.SettledA, lastTick) || !ValidStamp(trail.PushedB, trail.SettledB, lastTick))
@@ -155,8 +157,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 for (int i = 0; i < count; i += 7)
                 {
                     var v = trail.Poses;
-                    float norm = new Quaternion(v[i+3], v[i+4], v[i+5], v[i+6]).LengthSquared();
-                    if (!BodyDefinition.Finite(new Vector3(v[i], v[i+1], v[i+2])) || !BodyDefinition.Finite(norm) ||
+                    float norm = new Quaternion(v[i + 3], v[i + 4], v[i + 5], v[i + 6]).LengthSquared();
+                    if (!BodyDefinition.Finite(new Vector3(v[i], v[i + 1], v[i + 2])) || !BodyDefinition.Finite(norm) ||
                         Math.Abs(norm - 1f) > .01f)
                     { throw new ProtocolException("InvalidMessage", "Invalid physics trail pose."); }
                 }

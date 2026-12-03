@@ -203,7 +203,8 @@ public sealed class SandboxPredictionTests(ITestOutputHelper output)
         Assert.True(preview.World!.GetBodies()[0].Velocity.X > 0);
         preview.Predict(2, Push(Action.PushY), 24);
         using var expected = _factory.CreatePredictionWorld(baseline);
-        for (int i = 1; i < 24; ++i) { expected.Step(1f / 60); }
+        for (int i = 1; i < 24; ++i)
+        { expected.Step(1f / 60); }
         SandboxWire.PredictPush(expected, Push(Action.PushX));
         SandboxWire.PredictPush(expected, Push(Action.PushY));
         expected.Step(1f / 60);

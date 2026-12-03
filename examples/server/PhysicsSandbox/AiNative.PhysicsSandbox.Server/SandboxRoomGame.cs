@@ -26,7 +26,8 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
     public ByteString Capture()
     {
         var world = SandboxWire.CreateWorld(_host.CaptureObservation().State, _generation, Paused, prediction: true);
-        if (!Paused) { _history.Observer.Write(world); }
+        if (!Paused)
+        { _history.Observer.Write(world); }
         return world.ToByteString();
     }
 

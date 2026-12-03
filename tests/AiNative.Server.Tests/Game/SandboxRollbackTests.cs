@@ -44,8 +44,10 @@ public sealed class SandboxRollbackTests
         var expected = new List<World> { World.Parser.ParseFrom(reference.Capture()) };
         for (int step = 1; step <= 24; ++step)
         {
-            if (step == 1) { Submit(reference, Push.PushX, 1, 1, null, []); }
-            if (step == 22) { Submit(delayed, Push.PushX, 1, 1, 1, []); }
+            if (step == 1)
+            { Submit(reference, Push.PushX, 1, 1, null, []); }
+            if (step == 22)
+            { Submit(delayed, Push.PushX, 1, 1, 1, []); }
             delayed.Step();
             reference.Step();
             expected.Add(World.Parser.ParseFrom(reference.Capture()));
@@ -71,7 +73,8 @@ public sealed class SandboxRollbackTests
         List<(long Head, long? Sequence, string? Error)> receipts, ulong target = 2)
     {
         var command = new Command { Action = action, Generation = 1, Target = target };
-        if (click.HasValue) { command.PushTick = click.Value; }
+        if (click.HasValue)
+        { command.PushTick = click.Value; }
         var payload = command.ToByteString();
         var sender = seat == 0 ? _fixture.A : _fixture.B;
         room.Submit(GridRoomRequest.FromPayload(_fixture.Relay(sender, sequence, room.Tick, payload), payload), seat,
@@ -89,11 +92,14 @@ public sealed class SandboxRollbackTests
         var receipts = new List<(long, long?, string?)>();
         for (long step = 1; step <= arrival + 8; step++)
         {
-            if (step == applied) { Submit(reference, Push.PushX, 0, 1, null, [], 2); }
-            if (step == arrival) { Submit(delayed, Push.PushX, 0, 1, click, receipts); }
+            if (step == applied)
+            { Submit(reference, Push.PushX, 0, 1, null, [], 2); }
+            if (step == arrival)
+            { Submit(delayed, Push.PushX, 0, 1, click, receipts); }
             reference.Step();
             delayed.Step();
-            if (step >= arrival) { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
+            if (step >= arrival)
+            { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal([(arrival, (long?)1, (string?)null)], receipts);
     }
@@ -106,13 +112,18 @@ public sealed class SandboxRollbackTests
         var receipts = new List<(long, long?, string?)>();
         for (int step = 1; step <= 39; step++)
         {
-            if (step == 8) { Submit(reference, Push.PushX, 0, 1, null, []); }
-            if (step == 11) { Submit(reference, Push.PushY, 1, 1, null, []); }
-            if (step == 21) { Submit(delayed, Push.PushY, 1, 1, 11, receipts); }
-            if (step == 29) { Submit(delayed, Push.PushX, 0, 1, 8, receipts); }
+            if (step == 8)
+            { Submit(reference, Push.PushX, 0, 1, null, []); }
+            if (step == 11)
+            { Submit(reference, Push.PushY, 1, 1, null, []); }
+            if (step == 21)
+            { Submit(delayed, Push.PushY, 1, 1, 11, receipts); }
+            if (step == 29)
+            { Submit(delayed, Push.PushX, 0, 1, 8, receipts); }
             reference.Step();
             delayed.Step();
-            if (step >= 29) { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
+            if (step >= 29)
+            { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal([(21L, (long?)1, (string?)null), (29L, (long?)2, (string?)null)], receipts);
     }
@@ -130,10 +141,14 @@ public sealed class SandboxRollbackTests
                 reference.Submit(new ApplyImpulse(2, Vector3.UnitX));
                 reference.Submit(new ApplyImpulse(2, Vector3.UnitY));
             }
-            if (step == 18) { reference.Submit(new ApplyImpulse(3, Vector3.UnitX)); }
-            if (step == 23) { Submit(delayed, Push.PushX, 0, 1, 9, receipts); }
-            if (step == 27) { Submit(delayed, Push.PushY, 1, 1, 9, receipts); }
-            if (step == 36) { Submit(delayed, Push.PushX, 0, 2, 18, receipts, 3); }
+            if (step == 18)
+            { reference.Submit(new ApplyImpulse(3, Vector3.UnitX)); }
+            if (step == 23)
+            { Submit(delayed, Push.PushX, 0, 1, 9, receipts); }
+            if (step == 27)
+            { Submit(delayed, Push.PushY, 1, 1, 9, receipts); }
+            if (step == 36)
+            { Submit(delayed, Push.PushX, 0, 2, 18, receipts, 3); }
             reference.AdvanceTick();
             delayed.Step();
             if (step >= 36)
@@ -159,19 +174,24 @@ public sealed class SandboxRollbackTests
                 Submit(reference, Push.Remove, 0, 1, null, [], 3);
                 Submit(delayed, Push.Remove, 0, 1, null, receipts, 3);
             }
-            if (step == 4) { Submit(reference, Push.PushX, 1, 1, null, []); }
-            if (step == 11) { Submit(delayed, Push.PushX, 1, 1, 1, receipts); }
-            if (step == 14) { Submit(delayed, Push.PushX, 1, 2, 1, receipts, 3); }
+            if (step == 4)
+            { Submit(reference, Push.PushX, 1, 1, null, []); }
+            if (step == 11)
+            { Submit(delayed, Push.PushX, 1, 1, 1, receipts); }
+            if (step == 14)
+            { Submit(delayed, Push.PushX, 1, 2, 1, receipts, 3); }
             if (step == 16)
             {
                 reference.CancelPending("RoomNotRunning");
                 delayed.CancelPending("RoomNotRunning");
                 Submit(reference, Push.PushY, 0, 2, null, []);
             }
-            if (step == 25) { Submit(delayed, Push.PushY, 0, 2, 1, receipts); }
+            if (step == 25)
+            { Submit(delayed, Push.PushY, 0, 2, 1, receipts); }
             reference.Step();
             delayed.Step();
-            if (step >= 25) { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
+            if (step >= 25)
+            { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal((14L, (long?)3, "UnknownBody"), receipts[2]);
     }

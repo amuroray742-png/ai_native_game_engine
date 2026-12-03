@@ -34,7 +34,8 @@ internal sealed class SandboxObserverHistory
             _frames.RemoveRange(0, _frames.Count - 1);
             _frames[0].Marks.Clear();
         }
-        else { _frames.Clear(); }
+        else
+        { _frames.Clear(); }
     }
 
     public void Rewind(long tick) => _frames.RemoveAll(frame => frame.Tick > tick);
@@ -67,19 +68,26 @@ internal sealed class SandboxObserverHistory
         }
         foreach (var item in step.Events)
         {
-            if (item is not ContactChanged change) { continue; }
+            if (item is not ContactChanged change)
+            { continue; }
             var c = change.Contact;
-            if (!current.Bodies.ContainsKey(c.First) || !current.Bodies.ContainsKey(c.Second)) { continue; }
-            if (c.Started) { current.Contacts.Add((c.First, c.Second)); }
-            else { current.Contacts.Remove((c.First, c.Second)); }
+            if (!current.Bodies.ContainsKey(c.First) || !current.Bodies.ContainsKey(c.Second))
+            { continue; }
+            if (c.Started)
+            { current.Contacts.Add((c.First, c.Second)); }
+            else
+            { current.Contacts.Remove((c.First, c.Second)); }
         }
         foreach (var push in pushes)
         {
-            if (displayTrails && current.Bodies.ContainsKey(push.Body)) { Mark(current, push.Body, push); }
+            if (displayTrails && current.Bodies.ContainsKey(push.Body))
+            { Mark(current, push.Body, push); }
         }
-        if (current.Marks.Count != 0 && current.Contacts.Count != 0) { SpreadThroughContacts(current); }
+        if (current.Marks.Count != 0 && current.Contacts.Count != 0)
+        { SpreadThroughContacts(current); }
         _frames.Add(current);
-        if (_frames.Count > HistoryLength) { _frames.RemoveAt(0); }
+        if (_frames.Count > HistoryLength)
+        { _frames.RemoveAt(0); }
     }
 
     private static void Mark(Frame frame, ulong body, Push push)
@@ -94,14 +102,17 @@ internal sealed class SandboxObserverHistory
         var neighbors = new Dictionary<ulong, List<ulong>>();
         void Link(ulong first, ulong second)
         {
-            if (!neighbors.TryGetValue(first, out var connected)) { neighbors[first] = connected = []; }
+            if (!neighbors.TryGetValue(first, out var connected))
+            { neighbors[first] = connected = []; }
             connected.Add(second);
         }
-        foreach (var (first, second) in frame.Contacts) { Link(first, second); Link(second, first); }
+        foreach (var (first, second) in frame.Contacts)
+        { Link(first, second); Link(second, first); }
         var visited = new HashSet<ulong>();
         foreach (ulong root in neighbors.Keys)
         {
-            if (!visited.Add(root)) { continue; }
+            if (!visited.Add(root))
+            { continue; }
             var island = new List<ulong> { root };
             var latest = new Push[2];
             for (int i = 0; i < island.Count; ++i)
@@ -125,27 +136,42 @@ internal sealed class SandboxObserverHistory
 
     public void Write(World world)
     {
-        if (_frames.Count == 0 || world.PredictionMotion.Count == 0) { return; }
+        if (_frames.Count == 0 || world.PredictionMotion.Count == 0)
+        { return; }
         var current = _frames[^1];
-        if (current.Marks.Count == 0) { return; }
+        if (current.Marks.Count == 0)
+        { return; }
         int start = Math.Max(0, _frames.Count - (SandboxWire.TrailSteps + 1));
         world.TrailFirstTick = _frames[start].Tick;
         foreach (ulong id in world.Ids)
         {
             current.Marks.TryGetValue((id, 0), out var a);
             current.Marks.TryGetValue((id, 1), out var b);
-            if (a.Settled == 0 && b.Settled == 0) { continue; }
-            var trail = new BodyTrail { Id = id, PushedA = a.Applied, SettledA = a.Settled,
-                PushedB = b.Applied, SettledB = b.Settled };
+            if (a.Settled == 0 && b.Settled == 0)
+            { continue; }
+            var trail = new BodyTrail
+            {
+                Id = id,
+                PushedA = a.Applied,
+                SettledA = a.Settled,
+                PushedB = b.Applied,
+                SettledB = b.Settled
+            };
             int first = start;
-            while (!_frames[first].Bodies.ContainsKey(id)) { first++; }
+            while (!_frames[first].Bodies.ContainsKey(id))
+            { first++; }
             for (int i = start; i < _frames.Count; ++i)
             {
                 var body = _frames[Math.Max(i, first)].Bodies[id];
                 var p = body.Position;
                 var q = body.Rotation;
-                trail.Poses.Add(p.X); trail.Poses.Add(p.Y); trail.Poses.Add(p.Z);
-                trail.Poses.Add(q.X); trail.Poses.Add(q.Y); trail.Poses.Add(q.Z); trail.Poses.Add(q.W);
+                trail.Poses.Add(p.X);
+                trail.Poses.Add(p.Y);
+                trail.Poses.Add(p.Z);
+                trail.Poses.Add(q.X);
+                trail.Poses.Add(q.Y);
+                trail.Poses.Add(q.Z);
+                trail.Poses.Add(q.W);
             }
             world.Trails.Add(trail);
         }
