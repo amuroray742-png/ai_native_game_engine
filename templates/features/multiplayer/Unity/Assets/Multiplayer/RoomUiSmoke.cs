@@ -107,14 +107,16 @@ namespace GameRooms
         {
             await Wait(() => Ready(name) && EventSystem.current != null, name);
             var button = Field<Button>(name);
-            var position = RectTransformUtility.WorldToScreenPoint(null, button.transform.TransformPoint(
-                ((RectTransform)button.transform).rect.center));
-            var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = position };
+            var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
             var hits = new System.Collections.Generic.List<RaycastResult>();
-            EventSystem.current.RaycastAll(pointer, hits);
-            var target = hits.Count == 0 ? null : ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);
-            if (target != button.gameObject) { throw new InvalidOperationException("Button is covered: " + name); }
-            ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerClickHandler);
+            await Wait(() =>
+            {
+                pointer.position = RectTransformUtility.WorldToScreenPoint(null, button.transform.TransformPoint(
+                    ((RectTransform)button.transform).rect.center));
+                EventSystem.current.RaycastAll(pointer, hits);
+                return hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == button.gameObject;
+            }, "pointer access to " + name);
+            ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
             await UniTask.Yield();
         }
 
