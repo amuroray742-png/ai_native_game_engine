@@ -107,6 +107,7 @@ namespace AiNative.Examples.PhysicsPlay
                 if (Session.RoomId == original || Session.Generation != 1 || Session.Bodies.Count != 2)
                 { throw new InvalidDataException("Second room retained the first world."); }
                 await Barrier("second-ready");
+                if (PhysicsPlayerSmoke.Argument("-sandboxPrediction") != null) { await CheckPrediction(); }
                 if (!Owner) { await Click(_view.leave); await Click(_view.confirm); }
                 await Until(() => Session.RoomId == null && Session.Welcomed && !Session.Busy, "second lobby");
                 Signal("passed");
@@ -118,6 +119,60 @@ namespace AiNative.Examples.PhysicsPlay
                 if (_output.Length > 0) { File.WriteAllText(Path.Combine(_output, _seat + "-failure.txt"), error.ToString()); }
                 Application.Quit(1);
             }
+        }
+
+        private async UniTask CheckPrediction()
+        {
+            // The second room is hosted by B. Its fourth physics input spawns a box at x=1,
+            // just to the right of the initial ball at x=0, without changing the shipped scene.
+            if (Owner)
+            {
+                for (int i = 0; i < 3; ++i)
+                {
+                    await Session.SubmitAsync(SandboxAction.PushX, 900);
+                    await Until(() => !Session.Busy && Session.LastError == "UnknownBody", "reject missing body");
+                }
+                await Click(_view.box);
+            }
+            await Until(() => Session.Bodies.Count == 3 && Session.Bodies[2].Position.Y < 0.46f &&
+                Session.Bodies.All(body => !body.Active), "settled ball and box");
+            var ball = _game.transform.Find("Physics bodies/Body 2");
+            var box = _game.transform.Find("Physics bodies/Body 3");
+            float startBall = ball.position.y, startBox = box.position.x;
+            await Barrier("prediction-ready");
+            _view.target.text = "2";
+            long before = Session.LastRequestSequence;
+            long issued = DateTime.UtcNow.Ticks;
+            await Click(Owner ? _view.pushX : _view.pushY);
+            await Until(() => Owner ? box.position.x > startBox + 0.001f : ball.position.y > startBall + 0.001f, "visible prediction");
+            long visible = DateTime.UtcNow.Ticks;
+            if (Session.LastRequestSequence != before || (Owner && Session.Bodies[2].Position.X > startBox + 0.001f))
+            { throw new InvalidDataException("Motion first appeared after authority arrived."); }
+            await Until(() => !Session.Busy && Session.LastRequestSequence == before + 1 && Session.LastError == null, "authoritative push");
+            long ack = DateTime.UtcNow.Ticks;
+            long applied = Session.LastAppliedTick!.Value;
+            await Barrier("both-confirmed");
+            if (!Owner) { await Click(_view.pause); }
+            await Until(() => Session.Paused && !Session.Busy, "freeze corrected collision");
+            string digest = JsonData.Hash(SandboxWire.EncodeWorld(Session.Bodies, Session.Generation, true, prediction: true).ToByteArray());
+            double settle = Time.realtimeSinceStartupAsDouble + 1;
+            while (Time.realtimeSinceStartupAsDouble < settle &&
+                (Vector3.Distance(ball.position, SandboxDisplay.Vector(Session.Bodies[1].Position)) > 0.001f ||
+                 Vector3.Distance(box.position, SandboxDisplay.Vector(Session.Bodies[2].Position)) > 0.001f))
+            { await UniTask.NextFrame(); }
+            float error = Math.Max(Vector3.Distance(ball.position, SandboxDisplay.Vector(Session.Bodies[1].Position)),
+                Vector3.Distance(box.position, SandboxDisplay.Vector(Session.Bodies[2].Position)));
+            if (error > 0.001f || visible >= ack)
+            { throw new InvalidDataException("Predicted presentation failed to settle on the authority."); }
+            File.WriteAllBytes(Path.Combine(_output, "prediction-" + _seat + ".json"), JsonData.Bytes(writer =>
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("issuedUtcTicks", issued); writer.WriteNumber("visibleUtcTicks", visible);
+                writer.WriteNumber("ackUtcTicks", ack); writer.WriteNumber("appliedAtTick", applied);
+                writer.WriteNumber("tick", Session.Tick!.Value); writer.WriteString("authority", digest);
+                writer.WriteNumber("positionError", error); writer.WriteEndObject();
+            }));
+            await Barrier("prediction-complete");
         }
 
         private async UniTask Room(string name, bool create)

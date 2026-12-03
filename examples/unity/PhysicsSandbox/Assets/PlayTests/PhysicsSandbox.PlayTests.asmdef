@@ -5,7 +5,10 @@
     "AiNative.Unity",
     "UnityEngine.UI",
     "AiNative.UnityCore.UI",
-    "AiNative.UnityCore.Assets"
+    "AiNative.UnityCore.Assets",
+    "AiNative.UnityCore.Network",
+    "UniTask",
+    "AiNative.Unity.Multiplayer"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"
@@ -19,6 +22,9 @@
     "AiNative.Physics.Jolt.dll",
     "AiNative.PhysicsSandbox.dll",
     "AiNative.PhysicsSandbox.Hosting.dll",
-    "System.Text.Json.dll"
+    "System.Text.Json.dll",
+    "Google.Protobuf.dll",
+    "AiNative.Multiplayer.Protocol.dll",
+    "AiNative.PhysicsSandbox.Multiplayer.Protocol.dll"
   ]
 }

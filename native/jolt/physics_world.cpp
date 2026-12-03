@@ -329,6 +329,27 @@ API int aj_impulse(void *handle, uint32_t bodyId, Vec impulse)
         JPH_BodyInterface_AddImpulse(interface, bodyId, &value);
     });
 }
+API int aj_prediction_api() { return 1; }
+
+// Initialize a disposable client prediction world from its visible authoritative bodies.
+API int aj_prediction_motion(void *handle, uint32_t bodyId, Vec linear, Vec angular, int active)
+{
+    return Guard([&] {
+        auto &world = Get(handle);
+        Require(!world.advanced && world.bodies.count(bodyId) != 0, "Expected a newly added prediction body");
+        Require(std::isfinite(linear.x) && std::isfinite(linear.y) && std::isfinite(linear.z) &&
+            std::isfinite(angular.x) && std::isfinite(angular.y) && std::isfinite(angular.z), "Non-finite motion");
+        auto *interface = JPH_PhysicsSystem_GetBodyInterface(world.system.get());
+        Require(JPH_BodyInterface_GetMotionType(interface, bodyId) == JPH_MotionType_Dynamic, "Expected a dynamic body");
+        JPH_Vec3 v { linear.x, linear.y, linear.z }, w { angular.x, angular.y, angular.z };
+        if (active)
+        {
+            JPH_BodyInterface_ActivateBody(interface, bodyId);
+            JPH_BodyInterface_SetLinearAndAngularVelocity(interface, bodyId, &v, &w);
+        }
+        else { JPH_BodyInterface_DeactivateBody(interface, bodyId); }
+    });
+}
 API int aj_step(void *handle, float seconds)
 {
     return Guard([&] {

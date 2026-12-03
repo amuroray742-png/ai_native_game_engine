@@ -12,6 +12,9 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
 {
     public static class SandboxWire
     {
+        // Bound work on the Unity main thread as well as the public frame size.
+        public const int PredictionBodyLimit = 64;
+
         public static Command ReadCommand(ByteString data)
         {
             if (!WireValidation.TryValidate(data.Span, Command.Descriptor, 2))
@@ -24,19 +27,52 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             return command;
         }
 
-        public static ByteString EncodeWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused)
+        public static Vector3 PushImpulse(SandboxAction action) => action switch
+        {
+            SandboxAction.PushX => Vector3.UnitX,
+            SandboxAction.PushY => Vector3.UnitY,
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
+
+        public static void PredictPush(IPhysicsWorld world, Command command)
+        {
+            foreach (var body in world.GetBodies())
+            {
+                if (body.Id != command.Target || !body.Dynamic)
+                { continue; }
+                world.ApplyImpulse(body.Id, PushImpulse(command.Action));
+                return;
+            }
+        }
+
+        public static ByteString EncodeWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction = false)
         {
             var world = new World { Generation = generation, Paused = paused };
+            bool includeMotion = prediction && bodies.Count <= PredictionBodyLimit;
             foreach (var body in bodies)
             {
                 world.Ids.Add(body.Id);
-                world.Flags.Add((body.Shape == ShapeKind.Box ? 1u : 0u) | (body.Dynamic ? 2u : 0u));
+                world.Flags.Add((body.Shape == ShapeKind.Box ? 1u : 0u) | (body.Dynamic ? 2u : 0u) |
+                    (includeMotion && body.Active ? 4u : 0u));
                 Write(world, body.Size);
                 Write(world, body.Position);
                 world.Transforms.Add(body.Rotation.X);
                 world.Transforms.Add(body.Rotation.Y);
                 world.Transforms.Add(body.Rotation.Z);
                 world.Transforms.Add(body.Rotation.W);
+                if (includeMotion)
+                {
+                    var motion = world.PredictionMotion;
+                    motion.Add(body.Velocity.X);
+                    motion.Add(body.Velocity.Y);
+                    motion.Add(body.Velocity.Z);
+                    motion.Add(body.AngularVelocity.X);
+                    motion.Add(body.AngularVelocity.Y);
+                    motion.Add(body.AngularVelocity.Z);
+                    motion.Add(body.Mass);
+                    motion.Add(body.Friction);
+                    motion.Add(body.Restitution);
+                }
             }
             return world.ToByteString();
         }
@@ -56,11 +92,14 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             if (!world.HasPaused || world.Generation == 0 || world.Ids.Count > 1024 ||
                 world.Flags.Count != world.Ids.Count || world.Transforms.Count != world.Ids.Count * 10)
             { throw new ProtocolException("InvalidMessage", "Invalid sandbox world fields."); }
+            bool predictive = world.PredictionMotion.Count != 0;
+            if (predictive && (world.Ids.Count > PredictionBodyLimit || world.PredictionMotion.Count != world.Ids.Count * 9))
+            { throw new ProtocolException("InvalidMessage", "Invalid prediction motion count."); }
             var result = new ObservedBody[world.Ids.Count];
             var values = world.Transforms;
             for (int i = 0; i < result.Length; ++i)
             {
-                if (world.Ids[i] == 0 || (i > 0 && world.Ids[i - 1] >= world.Ids[i]) || world.Flags[i] > 3)
+                if (world.Ids[i] == 0 || (i > 0 && world.Ids[i - 1] >= world.Ids[i]) || world.Flags[i] > (predictive ? 7u : 3u))
                 { throw new ProtocolException("InvalidMessage", "Invalid sandbox body."); }
                 int j = i * 10;
                 var size = new Vector3(values[j], values[j + 1], values[j + 2]);
@@ -68,9 +107,16 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 var rotation = new Quaternion(values[j + 6], values[j + 7], values[j + 8], values[j + 9]);
                 try
                 {
+                    var motion = world.PredictionMotion;
+                    int m = i * 9;
+                    var velocity = predictive ? new Vector3(motion[m], motion[m + 1], motion[m + 2]) : Vector3.Zero;
+                    var spin = predictive ? new Vector3(motion[m + 3], motion[m + 4], motion[m + 5]) : Vector3.Zero;
+                    if (!BodyDefinition.Finite(velocity) || !BodyDefinition.Finite(spin))
+                    { throw new ProtocolException("InvalidMessage", "Non-finite prediction velocity."); }
                     var definition = new BodyDefinition(world.Ids[i], (world.Flags[i] & 1) == 0 ? ShapeKind.Sphere : ShapeKind.Box,
-                        (world.Flags[i] & 2) != 0, size, position, rotation);
-                    result[i] = new ObservedBody(definition, position, rotation, Vector3.Zero, Vector3.Zero, false);
+                        (world.Flags[i] & 2) != 0, size, position, rotation,
+                        predictive ? motion[m + 6] : 1, predictive ? motion[m + 7] : 0.5f, predictive ? motion[m + 8] : 0);
+                    result[i] = new ObservedBody(definition, position, rotation, velocity, spin, (world.Flags[i] & 4) != 0);
                 }
                 catch (ArgumentException error) { throw new ProtocolException("InvalidMessage", error.Message); }
             }

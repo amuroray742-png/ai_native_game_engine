@@ -51,6 +51,8 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 世界观察使用按 ID 排序的紧凑数组存放形状、动静标记、尺寸、位置和旋转，1024 个物体仍可放进现有 64 KiB 客户端帧。房间码格式为 `physics-sandbox/<epoch>/<roomId>`。两款游戏可以用各自的本地部署同时运行。[试玩与复现](../examples/unity/PhysicsSandbox/README.md)
 
+在可见刚体不超过 64 个时，沙盒世界帧附带速度、材质和活动状态。客户端用这一帧和自己的命令回执预测碰撞，并在新权威帧到达时校正。通用 Unity 会话和双人推球验证见[固定步玩法的客户端预测](realtime-prediction.md)。
+
 ## TLS 与启动身份
 
 `AuthenticatedServerStream` 工厂取得底层 Stream 所有权，成功由返回对象拥有，认证、握手失败或取消均关闭流。调用方拥有本地证书，至少保持到握手完成。失败后不得复用底层连接；当前 Dispose 中止连接，不代表业务排空或消息送达。

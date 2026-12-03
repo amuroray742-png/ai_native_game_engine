@@ -78,9 +78,15 @@ namespace AiNative.Physics
         {
             Shape = definition.Shape;
             Size = definition.Size;
+            Mass = definition.Mass;
+            Friction = definition.Friction;
+            Restitution = definition.Restitution;
         }
         public ShapeKind Shape { get; }
         public Vector3 Size { get; }
+        public float Mass { get; }
+        public float Friction { get; }
+        public float Restitution { get; }
     }
 
     public sealed class PhysicsContact

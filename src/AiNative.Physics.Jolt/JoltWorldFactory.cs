@@ -10,11 +10,37 @@ namespace AiNative.Physics.Jolt
         public static string Identity { get; } = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;" +
             (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "neon" : "sse4") + ";capacity=1024";
         public string Backend => Identity;
+        private static readonly Lazy<bool> PredictionAvailable = new Lazy<bool>(() =>
+        {
+            try
+            { return JoltNative.aj_prediction_api() == 1; }
+            catch (EntryPointNotFoundException) { return false; } // Earlier ABI 4 bridge.
+        });
+        public static bool SupportsPrediction => PredictionAvailable.Value;
         /// <summary>进程累计的工作线程碰撞回调数，仅用于诊断，不进入模拟状态。</summary>
         public static ulong WorkerContactCount => JoltNative.aj_worker_contact_count();
         public static uint ActiveWorldCount => JoltNative.aj_world_count();
 
         public IPhysicsWorld Create(int workerThreads = 0) => CreateCandidate(workerThreads, new BodyRegistry());
+
+        /// <summary>Rebuild only the authorized visible colliders for speculative display on this client.</summary>
+        public IPhysicsWorld CreatePredictionWorld(IReadOnlyList<ObservedBody> visibleBodies)
+        {
+            if (!SupportsPrediction)
+            { throw new NotSupportedException("The native Jolt bridge does not support prediction."); }
+            var world = CreateCandidate(0, new BodyRegistry());
+            try
+            {
+                foreach (var body in visibleBodies)
+                { world.AddPredictionBody(body); }
+                return world;
+            }
+            catch
+            {
+                world.Dispose();
+                throw;
+            }
+        }
 
         public IPhysicsWorld Restore(PhysicsSnapshot snapshot)
         {
