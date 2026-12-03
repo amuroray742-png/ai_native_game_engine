@@ -1,4 +1,5 @@
 """Add the project-owned integration files for optional game dependencies."""
+import hashlib
 import json
 import re
 import subprocess
@@ -46,7 +47,7 @@ def merge_network_packages(changes):
     lock = read_json(root, PACKAGE_LOCK) if lock_path.exists() else {"dependencies": {}}
     locked = lock["dependencies"]
     required = {}
-    for name in (CORE, NETWORK):
+    for name in (CORE, NETWORK, CORE + ".assets", CORE + ".ui", "com.ainative.unity.multiplayer"):
         path = f"file:../../Framework/packages/{name}"
         current = dependencies.get(name, path)
         if (not isinstance(current, str) or not current.startswith("file:") or
@@ -56,13 +57,21 @@ def merge_network_packages(changes):
         deps = read_json(packages / name, "package.json")["dependencies"]
         dependencies[name] = current
         required[name] = dict(version=current, depth=0, source="local", dependencies=deps)
-    for name, source in ((UNITASK, "registry"), ("com.unity.modules.unitywebrequest", "builtin")):
-        version = required[NETWORK]["dependencies"][name]
+    assets = required[CORE + ".assets"]["dependencies"]
+    network = required[NETWORK]["dependencies"]
+    for name, source, deps in ((UNITASK, "registry", network),
+                               ("com.unity.modules.unitywebrequest", "builtin", network),
+                               ("com.unity.modules.assetbundle", "builtin", assets),
+                               ("com.unity.scriptablebuildpipeline", "registry", assets)):
+        version = deps[name]
         if name in dependencies and dependencies[name] != version:
             raise ValueError(f"{MANIFEST}: {name} requires {version}, found {dependencies[name]}")
         required[name] = dict(version=version, depth=0 if name in dependencies else 1,
                               source=source, dependencies={})
     required[UNITASK]["url"] = REGISTRY
+    pipeline = required["com.unity.scriptablebuildpipeline"]
+    pipeline.update(url="https://packages.unity.com",
+                    dependencies={"com.unity.test-framework": "1.4.5", "com.unity.modules.assetbundle": "1.0.0"})
     for name, entry in required.items():
         previous = locked.get(name, {})
         for key in ("version", "source", "url"):
@@ -110,6 +119,12 @@ def install_features(changes, features):
         project = "Rules/Game.Rules.csproj"
         if not (root / project).exists():
             changes.write(project, (root / "Framework/templates/singleplayer" / project).read_bytes(), new=True)
+        presenter = "Unity/Assets/Game/ScoreScreen.cs"
+        if (root / presenter).is_file():
+            original = (root / presenter).read_bytes().replace(b"\r\n", b"\n")
+            # Only migrate the original, unedited presenter shipped before rooms were available.
+            if hashlib.sha256(original).hexdigest() == "9ba09744897a9ce2b2fa8035e2d601ff6ee421e0309a3f7c80ba107ace0b0015":
+                changes.write(presenter, (root / "Framework/templates/singleplayer" / presenter).read_bytes())
         merge_network_packages(changes)
 
     asm = read_json(root, ASSEMBLY)

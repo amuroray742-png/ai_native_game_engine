@@ -1,4 +1,4 @@
-"""Start the six local roles and print the path accepted by stop_local.py."""
+"""Start local server roles and print the path accepted by stop_local.py."""
 
 import argparse
 import os
@@ -8,17 +8,21 @@ import subprocess
 import sys
 import time
 
-from local_run import Child, ORDER, ROOT, build, load, new_id, provision, run_path, save
+from local_run import Child, ROOT, build, load, new_id, provision, run_path, save
 from stop_local import stop
 
 
-def supervise(run, dynamic_ports, room_evidence=False, game="grid-game"):
+def supervise(run, dynamic_ports, room_evidence=False, game="grid-game", project=None):
     # A run directory and its supervisor claim are single-use, even after failure.
     (run / "supervisor.lock").touch(exist_ok=False)
     children = {}
+    services = {}
     ports = {}
     records = []
     state = {"runId": run.name, "state": "starting", "services": [], "shutdown": records}
+
+    def ordered(*roles):
+        return [name for role in roles for name, item in services.items() if item["role"] == role]
 
     def publish():
         state["services"] = [child.identity for child in children.values()]
@@ -26,13 +30,13 @@ def supervise(run, dynamic_ports, room_evidence=False, game="grid-game"):
 
     try:
         publish()
-        services = provision(run, dynamic_ports, ports, game)
+        services = provision(run, dynamic_ports, ports, game, project)
         dotnet = str(Path(shutil.which("dotnet") or "dotnet").resolve(strict=True))
-        for name in ORDER:
+        for name in ordered("lobby", "auth", "game", "gateway"):
             if (run / "cancel-start").exists():
                 raise RuntimeError("Startup cancelled")
             ports.pop(name).close()
-            child = Child(run, services[name], dotnet, room_evidence)
+            child = Child(run, services[name], dotnet, room_evidence, project)
             children[name] = child
             publish()
             child.wait_event("ready", 30)
@@ -57,7 +61,7 @@ def supervise(run, dynamic_ports, room_evidence=False, game="grid-game"):
                     break
                 request_path.unlink()
                 save(run / "stop-rejected.json", {"requestId": request.get("requestId")})
-            if any(children[name].process.poll() is not None for name in ("auth-1", "lobby-1")):
+            if any(children[name].process.poll() is not None for name in ordered("auth", "lobby")):
                 raise RuntimeError("Control role exited; stopping the remaining epoch")
             time.sleep(0.1)
     except Exception as error:
@@ -72,9 +76,9 @@ def supervise(run, dynamic_ports, room_evidence=False, game="grid-game"):
             state.setdefault("error", f"Could not publish stopping status: {error}")
         # Keep control links live while the directory stops allocating and rooms release.
         state["admissionBarriers"] = []
-        for name, command, event in (("gateway-1", "drain", "client-draining"),
-                                     ("gateway-2", "drain", "client-draining"),
-                                     ("lobby-1", "quiesce", "allocation-draining")):
+        for name in ordered("gateway", "lobby"):
+            command, event = (("drain", "client-draining") if services[name]["role"] == "gateway"
+                              else ("quiesce", "allocation-draining"))
             if name in children and children[name].process.poll() is None and children[name].identity["bootId"]:
                 try:
                     children[name].send(command)
@@ -82,26 +86,28 @@ def supervise(run, dynamic_ports, room_evidence=False, game="grid-game"):
                     state["admissionBarriers"].append({"serviceId": name, "event": event})
                 except Exception as error:
                     state.setdefault("error", f"{name} {command} failed: {error}")
-        for name in ("worker-1", "worker-2", "gateway-1", "gateway-2", "auth-1", "lobby-1"):
+        for name in ordered("game", "gateway", "auth", "lobby"):
             if name in children:
                 try:
                     records.append(children[name].stop())
                 except Exception as error:
                     records.append({"serviceId": name, "clean": False, "error": str(error)})
-        for name in ORDER:
-            (run / (name + ".pfx")).unlink(missing_ok=True)
-        ok = "error" not in state and len(records) == len(ORDER) and all(row["clean"] for row in records)
+        for certificate in run.glob("*.pfx"):
+            certificate.unlink()
+        ok = "error" not in state and len(records) == len(services) and all(row["clean"] for row in records)
         state["state"] = "stopped" if ok else "failed"
         publish()
     return 0 if ok else 1
 
 
-def start(run_id, dynamic_ports=False, no_build=False, room_evidence=False, game="grid-game"):
-    run = run_path(run_id)
+def start(run_id, dynamic_ports=False, no_build=False, room_evidence=False, game="grid-game", project=None):
+    run = run_path(run_id, project)
     run.mkdir(mode=0o700, parents=True, exist_ok=False)
     if not no_build:
-        build()
+        build(project)
     args = [sys.executable, str(Path(__file__).resolve()), "--supervise", "--run-id", run.name, "--game", game]
+    if project is not None:
+        args += ["--project", str(project)]
     if dynamic_ports:
         args.append("--dynamic-ports")
     if room_evidence:
@@ -131,7 +137,7 @@ def start(run_id, dynamic_ports=False, no_build=False, room_evidence=False, game
         deadline = time.monotonic() + 210
         while manager.poll() is None:
             if manifest.exists() and load(manifest)["state"] == "ready":
-                stop(manifest)
+                stop(manifest, project)
                 break
             if time.monotonic() >= deadline:
                 raise TimeoutError(f"Startup cancellation has not completed; see {manifest}")
@@ -146,9 +152,10 @@ if __name__ == "__main__":
     parser.add_argument("--dynamic-ports", action="store_true", help="reserve isolated loopback ports")
     parser.add_argument("--no-build", action="store_true", help="use existing Debug/net10.0 assemblies")
     parser.add_argument("--room-evidence", action="store_true", help="record Worker replay and network trace for each room")
+    parser.add_argument("--project", type=lambda path: Path(path).resolve())
     parser.add_argument("--game", choices=("grid-game", "physics-sandbox"), default="grid-game")
     parser.add_argument("--supervise", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.supervise:
-        sys.exit(supervise(run_path(args.run_id), args.dynamic_ports, args.room_evidence, args.game))
-    print(start(args.run_id, args.dynamic_ports, args.no_build, args.room_evidence, args.game))
+        sys.exit(supervise(run_path(args.run_id, args.project), args.dynamic_ports, args.room_evidence, args.game, args.project))
+    print(start(args.run_id, args.dynamic_ports, args.no_build, args.room_evidence, args.game, args.project))

@@ -73,9 +73,30 @@ def main():
     add.add_argument("features", nargs="*", metavar="FEATURE")
     add.add_argument("--non-interactive", action="store_true")
     commands.add_parser("prepare", help="restore installed dependencies after a clone or upgrade")
+    server = commands.add_parser("server", help="start or stop this game's local multiplayer server")
+    actions = server.add_subparsers(dest="server_action", required=True)
+    start = actions.add_parser("start")
+    start.add_argument("--run-id")
+    start.add_argument("--dynamic-ports", action="store_true")
+    stop = actions.add_parser("stop")
+    stop.add_argument("manifest", type=Path)
     args = parser.parse_args()
     root = Path.cwd().resolve()
     try:
+        if args.action == "server":
+            if "multiplayer" not in installed_features(root):
+                raise ValueError("Install multiplayer first using game.py add multiplayer.")
+            command = [sys.executable, str(ROOT / "scripts/server" / (args.server_action + "_local.py")),
+                       "--project", str(root)]
+            if args.server_action == "stop":
+                command.append(str(args.manifest))
+            else:
+                if args.run_id:
+                    command += ["--run-id", args.run_id]
+                if args.dynamic_ports:
+                    command.append("--dynamic-ports")
+            subprocess.run(command, check=True)
+            return
         if args.action == "prepare":
             configure(root, None)
             return

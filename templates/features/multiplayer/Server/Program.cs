@@ -7,11 +7,17 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AiNative.Hosting;
 using AiNative.Server.Configuration;
+using AiNative.Server.Rooms;
 using ClickGame;
+
+var registry = new GameRegistry(new ScoreModule());
+if (Array.IndexOf(args, "--role") >= 0)
+{
+    return await HostedRoomCommand.RunAsync(args, registry);
+}
 
 if (args is ["demo"])
 {
-    var registry = new GameRegistry(new ScoreModule());
     var (module, configuration) = registry.ReadScenario(JsonData.Parse(
         File.ReadAllBytes("Unity/Assets/StreamingAssets/game.scenario.json")));
     var inputs = CommandFile.Read(JsonData.Parse(File.ReadAllBytes("click.commands.json")), module);
@@ -33,7 +39,7 @@ if (args is ["demo"])
 
 if (args.Length != 2)
 {
-    Console.Error.WriteLine("Usage: Runner describe --scenario <scenario> | Server <deployment.local.json> <certificate directory>");
+    Console.Error.WriteLine("Usage: Server demo | Server <deployment.local.json> <certificate directory> | Server --role game ...");
     return 2;
 }
 
