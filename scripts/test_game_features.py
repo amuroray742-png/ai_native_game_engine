@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import shutil
 import stat
@@ -52,7 +53,10 @@ class FeatureTests(unittest.TestCase):
         cls.addClassCleanup(environment.stop)
         # CI already built the pinned bridge in the framework checkout. Fresh game clones share
         # only the verified native cache; sources, generated Unity plugins and game outputs are separate.
-        native_files(ROOT)
+        cls.supports_physics = (platform.system() in ("Windows", "Linux") and
+                                platform.machine().lower() in ("amd64", "x86_64"))
+        if cls.supports_physics:
+            native_files(ROOT)
 
     def test_toolchain_and_dirty_build_diagnostics(self):
         with mock.patch("build_native.shutil.which", return_value=None):
@@ -64,7 +68,7 @@ class FeatureTests(unittest.TestCase):
             (root / "native/jolt").mkdir(parents=True)
             (root / "native/jolt/physics_world.cpp").touch()
             self.assertIsNone(native_revision(root))
-            rid, library = host_library()
+            rid, library = host_library() if self.supports_physics else ("linux-x64", "libainative_jolt.so")
             self.assertFalse(valid_native(root, "unbuilt", rid, library))
 
     def test_failed_publication_restores_project_file_and_permissions(self):
@@ -119,7 +123,7 @@ class FeatureTests(unittest.TestCase):
     def test_create_combinations_and_relocate(self):
         with tempfile.TemporaryDirectory(prefix="games-") as tmp:
             parent = Path(tmp)
-            for physics in (False, True):
+            for physics in ((False, True) if self.supports_physics else (False,)):
                 for multi in (False, True):
                     with self.subTest(physics=physics, multiplayer=multi):
                         game = parent / f"Game {int(physics)}{int(multi)}"
@@ -135,8 +139,44 @@ class FeatureTests(unittest.TestCase):
                         roundtrip(game, 1, "initial")
                         if physics and multi:
                             self.check_clone(game, parent)
-                        elif physics or multi:
+                        elif self.supports_physics and (physics or multi):
                             self.check_increment(game, "multiplayer" if physics else "physics")
+
+    def test_custom_game_can_run_its_own_server_after_add_and_clone(self):
+        with tempfile.TemporaryDirectory(prefix="rooms-") as tmp:
+            parent = Path(tmp).resolve()
+            game = parent / "Customized score"
+            run(parent, sys.executable, str(ROOT / "scripts/game.py"), "create", str(game),
+                "--non-interactive", "--framework-url", ORIGIN)
+            rules = game / "Unity/Assets/Game/Rules/ScoreRules.cs"
+            rules.write_bytes(rules.read_bytes().replace(b"_score + 1", b"_score + 2"))
+            scenario = game / SCENE
+            scenario.write_bytes(scenario.read_bytes().replace(b'"initialScore": 0', b'"initialScore": 10'))
+            scene = game / "Unity/Assets/Scenes/Main.unity"
+            scene.write_bytes(scene.read_bytes().replace(b"Add point", b"Add two points"))
+            protected = {p: p.read_bytes() for p in (scene, rules, scenario)}
+            run(game, sys.executable, GAME, "add", "multiplayer")
+            self.assertEqual(protected, {p: p.read_bytes() for p in protected})
+            self.assertEqual(run(game, "dotnet", "run", "--project", "Server", "--", "demo").splitlines()[-1], "12")
+            run(game, "git", "add", "-A")
+            run(game, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "commit", "-qm", "Custom game with rooms")
+            clone = parent / "Relocated game"
+            run(parent, "git", "-c", "protocol.file.allow=always", "-c", f"url.{ROOT.as_uri()}.insteadOf={ORIGIN}",
+                "clone", "--recurse-submodules", "--", str(game), str(clone))
+            run(clone, sys.executable, GAME, "prepare")
+            self.assertEqual(run(clone, "git", "status", "--porcelain"), "")
+            manifest = Path(run(clone, sys.executable, GAME, "server", "start", "--dynamic-ports").splitlines()[-1])
+            try:
+                state = json.loads(manifest.read_bytes())
+                self.assertEqual(state["state"], "ready")
+                self.assertEqual(len(state["services"]), 4)
+                worker = next(s for s in state["services"] if s["serviceId"] == "worker")
+                self.assertEqual(Path(worker["assembly"]), clone / "Server/bin/Debug/net10.0/Server.dll")
+            finally:
+                run(clone, sys.executable, GAME, "server", "stop", str(manifest))
+            self.assertEqual(json.loads(manifest.read_bytes())["state"], "stopped")
+            self.assertEqual(list(manifest.parent.glob("*.pfx")), [])
 
     def check_increment(self, game, feature):
         rules = game / "Unity/Assets/Game/Rules/ScoreRules.cs"
@@ -224,17 +264,18 @@ class FeatureTests(unittest.TestCase):
             self.assertFalse((game / "Runner/AiNative.Physics.targets").exists())
             self.assertFalse((game / "game.json").exists())
             manifest.write_bytes(before)
-            empty = parent / "empty-toolchain"
-            empty.mkdir()
-            env = dict(os.environ, LOCALAPPDATA=str(empty), XDG_CACHE_HOME=str(empty))
-            if os.name == "nt":
-                env["ProgramFiles(x86)"] = str(empty)
-            else:
-                (empty / "git").symlink_to(shutil.which("git"))
-                env.update(PATH=str(empty), CXX="missing-cxx")
-            self.assertIn("C++", rejected(game, "add", "physics", env=env))
-            self.assertFalse((game / "Runner/AiNative.Physics.targets").exists())
-            self.assertFalse((game / "game.json").exists())
+            if self.supports_physics:
+                empty = parent / "empty-toolchain"
+                empty.mkdir()
+                env = dict(os.environ, LOCALAPPDATA=str(empty), XDG_CACHE_HOME=str(empty))
+                if os.name == "nt":
+                    env["ProgramFiles(x86)"] = str(empty)
+                else:
+                    (empty / "git").symlink_to(shutil.which("git"))
+                    env.update(PATH=str(empty), CXX="missing-cxx")
+                self.assertIn("C++", rejected(game, "add", "physics", env=env))
+                self.assertFalse((game / "Runner/AiNative.Physics.targets").exists())
+                self.assertFalse((game / "game.json").exists())
             (game / "Server").mkdir()
             user_file = game / "Server/Server.csproj"
             user_file.write_bytes(b"user project")
@@ -247,8 +288,9 @@ class FeatureTests(unittest.TestCase):
             self.assertIn("Google.Protobuf.dll", rejected(game, "add", "multiplayer"))
             self.assertEqual(plugin.read_bytes(), b"user dependency")
             plugin.unlink()
-            run(game, sys.executable, GAME, "add", "physics", "multiplayer")
-            self.assertEqual(json.loads((game / "game.json").read_bytes())["features"], ["multiplayer", "physics"])
+            selected = ["multiplayer", "physics"] if self.supports_physics else ["multiplayer"]
+            run(game, sys.executable, GAME, "add", *selected)
+            self.assertEqual(json.loads((game / "game.json").read_bytes())["features"], selected)
             self.assertEqual(readme, (game / "README.md").read_bytes())
             self.assertEqual(run(game / "Framework", "git", "status", "--porcelain"), "")
 
