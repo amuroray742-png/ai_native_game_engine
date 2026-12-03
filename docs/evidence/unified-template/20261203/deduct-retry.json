@@ -1,0 +1,92 @@
+{
+  "game": "Fresh Add",
+  "gameId": "deduct-game",
+  "runId": "deduct-retry-05da4802f28f",
+  "transport": "TCP / Protobuf v2",
+  "connections": {
+    "distinctGatewayPorts": false,
+    "aPort": 63086,
+    "bPort": 63086
+  },
+  "operation": {
+    "type": "Deduct",
+    "amount": 2
+  },
+  "initial": {
+    "a": {
+      "seat": 0,
+      "status": "Running",
+      "score": 10,
+      "tick": 0,
+      "revision": 6,
+      "lastRequestSequence": 0
+    },
+    "b": {
+      "seat": 1,
+      "status": "Running",
+      "score": 10,
+      "tick": 0,
+      "revision": 6,
+      "lastRequestSequence": 0
+    }
+  },
+  "aFirst": {
+    "requestSequence": 1,
+    "inputSequence": 1,
+    "tick": 1,
+    "revision": 7,
+    "code": "Ok",
+    "accepted": true,
+    "consumed": true
+  },
+  "aRetrySameSequenceAndPayload": {
+    "requestSequence": 1,
+    "inputSequence": 1,
+    "tick": 1,
+    "revision": 7,
+    "code": "Ok",
+    "accepted": true,
+    "consumed": true
+  },
+  "bAfterExplicitGetRoom": {
+    "seat": 1,
+    "status": "Running",
+    "score": 8,
+    "tick": 1,
+    "revision": 7,
+    "lastRequestSequence": 0
+  },
+  "bIndependentCommand": {
+    "requestSequence": 1,
+    "inputSequence": 2,
+    "tick": 2,
+    "revision": 8,
+    "code": "Ok",
+    "accepted": true,
+    "consumed": true
+  },
+  "final": {
+    "a": {
+      "seat": 0,
+      "status": "Running",
+      "score": 6,
+      "tick": 2,
+      "revision": 8,
+      "lastRequestSequence": 1
+    },
+    "b": {
+      "seat": 1,
+      "status": "Running",
+      "score": 6,
+      "tick": 2,
+      "revision": 8,
+      "lastRequestSequence": 1
+    }
+  },
+  "roomLeftAcknowledged": true,
+  "passed": true,
+  "deploymentStop": {
+    "manifestState": "stopped",
+    "serviceCount": 4
+  }
+}
