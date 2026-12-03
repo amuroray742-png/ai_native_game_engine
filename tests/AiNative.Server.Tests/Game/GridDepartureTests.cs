@@ -1,4 +1,3 @@
-using AiNative.Server.Rooms;
 using System;
 using System.Linq;
 using System.Threading;
@@ -8,6 +7,7 @@ using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Protocol.Wire;
+using AiNative.Server.Rooms;
 using AiNative.Server.Tests.Integration;
 using Xunit;
 

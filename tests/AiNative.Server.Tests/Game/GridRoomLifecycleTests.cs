@@ -1,4 +1,3 @@
-using AiNative.Server.Rooms;
 using System;
 using System.Linq;
 using System.Threading;
@@ -8,6 +7,7 @@ using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.GridGame.Server;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Rooms;
 using Xunit;
 using static AiNative.Server.Tests.Game.GridRoomFixture;
 

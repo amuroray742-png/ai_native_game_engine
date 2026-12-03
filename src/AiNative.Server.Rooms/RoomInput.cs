@@ -5,6 +5,7 @@ using AiNative.Server.Protocol.Wire;
 using Google.Protobuf;
 
 namespace AiNative.Server.Rooms;
+
 public class RoomInput
 {
     protected RoomInput(ServerMessage message, RelayCommandBody relay)

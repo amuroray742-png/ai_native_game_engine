@@ -16,7 +16,8 @@ public sealed class HostedRoomWorker : RoomWorkerService
         ServiceConfiguration service, IGameModule module, JsonElement configuration, ulong seed,
         RoomOptions options, ServerLog? log = null)
         : base(local, epoch, lobby, send, service, Factory(module, configuration, seed, options),
-            message => ReadCommand(module, message), publishFrames: true, log, synchronizeOnSecondSeat: false) { }
+            message => ReadCommand(module, message), publishFrames: true, log, synchronizeOnSecondSeat: false)
+    { }
 
     private static Func<RoomRoute, Action, WorkerRoom> Factory(IGameModule module, JsonElement configuration,
         ulong seed, RoomOptions options)

@@ -62,7 +62,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     public void OnMessage(Action<HostedRoomState> message)
     {
-        try { message(this); }
+        try
+        { message(this); }
         catch { Terminate("SimulationFaulted", true); throw; }
         finally { ArmTimer(); }
     }
@@ -71,7 +72,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     {
         try
         {
-            if (!Terminal) { _reason = "ServerStopping"; _status = "Closed"; _revision++; }
+            if (!Terminal)
+            { _reason = "ServerStopping"; _status = "Closed"; _revision++; }
             CancelPending();
             foreach (var seat in _seats)
             { closedMembers[seat.Player] = new ClosedMember(seat.Connection, seat.Bound, Snapshot(seat), null); }
@@ -87,7 +89,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     public void Terminate(string reason, bool faulted)
     {
-        if (Terminal) { return; }
+        if (Terminal)
+        { return; }
         _status = faulted ? "Faulted" : "Closed";
         _reason = reason;
         _revision++;
@@ -104,12 +107,14 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     private void ArmTimer()
     {
-        if (Terminal) { return; }
+        if (Terminal)
+        { return; }
         // A reserved seat gets its whole reconnect window, even close to the idle deadline.
         long due = _seats.Any(s => s.Expires.HasValue) ? long.MaxValue : _activityDeadline;
         foreach (var seat in _seats)
         { if (seat.Expires is long expires) { due = Math.Min(due, expires); } }
-        if (Ticking) { due = Math.Min(due, _nextTick); }
+        if (Ticking)
+        { due = Math.Min(due, _nextTick); }
         _timer?.Change(TimeSpan.FromSeconds(Math.Max(0.001, (double)(due - Now) / clock.TimestampFrequency)), Timeout.InfiniteTimeSpan);
     }
 
@@ -117,12 +122,14 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     public void CheckDeadline()
     {
-        if (Terminal) { return; }
+        if (Terminal)
+        { return; }
         long now = Now;
         foreach (var seat in _seats.Where(s => s.Expires.HasValue && s.Expires <= now).ToArray())
         {
             Depart(seat, "ReconnectTimeout");
-            if (Terminal) { return; }
+            if (Terminal)
+            { return; }
             _expired.Add(seat.Player);
             notify();
         }
@@ -131,14 +138,16 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             Terminate(_status == "WaitingForPlayers" ? "WaitingTimeout" : _reason ?? "IdleTimeout", false);
             return;
         }
-        if (!Ticking) { return; }
+        if (!Ticking)
+        { return; }
         int steps = 0;
         while (_nextTick <= now && Ticking && steps++ < 4)
         {
             Advance();
             _nextTick += Step;
         }
-        if (_nextTick <= now) { _nextTick = now + Step; }
+        if (_nextTick <= now)
+        { _nextTick = now + Step; }
     }
 
     internal Guid[] TakeExpiredMembers()
@@ -150,13 +159,17 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     internal RoomFrame Admit(Guid player)
     {
-        if (Terminal) { throw new RoomAdmissionException("RoomLost"); }
-        if (!_control) { throw new RoomAdmissionException("ControlUnavailable"); }
+        if (Terminal)
+        { throw new RoomAdmissionException("RoomLost"); }
+        if (!_control)
+        { throw new RoomAdmissionException("ControlUnavailable"); }
         foreach (var pair in _left.Where(p => p.Value.Leave is not { IsCurrent: true }).ToArray())
         { _left.Remove(pair.Key); }
         var existing = _seats.Find(s => s.Player == player);
-        if (existing != null) { return Snapshot(existing); }
-        if (_game != null || _seats.Count >= options.MaxPlayers) { throw new RoomAdmissionException("RoomFull"); }
+        if (existing != null)
+        { return Snapshot(existing); }
+        if (_game != null || _seats.Count >= options.MaxPlayers)
+        { throw new RoomAdmissionException("RoomFull"); }
         int index = Enumerable.Range(0, options.MaxPlayers).First(i => !_seats.Any(s => s.Index == i));
         var seat = new Seat(player, index, After(options.ReconnectSeconds));
         _left.Remove(player);
@@ -170,14 +183,16 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     private Seat Bound(Guid player, ConnectionRoute connection)
     {
         var seat = Member(player);
-        if (!seat.Bound || seat.Connection != connection) { throw new RoomAdmissionException("StaleConnection"); }
+        if (!seat.Bound || seat.Connection != connection)
+        { throw new RoomAdmissionException("StaleConnection"); }
         return seat;
     }
 
     internal RoomFrame Bind(Guid player, ConnectionRoute connection)
     {
         var seat = Member(player);
-        if (seat.Bound && seat.Connection == connection) { return Snapshot(seat); }
+        if (seat.Bound && seat.Connection == connection)
+        { return Snapshot(seat); }
         if (seat.Connection != null && connection.ConnectionGeneration <= seat.Connection.ConnectionGeneration)
         { throw new RoomAdmissionException("StaleConnection"); }
         seat.Connection = connection;
@@ -198,7 +213,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             _host ??= seat;
             if (options.StartMode == "full" && _game == null && _seats.Count == options.MaxPlayers && _seats.All(s => s.Online))
             { Start(); }
-            else { Refresh(); }
+            else
+            { Refresh(); }
         }
         return Snapshot(seat);
     }
@@ -206,8 +222,10 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     internal (RoomFrame, bool) AbandonAdmission(Guid player, ConnectionRoute connection)
     {
         var seat = Member(player);
-        if (seat.Connection != null && seat.Connection != connection) { throw new RoomAdmissionException("StaleConnection"); }
-        if (!seat.Bound && seat.Connection != null) { return (Snapshot(seat), false); }
+        if (seat.Connection != null && seat.Connection != connection)
+        { throw new RoomAdmissionException("StaleConnection"); }
+        if (!seat.Bound && seat.Connection != null)
+        { return (Snapshot(seat), false); }
         seat.Connection = connection;
         Drop(seat);
         return (Snapshot(seat), true);
@@ -237,7 +255,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     private RoomFrame Depart(Seat seat, string reason)
     {
         _seats.Remove(seat);
-        if (_host == seat) { _host = _seats.FirstOrDefault(s => s.Online); }
+        if (_host == seat)
+        { _host = _seats.FirstOrDefault(s => s.Online); }
         if (_seats.Count == 0 || (_game != null && !options.ContinueOnLeave && _status != "Finished"))
         { Terminate(reason, false); }
         else
@@ -254,15 +273,18 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     private void Refresh()
     {
-        if (_status != "Finished") { _activityDeadline = After(_game == null ? 300 : 1800); }
+        if (_status != "Finished")
+        { _activityDeadline = After(_game == null ? 300 : 1800); }
         if (_game != null && _status != "Finished")
         {
             var next = options.ContinueOnDisconnect || _seats.All(s => s.Online) ? "Running" : "WaitingForReconnect";
             if (next != _status)
             {
                 _status = next;
-                if (Ticking) { _nextTick = Now + Step; }
-                if (next == "WaitingForReconnect") { CancelPending(); }
+                if (Ticking)
+                { _nextTick = Now + Step; }
+                if (next == "WaitingForReconnect")
+                { CancelPending(); }
             }
         }
         Changed();
@@ -272,10 +294,13 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     internal RoomFrame SetControlAvailable(bool available)
     {
-        if (_control == available) { return Snapshot(); }
+        if (_control == available)
+        { return Snapshot(); }
         _control = available;
-        if (!available) { CancelPending(); }
-        else if (Ticking) { _nextTick = Now + Step; }
+        if (!available)
+        { CancelPending(); }
+        else if (Ticking)
+        { _nextTick = Now + Step; }
         Changed();
         return Snapshot();
     }
@@ -288,8 +313,11 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     {
         var metadata = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            hostSeat = _host?.Index ?? -1, minPlayers = options.MinPlayers, maxPlayers = options.MaxPlayers,
-            startMode = options.StartMode, events = includeEvents ? seat!.Events : EmptyEvents
+            hostSeat = _host?.Index ?? -1,
+            minPlayers = options.MinPlayers,
+            maxPlayers = options.MaxPlayers,
+            startMode = options.StartMode,
+            events = includeEvents ? seat!.Events : EmptyEvents
         });
         var roster = _seats.OrderBy(s => s.Index).Select(s => new RoomMember(s.Player, s.Index, s.Online)).ToArray();
         return new RoomFrame(_status, _reason, _revision, _game?.Tick, ByteString.CopyFrom(metadata),
@@ -301,7 +329,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         _game = create();
         _status = "Running";
         _activityDeadline = After(1800);
-        if (Ticking) { _nextTick = Now + Step; }
+        if (Ticking)
+        { _nextTick = Now + Step; }
         CaptureViews(EmptyEvents);
         Refresh();
     }
@@ -323,26 +352,36 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     internal Task<RoomCommandReply> Submit(RoomInput request)
     {
         Task<RoomCommandReply> Deny(string code) => Task.FromResult(Reply(request, code));
-        if (Terminal) { return Deny("RoomLost"); }
-        if (!_control) { return Deny("ControlUnavailable"); }
-        if (request.Route != route) { return Deny("StaleRoute"); }
+        if (Terminal)
+        { return Deny("RoomLost"); }
+        if (!_control)
+        { return Deny("ControlUnavailable"); }
+        if (request.Route != route)
+        { return Deny("StaleRoute"); }
         var seat = _seats.Find(s => s.Player == request.PlayerId);
-        if (seat == null) { return Deny("NotRoomMember"); }
-        if (!seat.Bound || seat.Connection != request.Connection) { return Deny("StaleConnection"); }
-        if (!seat.Online) { return Deny("NotSynchronized"); }
+        if (seat == null)
+        { return Deny("NotRoomMember"); }
+        if (!seat.Bound || seat.Connection != request.Connection)
+        { return Deny("StaleConnection"); }
+        if (!seat.Online)
+        { return Deny("NotSynchronized"); }
         long last = seat.Last?.RequestSequence ?? 0;
         if (seat.Last != null && request.RequestSequence == last)
         {
-            if (seat.Digest == request.Digest) { return Task.FromResult(seat.Last with { RequestId = request.RequestId }); }
+            if (seat.Digest == request.Digest)
+            { return Task.FromResult(seat.Last with { RequestId = request.RequestId }); }
             Drop(seat);
             return Deny("SequenceConflict");
         }
-        if (request.RequestSequence <= last) { return Deny("SequenceTooOld"); }
-        if (request.RequestSequence - last != 1) { return Deny("SequenceGap"); }
+        if (request.RequestSequence <= last)
+        { return Deny("SequenceTooOld"); }
+        if (request.RequestSequence - last != 1)
+        { return Deny("SequenceGap"); }
         var outstanding = _inputs.Find(i => i.Seat == seat);
         if (outstanding != null)
         {
-            if (outstanding.Request.Digest == request.Digest) { return ReplayPending(outstanding.Reply.Task, request.RequestId); }
+            if (outstanding.Request.Digest == request.Digest)
+            { return ReplayPending(outstanding.Reply.Task, request.RequestId); }
             _inputs.Remove(outstanding);
             outstanding.Reply.TrySetResult(Reply(outstanding.Request, "SequenceConflict"));
             Drop(seat);
@@ -358,17 +397,23 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
         if (request.Payload.IsEmpty)
         {
-            if (_game != null || options.StartMode != "host") { return Complete("RoomNotWaiting"); }
-            if (_host != seat) { return Complete("NotRoomHost"); }
-            if (_seats.Count < options.MinPlayers || _seats.Any(s => !s.Online)) { return Complete("NotEnoughPlayers"); }
+            if (_game != null || options.StartMode != "host")
+            { return Complete("RoomNotWaiting"); }
+            if (_host != seat)
+            { return Complete("NotRoomHost"); }
+            if (_seats.Count < options.MinPlayers || _seats.Any(s => !s.Online))
+            { return Complete("NotEnoughPlayers"); }
             Start();
             return Complete("Ok");
         }
-        if (_status != "Running") { return Complete("RoomNotRunning"); }
-        if (request.ExpectedTick > _game!.Tick || (!Ticking && request.ExpectedTick != _game.Tick)) { return Complete("StaleTick"); }
+        if (_status != "Running")
+        { return Complete("RoomNotRunning"); }
+        if (request.ExpectedTick > _game!.Tick || (!Ticking && request.ExpectedTick != _game.Tick))
+        { return Complete("StaleTick"); }
         var completion = new TaskCompletionSource<RoomCommandReply>(TaskCreationOptions.RunContinuationsAsynchronously);
         _inputs.Add(new Pending(seat, request, completion));
-        if (!Ticking) { Advance(); }
+        if (!Ticking)
+        { Advance(); }
         return completion.Task;
     }
 
@@ -396,13 +441,15 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             _reason = "GameWon";
             _activityDeadline = After(120);
         }
-        else if (_inputs.Count > 0) { _activityDeadline = After(1800); }
+        else if (_inputs.Count > 0)
+        { _activityDeadline = After(1800); }
 
         _revision++;
         foreach (var result in frame.GetProperty("inputs").EnumerateArray())
         {
             long sequence = long.Parse(result.GetProperty("sequence").GetString()!, CultureInfo.InvariantCulture);
-            if (!submitted.Remove(sequence, out var input)) { throw new InvalidOperationException("未提交的操作产生了结果。"); }
+            if (!submitted.Remove(sequence, out var input))
+            { throw new InvalidOperationException("未提交的操作产生了结果。"); }
             bool accepted = result.GetProperty("accepted").GetBoolean();
             var response = new RoomCommandReply(input.Request.RequestId, input.Request.RequestSequence,
                 accepted ? "Ok" : "RuleRejected", true, sequence, game.Tick, accepted, result.GetProperty("error").GetString(), _revision);
@@ -410,7 +457,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             input.Seat.Digest = input.Request.Digest;
             input.Reply.TrySetResult(response);
         }
-        if (submitted.Count != 0) { throw new InvalidOperationException("游戏未结算本步操作。"); }
+        if (submitted.Count != 0)
+        { throw new InvalidOperationException("游戏未结算本步操作。"); }
         bool hasInput = _inputs.Count > 0;
         _inputs.Clear();
         // Keep each visible event until the delivery task drains it. Empty fixed-step frames may be coalesced.
@@ -423,7 +471,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             _eventFrames.Add(new RoomPublication(seat.Player, seat.Connection!, snapshot));
         }
         int interval = Math.Max(1, game.Timing.TicksPerSecond / 20);
-        if (hasInput || _eventFrames.Count > 0 || game.Tick % interval == 0 || _status == "Finished") { notify(); }
+        if (hasInput || _eventFrames.Count > 0 || game.Tick % interval == 0 || _status == "Finished")
+        { notify(); }
     }
 
     internal RoomPublication[] CollectPublications()

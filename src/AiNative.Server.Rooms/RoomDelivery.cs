@@ -70,16 +70,19 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
                 { continue; }
                 if (!await SendAsync(target.Connection, null, WorkerWire.Snapshot(route, item.Frame), Guid.NewGuid()))
                 { failedPlayers.Add(target); }
-                else { _recipients[item.Player] = target with { Revision = item.Frame.Revision }; }
+                else
+                { _recipients[item.Player] = target with { Revision = item.Frame.Revision }; }
             }
-            foreach (var target in failedPlayers) { await DropIfCurrentAsync(target.Player, target.Connection); }
+            foreach (var target in failedPlayers)
+            { await DropIfCurrentAsync(target.Player, target.Connection); }
             return;
         }
         var failed = new List<Recipient>(2);
         foreach (var recipient in _recipients.Values.Where(item => item.Synchronized && item.Player != except))
         {
             RoomFrame frame;
-            try { frame = await room.SnapshotAsync(recipient.Player, recipient.Connection); }
+            try
+            { frame = await room.SnapshotAsync(recipient.Player, recipient.Connection); }
             catch (RoomAdmissionException denied) when (denied.Code is "NotRoomMember" or "StaleConnection")
             { failed.Add(recipient); continue; }
             if (!await SendAsync(recipient.Connection, null, WorkerWire.Snapshot(route, frame), Guid.NewGuid()))
@@ -98,11 +101,13 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
         if (room is HostedRoom && message.Envelope.RelayCommand != null)
         {
             RoomInput input;
-            try { input = readCommand(message); }
+            try
+            { input = readCommand(message); }
             catch (ProtocolException) { WorkerWire.SendError(send, message, route, connection, "InvalidMessage"); return; }
             var reply = await room.SubmitAsync(input);
             await _order.WaitAsync(token);
-            try { await DeliverResultAsync(message, input, reply); }
+            try
+            { await DeliverResultAsync(message, input, reply); }
             finally { _order.Release(); }
             return;
         }

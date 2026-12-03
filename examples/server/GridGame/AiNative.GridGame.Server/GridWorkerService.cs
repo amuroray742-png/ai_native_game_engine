@@ -1,4 +1,3 @@
-using AiNative.Server.Rooms;
 using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -12,6 +11,7 @@ using AiNative.Server.Diagnostics;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Wire;
+using AiNative.Server.Rooms;
 
 namespace AiNative.GridGame.Server;
 
@@ -33,7 +33,8 @@ public sealed class GridWorkerService : RoomWorkerService
 
     public override async Task StopAsync(CancellationToken token)
     {
-        try { await base.StopAsync(token); }
+        try
+        { await base.StopAsync(token); }
         finally
         {
             if (_trace != null)

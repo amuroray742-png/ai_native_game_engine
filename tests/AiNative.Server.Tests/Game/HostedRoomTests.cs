@@ -103,7 +103,8 @@ public sealed class HostedRoomTests
         var a = _fixture.A;
         var b = _fixture.B;
         var c = GridRoomFixture.Player();
-        foreach (var member in new[] { a, b, c }) { await Join(room, member); }
+        foreach (var member in new[] { a, b, c })
+        { await Join(room, member); }
         await room.SubmitAsync(Input(a, 1, start: true));
         Assert.Equal("Running", (await room.DisconnectAsync(a.PlayerId, a.Connection)).Status);
         clock.Milliseconds += 5000;
@@ -129,7 +130,8 @@ public sealed class HostedRoomTests
         await using var room = NewRoom(new RoomOptions(ReconnectSeconds: 3600), clock: clock);
         var a = _fixture.A;
         await Join(room, a);
-        if (running) { await Join(room, _fixture.B); }
+        if (running)
+        { await Join(room, _fixture.B); }
         clock.Milliseconds = (running ? 1799 : 299) * 1000;
         await room.DisconnectAsync(a.PlayerId, a.Connection);
         clock.Milliseconds += 3599000;
@@ -180,7 +182,8 @@ public sealed class HostedRoomTests
             Assert.Equal("draw", draw.GetProperty("kind").GetString());
             Assert.Equal(2, draw.GetProperty("count").GetInt32());
             Assert.Equal(who == a, draw.TryGetProperty("card", out var face));
-            if (who == a) { Assert.Equal("hearts-ace", face.GetString()); }
+            if (who == a)
+            { Assert.Equal("hearts-ace", face.GetString()); }
             var refreshed = Check(await room.SnapshotAsync(who.PlayerId, who.Connection), who, 2);
             Assert.Empty(Json(refreshed.Configuration).GetProperty("events").EnumerateArray());
         }
@@ -263,7 +266,8 @@ public sealed class HostedRoomTests
 
         public override JsonElement EventsFor(int seat, JsonElement events)
         {
-            if (events.GetArrayLength() == 0) { return events; }
+            if (events.GetArrayLength() == 0)
+            { return events; }
             return seat == 0 ? JsonSerializer.SerializeToElement(new[] { new { kind = "draw", count = 2, card = "hearts-ace" } }) :
                 JsonSerializer.SerializeToElement(new[] { new { kind = "draw", count = 2 } });
         }
@@ -288,10 +292,13 @@ public sealed class HostedRoomTests
         public JsonElement Advance()
         {
             Tick++;
-            foreach (var input in _pending) { _scores[input.Seat]++; }
-            var frame = JsonSerializer.SerializeToElement(new {
+            foreach (var input in _pending)
+            { _scores[input.Seat]++; }
+            var frame = JsonSerializer.SerializeToElement(new
+            {
                 inputs = _pending.Select(p => new { sequence = p.Sequence.ToString(), accepted = true, error = (string?)null }),
-                events = _pending.Select(p => p.Seat) });
+                events = _pending.Select(p => p.Seat)
+            });
             Processed = Submitted;
             _pending.Clear();
             return frame;
