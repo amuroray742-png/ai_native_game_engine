@@ -133,7 +133,8 @@
         "dependencies": {
           "AiNative.GridGame.Hosting": "[1.0.0, )",
           "AiNative.GridGame.Multiplayer.Protocol": "[1.0.0, )",
-          "AiNative.Server": "[1.0.0, )"
+          "AiNative.Server": "[1.0.0, )",
+          "AiNative.Server.Rooms": "[1.0.0, )"
         }
       },
       "ainative.hosting": {
@@ -200,6 +201,13 @@
         "type": "Project",
         "dependencies": {
           "AiNative.Multiplayer.Protocol": "[1.0.0, )"
+        }
+      },
+      "ainative.server.rooms": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Hosting": "[1.0.0, )",
+          "AiNative.Server": "[1.0.0, )"
         }
       },
       "ainative.server.testclient": {

@@ -7,13 +7,13 @@ using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Wire;
 
-namespace AiNative.GridGame.Server;
+namespace AiNative.Server.Rooms;
 
 /// <summary>终局单方离席只占用一次原成员操作名额。目录确认释放后才向对应连接报告 RoomLeft。</summary>
-internal sealed class GridDepartureOutbox(ServerPeer lobby, SendWorkerMessage send)
+internal sealed class DepartureOutbox(ServerPeer lobby, SendWorkerMessage send)
 {
-    private sealed record Departure(Guid Membership, Guid Player, RoomRoute Route, ConnectionRoute Connection,
-        ServerPeer Gateway, Guid Request, string RequestId);
+    private sealed record Departure(Guid Membership, Guid Player, RoomRoute Route, ConnectionRoute? Connection,
+        ServerPeer? Gateway, Guid Request, string? RequestId);
     private readonly ConcurrentDictionary<Guid, Departure> _pending = new();
 
     internal void Publish(Guid membership, Guid player, RoomRoute route, ConnectionRoute connection, ServerMessage message)
@@ -23,10 +23,16 @@ internal sealed class GridDepartureOutbox(ServerPeer lobby, SendWorkerMessage se
         var current = _pending.GetOrAdd(membership, pending);
         if (current != pending)
         {
-            GridWorkerWire.SendError(send, message, route, connection, "OutcomeUnknown");
+            WorkerWire.SendError(send, message, route, connection, "OutcomeUnknown");
             return;
         }
         Transmit(pending);
+    }
+
+    internal void PublishTimeout(Guid membership, Guid player, RoomRoute route)
+    {
+        var departure = new Departure(membership, player, route, null, null, Guid.Empty, null);
+        Transmit(_pending.GetOrAdd(membership, departure));
     }
 
     private void Transmit(Departure item) =>
@@ -57,14 +63,16 @@ internal sealed class GridDepartureOutbox(ServerPeer lobby, SendWorkerMessage se
         { Transmit(item); }
     }
 
-    internal void Confirm(ServerMessage message)
+    internal bool Confirm(ServerMessage message)
     {
         if (message.Source != lobby || !_pending.TryGetValue(message.OperationId, out var item) ||
             ServerUuid.Read(message.Envelope.MembershipLeftAck.MembershipOperationId) != item.Membership ||
             ServerUuid.Read(message.Envelope.MembershipLeftAck.PlayerId) != item.Player ||
             message.Room != item.Route ||
             !_pending.TryRemove(new System.Collections.Generic.KeyValuePair<Guid, Departure>(item.Membership, item)))
-        { return; }
-        send(item.Gateway, item.Request, GridWorkerWire.Envelope(item.Route, item.Connection, item.RequestId, GridWorkerWire.Left(item.Route)));
+        { return false; }
+        if (item.Gateway != null && item.Connection != null)
+        { send(item.Gateway, item.Request, WorkerWire.Envelope(item.Route, item.Connection, item.RequestId, WorkerWire.Left(item.Route))); }
+        return true;
     }
 }

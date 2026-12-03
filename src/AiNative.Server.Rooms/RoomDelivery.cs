@@ -14,14 +14,14 @@ using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Wire;
 using NLog;
 
-namespace AiNative.GridGame.Server;
+namespace AiNative.Server.Rooms;
 
 /// <summary>按房间串行提交操作和发布回复。这里的连接表只用于投递，准入由房间裁定。</summary>
-internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendWorkerMessage send,
-    GridRoomDirectory directory, GridDepartureOutbox departures, ServerLog? log = null,
-    Func<ServerMessage, GridRoomRequest>? readCommand = null)
+internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerMessage send,
+    RoomDirectory directory, DepartureOutbox departures, Func<ServerMessage, RoomInput> readCommand,
+    ServerLog? log = null)
 {
-    private sealed record Recipient(Guid Player, ConnectionRoute Connection, bool Synchronized, bool HasBoard);
+    private sealed record Recipient(Guid Player, ConnectionRoute Connection, bool Synchronized, bool HasBoard, long Revision = -1);
 
     private readonly SemaphoreSlim _order = new(1);
     private readonly Dictionary<Guid, Recipient> _recipients = new(2);
@@ -44,6 +44,12 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
                 await _order.WaitAsync();
                 try
                 {
+                    foreach (Guid departed in await room.TakeExpiredMembersAsync())
+                    {
+                        _recipients.Remove(departed);
+                        Guid membership = await directory.MemberOperationAsync(route, departed);
+                        departures.PublishTimeout(membership, departed, route);
+                    }
                     await BroadcastFramesAsync();
                 }
                 finally { _order.Release(); }
@@ -54,29 +60,59 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
 
     private async Task BroadcastFramesAsync(Guid? except = null)
     {
+        if (room is HostedRoom hosted)
+        {
+            var failedPlayers = new HashSet<Recipient>();
+            foreach (var item in await hosted.CollectPublicationsAsync())
+            {
+                if (!_recipients.TryGetValue(item.Player, out var target) || !target.Synchronized ||
+                    target.Connection != item.Connection || target.Revision >= item.Frame.Revision || item.Player == except)
+                { continue; }
+                if (!await SendAsync(target.Connection, null, WorkerWire.Snapshot(route, item.Frame), Guid.NewGuid()))
+                { failedPlayers.Add(target); }
+                else { _recipients[item.Player] = target with { Revision = item.Frame.Revision }; }
+            }
+            foreach (var target in failedPlayers) { await DropIfCurrentAsync(target.Player, target.Connection); }
+            return;
+        }
         var failed = new List<Recipient>(2);
         foreach (var recipient in _recipients.Values.Where(item => item.Synchronized && item.Player != except))
         {
-            var frame = await room.SnapshotAsync(recipient.Player, recipient.Connection);
-            if (!await SendAsync(recipient.Connection, null, GridWorkerWire.Snapshot(route, frame), Guid.NewGuid()))
+            RoomFrame frame;
+            try { frame = await room.SnapshotAsync(recipient.Player, recipient.Connection); }
+            catch (RoomAdmissionException denied) when (denied.Code is "NotRoomMember" or "StaleConnection")
+            { failed.Add(recipient); continue; }
+            if (!await SendAsync(recipient.Connection, null, WorkerWire.Snapshot(route, frame), Guid.NewGuid()))
             { failed.Add(recipient); }
         }
         foreach (var recipient in failed)
         { await DropIfCurrentAsync(recipient.Player, recipient.Connection); }
     }
 
-    private Task BroadcastMembershipAsync(GridRoomSnapshot snapshot, Guid? except = null) =>
-        _frames == null ? BroadcastAsync(GridWorkerWire.Status(route, snapshot), except) : BroadcastFramesAsync(except);
+    private Task BroadcastMembershipAsync(RoomFrame snapshot, Guid? except = null) =>
+        _frames == null ? BroadcastAsync(WorkerWire.Status(route, snapshot), except) : BroadcastFramesAsync(except);
 
     internal async Task DispatchAsync(ServerMessage message, Guid player, ConnectionRoute connection, CancellationToken token)
     {
+        // A fixed-step room must admit both peers' inputs before waiting for the next simulation step.
+        if (room is HostedRoom && message.Envelope.RelayCommand != null)
+        {
+            RoomInput input;
+            try { input = readCommand(message); }
+            catch (ProtocolException) { WorkerWire.SendError(send, message, route, connection, "InvalidMessage"); return; }
+            var reply = await room.SubmitAsync(input);
+            await _order.WaitAsync(token);
+            try { await DeliverResultAsync(message, input, reply); }
+            finally { _order.Release(); }
+            return;
+        }
         await _order.WaitAsync(token);
         try
         {
             switch (message.Envelope.BodyCase)
             {
                 case ServerEnvelope.BodyOneofCase.BindPlayer:
-                    GridRoomSnapshot binding = await room.BindAsync(player, connection);
+                    RoomFrame binding = await room.BindAsync(player, connection);
                     if (!_recipients.TryGetValue(player, out var previous) || previous.Connection != connection)
                     {
                         _recipients[player] = new Recipient(player, connection, false, false);
@@ -93,12 +129,12 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
                     { throw new IOException("绑定确认未能入队。"); }
                     break;
                 case ServerEnvelope.BodyOneofCase.RelayCommand:
-                    GridRoomRequest request;
+                    RoomInput request;
                     try
-                    { request = readCommand == null ? GridRoomRequest.FromRelay(message) : readCommand(message); }
+                    { request = readCommand(message); }
                     catch (ProtocolException)
                     {
-                        GridWorkerWire.SendError(send, message, route, connection, "InvalidMessage");
+                        WorkerWire.SendError(send, message, route, connection, "InvalidMessage");
                         break;
                     }
                     await RelayAsync(message, request);
@@ -119,7 +155,7 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
             error.Code is "ResultEncodingFailed" or "OutcomeUnknown")
         {
             // 先向发起者回报此次操作，再让关闭通知占用这条房间发送队列。
-            GridWorkerWire.SendError(send, message, route, connection, error.Code);
+            WorkerWire.SendError(send, message, route, connection, error.Code);
         }
         finally { _order.Release(); }
     }
@@ -131,8 +167,8 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
         {
             foreach (Recipient recipient in _recipients.Values.Where(item => item.Synchronized && !item.HasBoard).ToArray())
             {
-                GridRoomSnapshot snapshot = await room.SynchronizeAsync(recipient.Player, recipient.Connection);
-                if (!await SendAsync(recipient.Connection, null, GridWorkerWire.Snapshot(route, snapshot), Guid.NewGuid()))
+                RoomFrame snapshot = await room.SynchronizeAsync(recipient.Player, recipient.Connection);
+                if (!await SendAsync(recipient.Connection, null, WorkerWire.Snapshot(route, snapshot), Guid.NewGuid()))
                 { await DisconnectAndNotifyAsync(recipient); }
                 else
                 { _recipients[recipient.Player] = recipient with { HasBoard = true }; }
@@ -147,15 +183,15 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
         switch (message.Envelope.RoomRequest.RequestType)
         {
             case "GetRoom":
-                GridRoomSnapshot current = await room.SnapshotAsync(player, connection);
-                if (!await SendAsync(connection, id, GridWorkerWire.Snapshot(route, current), message.OperationId))
+                RoomFrame current = await room.SnapshotAsync(player, connection);
+                if (!await SendAsync(connection, id, WorkerWire.Snapshot(route, current), message.OperationId))
                 { await DropIfCurrentAsync(player, connection); }
                 break;
             case "ResumeRoom":
-                GridRoomSnapshot baseline = await room.SynchronizeAsync(player, connection);
-                var recipient = new Recipient(player, connection, true, baseline.Tick.HasValue);
+                RoomFrame baseline = await room.SynchronizeAsync(player, connection);
+                var recipient = new Recipient(player, connection, true, baseline.Tick.HasValue, baseline.Revision);
                 _recipients[player] = recipient;
-                if (!await SendAsync(connection, id, GridWorkerWire.Snapshot(route, baseline), message.OperationId))
+                if (!await SendAsync(connection, id, WorkerWire.Snapshot(route, baseline), message.OperationId))
                 { await DisconnectAndNotifyAsync(recipient); }
                 else
                 {
@@ -165,34 +201,39 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
                 break;
             case "LeaveRoom":
                 Guid membership = await directory.MemberOperationAsync(route, player);
-                GridRoomSnapshot left = await room.LeaveAsync(player, connection);
+                RoomFrame left = await room.LeaveAsync(player, connection);
                 bool firstDeparture = _recipients.Remove(player);
-                if (left.Status == "Finished")
+                if (left.Status is not ("Closed" or "Faulted"))
                 { departures.Publish(membership, player, route, connection, message); }
                 else
-                { await SendAsync(connection, id, GridWorkerWire.Left(route), message.OperationId); }
+                { await SendAsync(connection, id, WorkerWire.Left(route), message.OperationId); }
                 if (firstDeparture && left.Status != "Closed")
                 { await BroadcastMembershipAsync(left); }
                 break;
         }
     }
 
-    private async Task RelayAsync(ServerMessage message, GridRoomRequest request)
+    private async Task RelayAsync(ServerMessage message, RoomInput request)
     {
-        GridRoomReply result = await room.SubmitAsync(request);
+        RoomCommandReply result = await room.SubmitAsync(request);
+        await DeliverResultAsync(message, request, result);
+    }
+
+    private async Task DeliverResultAsync(ServerMessage message, RoomInput request, RoomCommandReply result)
+    {
         bool acknowledged = await SendAsync(request.Connection, result.RequestId,
-            GridWorkerWire.Result(route, result), message.OperationId);
+            WorkerWire.Result(route, result), message.OperationId);
         if (result.Code == "SequenceConflict")
         {
             _recipients.Remove(request.PlayerId);
-            GridRoomSnapshot current = await room.SnapshotAsync(request.PlayerId);
+            RoomFrame current = await room.SnapshotAsync(request.PlayerId);
             await BroadcastMembershipAsync(current);
             return;
         }
         // 先排入本 Tick 的更新，再发布由发送失败产生的较新 RoomStatus。
         if (result.Events != null)
         {
-            await BroadcastAsync(GridWorkerWire.StateUpdate(route, result),
+            await BroadcastAsync(WorkerWire.StateUpdate(route, result),
                 except: acknowledged ? null : request.PlayerId);
         }
         if (!acknowledged)
@@ -204,7 +245,7 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
         var gateway = new ServerPeer(target.GatewayId, target.GatewayBootId, ServerRole.Gateway);
         try
         {
-            return send(gateway, operation, GridWorkerWire.Envelope(route, target, id, payload));
+            return send(gateway, operation, WorkerWire.Envelope(route, target, id, payload));
         }
         catch (ArgumentException error)
         {
@@ -241,7 +282,7 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
         _recipients.Remove(recipient.Player);
         try
         {
-            GridRoomSnapshot snapshot = await room.DisconnectAsync(recipient.Player, recipient.Connection);
+            RoomFrame snapshot = await room.DisconnectAsync(recipient.Player, recipient.Connection);
             await BroadcastMembershipAsync(snapshot);
         }
         catch (RoomAdmissionException error) when (error.Code is "RoomLost" or "StaleConnection" or "NotRoomMember") { }
@@ -271,7 +312,7 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
                 ServiceStatus = new ServiceStatus
                 {
                     Code = available ? "ControlAvailable" : "ControlUnavailable",
-                    Match = GridWorkerWire.Match(route)
+                    Match = WorkerWire.Match(route)
                 }
             });
         }
@@ -291,14 +332,14 @@ internal sealed class GridRoomDelivery(RoomRoute route, GridGameRoom room, SendW
         finally { _order.Release(); }
     }
 
-    internal async Task PublishClosedAsync(GridClosedRoom closed)
+    internal async Task PublishClosedAsync(ClosedRoom closed)
     {
         _frames?.TryComplete();
         await _publishing;
         await _order.WaitAsync();
         try
         {
-            ClientEnvelope status = GridWorkerWire.Status(route, closed.Summary);
+            ClientEnvelope status = WorkerWire.Status(route, closed.Summary);
             foreach (PlayerBinding binding in closed.Bindings)
             {
                 if (_recipients.TryGetValue(binding.PlayerId, out var recipient) && recipient.Synchronized &&

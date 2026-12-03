@@ -1,3 +1,4 @@
+using AiNative.Server.Rooms;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -40,12 +41,12 @@ public sealed class GridRoomDirectoryTests
 
     private readonly Clock _clock = new();
 
-    private GridRoomDirectory Directory(int threads = 1, int rooms = 2, int operations = 10000) =>
+    private RoomDirectory Directory(int threads = 1, int rooms = 2, int operations = 10000) =>
         new(Guid.NewGuid(), "worker", Guid.NewGuid(), "grid", "v1", "digest", threads,
             route => GridGameRoom.Create(route, GridRoomFixture.ScenarioConfiguration, 42, _clock),
             _clock, operations, rooms);
 
-    private static Task<GridAllocationResult> Allocate(GridRoomDirectory directory, Guid allocation, Guid room) =>
+    private static Task<RoomAllocation> Allocate(RoomDirectory directory, Guid allocation, Guid room) =>
         directory.AllocateAsync(allocation, room, "grid", "v1", "digest");
 
     [Fact]
@@ -171,7 +172,7 @@ public sealed class GridRoomDirectoryTests
     public async Task StartupFailureIsFinalForThisAllocationAndReleasesSlot()
     {
         int attempts = 0;
-        await using var directory = new GridRoomDirectory(Guid.NewGuid(), "w", Guid.NewGuid(), "grid", "v1", "digest",
+        await using var directory = new RoomDirectory(Guid.NewGuid(), "w", Guid.NewGuid(), "grid", "v1", "digest",
             1, route => GridGameRoom.Create(route, ++attempts == 1
                 ? System.Text.Json.JsonSerializer.SerializeToElement(new { width = -1 })
                 : GridRoomFixture.ScenarioConfiguration, 42, _clock), _clock);
@@ -231,7 +232,7 @@ public sealed class GridRoomDirectoryTests
         var slowRoom = Guid.NewGuid();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new System.Threading.ManualResetEventSlim(false);
-        await using var directory = new GridRoomDirectory(Guid.NewGuid(), "worker", Guid.NewGuid(),
+        await using var directory = new RoomDirectory(Guid.NewGuid(), "worker", Guid.NewGuid(),
             "grid", "v1", "digest", 2, route => new GridGameRoom(route, GridRoomFixture.ScenarioConfiguration, config =>
             {
                 if (route.RoomId == slowRoom)
@@ -245,7 +246,7 @@ public sealed class GridRoomDirectoryTests
         var other = (await Allocate(directory, Guid.NewGuid(), Guid.NewGuid())).Route!;
         Guid operation = Guid.NewGuid(), player = Guid.NewGuid();
         await directory.AdmitAsync(Guid.NewGuid(), Guid.NewGuid(), first);
-        Task<GridMembershipResult> admit = directory.AdmitAsync(operation, player, first);
+        Task<RoomAdmission> admit = directory.AdmitAsync(operation, player, first);
         try
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -345,7 +346,7 @@ public sealed class GridRoomDirectoryTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new System.Threading.ManualResetEventSlim(false);
         int created = 0;
-        await using var directory = new GridRoomDirectory(Guid.NewGuid(), "worker", Guid.NewGuid(),
+        await using var directory = new RoomDirectory(Guid.NewGuid(), "worker", Guid.NewGuid(),
             "grid", "v1", "digest", 2, route =>
             {
                 System.Threading.Interlocked.Increment(ref created);

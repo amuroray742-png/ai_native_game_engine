@@ -1,3 +1,4 @@
+using AiNative.Server.Rooms;
 using System.Text.Json;
 using System.Threading.Tasks;
 using AiNative.GridGame.Multiplayer.Protocol;
@@ -33,7 +34,7 @@ public sealed class GridRoomCreationTests
         Assert.Equal("Running", resumed.Status);
         CheckBoard(resumed);
 
-        void CheckBoard(GridRoomSnapshot snapshot)
+        void CheckBoard(RoomFrame snapshot)
         {
             Assert.True(JsonElement.DeepEquals(board, GridWireJson.DecodeConfiguration(snapshot.Configuration)));
         }

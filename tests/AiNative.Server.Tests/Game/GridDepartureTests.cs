@@ -1,3 +1,4 @@
+using AiNative.Server.Rooms;
 using System;
 using System.Linq;
 using System.Threading;
@@ -20,9 +21,9 @@ public sealed class GridDepartureTests
         var f = new ControlFixture();
         var route = new RoomRoute(f.Epoch, Guid.NewGuid(), f.Worker.ServiceId, f.Worker.BootId, Guid.NewGuid());
         await using var room = GridGameRoom.Create(route, GridRoomFixture.ScenarioConfiguration, 42);
-        await using var directory = new GridRoomDirectory(f.Epoch, f.Worker.ServiceId, f.Worker.BootId,
+        await using var directory = new RoomDirectory(f.Epoch, f.Worker.ServiceId, f.Worker.BootId,
             "grid-game", "1", new string('a', 64), 1, _ => room);
-        var delivery = new GridRoomDelivery(route, room, f.Send, directory, new GridDepartureOutbox(f.Lobby, f.Send));
+        var delivery = new RoomDelivery(route, room, f.Send, directory, new DepartureOutbox(f.Lobby, f.Send), GridRoomRequest.FromRelay);
         Guid first = Guid.NewGuid(), second = Guid.NewGuid();
         var connection = new ConnectionRoute(f.Gateway.ServiceId, f.Gateway.BootId, Guid.NewGuid(), 1);
         await room.AdmitAsync(first);
@@ -63,7 +64,7 @@ public sealed class GridDepartureTests
         Guid member = Guid.NewGuid(), player = Guid.NewGuid();
         var route = new RoomRoute(f.Epoch, Guid.NewGuid(), f.Worker.ServiceId, f.Worker.BootId, Guid.NewGuid());
         var socket = new ConnectionRoute(f.Gateway.ServiceId, f.Gateway.BootId, Guid.NewGuid(), 1);
-        var outbox = new GridDepartureOutbox(f.Lobby, f.Send);
+        var outbox = new DepartureOutbox(f.Lobby, f.Send);
         var request = Read(f.Gateway, Guid.NewGuid(), new ServerEnvelope
         {
             RoomRequest = new RoomRequestBody

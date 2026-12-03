@@ -1,3 +1,4 @@
+using AiNative.Server.Rooms;
 using System;
 using System.Globalization;
 using AiNative.GridGame.Multiplayer.Protocol;
@@ -10,7 +11,7 @@ using Google.Protobuf;
 namespace AiNative.GridGame.Server;
 
 /// <summary>已通过中继信封校验的不可变请求。房间根据当前席位赋予操作阵营。</summary>
-public sealed class GridRoomRequest
+public sealed class GridRoomRequest : RoomInput
 {
     private readonly Intent? _intent;
 
@@ -31,20 +32,9 @@ public sealed class GridRoomRequest
         _intent = DecodeIntent(command);
     }
 
-    private GridRoomRequest(ServerMessage message, RelayCommandBody relay)
-    {
-        OperationId = message.OperationId;
-        Route = message.Room!;
-        Connection = message.Connection!;
-        PlayerId = ServerUuid.Read(relay.PlayerId);
-        RequestId = relay.RequestId;
-        RequestSequence = relay.RequestSequence;
-        ExpectedTick = relay.ExpectedTick;
-    }
+    private GridRoomRequest(ServerMessage message, RelayCommandBody relay) : base(message, relay) { }
 
-    public ByteString Payload { get; private init; } = ByteString.Empty;
-
-    public static GridRoomRequest FromPayload(ServerMessage message, ByteString canonical)
+    public new static GridRoomRequest FromPayload(ServerMessage message, ByteString canonical)
     {
         var relay = message.Envelope.RelayCommand;
         return new GridRoomRequest(message, relay)
@@ -53,19 +43,6 @@ public sealed class GridRoomRequest
             Digest = relay.ExpectedTick.ToString(CultureInfo.InvariantCulture) + "/" + canonical.ToBase64()
         };
     }
-
-    public Guid OperationId { get; }
-    public RoomRoute Route { get; }
-    public ConnectionRoute Connection { get; }
-    public Guid PlayerId { get; }
-    public string RequestId { get; }
-    public long RequestSequence { get; }
-    public long ExpectedTick { get; }
-    public string Digest { get; private init; } = "";
-
-    // 固定预算覆盖请求、路由、意图及字符串对象头，另计保留的 UTF-16 内容。
-    public int RetainedBytes => 512 + sizeof(char) *
-        (Route.WorkerId.Length + Connection.GatewayId.Length + RequestId.Length + Digest.Length) + Payload.Length;
 
     public static GridRoomRequest FromRelay(ServerMessage message)
     {

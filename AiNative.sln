@@ -53,6 +53,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AiNative.PhysicsSandbox.Mul
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AiNative.PhysicsSandbox.Server", "examples\server\PhysicsSandbox\AiNative.PhysicsSandbox.Server\AiNative.PhysicsSandbox.Server.csproj", "{1B7DBE34-42F3-41F3-84F4-272EE8435643}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AiNative.Server.Rooms", "src\AiNative.Server.Rooms\AiNative.Server.Rooms.csproj", "{39106E63-9525-488F-87AC-48808AC54C4D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -327,6 +329,18 @@ Global
 		{1B7DBE34-42F3-41F3-84F4-272EE8435643}.Release|x64.Build.0 = Release|Any CPU
 		{1B7DBE34-42F3-41F3-84F4-272EE8435643}.Release|x86.ActiveCfg = Release|Any CPU
 		{1B7DBE34-42F3-41F3-84F4-272EE8435643}.Release|x86.Build.0 = Release|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Debug|x64.Build.0 = Debug|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Debug|x86.Build.0 = Debug|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Release|x64.ActiveCfg = Release|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Release|x64.Build.0 = Release|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Release|x86.ActiveCfg = Release|Any CPU
+		{39106E63-9525-488F-87AC-48808AC54C4D}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -354,5 +368,6 @@ Global
 		{98AA4A60-9EB7-4871-9CD2-978A8767E625} = {B36A84DF-456D-A817-6EDD-3EC3E7F6E11F}
 		{98AFCA2B-9516-40BD-B4AE-6E5813BA3C19} = {B36A84DF-456D-A817-6EDD-3EC3E7F6E11F}
 		{1B7DBE34-42F3-41F3-84F4-272EE8435643} = {B36A84DF-456D-A817-6EDD-3EC3E7F6E11F}
+		{39106E63-9525-488F-87AC-48808AC54C4D} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

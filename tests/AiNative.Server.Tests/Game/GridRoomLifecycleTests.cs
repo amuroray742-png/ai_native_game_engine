@@ -1,3 +1,4 @@
+using AiNative.Server.Rooms;
 using System;
 using System.Linq;
 using System.Threading;
@@ -364,7 +365,7 @@ public sealed class GridRoomLifecycleTests
         Assert.Null(closed.Observation);
     }
 
-    private static async Task<GridRoomSnapshot> AssertClosed(GridGameRoom room, string reason)
+    private static async Task<RoomFrame> AssertClosed(GridGameRoom room, string reason)
     {
         await room.Completion.WaitAsync(TimeSpan.FromSeconds(5));
         var result = await room.ClosedSummary;

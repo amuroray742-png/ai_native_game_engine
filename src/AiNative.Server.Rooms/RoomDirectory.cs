@@ -7,30 +7,31 @@ using System.Threading.Tasks;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
 
-namespace AiNative.GridGame.Server;
+namespace AiNative.Server.Rooms;
 
-public sealed record GridAllocationResult(string Code, RoomRoute? Route = null);
-public sealed record GridMembershipResult(string Code, int? Seat = null);
-public sealed record GridClosedRoom(RoomRoute Route, GridRoomSnapshot Summary, IReadOnlyList<PlayerBinding> Bindings)
+public sealed record RoomAllocation(string Code, RoomRoute? Route = null);
+public sealed record RoomAdmission(string Code, int? Seat = null);
+public sealed record ClosedRoom(RoomRoute Route, RoomFrame Summary, IReadOnlyList<PlayerBinding> Bindings)
 {
-    internal GridGameRoom? Source { get; init; }
+    internal WorkerRoom? Source { get; init; }
 }
 
 /// <summary>单个 Worker boot 的控制操作台账。只在线程真实退出后发布关闭和归还线程名额。</summary>
-public sealed class GridRoomDirectory : IAsyncDisposable
+public sealed class RoomDirectory : IAsyncDisposable
 {
     private sealed record AllocationBody(Guid RoomId, string GameId, string Version, string Digest);
-    private sealed record Allocation(AllocationBody? Body, GridAllocationResult Result);
-    private sealed record Membership(Guid Player, RoomRoute Route, GridMembershipResult Result);
-    private sealed class RoomEntry(Guid allocationId, RoomRoute route, GridGameRoom room)
+    private sealed record Allocation(AllocationBody? Body, RoomAllocation Result);
+    private sealed record Membership(Guid Player, RoomRoute Route, RoomAdmission Result);
+    private sealed class RoomEntry(Guid allocationId, RoomRoute route, WorkerRoom room)
     {
         public Guid AllocationId { get; } = allocationId;
         public RoomRoute Route { get; } = route;
-        public GridGameRoom Room { get; } = room;
+        public WorkerRoom Room { get; } = room;
         public Dictionary<Guid, Guid> Members { get; } = new(2);
+        public Dictionary<Guid, Guid> Departures { get; } = new();
         public Task Reaped { get; set; } = Task.CompletedTask;
     }
-    private sealed record Archive(Guid Allocation, string Reason, RoomRoute Route, IReadOnlyDictionary<Guid, GridClosedMember> Members);
+    private sealed record Archive(Guid Allocation, string Reason, RoomRoute Route, IReadOnlyDictionary<Guid, ClosedMember> Members);
 
     private readonly SemaphoreSlim _gate = new(1);
     private readonly Guid _epoch;
@@ -42,22 +43,22 @@ public sealed class GridRoomDirectory : IAsyncDisposable
     private readonly int _threads;
     private readonly int _rooms;
     private readonly int _operationBudget;
-    private readonly Func<RoomRoute, GridGameRoom> _create;
+    private readonly Func<RoomRoute, WorkerRoom> _create;
     private readonly TimeProvider _clock;
     private readonly Dictionary<Guid, RoomEntry> _active = new();
-    private readonly Dictionary<Guid, Task<GridAllocationResult>> _starting = new();
+    private readonly Dictionary<Guid, Task<RoomAllocation>> _starting = new();
     private readonly HashSet<Guid> _reservedRooms = new();
     private readonly Dictionary<Guid, Archive> _closed = new();
     private readonly Dictionary<Guid, Allocation> _allocations = new();
     private readonly Dictionary<Guid, Membership> _memberships = new();
-    private readonly Dictionary<Guid, Task<GridMembershipResult>> _pendingAdmissions = new();
+    private readonly Dictionary<Guid, Task<RoomAdmission>> _pendingAdmissions = new();
     private readonly HashSet<Guid> _expiredAllocations = new();
     // 每个曾发布的 roomId 对应唯一成功分配，索引大小受不可回收的 allocation 操作预算约束。
     private readonly HashSet<Guid> _retiredRoomIds = new();
     private readonly HashSet<Guid> _expiredMemberships = new();
     private enum Retention { Allocation, Membership, Room }
     private readonly Queue<(long Since, Retention Kind, Guid Id)> _retention = new();
-    private readonly Channel<GridClosedRoom> _events;
+    private readonly Channel<ClosedRoom> _events;
     private bool _controlAvailable = true;
     private volatile bool _draining;
     private readonly TaskCompletionSource _retirementRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -66,8 +67,8 @@ public sealed class GridRoomDirectory : IAsyncDisposable
     public Task RoomsDrained => _drained.Task;
     private bool _stopping;
 
-    public GridRoomDirectory(Guid controlEpoch, string workerId, Guid workerBootId, string gameId,
-        string gameVersion, string configurationDigest, int maxRoomThreads, Func<RoomRoute, GridGameRoom> createRoom,
+    public RoomDirectory(Guid controlEpoch, string workerId, Guid workerBootId, string gameId,
+        string gameVersion, string configurationDigest, int maxRoomThreads, Func<RoomRoute, WorkerRoom> createRoom,
         TimeProvider? clock = null, int operationBudget = 10000, int maxRooms = 100)
     {
         if (maxRoomThreads < 1 || maxRoomThreads > maxRooms)
@@ -86,10 +87,10 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         _operationBudget = operationBudget;
         _create = createRoom;
         _clock = clock ?? TimeProvider.System;
-        _events = Channel.CreateBounded<GridClosedRoom>(maxRooms);
+        _events = Channel.CreateBounded<ClosedRoom>(maxRooms);
     }
 
-    public ChannelReader<GridClosedRoom> ClosedRooms => _events.Reader;
+    public ChannelReader<ClosedRoom> ClosedRooms => _events.Reader;
     public bool IsDraining => _draining;
 
     private void Expire()
@@ -126,15 +127,15 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         return used < _operationBudget;
     }
 
-    public Task<GridAllocationResult> AllocateAsync(Guid allocationId, Guid roomId, string gameId,
+    public Task<RoomAllocation> AllocateAsync(Guid allocationId, Guid roomId, string gameId,
         string gameVersion, string configurationDigest) =>
         AllocationAsync(allocationId, new AllocationBody(roomId, gameId, gameVersion, configurationDigest));
 
-    public Task<GridAllocationResult> QueryAllocationAsync(Guid allocationId) => AllocationAsync(allocationId, null);
+    public Task<RoomAllocation> QueryAllocationAsync(Guid allocationId) => AllocationAsync(allocationId, null);
 
-    private async Task<GridAllocationResult> AllocationAsync(Guid id, AllocationBody? body)
+    private async Task<RoomAllocation> AllocationAsync(Guid id, AllocationBody? body)
     {
-        Task<GridAllocationResult> response;
+        Task<RoomAllocation> response;
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -169,7 +170,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
                 { refusal = "Rejected"; }
                 if (refusal != null)
                 {
-                    var result = new GridAllocationResult(refusal);
+                    var result = new RoomAllocation(refusal);
                     _allocations.Add(id, new Allocation(body, result));
                     Retain(Retention.Allocation, id);
                     return result;
@@ -185,9 +186,9 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         return await response.ConfigureAwait(false);
     }
 
-    private async Task<GridAllocationResult> StartRoomAsync(Guid id, RoomRoute route)
+    private async Task<RoomAllocation> StartRoomAsync(Guid id, RoomRoute route)
     {
-        GridGameRoom? room = null;
+        WorkerRoom? room = null;
         try
         {
             room = _create(route);
@@ -205,7 +206,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         }
 
         Task gateApplied = Task.CompletedTask;
-        GridAllocationResult result;
+        RoomAllocation result;
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -247,7 +248,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         return "RoomNotFound";
     }
 
-    public async Task<GridGameRoom> ResolveAsync(RoomRoute route)
+    public async Task<WorkerRoom> ResolveAsync(RoomRoute route)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
         try
@@ -267,22 +268,41 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         {
             if (RouteError(route) is string error)
             { throw new RoomAdmissionException(error); }
-            if (!_active[route.RoomId].Members.TryGetValue(player, out Guid membership))
+            var room = _active[route.RoomId];
+            if (!room.Members.TryGetValue(player, out Guid membership) &&
+                !(room.Departures.TryGetValue(player, out membership) && _memberships.ContainsKey(membership)))
             { throw new RoomAdmissionException("NotRoomMember"); }
             return membership;
         }
         finally { _gate.Release(); }
     }
 
-    public Task<GridMembershipResult> AdmitAsync(Guid operationId, Guid playerId, RoomRoute route) =>
+    internal async Task ConfirmDepartureAsync(RoomRoute route, Guid player, Guid membership)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (RouteError(route) == null && _active[route.RoomId] is var room &&
+                room.Members.TryGetValue(player, out var current) && current == membership)
+            {
+                room.Members.Remove(player);
+                room.Departures[player] = membership;
+                _memberships[membership] = _memberships[membership] with { Result = new("NotAdmitted") };
+                Retain(Retention.Membership, membership);
+            }
+        }
+        finally { _gate.Release(); }
+    }
+
+    public Task<RoomAdmission> AdmitAsync(Guid operationId, Guid playerId, RoomRoute route) =>
         MembershipAsync(operationId, playerId, route, false);
 
-    public Task<GridMembershipResult> QueryMembershipAsync(Guid operationId, Guid playerId, RoomRoute route) =>
+    public Task<RoomAdmission> QueryMembershipAsync(Guid operationId, Guid playerId, RoomRoute route) =>
         MembershipAsync(operationId, playerId, route, true);
 
-    private async Task<GridMembershipResult> MembershipAsync(Guid id, Guid player, RoomRoute route, bool query)
+    private async Task<RoomAdmission> MembershipAsync(Guid id, Guid player, RoomRoute route, bool query)
     {
-        Task<GridMembershipResult> response;
+        Task<RoomAdmission> response;
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -307,7 +327,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
                 var entry = _active[route.RoomId];
                 if (query || entry.Members.ContainsKey(player))
                 {
-                    var refusal = new GridMembershipResult(query ? "NotAdmitted" : "AlreadyInRoom");
+                    var refusal = new RoomAdmission(query ? "NotAdmitted" : "AlreadyInRoom");
                     _memberships.Add(id, new Membership(player, route, refusal));
                     Retain(Retention.Membership, id);
                     return refusal;
@@ -322,9 +342,9 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         return await response.ConfigureAwait(false);
     }
 
-    private async Task<GridMembershipResult> CompleteAdmissionAsync(Guid id, Guid player, RoomEntry entry)
+    private async Task<RoomAdmission> CompleteAdmissionAsync(Guid id, Guid player, RoomEntry entry)
     {
-        GridMembershipResult result;
+        RoomAdmission result;
         try
         {
             var state = await entry.Room.AdmitAsync(player).ConfigureAwait(false);
@@ -353,17 +373,17 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
-    public async Task<GridRoomSnapshot> BindAsync(RoomRoute route, Guid player, ConnectionRoute connection) =>
+    public async Task<RoomFrame> BindAsync(RoomRoute route, Guid player, ConnectionRoute connection) =>
         await (await ResolveAsync(route).ConfigureAwait(false)).BindAsync(player, connection).ConfigureAwait(false);
 
-    public Task<GridRoomSnapshot> GetRoomAsync(RoomRoute route, Guid player) => GetSnapshotAsync(route, player, null);
-    public Task<GridRoomSnapshot> GetRoomAsync(RoomRoute route, Guid player, ConnectionRoute connection) =>
+    public Task<RoomFrame> GetRoomAsync(RoomRoute route, Guid player) => GetSnapshotAsync(route, player, null);
+    public Task<RoomFrame> GetRoomAsync(RoomRoute route, Guid player, ConnectionRoute connection) =>
         GetSnapshotAsync(route, player, connection);
 
-    public Task<GridRoomSnapshot> LeaveAsync(RoomRoute route, Guid player, ConnectionRoute connection) =>
+    public Task<RoomFrame> LeaveAsync(RoomRoute route, Guid player, ConnectionRoute connection) =>
         GetSnapshotAsync(route, player, connection, leave: true);
 
-    private async Task<GridRoomSnapshot> GetSnapshotAsync(RoomRoute route, Guid player, ConnectionRoute? connection,
+    private async Task<RoomFrame> GetSnapshotAsync(RoomRoute route, Guid player, ConnectionRoute? connection,
         bool leave = false)
     {
         while (true)
@@ -434,7 +454,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
             Retain(Retention.Room, entry.Route.RoomId);
             var bindings = members.Where(pair => pair.Value.Reachable && pair.Value.Binding != null)
                 .Select(pair => new PlayerBinding(pair.Key, pair.Value.Binding!)).ToArray();
-            if (!_events.Writer.TryWrite(new GridClosedRoom(entry.Route, summary, Array.AsReadOnly(bindings)) { Source = entry.Room }))
+            if (!_events.Writer.TryWrite(new ClosedRoom(entry.Route, summary, Array.AsReadOnly(bindings)) { Source = entry.Room }))
             { throw new InvalidOperationException("房间关闭通知预留容量不足。"); }
             CheckDrained();
         }
@@ -488,7 +508,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         await propagation.ConfigureAwait(false);
     }
 
-    private static async Task SetRoomGateAsync(GridGameRoom room, bool available)
+    private static async Task SetRoomGateAsync(WorkerRoom room, bool available)
     {
         try
         { await room.SetControlAvailableAsync(available).ConfigureAwait(false); }
@@ -512,7 +532,7 @@ public sealed class GridRoomDirectory : IAsyncDisposable
         { await Task.WhenAll(pending).ConfigureAwait(false); }
         finally { _events.Writer.TryComplete(); }
 
-        async Task StopStartingRoomAsync(Task<GridAllocationResult> startup)
+        async Task StopStartingRoomAsync(Task<RoomAllocation> startup)
         {
             var result = await startup.ConfigureAwait(false);
             if (result.Route == null)

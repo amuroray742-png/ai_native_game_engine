@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../AiNative.GridGame.Multiplayer.Protocol/AiNative.GridGame.Multiplayer.Protocol.csproj" />
+    <ProjectReference Include="../../../../src/AiNative.Server.Rooms/AiNative.Server.Rooms.csproj" />
     <InternalsVisibleTo Include="AiNative.Server.Tests" />
     <ProjectReference Include="../../../../src/AiNative.Server/AiNative.Server.csproj" />
     <ProjectReference Include="../../../AiNative.GridGame.Hosting/AiNative.GridGame.Hosting.csproj" />
