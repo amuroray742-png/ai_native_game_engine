@@ -20,7 +20,7 @@ MonoBehaviour:
   BundleNaming: 0
   Groups:
   - Id: RoomMenus
-    Name: 
+    Name:
     Folders: []
     Assets:
     - Asset: {fileID: 3277499327988319621, guid: c06ca33c7dc224c95a4bb345a3b59e1f, type: 3}
@@ -31,6 +31,6 @@ MonoBehaviour:
   BundleWarningBytes: 0
   TotalWarningBytes: 0
   Shaders: {fileID: 0}
-  _lastBuildPath: 
+  _lastBuildPath:
   _lastBuildVersion: 0
-  _lastBuildCatalogSha256: 
+  _lastBuildCatalogSha256:
