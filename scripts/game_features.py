@@ -57,6 +57,9 @@ def merge_network_packages(changes):
         deps = read_json(packages / name, "package.json")["dependencies"]
         dependencies[name] = current
         required[name] = dict(version=current, depth=0, source="local", dependencies=deps)
+    # Keep framework packages together so restoring a removed entry reproduces the committed manifest.
+    for name in required:
+        dependencies[name] = dependencies.pop(name)
     assets = required[CORE + ".assets"]["dependencies"]
     network = required[NETWORK]["dependencies"]
     for name, source, deps in ((UNITASK, "registry", network),
