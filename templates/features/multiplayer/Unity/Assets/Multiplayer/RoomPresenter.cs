@@ -130,7 +130,7 @@ namespace GameRooms
         private void OnFrame(long tick, long lastRequest, JsonElement observation)
         {
             Refresh();
-            if (showingRemote) { app.Game.ShowRemote(observation, session.Events); }
+            if (showingRemote) { app.ShowFrame(observation, session.Events); }
         }
 
         private void Refresh()
@@ -143,7 +143,7 @@ namespace GameRooms
             if (showingRemote != remote)
             {
                 showingRemote = remote;
-                if (remote) { app.Game.StartRemote(command => Run(() => session.SubmitAsync(command)).Forget()); }
+                if (remote) { app.Game.StartRemote(command => Run(() => app.SubmitAsync(command)).Forget()); }
                 else if (attached) { app.Game.StopGame(); }
             }
             bool local = attached && mode == Mode.Local;
@@ -174,7 +174,7 @@ namespace GameRooms
             view.status.text = problem ?? waiting;
             view.playStatus.text = problem ?? (session.Status == "Finished" ? "本局结束" :
                 (session.Seat == session.HostSeat ? "房主" : "玩家") + $" · 座位 {session.Seat + 1}");
-            if (remote) { app.Game.EnableRemoteInput(ready && session.CanAct); }
+            if (remote) { app.Game.EnableRemoteInput(!writing && app.CanSubmit); }
         }
     }
 }

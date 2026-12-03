@@ -49,6 +49,7 @@ namespace AiNative.Unity
         }
 
         public void ShowRemote(JsonElement observation, JsonElement events) => Present(observation, events);
+        public void ShowRemotePreview(JsonElement observation) => Present(observation, EmptyEvents);
         public void EnableRemoteInput(bool enabled) => SetInputEnabled(enabled);
 
         protected void Submit(JsonElement command)

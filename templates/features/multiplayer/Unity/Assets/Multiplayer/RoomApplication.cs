@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Text.Json;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Unity;
 using AiNative.Unity.Multiplayer;
@@ -13,13 +14,48 @@ using Core = AiNative.UnityCore.Core;
 
 namespace GameRooms
 {
-    public sealed class RoomApplication : MonoBehaviour
+    public sealed partial class RoomApplication : MonoBehaviour
     {
         public static Func<AssetsModule> CreateAssets = () => new AssetsModule();
         private static RoomApplication instance;
         internal GameSessionView Game { get; private set; }
         internal JsonRoomSession Session { get; private set; }
         internal event Action Attached;
+        private IRoomPreview preview;
+        private double receivedAt;
+        internal bool CanSubmit => preview?.CanSubmit ?? Session.CanAct;
+        partial void ConfigurePrediction();
+
+        public void UsePrediction<TWorld>(Func<JsonElement, TWorld> restore, Action<TWorld, JsonElement> apply,
+            Action<TWorld> step, Func<TWorld, JsonElement> observe) where TWorld : class, IDisposable
+        {
+            if (Game.Module.Timing.TicksPerSecond <= 0 || preview != null)
+            { throw new InvalidOperationException("Configure one prediction world for a fixed-step game."); }
+            preview = new RoomPreview<TWorld>(Session, restore, apply, step, observe);
+        }
+
+        internal UniTask SubmitAsync(JsonElement input)
+        {
+            if (preview == null) { return Session.SubmitAsync(input); }
+            var sent = preview.SubmitAsync(input);
+            Update();
+            return sent;
+        }
+
+        internal void ShowFrame(JsonElement state, JsonElement events)
+        {
+            receivedAt = Time.realtimeSinceStartupAsDouble;
+            Game.ShowRemote(preview?.Observation(state) ?? state, events);
+        }
+
+        private void Update()
+        {
+            if (preview == null || Session.Status != "Running" || !Session.HasBaseline || !Session.Tick.HasValue) { return; }
+            long steps = (long)((Time.realtimeSinceStartupAsDouble - receivedAt) * Game.Module.Timing.TicksPerSecond);
+            if (preview.Advance(Session.Tick.Value + steps))
+            { Game.ShowRemotePreview(preview.Observation(Session.Observation)); }
+        }
+
         private NetworkModule network;
         private Core core;
         private EventSystem input;
@@ -79,12 +115,15 @@ namespace GameRooms
             input.gameObject.SetActive(true);
             var module = game.Module;
             Session = new JsonRoomSession(network, module.Id, module.Version.ToString(CultureInfo.InvariantCulture));
+            ConfigurePrediction();
             Attached?.Invoke();
         }
 
         private void Detach()
         {
             if (Game != null) { Game.Closing -= Detach; }
+            preview?.Dispose();
+            preview = null;
             Game = null;
             var retired = Session;
             Session = null;

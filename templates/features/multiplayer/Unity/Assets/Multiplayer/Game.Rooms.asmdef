@@ -1,6 +1,7 @@
 {
   "name": "Game.Rooms",
   "references": [
+    "Game.Rules",
     "AiNative.Unity",
     "AiNative.Unity.Multiplayer",
     "AiNative.UnityCore",

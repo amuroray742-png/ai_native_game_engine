@@ -51,7 +51,8 @@ namespace GameRooms
                 {
                     string key = round.ToString(CultureInfo.InvariantCulture);
                     string code;
-                    if (Host)
+                    bool creator = Host == (round == 1);
+                    if (creator)
                     {
                         await Press("Create");
                         await Wait(() => !string.IsNullOrEmpty(Field<Text>("RoomCode")?.text), "room code");
@@ -80,10 +81,10 @@ namespace GameRooms
                     if (!Host) { await Press("Add point"); }
                     await Score(initial + 2 * step);
                     await Barrier(key + "-second-input");
-                    if (Host == (round == 1)) { await Press("ExitGame"); }
+                    if (creator) { await Press("ExitGame"); }
                     await Wait(() => Ready("Create") && !Ready("Copy"), "return to lobby");
                     await Barrier(key + "-lobby");
-                    Debug.Log($"Room UI smoke {role} round {round}: {initial} -> {initial + step} -> {initial + 2 * step}");
+                    Debug.Log($"Room UI smoke {role} round {round} ({(creator ? "created" : "joined")}): {initial} -> {initial + step} -> {initial + 2 * step}");
                 }
                 Publish(role + "-passed", "ok");
                 Application.Quit(0);

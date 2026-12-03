@@ -4,7 +4,28 @@
 
 ## 新游戏怎么接
 
-用 `PredictedRoom<TWorld>` 绑定 Unity 的 `JsonRoomSession`。构造时传入三个游戏已有的动作：从本席观察建立可丢弃的世界、执行一种普通游戏命令、推进一固定步。游戏新增命令沿用同一提交入口，无需注册单独的网络消息。房间提供的初始可见观察必须能重建准备预测的部分。服务器应在发送前完成可见性筛选，只发送该席有权取得的数据。
+使用默认菜单的新工程，在 `Unity/Assets/Multiplayer/RoomApplication.Prediction.cs` 实现下面的可选方法。示例中的 `MyWorld` 是玩法自己的固定步世界。四个函数分别从当前玩家看到的结果恢复世界、提交已有的玩法命令、推进一步、读出可显示的结果。
+
+```csharp
+namespace GameRooms
+{
+    public sealed partial class RoomApplication
+    {
+        partial void ConfigurePrediction()
+        {
+            UsePrediction(
+                visible => MyWorld.FromVisibleObservation(visible),
+                (world, command) => world.Submit(command),
+                world => world.Step(),
+                world => world.Observe());
+        }
+    }
+}
+```
+
+玩法按钮保持调用 `GameSessionView.Submit`。房间负责排队、发送命令和接收确认。等待服务器期间，画面用本机预测的观察更新。服务端事件只在收到对应的权威帧时交给画面。预测世界应实现 `IDisposable`，并包含本次互动可能影响的可见物体，例如球和可移动的箱子。
+
+自定义菜单也可以直接用 `PredictedRoom<TWorld>` 绑定 Unity 的 `JsonRoomSession`。构造时传入三个游戏已有的动作：从本席观察建立可丢弃的世界、执行一种普通游戏命令、推进一固定步。游戏新增命令沿用同一提交入口，无需注册单独的网络消息。房间提供的初始可见观察必须能重建准备预测的部分。服务器应在发送前完成可见性筛选，只发送该席有权取得的数据。
 
 ```csharp
 // 这三个函数由游戏提供。visible 只包含当前玩家可见的数据。
