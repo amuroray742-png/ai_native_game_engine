@@ -189,6 +189,7 @@ public class RoomWorkerService : IGameWorkerService
                             RoomFrame snapshot = await _directory.GetRoomAsync(route, playerId, connection);
                             envelope = WorkerWire.Envelope(route, connection, requestId, WorkerWire.Snapshot(route, snapshot));
                         }
+                        await _directory.WaitForClosedDeliveryAsync(route, token);
                         _send(message.Source, message.OperationId, envelope);
                         return;
                     }
@@ -229,6 +230,7 @@ public class RoomWorkerService : IGameWorkerService
                     _log?.Write("room-close-notification-failed", NLog.LogLevel.Error, error.GetType().Name, room: closed.Route);
                 }
             }
+            closed.Published.TrySetResult();
             _send(_lobby, Guid.NewGuid(), new ServerEnvelope
             {
                 RoomClosed = new RoomClosedBody

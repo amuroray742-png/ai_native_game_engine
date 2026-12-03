@@ -62,19 +62,8 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
     {
         if (room is HostedRoom hosted)
         {
-            var failedPlayers = new HashSet<Recipient>();
-            foreach (var item in await hosted.CollectPublicationsAsync())
-            {
-                if (!_recipients.TryGetValue(item.Player, out var target) || !target.Synchronized ||
-                    target.Connection != item.Connection || target.Revision >= item.Frame.Revision || item.Player == except)
-                { continue; }
-                if (!await SendAsync(target.Connection, null, WorkerWire.Snapshot(route, item.Frame), Guid.NewGuid()))
-                { failedPlayers.Add(target); }
-                else
-                { _recipients[item.Player] = target with { Revision = item.Frame.Revision }; }
-            }
-            foreach (var target in failedPlayers)
-            { await DropIfCurrentAsync(target.Player, target.Connection); }
+            var failedPlayers = await SendPublicationsAsync(await hosted.CollectPublicationsAsync());
+            foreach (var target in failedPlayers) { await DropIfCurrentAsync(target.Player, target.Connection); }
             return;
         }
         var failed = new List<Recipient>(2);
@@ -90,6 +79,26 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
         }
         foreach (var recipient in failed)
         { await DropIfCurrentAsync(recipient.Player, recipient.Connection); }
+    }
+
+    private async Task<HashSet<Recipient>> SendPublicationsAsync(IEnumerable<RoomPublication> frames, bool closing = false)
+    {
+        var failed = new HashSet<Recipient>();
+        foreach (var frame in frames)
+        {
+            if (!_recipients.TryGetValue(frame.Player, out var target) || !target.Synchronized ||
+                target.Connection != frame.Connection || target.Revision >= frame.Frame.Revision || failed.Contains(target))
+            { continue; }
+            try
+            {
+                if (!await SendAsync(target.Connection, null, WorkerWire.Snapshot(route, frame.Frame), Guid.NewGuid()))
+                { failed.Add(target); }
+                else { _recipients[frame.Player] = target with { Revision = frame.Frame.Revision }; }
+            }
+            catch (RoomAdmissionException error) when (closing && error.Code == "ResultEncodingFailed")
+            { failed.Add(target); }
+        }
+        return failed;
     }
 
     private Task BroadcastMembershipAsync(RoomFrame snapshot, Guid? except = null) =>
@@ -185,6 +194,11 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
     private async Task RequestAsync(ServerMessage message, Guid player, ConnectionRoute connection)
     {
         string id = message.Envelope.RoomRequest.RequestId;
+        if (room is HostedRoom hosted && message.Envelope.RoomRequest.RequestType is "GetRoom" or "ResumeRoom")
+        {
+            await ReadHostedRoomAsync(hosted, message, player, connection);
+            return;
+        }
         switch (message.Envelope.RoomRequest.RequestType)
         {
             case "GetRoom":
@@ -216,6 +230,31 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
                 { await BroadcastMembershipAsync(left); }
                 break;
         }
+    }
+
+    private async Task ReadHostedRoomAsync(HostedRoom hosted, ServerMessage message, Guid player, ConnectionRoute connection)
+    {
+        bool synchronize = message.Envelope.RoomRequest.RequestType == "ResumeRoom";
+        var (reply, publications) = await hosted.ReadForDeliveryAsync(player, connection, synchronize);
+        var failed = await SendPublicationsAsync(publications);
+        string id = message.Envelope.RoomRequest.RequestId;
+        if (!failed.Any(r => r.Player == player && r.Connection == connection))
+        {
+            if (!_recipients.TryGetValue(player, out var recipient) || recipient.Connection != connection)
+            {
+                recipient = new Recipient(player, connection, false, false);
+                _recipients[player] = recipient;
+            }
+            if (await SendAsync(connection, id, WorkerWire.Snapshot(route, reply), message.OperationId))
+            {
+                _recipients[player] = recipient with { Synchronized = synchronize || recipient.Synchronized,
+                    Connection = connection, Revision = reply.Revision, HasBoard = reply.Tick.HasValue };
+                if (synchronize)
+                { log?.Write("room-synchronized", LogLevel.Info, connection: connection, playerId: player, room: route, tick: reply.Tick); }
+            }
+            else { failed.Add(recipient); }
+        }
+        foreach (var recipient in failed) { await DropIfCurrentAsync(recipient.Player, recipient.Connection); }
     }
 
     private async Task RelayAsync(ServerMessage message, RoomInput request)
@@ -346,6 +385,13 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
         await _order.WaitAsync();
         try
         {
+            // The actor may have stopped before its publication task got a chance to drain the final events.
+            if (room is HostedRoom hosted)
+            {
+                var remaining = hosted.FinalEvents.Where(frame => closed.Bindings.Any(binding =>
+                    binding.PlayerId == frame.Player && binding.Connection == frame.Connection));
+                await SendPublicationsAsync(remaining, closing: true);
+            }
             ClientEnvelope status = WorkerWire.Status(route, closed.Summary);
             foreach (PlayerBinding binding in closed.Bindings)
             {

@@ -14,7 +14,8 @@ namespace AiNative.Server.Rooms;
 
 /// <summary>房间线程独占规则实例和成员表。绑定身份、处理操作及产生每位玩家的视图均在此线程完成。</summary>
 internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create, RoomOptions options,
-    TimeProvider clock, Action stop, Action wake, Action notify, TaskCompletionSource<RoomFrame> closed,
+    TimeProvider clock, Action stop, Action wake, Action notify, Action<RoomPublication[]> saveFinalEvents,
+    TaskCompletionSource<RoomFrame> closed,
     Dictionary<Guid, ClosedMember> closedMembers) : IRoomBehavior<HostedRoomState>
 {
     private sealed class Seat(Guid player, int index, long expires)
@@ -82,6 +83,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
                 var archived = pair.Value.Snapshot with { Status = _status, EndReason = _reason, Revision = _revision };
                 closedMembers.TryAdd(pair.Key, pair.Value with { Snapshot = archived });
             }
+            saveFinalEvents(_eventFrames.ToArray());
+            _eventFrames.Clear();
             closed.TrySetResult(Snapshot());
         }
         finally { _timer?.Dispose(); _game?.Dispose(); }
@@ -475,12 +478,12 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         { notify(); }
     }
 
-    internal RoomPublication[] CollectPublications()
+    internal RoomPublication[] CollectPublications(Guid? omitCurrent = null)
     {
         var frames = new List<RoomPublication>(_eventFrames);
         _eventFrames.Clear();
         _eventBytes = 0;
-        foreach (var seat in _seats.Where(s => s.Online))
+        foreach (var seat in _seats.Where(s => s.Online && s.Player != omitCurrent))
         { frames.Add(new RoomPublication(seat.Player, seat.Connection!, Snapshot(seat))); }
         return frames.ToArray();
     }

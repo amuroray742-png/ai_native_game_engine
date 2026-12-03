@@ -11,6 +11,8 @@ using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Protocol.Serialization;
+using AiNative.Server.Protocol.Wire;
 using AiNative.Server.Rooms;
 using Google.Protobuf;
 using Xunit;
@@ -229,11 +231,119 @@ public sealed class HostedRoomTests
         Assert.Equal("ReconnectTimeout", final.EndReason);
     }
 
+    [Theory]
+    [InlineData("GetRoom")]
+    [InlineData("ResumeRoom")]
+    public async Task RequestedSnapshotFollowsQueuedEventsAndLeavesLaterTicksForNextDelivery(string request)
+    {
+        var a = _fixture.A;
+        var b = _fixture.B;
+        await using var room = new HostedRoom(_fixture.Route, () => new Cards(), new RoomOptions(), () => { });
+        await using var directory = Directory(room);
+        var delivered = new List<(Guid Id, ClientEnvelope Message)>();
+        bool inject = false;
+        var delivery = Delivery(room, directory, (id, message) =>
+        {
+            delivered.Add((id, message));
+            if (inject && id == a.Connection.ConnectionId && message.RoomSnapshot.Tick == 1)
+            {
+                inject = false;
+                // The producer can advance while the preceding event batch is still being sent.
+                Assert.Equal("Ok", room.SubmitAsync(Input(a, 3, tick: 2)).GetAwaiter().GetResult().Code);
+            }
+        });
+        await JoinDelivery(room, delivery);
+        delivered.Clear();
+        Assert.Equal("Ok", (await room.SubmitAsync(Input(a, 1))).Code);
+        Assert.Equal("Ok", (await room.SubmitAsync(Input(a, 2, tick: 1))).Code);
+
+        inject = true;
+        await Read(delivery, a, request, "read");
+        Assert.False(inject);
+        var first = delivered.Where(d => d.Id == a.Connection.ConnectionId).Select(d => d.Message).ToArray();
+        Assert.Equal(new long[] { 1, 2, 2 }, first.Select(m => m.RoomSnapshot.Tick));
+        Assert.Equal(new[] { 1, 1, 0 }, first.Select(EventCount));
+        Assert.Equal("read", first[^1].RequestId);
+
+        await Read(delivery, a, "GetRoom", "again");
+        var own = delivered.Where(d => d.Id == a.Connection.ConnectionId).Select(d => d.Message).ToArray();
+        Assert.Equal(new long[] { 1, 2, 3 }, own.Where(m => EventCount(m) != 0).Select(m => m.RoomSnapshot.Tick));
+        Assert.Equal(3, own[^1].RoomSnapshot.Tick);
+        Assert.Equal("again", own[^1].RequestId);
+        var other = delivered.Where(d => d.Id == b.Connection.ConnectionId).Select(d => d.Message);
+        Assert.Equal(new long[] { 1, 2, 3 }, other.Where(m => EventCount(m) != 0).Select(m => m.RoomSnapshot.Tick));
+        Assert.All(other, m => Assert.DoesNotContain("hearts-", m.RoomSnapshot.Configuration.ToStringUtf8()));
+    }
+
+    [Fact]
+    public async Task PublishedClosureFollowsPreviouslyQueuedEvents()
+    {
+        var a = _fixture.A;
+        var b = _fixture.B;
+        await using var room = new HostedRoom(_fixture.Route, () => new Cards(), new RoomOptions(), () => { });
+        await using var directory = Directory(room);
+        var delivered = new List<ClientEnvelope>();
+        var delivery = Delivery(room, directory, (id, msg) => { if (id == a.Connection.ConnectionId) { delivered.Add(msg); } });
+        await JoinDelivery(room, delivery);
+        delivered.Clear();
+        await room.SubmitAsync(Input(a, 1));
+        await room.LeaveAsync(b.PlayerId, b.Connection);
+        await room.Completion;
+        await delivery.PublishClosedAsync(new ClosedRoom(_fixture.Route, await room.ClosedSummary, new[] { a }));
+        Assert.Collection(delivered,
+            evt => { Assert.Equal(1, evt.RoomSnapshot.Tick); Assert.Equal(1, EventCount(evt)); },
+            closed => Assert.Equal("Closed", closed.RoomStatus.Status));
+    }
+
+    private static int EventCount(ClientEnvelope message) => Json(message.RoomSnapshot.Configuration).GetProperty("events").GetArrayLength();
+
+    private RoomDirectory Directory(HostedRoom room) => new(_fixture.Route.ControlEpoch, _fixture.Route.WorkerId,
+        _fixture.Route.WorkerBootId, "cards", "1", new string('a', 64), 1, _ => room);
+
+    private RoomDelivery Delivery(HostedRoom room, RoomDirectory directory, Action<Guid, ClientEnvelope> receive)
+    {
+        bool Send(ServerPeer peer, Guid operation, ServerEnvelope envelope)
+        {
+            var body = envelope.RoomEnvelope;
+            Assert.True(MultiplayerCodec.TryDecode(body.Message.Memory, MessageDirection.ServerToClient, out var message, out _));
+            receive(ServerUuid.Read(body.Connection.ConnectionId), message!);
+            return true;
+        }
+        var lobby = new ServerPeer("lobby", Guid.NewGuid(), ServerRole.Lobby);
+        return new RoomDelivery(_fixture.Route, room, Send, directory, new DepartureOutbox(lobby, Send),
+            _ => throw new InvalidOperationException());
+    }
+
+    private async Task JoinDelivery(HostedRoom room, RoomDelivery delivery)
+    {
+        foreach (var who in new[] { _fixture.A, _fixture.B })
+        {
+            await room.AdmitAsync(who.PlayerId);
+            await room.BindAsync(who.PlayerId, who.Connection);
+            await Read(delivery, who, "ResumeRoom", "initial");
+        }
+    }
+
+    private async Task Read(RoomDelivery delivery, PlayerBinding who, string type, string id)
+    {
+        var route = _fixture.Route;
+        var worker = new ServerPeer(route.WorkerId, route.WorkerBootId, ServerRole.Game);
+        var gateway = new ServerPeer(who.Connection.GatewayId, who.Connection.GatewayBootId, ServerRole.Gateway);
+        var request = new ServerEnvelope { RoomRequest = new RoomRequestBody
+        {
+            PlayerId = WireUuid.Encode(who.PlayerId), Route = route.ToWire(), Connection = who.Connection.ToWire(),
+            RequestType = type, RequestId = id
+        } };
+        byte[] bytes = ServerCodec.Encode(request, Guid.NewGuid(), gateway, worker, route.ControlEpoch, route.ControlEpoch);
+        Assert.True(ServerCodec.TryDecode(bytes, new(worker, gateway, route.ControlEpoch), out var message, out _));
+        await delivery.DispatchAsync(message!, who.PlayerId, who.Connection, CancellationToken.None);
+    }
+
     private HostedRoom NewRoom(RoomOptions options, int ticks = 0, Clock? clock = null) =>
         new(_fixture.Route, () => new Scores(ticks), options, () => { }, clock);
 
-    private RoomInput Input(PlayerBinding who, long sequence, bool start = false) =>
-        RoomInput.FromPayload(_fixture.Relay(who, sequence, 0, ByteString.CopyFromUtf8("{}")), start ? ByteString.Empty : ByteString.CopyFromUtf8("1"));
+    private RoomInput Input(PlayerBinding who, long sequence, bool start = false, long tick = 0) =>
+        RoomInput.FromPayload(_fixture.Relay(who, sequence, tick, ByteString.CopyFromUtf8("{}")), start ? ByteString.Empty : ByteString.CopyFromUtf8("1"));
 
     private static JsonElement Json(ByteString data) => JsonData.Parse(data.Memory);
 

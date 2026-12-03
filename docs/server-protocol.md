@@ -41,6 +41,8 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 `RoomSnapshot.configuration` 包含 `hostSeat`、`minPlayers`、`maxPlayers`、`startMode` 和本席在该次推送的 `events` 数组。主动刷新和重连只恢复当前状态，事件数组为空。本次推送的事件由房间排队按序投递。无房主时 `hostSeat` 为 -1。等待开局时 `observation` 为空，开局后保存玩法观察 JSON。默认每个席位都看到 `Observe()` 及该步的事件。有私有信息的规则会实现 `AiNative.Hosting.IPlayerGameView`，通过 `ObserveFor(seat)` 和 `EventsFor(seat, events)` 分别提供观察和事件。同一席位的首次同步、推送、主动刷新和重连均使用这个投影。固定步快照的 `tick`、`lastRequestSequence` 和观察取自同一房间线程，操作在规则结算后才算已处理。
 
+在线玩家刷新或再次同步时，服务端先按顺序投递截至该次快照的可见事件，再回复快照。投递期间新产生的事件进入后续帧。新连接从当前观察开始，终局通知排在该连接已产生的可见事件之后。
+
 玩法需要认证身份时可实现 `IPlayerGameInput.SubmitFor(seat, command)`。实现 `IGameCompletion.IsFinished` 后，规则报告结束的那一步会发布 `Finished`、`GameWon` 和最后一帧可见结果。离房和断线超时关闭分别用 `PlayerLeft` 和 `ReconnectTimeout`。
 
 ### PhysicsSandbox 实时房间

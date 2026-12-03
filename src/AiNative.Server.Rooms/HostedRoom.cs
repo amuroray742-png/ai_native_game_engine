@@ -14,16 +14,25 @@ namespace AiNative.Server.Rooms
         private readonly RoomActor<HostedRoomState> _actor;
         private readonly TaskCompletionSource<RoomFrame> _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly Dictionary<Guid, ClosedMember> _closedMembers = new();
+        internal RoomPublication[] FinalEvents { get; private set; } = Array.Empty<RoomPublication>();
         internal override IReadOnlyDictionary<Guid, ClosedMember> ClosedMembers => _closedMembers;
 
         internal HostedRoom(RoomRoute route, Func<IHostedGame> create, RoomOptions options, Action notify, TimeProvider? clock = null)
         {
             _actor = new RoomActor<HostedRoomState>(route.RoomId, () => new HostedRoomState(route, create, options,
-                clock ?? TimeProvider.System, RequestStop, WakeDeadline, notify, _closed, _closedMembers));
+                clock ?? TimeProvider.System, RequestStop, WakeDeadline, notify, frames => FinalEvents = frames, _closed, _closedMembers));
             _ = ObserveExitAsync();
         }
 
         internal Task<RoomPublication[]> CollectPublicationsAsync() => _actor.Ask(room => room.CollectPublications());
+
+        internal Task<(RoomFrame Reply, RoomPublication[] Frames)> ReadForDeliveryAsync(
+            Guid player, ConnectionRoute connection, bool synchronize) => _actor.Ask(state =>
+        {
+            RoomFrame reply = synchronize ? state.Synchronize(player, connection) : state.MemberSnapshot(player, connection);
+            // Events through this revision and the requested baseline must leave the actor together.
+            return (reply, state.CollectPublications(omitCurrent: player));
+        });
 
         internal override Task<Guid[]> TakeExpiredMembersAsync() => _actor.Ask(room => room.TakeExpiredMembers());
 

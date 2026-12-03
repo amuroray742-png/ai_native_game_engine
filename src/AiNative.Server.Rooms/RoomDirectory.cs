@@ -14,6 +14,7 @@ public sealed record RoomAdmission(string Code, int? Seat = null);
 public sealed record ClosedRoom(RoomRoute Route, RoomFrame Summary, IReadOnlyList<PlayerBinding> Bindings)
 {
     internal WorkerRoom? Source { get; init; }
+    internal TaskCompletionSource Published { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
 
 /// <summary>单个 Worker boot 的控制操作台账。只在线程真实退出后发布关闭和归还线程名额。</summary>
@@ -31,7 +32,7 @@ public sealed class RoomDirectory : IAsyncDisposable
         public Dictionary<Guid, Guid> Departures { get; } = new();
         public Task Reaped { get; set; } = Task.CompletedTask;
     }
-    private sealed record Archive(Guid Allocation, string Reason, RoomRoute Route, IReadOnlyDictionary<Guid, ClosedMember> Members);
+    private sealed record Archive(Guid Allocation, string Reason, RoomRoute Route, IReadOnlyDictionary<Guid, ClosedMember> Members, Task Published);
 
     private readonly SemaphoreSlim _gate = new(1);
     private readonly Guid _epoch;
@@ -426,6 +427,19 @@ public sealed class RoomDirectory : IAsyncDisposable
         }
     }
 
+    internal async Task WaitForClosedDeliveryAsync(RoomRoute route, CancellationToken token)
+    {
+        Task publication;
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            publication = _closed.TryGetValue(route.RoomId, out var archive) && archive.Route == route
+                ? archive.Published : Task.CompletedTask;
+        }
+        finally { _gate.Release(); }
+        await publication.WaitAsync(token).ConfigureAwait(false);
+    }
+
     private void Retain(Retention kind, Guid id) => _retention.Enqueue((_clock.GetTimestamp(), kind, id));
 
     private async Task ReapAsync(RoomEntry entry)
@@ -450,11 +464,12 @@ public sealed class RoomDirectory : IAsyncDisposable
             }
             var summary = await entry.Room.ClosedSummary.ConfigureAwait(false);
             var members = entry.Room.ClosedMembers;
-            _closed.Add(entry.Route.RoomId, new Archive(entry.AllocationId, summary.EndReason!, entry.Route, members));
             Retain(Retention.Room, entry.Route.RoomId);
             var bindings = members.Where(pair => pair.Value.Reachable && pair.Value.Binding != null)
                 .Select(pair => new PlayerBinding(pair.Key, pair.Value.Binding!)).ToArray();
-            if (!_events.Writer.TryWrite(new ClosedRoom(entry.Route, summary, Array.AsReadOnly(bindings)) { Source = entry.Room }))
+            var closed = new ClosedRoom(entry.Route, summary, Array.AsReadOnly(bindings)) { Source = entry.Room };
+            _closed.Add(entry.Route.RoomId, new Archive(entry.AllocationId, summary.EndReason!, entry.Route, members, closed.Published.Task));
+            if (!_events.Writer.TryWrite(closed))
             { throw new InvalidOperationException("房间关闭通知预留容量不足。"); }
             CheckDrained();
         }
