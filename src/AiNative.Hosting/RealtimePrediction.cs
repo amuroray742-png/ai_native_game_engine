@@ -72,8 +72,10 @@ namespace AiNative.Hosting
             { throw new InvalidOperationException("Local inputs require a baseline and an increasing request sequence."); }
             _lastIssued = requestSequence;
             _pending.Add(new Input(requestSequence, command, step));
-            if (step <= Tick) { Rebuild(Tick); }
-            else { AdvanceTo(step); }
+            if (step <= Tick)
+            { Rebuild(Tick); }
+            else
+            { AdvanceTo(step); }
         }
 
         // A partial receipt can advance the clock while its positions still omit another local input.

@@ -38,10 +38,12 @@ internal sealed class SandboxPushHistory(PhysicsSandboxModule module)
             { return Replay(ref host, new Push(target, impulse), next); }
             _pushes.Add(new Push(next, impulse));
         }
-        if (command != null) { host.Submit(command); }
+        if (command != null)
+        { host.Submit(command); }
         var step = host.AdvanceTick();
         // Body creation and removal commit a new rollback boundary, including stable body IDs.
-        if (command is SpawnBody or RemoveBody) { Clear(); }
+        if (command is SpawnBody or RemoveBody)
+        { Clear(); }
         return command == null ? null : step.Inputs[0].Result.Error;
     }
 
@@ -68,11 +70,13 @@ internal sealed class SandboxPushHistory(PhysicsSandboxModule module)
                 int incomingIndex = -1;
                 while (cursor < replay.Count && replay[cursor].Tick == next)
                 {
-                    if (ReferenceEquals(replay[cursor], incoming)) { incomingIndex = cursor - first; }
+                    if (ReferenceEquals(replay[cursor], incoming))
+                    { incomingIndex = cursor - first; }
                     candidate.Submit(replay[cursor++].Command);
                 }
                 var step = candidate.AdvanceTick();
-                if (incomingIndex >= 0) { error = step.Inputs[incomingIndex].Result.Error; }
+                if (incomingIndex >= 0)
+                { error = step.Inputs[incomingIndex].Result.Error; }
             }
         }
         catch
