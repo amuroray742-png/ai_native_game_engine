@@ -57,6 +57,8 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 PhysicsSandbox 的 `PushX`、`PushY` 可以在游戏载荷里带正整数 `push_tick`，表示点击时估算的服务器物理步。Worker 接受缺少该字段的旧推球并在下一步执行。升级应先部署 Worker，再使用发送该字段的新客户端。带该字段的推球最多向前补算 24 步。通用 `expected_tick` 仍指发请求时客户端持有的服务器快照。回执的 `tick` 指结算时的服务器当前步，`input_sequence` 保留原有接收顺序。同一步的推球按服务器收到的顺序进入模拟。[补偿窗口与世界边界](realtime-prediction.md#晚到的推球怎样补算)
 
+新版沙盒 Worker 与客户端配套部署。1 至 64 个可见刚体的 `World` 可带 `trail_first_tick` 和按物体编号排序的 `trails`。每条轨迹记录两席各自最近的相关推球步、结算步，以及从起始步到本帧的逐步位置和四元数。所有轨迹结束于外层快照的当前步，最多 29 个样本。客户端依据自己的席位选择对方造成的轨迹。大于 64 个刚体时沿用原紧凑快照。64 个动态物体同时包含两席标记和全部样本的公开消息测试含 TCP 长度共 61088 字节。[显示与测试](realtime-prediction.md#对方怎样看到推球)
+
 ## TLS 与启动身份
 
 `AuthenticatedServerStream` 工厂取得底层 Stream 所有权，成功由返回对象拥有，认证、握手失败或取消均关闭流。调用方拥有本地证书，至少保持到握手完成。失败后不得复用底层连接；当前 Dispose 中止连接，不代表业务排空或消息送达。

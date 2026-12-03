@@ -107,7 +107,11 @@ namespace AiNative.Examples.PhysicsPlay
                 if (Session.RoomId == original || Session.Generation != 1 || Session.Bodies.Count != 2)
                 { throw new InvalidDataException("Second room retained the first world."); }
                 await Barrier("second-ready");
-                if (PhysicsPlayerSmoke.Argument("-sandboxPrediction") != null) { await CheckPrediction(); }
+                if (PhysicsPlayerSmoke.Argument("-sandboxPrediction") != null)
+                {
+                    await CheckPrediction();
+                    await CheckObserver();
+                }
                 if (!Owner) { await Click(_view.leave); await Click(_view.confirm); }
                 await Until(() => Session.RoomId == null && Session.Welcomed && !Session.Busy, "second lobby");
                 Signal("passed");
@@ -121,7 +125,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
         }
 
-        private async UniTask CheckPrediction()
+        private async UniTask ArrangeBallAndBox()
         {
             // The second room is hosted by B. Its fourth physics input spawns a box at x=1,
             // just to the right of the initial ball at x=0, without changing the shipped scene.
@@ -136,6 +140,11 @@ namespace AiNative.Examples.PhysicsPlay
             }
             await Until(() => Session.Bodies.Count == 3 && Session.Bodies[2].Position.Y < 0.46f &&
                 Session.Bodies.All(body => !body.Active), "settled ball and box");
+        }
+
+        private async UniTask CheckPrediction()
+        {
+            await ArrangeBallAndBox();
             var ball = _game.transform.Find("Physics bodies/Body 2");
             var box = _game.transform.Find("Physics bodies/Body 3");
             float startBall = ball.position.y, startBox = box.position.x;
@@ -173,6 +182,54 @@ namespace AiNative.Examples.PhysicsPlay
                 writer.WriteNumber("positionError", error); writer.WriteEndObject();
             }));
             await Barrier("prediction-complete");
+        }
+
+        private async UniTask CheckObserver()
+        {
+            if (!Owner) { await Click(_view.restart); await Click(_view.confirm); }
+            await Until(() => Session.Generation == 2 && Session.CanAct, "new observer trial");
+            await ArrangeBallAndBox();
+            var ball = _game.transform.Find("Physics bodies/Body 2");
+            var box = _game.transform.Find("Physics bodies/Body 3");
+            float initialX = ball.position.x, initialBox = box.position.x;
+            await Barrier("observer-ready");
+            if (Owner)
+            {
+                _view.target.text = "2";
+                await Click(_view.pushX);
+            }
+            else
+            {
+                await Until(() => Session.MotionFrame!.Trails.Any(t => t.Id == 2 && t.SettledB > 0),
+                    "remote push trajectory"); // B created this room (seat 0), so A occupies seat 1.
+                double start = Time.unscaledTimeAsDouble, lastTime = start;
+                float lastX = ball.position.x, first = lastX - initialX;
+                float gap = Session.Bodies[1].Position.X - initialX;
+                float peak = 0;
+                double ballTime = -1, boxTime = -1;
+                while (Time.unscaledTimeAsDouble < start + 2.8)
+                {
+                    await UniTask.NextFrame();
+                    double now = Time.unscaledTimeAsDouble;
+                    if (now <= lastTime) { continue; }
+                    float x = ball.position.x;
+                    peak = Math.Max(peak, (x - lastX) / (float)(now - lastTime));
+                    if (ballTime < 0 && x > initialX + .001f) { ballTime = now - start; }
+                    if (boxTime < 0 && box.position.x > initialBox + .001f) { boxTime = now - start; }
+                    lastTime = now;
+                    lastX = x;
+                }
+                if (gap <= .02f || first > gap * .5f || peak > 1.6f || ballTime < 0 || boxTime <= ballTime)
+                { throw new InvalidDataException($"Remote push: first={first}, authority={gap}, peak={peak}, ball={ballTime}, box={boxTime}"); }
+                File.WriteAllBytes(Path.Combine(_output, "observer-B.json"), JsonData.Bytes(writer =>
+                {
+                    writer.WriteStartObject();
+                    writer.WriteNumber("authorityTravelAtReceipt", gap); writer.WriteNumber("displayTravelAtReceipt", first);
+                    writer.WriteNumber("peakBallMetersPerSecond", peak); writer.WriteNumber("ballMotionAfterSeconds", ballTime);
+                    writer.WriteNumber("boxMotionAfterSeconds", boxTime); writer.WriteEndObject();
+                }));
+            }
+            await Barrier("observer-complete");
         }
 
         private async UniTask Room(string name, bool create)

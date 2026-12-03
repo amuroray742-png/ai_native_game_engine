@@ -15,6 +15,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
         // Bound work on the Unity main thread as well as the public frame size.
         public const int PredictionBodyLimit = 64;
         public const int PushHistorySteps = 24;
+        public const int TrailSteps = PushHistorySteps + 4;
+        public const float ObserverSpeed = 1.2f;
 
         public static Command ReadCommand(ByteString data)
         {
@@ -48,7 +50,10 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             }
         }
 
-        public static ByteString EncodeWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction = false)
+        public static ByteString EncodeWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction = false) =>
+            CreateWorld(bodies, generation, paused, prediction).ToByteString();
+
+        public static World CreateWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction)
         {
             var world = new World { Generation = generation, Paused = paused };
             bool includeMotion = prediction && bodies.Count <= PredictionBodyLimit;
@@ -77,7 +82,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                     motion.Add(body.Restitution);
                 }
             }
-            return world.ToByteString();
+            return world;
         }
 
         private static void Write(World world, Vector3 value)
@@ -123,8 +128,42 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 }
                 catch (ArgumentException error) { throw new ProtocolException("InvalidMessage", error.Message); }
             }
+            ValidateTrails(world, result);
             bodies = result;
             return world;
         }
+
+        private static void ValidateTrails(World world, IReadOnlyList<ObservedBody> bodies)
+        {
+            if (world.Trails.Count == 0 && !world.HasTrailFirstTick) { return; }
+            if (!world.HasTrailFirstTick || world.TrailFirstTick < 0 || world.Trails.Count == 0 ||
+                world.PredictionMotion.Count == 0 || world.Trails.Count > bodies.Count)
+            { throw new ProtocolException("InvalidMessage", "Invalid physics trail header."); }
+            int bodyIndex = 0;
+            int count = world.Trails[0].Poses.Count;
+            if (count < 7 || count > (TrailSteps + 1) * 7 || count % 7 != 0 ||
+                world.TrailFirstTick > long.MaxValue - count / 7)
+            { throw new ProtocolException("InvalidMessage", "Invalid physics trail length."); }
+            long lastTick = world.TrailFirstTick + count / 7 - 1;
+            foreach (var trail in world.Trails)
+            {
+                while (bodyIndex < bodies.Count && bodies[bodyIndex].Id < trail.Id) { bodyIndex++; }
+                if (bodyIndex == bodies.Count || bodies[bodyIndex].Id != trail.Id || !bodies[bodyIndex++].Dynamic ||
+                    trail.Poses.Count != count || (trail.SettledA == 0 && trail.SettledB == 0) ||
+                    !ValidStamp(trail.PushedA, trail.SettledA, lastTick) || !ValidStamp(trail.PushedB, trail.SettledB, lastTick))
+                { throw new ProtocolException("InvalidMessage", "Invalid physics trail body."); }
+                for (int i = 0; i < count; i += 7)
+                {
+                    var v = trail.Poses;
+                    float norm = new Quaternion(v[i+3], v[i+4], v[i+5], v[i+6]).LengthSquared();
+                    if (!BodyDefinition.Finite(new Vector3(v[i], v[i+1], v[i+2])) || !BodyDefinition.Finite(norm) ||
+                        Math.Abs(norm - 1f) > .01f)
+                    { throw new ProtocolException("InvalidMessage", "Invalid physics trail pose."); }
+                }
+            }
+        }
+
+        private static bool ValidStamp(long push, long settled, long last) =>
+            push == 0 && settled == 0 || push > 0 && push <= settled && settled <= last && settled - push <= PushHistorySteps;
     }
 }

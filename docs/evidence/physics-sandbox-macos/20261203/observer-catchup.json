@@ -1,0 +1,23 @@
+{
+  "baseCommit": "5f9f4800fbb4957a0b0a8c6d360b631c042d8a76",
+  "workingTreeCodeAndTestsSha256": "aff558823e1402dbef4c79a0eb08dbe2577e80aefc529fac02d99e790d71fbe8",
+  "platform": "macOS arm64, Unity 6000.3.23f1, IL2CPP, Metal",
+  "binarySha256": {
+    "AI Native PhysicsSandbox": "075b4e48768bb62363510d7d8f9e2fa27b062915d4f8f0a022a6f786a2656870",
+    "GameAssembly.dylib": "9453bf8ace8ef39315467c49babe8de0d25d1e20295bc315d446dbb16df576b9",
+    "libainative_jolt.dylib": "45f3af9e38c9175660f7921d890964161449afc5c3d3c96dea1e1051aa706c5d"
+  },
+  "twoPlayerOutboundDelayMs": 350,
+  "observerClockRate": 1.2,
+  "observer": {
+    "authorityTravelAtReceipt": 0.0633819401,
+    "displayTravelAtReceipt": 0,
+    "peakBallMetersPerSecond": 1.11131227,
+    "ballMotionAfterSeconds": 0.008306838151927565,
+    "boxMotionAfterSeconds": 0.05943708191609787
+  },
+  "graphicalPlayModePassed": 26,
+  "serverSuitePassed": 371,
+  "sandboxFocusedPassed": 19,
+  "maximumFramedSnapshotBytes": 61088
+}
