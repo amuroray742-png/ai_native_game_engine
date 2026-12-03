@@ -45,7 +45,10 @@ namespace AiNative.Unity.Multiplayer
         public int? Seat { get; private set; }
         public long? Tick { get; private set; }
         public long Revision { get; private set; }
+        /// <summary>Highest request this room has confirmed for this player, across receipts and snapshots.</summary>
         public long LastRequestSequence { get; private set; }
+        /// <summary>Requests included in the snapshot currently being presented.</summary>
+        protected long SnapshotRequestSequence { get; private set; }
         public bool Welcomed { get; private set; }
         public bool HasBaseline { get; private set; }
         public bool Busy => _connecting != null || _requestId != null;
@@ -248,9 +251,12 @@ namespace AiNative.Unity.Multiplayer
                     FinishRequest();
                     Welcomed = true;
                     _resumeToken = welcome.ResumeToken;
-                    PlayerId = Id(welcome.PlayerId);
+                    string epoch = Id(welcome.ControlEpoch);
+                    string player = Id(welcome.PlayerId);
+                    if (RoomId != null && (ControlEpoch != epoch || PlayerId != player)) { ClearRoom(); }
+                    PlayerId = player;
                     ConnectionGeneration = welcome.ConnectionGeneration;
-                    ControlEpoch = Id(welcome.ControlEpoch);
+                    ControlEpoch = epoch;
                     if (welcome.ActiveMatch != null)
                     {
                         string room = Id(welcome.ActiveMatch.RoomId);
@@ -304,7 +310,7 @@ namespace AiNative.Unity.Multiplayer
         {
             RoomId = Status = EndReason = null;
             Seat = null;
-            Revision = LastRequestSequence = 0;
+            Revision = LastRequestSequence = SnapshotRequestSequence = 0;
             _snapshotRevision = -1;
             Tick = null;
             ResetView();
@@ -321,14 +327,22 @@ namespace AiNative.Unity.Multiplayer
         {
             if (!hasRequestId)
             {
-                // The server can push the first running board to the waiting creator.
-                if (!HasBaseline || !Matches(snapshot.Match)) { return; }
+                // Full frames queued before an in-room refresh still carry live events. A new
+                // connection must wait for its own ResumeRoom baseline before accepting pushes.
+                bool refreshing = UsesContinuousSnapshots && _requestType == Body.GetRoom && _snapshotRevision >= 0;
+                if ((!HasBaseline && !refreshing) || !Matches(snapshot.Match)) { return; }
             }
             else if (_requestType != Body.CreateRoom && _requestType != Body.JoinRoom && _requestType != Body.ResumeRoom && _requestType != Body.GetRoom)
             { return; }
             if (Id(snapshot.Match.ControlEpoch) != ControlEpoch || (RoomId != null && !Matches(snapshot.Match))) { return; }
             string room = Id(snapshot.Match.RoomId);
-            if (_joiningRoom != null && room != _joiningRoom || snapshot.Revision < Revision) { return; }
+            if (_joiningRoom != null && room != _joiningRoom) { return; }
+            if (snapshot.Revision < Revision)
+            {
+                // A pushed complete frame may already have satisfied the refresh.
+                if (hasRequestId && _requestType == Body.GetRoom && HasBaseline) { FinishRequest(); }
+                return;
+            }
             long? tick = snapshot.TickNull ? (long?)null : snapshot.Tick;
             if (!UsesContinuousSnapshots && Tick.HasValue && (!tick.HasValue || tick < Tick)) { return; }
             if (!hasRequestId && snapshot.Revision == _snapshotRevision && tick == Tick) { return; }
@@ -343,8 +357,12 @@ namespace AiNative.Unity.Multiplayer
             Seat = snapshot.Seat;
             Status = snapshot.Status;
             EndReason = snapshot.EndReasonNull ? null : snapshot.EndReason;
-            LastRequestSequence = snapshot.LastRequestSequence;
-            LastError = snapshot.LastCommandResultNull ? null : ResultError(snapshot.LastCommandResult);
+            SnapshotRequestSequence = snapshot.LastRequestSequence;
+            if (SnapshotRequestSequence >= LastRequestSequence)
+            {
+                LastRequestSequence = SnapshotRequestSequence;
+                LastError = snapshot.LastCommandResultNull ? null : ResultError(snapshot.LastCommandResult);
+            }
             HasBaseline = true;
             AfterSnapshot();
         }

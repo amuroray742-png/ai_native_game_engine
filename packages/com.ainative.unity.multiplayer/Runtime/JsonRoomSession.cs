@@ -11,6 +11,9 @@ namespace AiNative.Unity.Multiplayer
 {
     public sealed class JsonRoomSession : RoomClientSession
     {
+        private static readonly JsonElement EmptyEvents = JsonData.Write(w => { w.WriteStartArray(); w.WriteEndArray(); });
+        private long? _lastEventTick;
+
         public JsonRoomSession(IMessageClient client, string gameId, string version) : base(client, gameId, version) { }
         protected override string PayloadError => "InvalidRoomPayload";
         protected override bool UsesContinuousSnapshots => true;
@@ -61,7 +64,10 @@ namespace AiNative.Unity.Multiplayer
                 MinPlayers = configuration.GetProperty("minPlayers").GetInt32();
                 MaxPlayers = configuration.GetProperty("maxPlayers").GetInt32();
                 HostStarts = configuration.GetProperty("startMode").GetString() == "host";
-                Events = configuration.GetProperty("events");
+                var events = configuration.GetProperty("events");
+                if (events.ValueKind != JsonValueKind.Array) { throw new JsonException("Expected an event array."); }
+                // Membership changes and a resumed baseline may carry the same step's events.
+                Events = !snapshot.TickNull && snapshot.Tick == _lastEventTick ? EmptyEvents : events;
                 OnlineCount = 0;
                 foreach (var player in snapshot.Players.Items) { if (player.Online) { OnlineCount++; } }
                 Observation = snapshot.ObservationNull ? default : JsonData.Parse(snapshot.Observation.ToByteArray());
@@ -73,7 +79,9 @@ namespace AiNative.Unity.Multiplayer
 
         protected override void AfterSnapshot()
         {
-            if (Tick.HasValue) { FrameReceived?.Invoke(Tick.Value, LastRequestSequence, Observation); }
+            if (!Tick.HasValue) { return; }
+            if (Events.GetArrayLength() > 0) { _lastEventTick = Tick; }
+            FrameReceived?.Invoke(Tick.Value, SnapshotRequestSequence, Observation);
         }
 
         protected override void OnCommandResult(CommandResult result) =>
@@ -85,6 +93,7 @@ namespace AiNative.Unity.Multiplayer
             HostSeat = -1;
             MinPlayers = MaxPlayers = OnlineCount = 0;
             HostStarts = false;
+            _lastEventTick = null;
             Observation = Events = default;
             Cleared?.Invoke();
         }

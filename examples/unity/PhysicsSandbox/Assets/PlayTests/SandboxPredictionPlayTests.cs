@@ -30,7 +30,7 @@ namespace AiNative.Examples.PhysicsPlayTests
     {
         private sealed class Link : IMessageClient, IMessageConnection
         {
-            public readonly Guid Epoch = Guid.NewGuid(), Room = Guid.NewGuid(), Player = Guid.NewGuid();
+            public Guid Epoch = Guid.NewGuid(), Room = Guid.NewGuid(), Player = Guid.NewGuid();
             public readonly List<ClientEnvelope> Requests = new List<ClientEnvelope>();
             public event MessageReceivedHandler? MessageReceived;
             public event System.Action<DisconnectReason>? Disconnected;
@@ -50,14 +50,31 @@ namespace AiNative.Examples.PhysicsPlayTests
                 frame.ProtocolVersion = MultiplayerCodec.Version;
                 MessageReceived!(MultiplayerCodec.Encode(frame, MessageDirection.ServerToClient));
             }
-            public void Hello() => Receive(new ClientEnvelope { Welcome = new Welcome {
-                ControlEpoch = WireUuid.Encode(Epoch), PlayerId = WireUuid.Encode(Player), ConnectionGeneration = 1,
-                ResumeToken = "sandbox-fixture", ActiveMatchNull = true } }, true);
+            public void Hello(int generation = 1, bool resume = false)
+            {
+                var welcome = new Welcome { ControlEpoch = WireUuid.Encode(Epoch), PlayerId = WireUuid.Encode(Player),
+                    ConnectionGeneration = generation, ResumeToken = "sandbox-fixture" };
+                if (resume) { welcome.ActiveMatch = Match; } else { welcome.ActiveMatchNull = true; }
+                Receive(new ClientEnvelope { Welcome = welcome }, true);
+            }
+            public void JsonFrame(int tick, int processed, bool reply, int? revision = null, string? visibleEvent = null)
+            {
+                var config = ByteString.CopyFrom(JsonData.Bytes(w =>
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("hostSeat", 0); w.WriteNumber("minPlayers", 1); w.WriteNumber("maxPlayers", 2);
+                    w.WriteString("startMode", "full");
+                    w.WriteStartArray("events");
+                    if (visibleEvent != null) { w.WriteStringValue(visibleEvent); }
+                    w.WriteEndArray(); w.WriteEndObject();
+                }));
+                Snapshot(ByteString.CopyFromUtf8("0"), config, tick, processed, reply, revision);
+            }
             public void Snapshot(IReadOnlyList<ObservedBody> bodies, long tick, long processed, bool reply) =>
                 Snapshot(SandboxWire.EncodeWorld(bodies, 1, false, prediction: true), ByteString.Empty, tick, processed, reply);
-            public void Snapshot(ByteString observation, ByteString configuration, long tick, long processed, bool reply)
+            public void Snapshot(ByteString observation, ByteString configuration, long tick, long processed, bool reply, long? revision = null)
             {
-                var frame = new RoomSnapshot { Match = Match, Status = "Running", Tick = tick, Seat = 0, Revision = tick + 2,
+                var frame = new RoomSnapshot { Match = Match, Status = "Running", Tick = tick, Seat = 0, Revision = revision ?? tick + 2,
                     Players = new RoomPlayers(), Configuration = configuration, EndReasonNull = true,
                     LastRequestSequence = processed, LastCommandResultNull = true,
                     Observation = observation };
@@ -107,6 +124,99 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(6, client.Observation.GetInt32());
             yield return client.DisconnectAsync().ToCoroutine();
             Assert.False(prediction.CanSubmit);
+        }
+
+        [UnityTest]
+        public IEnumerator ReceiptAheadOfEventFrameKeepsSequenceAndReplaysOnlyUnconfirmedInputs()
+        {
+            var link = new Link();
+            using var client = new JsonRoomSession(link, "score", "1");
+            using var prediction = new PredictedRoom<Counter>(client, view => new Counter(view.GetInt32()),
+                (state, command) => state.Score += command.GetInt32(), state => { });
+            var frames = new List<long>();
+            var events = new List<string>();
+            client.FrameReceived += (tick, processed, observation) =>
+            {
+                frames.Add(processed);
+                foreach (var item in client.Events.EnumerateArray()) { events.Add(item.GetString()!); }
+            };
+            var command = JsonData.Write(w => w.WriteNumberValue(1));
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            link.JsonFrame(0, 0, true);
+            yield return prediction.SubmitAsync(command).ToCoroutine();
+            yield return prediction.SubmitAsync(command).ToCoroutine();
+            link.Ack(1, true, 1);
+            link.Ack(2, true, 2);
+            link.JsonFrame(1, 1, false, visibleEvent: "first");
+
+            Assert.AreEqual(2, client.LastRequestSequence, "The older frame cannot reuse an acknowledged sequence");
+            Assert.AreEqual(1, prediction.Simulation.World!.Score, "Frame 1 still needs the local input applied at step 2");
+            yield return prediction.SubmitAsync(command).ToCoroutine();
+            Assert.AreEqual(3, link.Requests.Last().SubmitCommand.RequestSequence);
+            link.Ack(3, false, 3);
+            link.JsonFrame(2, 2, false, visibleEvent: "second");
+            Assert.AreEqual("Denied", client.LastError, "An older snapshot cannot erase a later rejection");
+            // Membership refresh and resume may include the same observation and events again.
+            link.JsonFrame(2, 2, false, 5, "second");
+            yield return client.DisconnectAsync().ToCoroutine();
+            yield return client.ConnectAsync("other-gateway", 2).ToCoroutine();
+            link.Hello(2, resume: true);
+            link.JsonFrame(2, 2, true, 6, "second");
+            Assert.AreEqual(3, client.LastRequestSequence);
+            CollectionAssert.AreEqual(new long[] { 0, 1, 2, 2, 2 }, frames);
+            CollectionAssert.AreEqual(new[] { "first", "second" }, events);
+            yield return client.SubmitAsync(command).ToCoroutine();
+            Assert.AreEqual(4, link.Requests.Last().SubmitCommand.RequestSequence);
+            link.Ack(4, true, 4);
+
+            yield return client.LeaveRoomAsync().ToCoroutine();
+            link.Receive(new ClientEnvelope { RoomLeft = new MatchRequest { Match = link.Match } }, true);
+            link.Room = Guid.NewGuid();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            link.JsonFrame(1, 0, true, visibleEvent: "new room");
+            yield return client.SubmitAsync(command).ToCoroutine();
+            Assert.AreEqual(1, link.Requests.Last().SubmitCommand.RequestSequence);
+            Assert.AreEqual("new room", events.Last());
+            link.Ack(1, true, 2);
+
+            // Control epochs also scope room identity, even if the new room happens to have the same UUID.
+            yield return client.ConnectAsync("new-control", 3).ToCoroutine();
+            link.Epoch = Guid.NewGuid();
+            link.Hello(3, resume: true);
+            link.JsonFrame(0, 0, true);
+            Assert.True(client.CanAct);
+            yield return client.SubmitAsync(command).ToCoroutine();
+            Assert.AreEqual(1, link.Requests.Last().SubmitCommand.RequestSequence);
+        }
+
+        [UnityTest]
+        public IEnumerator EventFramesRemainOrderedDuringAnInRoomRefresh()
+        {
+            var link = new Link();
+            using var client = new JsonRoomSession(link, "score", "1");
+            var events = new List<string>();
+            client.FrameReceived += (tick, processed, observation) =>
+            {
+                foreach (var item in client.Events.EnumerateArray()) { events.Add(item.GetString()!); }
+            };
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            link.JsonFrame(0, 0, true);
+            yield return client.SubmitAsync(JsonData.Write(w => w.WriteNumberValue(1))).ToCoroutine();
+            link.Receive(new ClientEnvelope { CommandResult = new CommandResult { Match = link.Match,
+                RequestSequence = 1, Accepted = false, Consumed = true, Tick = 2, Revision = 4,
+                InputSequenceNull = true, Code = "StaleTick", RuleErrorNull = true } }, true);
+            Assert.NotNull(link.Requests.Last().GetRoom);
+            link.JsonFrame(1, 0, false, visibleEvent: "first");
+            link.JsonFrame(2, 1, false, visibleEvent: "second");
+            Assert.False(client.CanAct);
+            link.JsonFrame(1, 0, true, visibleEvent: "first"); // The requested baseline is older than the pushed frame.
+            CollectionAssert.AreEqual(new[] { "first", "second" }, events);
+            Assert.AreEqual(2, client.Tick);
+            Assert.True(client.CanAct);
         }
 
         [UnityTest]
