@@ -39,7 +39,7 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 公开 v2 的 `SubmitCommand.command` 字节中存放 UTF-8 JSON。房主开始发送 `{"op":"start"}`，玩法操作发送 `{"op":"input","command":<规则命令>}`。房间从认证连接取得玩家席位，以 `IGameModule.ReadCommand` 校验命令。在同一席位重复发送相同序号和命令会收到同一次结算结果。手动模式比较玩家见到的 Tick，实时模式接受已过去的 Tick，未来的 Tick 会收到 `StaleTick`。
 
-`RoomSnapshot.configuration` 包含 `hostSeat`、`minPlayers`、`maxPlayers`、`startMode` 和本席在该 Tick 的 `events` 数组。无房主时 `hostSeat` 为 -1。等待开局时 `observation` 为空，开局后保存玩法观察 JSON。默认每个席位都看到 `Observe()` 及该步的事件。有私有信息的规则会实现 `AiNative.Hosting.IPlayerGameView`，通过 `ObserveFor(seat)` 和 `EventsFor(seat, events)` 分别提供观察和事件。同一席位的首次同步、推送、主动刷新和重连均使用这个投影。固定步快照的 `tick`、`lastRequestSequence` 和观察取自同一房间线程，操作在规则结算后才算已处理。
+`RoomSnapshot.configuration` 包含 `hostSeat`、`minPlayers`、`maxPlayers`、`startMode` 和本席在该次推送的 `events` 数组。主动刷新和重连只恢复当前状态，事件数组为空。本次推送的事件由房间排队按序投递。无房主时 `hostSeat` 为 -1。等待开局时 `observation` 为空，开局后保存玩法观察 JSON。默认每个席位都看到 `Observe()` 及该步的事件。有私有信息的规则会实现 `AiNative.Hosting.IPlayerGameView`，通过 `ObserveFor(seat)` 和 `EventsFor(seat, events)` 分别提供观察和事件。同一席位的首次同步、推送、主动刷新和重连均使用这个投影。固定步快照的 `tick`、`lastRequestSequence` 和观察取自同一房间线程，操作在规则结算后才算已处理。
 
 玩法需要认证身份时可实现 `IPlayerGameInput.SubmitFor(seat, command)`。实现 `IGameCompletion.IsFinished` 后，规则报告结束的那一步会发布 `Finished`、`GameWon` 和最后一帧可见结果。离房和断线超时关闭分别用 `PlayerLeft` 和 `ReconnectTimeout`。
 

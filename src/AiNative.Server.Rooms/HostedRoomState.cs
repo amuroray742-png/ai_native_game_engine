@@ -105,7 +105,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     private void ArmTimer()
     {
         if (Terminal) { return; }
-        long due = _activityDeadline;
+        // A reserved seat gets its whole reconnect window, even close to the idle deadline.
+        long due = _seats.Any(s => s.Expires.HasValue) ? long.MaxValue : _activityDeadline;
         foreach (var seat in _seats)
         { if (seat.Expires is long expires) { due = Math.Min(due, expires); } }
         if (Ticking) { due = Math.Min(due, _nextTick); }
@@ -125,7 +126,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             _expired.Add(seat.Player);
             notify();
         }
-        if (now >= _activityDeadline)
+        if (now >= _activityDeadline && !_seats.Any(s => s.Expires.HasValue))
         {
             Terminate(_status == "WaitingForPlayers" ? "WaitingTimeout" : _reason ?? "IdleTimeout", false);
             return;
@@ -253,6 +254,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     private void Refresh()
     {
+        if (_status != "Finished") { _activityDeadline = After(_game == null ? 300 : 1800); }
         if (_game != null && _status != "Finished")
         {
             var next = options.ContinueOnDisconnect || _seats.All(s => s.Online) ? "Running" : "WaitingForReconnect";
@@ -282,12 +284,12 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     internal RoomFrame MemberSnapshot(Guid player, ConnectionRoute connection) => Snapshot(Bound(player, connection));
     internal RoomFrame Snapshot() => Snapshot(null);
 
-    private RoomFrame Snapshot(Seat? seat)
+    private RoomFrame Snapshot(Seat? seat, bool includeEvents = false)
     {
         var metadata = JsonSerializer.SerializeToUtf8Bytes(new
         {
             hostSeat = _host?.Index ?? -1, minPlayers = options.MinPlayers, maxPlayers = options.MaxPlayers,
-            startMode = options.StartMode, events = seat?.Events ?? EmptyEvents
+            startMode = options.StartMode, events = includeEvents ? seat!.Events : EmptyEvents
         });
         var roster = _seats.OrderBy(s => s.Index).Select(s => new RoomMember(s.Player, s.Index, s.Online)).ToArray();
         return new RoomFrame(_status, _reason, _revision, _game?.Tick, ByteString.CopyFrom(metadata),
@@ -414,7 +416,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         // Keep each visible event until the delivery task drains it. Empty fixed-step frames may be coalesced.
         foreach (var seat in _seats.Where(s => s.Online && s.Events.GetArrayLength() > 0))
         {
-            var snapshot = Snapshot(seat);
+            var snapshot = Snapshot(seat, includeEvents: true);
             _eventBytes += snapshot.Configuration.Length + (snapshot.Observation?.Length ?? 0) + 1024;
             if (_eventBytes > 1024 * 1024 || _eventFrames.Count >= 256)
             { Terminate("RoomOverloaded", true); return; }

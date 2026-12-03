@@ -46,7 +46,9 @@ public sealed class HostedRoomTests
         Assert.Equal(1, bFrame.LastRequestSequence);
         Assert.Equal(1, Json(aFrame.Observation!).GetProperty("score").GetInt32());
         Assert.Equal(0, Json(bFrame.Observation!).GetProperty("score").GetInt32());
-        Assert.Equal(0, Json(aFrame.Configuration).GetProperty("events")[0].GetInt32());
+        var eventFrame = (await room.CollectPublicationsAsync()).First(u => u.Player == a.PlayerId);
+        Assert.Equal(0, Json(eventFrame.Frame.Configuration).GetProperty("events")[0].GetInt32());
+        Assert.Empty(Json(aFrame.Configuration).GetProperty("events").EnumerateArray());
         Assert.Empty(Json(bFrame.Configuration).GetProperty("events").EnumerateArray());
         Assert.Equal("WaitingForReconnect", (await room.DisconnectAsync(a.PlayerId, a.Connection)).Status);
         var reconnected = a.Connection with { ConnectionGeneration = 2, ConnectionId = Guid.NewGuid() };
@@ -118,6 +120,27 @@ public sealed class HostedRoomTests
         Assert.Equal("Closed", (await room.LeaveAsync(c.PlayerId, c.Connection)).Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdleDeadlineDoesNotShortenAReservedSeatsReconnectWindow(bool running)
+    {
+        var clock = new Clock();
+        await using var room = NewRoom(new RoomOptions(ReconnectSeconds: 3600), clock: clock);
+        var a = _fixture.A;
+        await Join(room, a);
+        if (running) { await Join(room, _fixture.B); }
+        clock.Milliseconds = (running ? 1799 : 299) * 1000;
+        await room.DisconnectAsync(a.PlayerId, a.Connection);
+        clock.Milliseconds += 3599000;
+        var before = await room.CheckTimeoutsAsync();
+        Assert.Equal(running ? "WaitingForReconnect" : "WaitingForPlayers", before.Status);
+        var newer = a.Connection with { ConnectionGeneration = 2, ConnectionId = Guid.NewGuid() };
+        await room.BindAsync(a.PlayerId, newer);
+        var restored = await room.SynchronizeAsync(a.PlayerId, newer);
+        Assert.Equal(running ? "Running" : "WaitingForPlayers", restored.Status);
+    }
+
     [Fact]
     public async Task DefaultTimeoutEndsTheRound()
     {
@@ -158,7 +181,8 @@ public sealed class HostedRoomTests
             Assert.Equal(2, draw.GetProperty("count").GetInt32());
             Assert.Equal(who == a, draw.TryGetProperty("card", out var face));
             if (who == a) { Assert.Equal("hearts-ace", face.GetString()); }
-            Check(await room.SnapshotAsync(who.PlayerId, who.Connection), who, 2);
+            var refreshed = Check(await room.SnapshotAsync(who.PlayerId, who.Connection), who, 2);
+            Assert.Empty(Json(refreshed.Configuration).GetProperty("events").EnumerateArray());
         }
 
         foreach (var who in new[] { a, b })
@@ -168,6 +192,7 @@ public sealed class HostedRoomTests
             await room.BindAsync(who.PlayerId, newer.Connection);
             var recovered = await room.SynchronizeAsync(who.PlayerId, newer.Connection);
             Check(recovered, newer, 2);
+            Assert.Empty(Json(recovered.Configuration).GetProperty("events").EnumerateArray());
         }
 
         RoomSnapshot Check(RoomFrame frame, PlayerBinding who, int count)
