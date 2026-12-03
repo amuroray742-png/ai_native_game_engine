@@ -63,7 +63,8 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
         if (room is HostedRoom hosted)
         {
             var failedPlayers = await SendPublicationsAsync(await hosted.CollectPublicationsAsync());
-            foreach (var target in failedPlayers) { await DropIfCurrentAsync(target.Player, target.Connection); }
+            foreach (var target in failedPlayers)
+            { await DropIfCurrentAsync(target.Player, target.Connection); }
             return;
         }
         var failed = new List<Recipient>(2);
@@ -93,7 +94,8 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
             {
                 if (!await SendAsync(target.Connection, null, WorkerWire.Snapshot(route, frame.Frame), Guid.NewGuid()))
                 { failed.Add(target); }
-                else { _recipients[frame.Player] = target with { Revision = frame.Frame.Revision }; }
+                else
+                { _recipients[frame.Player] = target with { Revision = frame.Frame.Revision }; }
             }
             catch (RoomAdmissionException error) when (closing && error.Code == "ResultEncodingFailed")
             { failed.Add(target); }
@@ -247,14 +249,21 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
             }
             if (await SendAsync(connection, id, WorkerWire.Snapshot(route, reply), message.OperationId))
             {
-                _recipients[player] = recipient with { Synchronized = synchronize || recipient.Synchronized,
-                    Connection = connection, Revision = reply.Revision, HasBoard = reply.Tick.HasValue };
+                _recipients[player] = recipient with
+                {
+                    Synchronized = synchronize || recipient.Synchronized,
+                    Connection = connection,
+                    Revision = reply.Revision,
+                    HasBoard = reply.Tick.HasValue
+                };
                 if (synchronize)
                 { log?.Write("room-synchronized", LogLevel.Info, connection: connection, playerId: player, room: route, tick: reply.Tick); }
             }
-            else { failed.Add(recipient); }
+            else
+            { failed.Add(recipient); }
         }
-        foreach (var recipient in failed) { await DropIfCurrentAsync(recipient.Player, recipient.Connection); }
+        foreach (var recipient in failed)
+        { await DropIfCurrentAsync(recipient.Player, recipient.Connection); }
     }
 
     private async Task RelayAsync(ServerMessage message, RoomInput request)

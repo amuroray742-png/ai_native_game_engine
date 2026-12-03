@@ -329,11 +329,17 @@ public sealed class HostedRoomTests
         var route = _fixture.Route;
         var worker = new ServerPeer(route.WorkerId, route.WorkerBootId, ServerRole.Game);
         var gateway = new ServerPeer(who.Connection.GatewayId, who.Connection.GatewayBootId, ServerRole.Gateway);
-        var request = new ServerEnvelope { RoomRequest = new RoomRequestBody
+        var request = new ServerEnvelope
         {
-            PlayerId = WireUuid.Encode(who.PlayerId), Route = route.ToWire(), Connection = who.Connection.ToWire(),
-            RequestType = type, RequestId = id
-        } };
+            RoomRequest = new RoomRequestBody
+            {
+                PlayerId = WireUuid.Encode(who.PlayerId),
+                Route = route.ToWire(),
+                Connection = who.Connection.ToWire(),
+                RequestType = type,
+                RequestId = id
+            }
+        };
         byte[] bytes = ServerCodec.Encode(request, Guid.NewGuid(), gateway, worker, route.ControlEpoch, route.ControlEpoch);
         Assert.True(ServerCodec.TryDecode(bytes, new(worker, gateway, route.ControlEpoch), out var message, out _));
         await delivery.DispatchAsync(message!, who.PlayerId, who.Connection, CancellationToken.None);
