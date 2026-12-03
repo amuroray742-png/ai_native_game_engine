@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Unity/Assets/Game/Rules/**/*.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <ProjectReference Include="../Framework/src/AiNative.Hosting/AiNative.Hosting.csproj" />
+    <ProjectReference Include="../Framework/src/AiNative.Physics.Jolt/AiNative.Physics.Jolt.csproj"
+                      Condition="Exists('../Runner/AiNative.Physics.targets')" />
+  </ItemGroup>
+</Project>

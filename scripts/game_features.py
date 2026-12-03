@@ -105,6 +105,11 @@ def install_features(changes, features):
     if "physics" in features:
         install_physics_runner(changes)
     if "multiplayer" in features:
+        # Older games compile these sources directly in Runner. The generated
+        # server can reference the same files without rewriting the user's project.
+        project = "Rules/Game.Rules.csproj"
+        if not (root / project).exists():
+            changes.write(project, (root / "Framework/templates/singleplayer" / project).read_bytes(), new=True)
         merge_network_packages(changes)
 
     asm = read_json(root, ASSEMBLY)

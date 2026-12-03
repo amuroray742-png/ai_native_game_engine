@@ -5,7 +5,31 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AiNative.Hosting;
 using AiNative.Server.Configuration;
+using ClickGame;
+
+if (args is ["demo"])
+{
+    var registry = new GameRegistry(new ScoreModule());
+    var (module, configuration) = registry.ReadScenario(JsonData.Parse(
+        File.ReadAllBytes("Unity/Assets/StreamingAssets/game.scenario.json")));
+    var inputs = CommandFile.Read(JsonData.Parse(File.ReadAllBytes("click.commands.json")), module);
+    using var game = module.Create(configuration, 0);
+    foreach (CommandOperation operation in inputs.Operations)
+    {
+        if (operation.Command is JsonElement command)
+        {
+            game.Submit(command);
+        }
+        else
+        {
+            game.Advance();
+        }
+    }
+    Console.WriteLine(game.Observe().GetRawText());
+    return 0;
+}
 
 if (args.Length != 2)
 {
