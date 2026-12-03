@@ -1,0 +1,5 @@
+{
+  "name": "Game.Rooms.Editor",
+  "references": ["Game.Rooms", "AiNative.UnityCore.Assets", "AiNative.UnityCore.Assets.Editor"],
+  "includePlatforms": ["Editor"]
+}
