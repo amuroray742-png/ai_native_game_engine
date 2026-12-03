@@ -14,6 +14,7 @@ using AiNative.PhysicsSandbox.Hosting;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.PhysicsSandbox.Server;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 using Xunit;
 using Xunit.Abstractions;
@@ -138,9 +139,9 @@ public sealed class SandboxPredictionTests(ITestOutputHelper output)
 
     private static int SnapshotBytes(GridRoomFixture fixture, ByteString world)
     {
-        var seats = new[] { new GridRoomPlayer(fixture.A.PlayerId, 0, true), new GridRoomPlayer(fixture.B.PlayerId, 1, true) };
-        var snapshot = new GridRoomSnapshot("Running", null, 8, 8, ByteString.Empty, world, 0, seats, 1, null);
-        var envelope = GridWorkerWire.Snapshot(fixture.Route, snapshot);
+        var seats = new[] { new RoomMember(fixture.A.PlayerId, 0, true), new RoomMember(fixture.B.PlayerId, 1, true) };
+        var snapshot = new RoomFrame("Running", null, 8, 8, ByteString.Empty, world, 0, seats, 1, null);
+        var envelope = WorkerWire.Snapshot(fixture.Route, snapshot);
         envelope.ProtocolVersion = MultiplayerCodec.Version;
         int bytes = MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient).Length;
         Assert.InRange(bytes, 1, MultiplayerCodec.MaximumBytes);
