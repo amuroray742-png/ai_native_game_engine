@@ -63,16 +63,17 @@ internal sealed class DepartureOutbox(ServerPeer lobby, SendWorkerMessage send)
         { Transmit(item); }
     }
 
-    internal bool Confirm(ServerMessage message)
+    internal async Task ConfirmAsync(ServerMessage message, Func<RoomRoute, Guid, Guid, Task> release)
     {
         if (message.Source != lobby || !_pending.TryGetValue(message.OperationId, out var item) ||
             ServerUuid.Read(message.Envelope.MembershipLeftAck.MembershipOperationId) != item.Membership ||
             ServerUuid.Read(message.Envelope.MembershipLeftAck.PlayerId) != item.Player ||
-            message.Room != item.Route ||
-            !_pending.TryRemove(new System.Collections.Generic.KeyValuePair<Guid, Departure>(item.Membership, item)))
-        { return false; }
+            message.Room != item.Route)
+        { return; }
+        await release(item.Route, item.Player, item.Membership).ConfigureAwait(false);
+        if (!_pending.TryRemove(new System.Collections.Generic.KeyValuePair<Guid, Departure>(item.Membership, item)))
+        { return; }
         if (item.Gateway != null && item.Connection != null)
         { send(item.Gateway, item.Request, WorkerWire.Envelope(item.Route, item.Connection, item.RequestId, WorkerWire.Left(item.Route))); }
-        return true;
     }
 }

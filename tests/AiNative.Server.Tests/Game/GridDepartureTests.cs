@@ -58,7 +58,7 @@ public sealed class GridDepartureTests
     }
 
     [Fact]
-    public void ClientLeaveIsConfirmedOnlyAfterMatchingLobbyReceiptAndRetriesKeepOriginalMembership()
+    public async Task ClientLeaveIsConfirmedOnlyAfterMatchingLobbyReceiptAndRetriesKeepOriginalMembership()
     {
         var f = new ControlFixture();
         Guid member = Guid.NewGuid(), player = Guid.NewGuid();
@@ -79,12 +79,21 @@ public sealed class GridDepartureTests
         outbox.Publish(member, player, route, socket, request);
         outbox.RetryPending();
         Assert.Equal(2, f.Sent.Count(m => m.Peer == f.Lobby && m.Type == "MembershipLeft" && m.Id == member));
-        outbox.Confirm(Ack(Guid.NewGuid()));
+        var released = 0;
+        Task Release(RoomRoute room, Guid who, Guid operation)
+        {
+            Assert.Equal((route, player, member), (room, who, operation));
+            Assert.DoesNotContain(f.Sent, m => m.Type == "RoomEnvelope");
+            released++;
+            return Task.CompletedTask;
+        }
+        await outbox.ConfirmAsync(Ack(Guid.NewGuid()), Release);
         Assert.DoesNotContain(f.Sent, m => m.Type == "RoomEnvelope");
         var ack = Ack(player);
-        outbox.Confirm(ack);
-        outbox.Confirm(ack);
+        await outbox.ConfirmAsync(ack, Release);
+        await outbox.ConfirmAsync(ack, Release);
         outbox.RetryPending();
+        Assert.Equal(1, released);
         Assert.Equal(3, f.Sent.Count);
         var envelope = f.Last("RoomEnvelope");
         Assert.Equal(request.OperationId, envelope.Id);

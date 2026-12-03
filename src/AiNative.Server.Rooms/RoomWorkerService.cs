@@ -75,8 +75,7 @@ public class RoomWorkerService : IGameWorkerService
         RoomRoute route = message.Room!;
         if (body.MembershipLeftAck != null)
         {
-            if (_departures.Confirm(message))
-            { await _directory.ConfirmDepartureAsync(route, ServerUuid.Read(body.MembershipLeftAck.PlayerId), message.OperationId); }
+            await _departures.ConfirmAsync(message, _directory.ConfirmDepartureAsync);
             return;
         }
         if (body.AbandonSeat is { } abandon)

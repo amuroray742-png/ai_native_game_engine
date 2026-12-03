@@ -225,6 +225,8 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
             WorkerWire.Result(route, result), message.OperationId);
         if (result.Code == "SequenceConflict")
         {
+            if (!_recipients.TryGetValue(request.PlayerId, out var target) || target.Connection != request.Connection)
+            { return; }
             _recipients.Remove(request.PlayerId);
             RoomFrame current = await room.SnapshotAsync(request.PlayerId);
             await BroadcastMembershipAsync(current);
