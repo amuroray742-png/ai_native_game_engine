@@ -30,7 +30,7 @@
 
 | 设置 | 默认值 | 作用 |
 | --- | --- | --- |
-| startMode | full | full 在 maxPlayers 人到齐时开始。host 模式下，达到 minPlayers 人后由房主点开始。 |
+| startMode | full | full 在 maxPlayers 人到齐时开始。host 模式下，至少有 minPlayers 名玩家在线并完成同步后，房主可点开始。已入房且暂时掉线的玩家保留席位，开局后按掉线策略处理。 |
 | minPlayers / maxPlayers | 2 / 2 | 房间可容纳 1 至 8 人，最低人数不超过上限。 |
 | continueOnDisconnect | false | 意外掉线后暂停并保留席位。改为 true 时，其余人继续玩。 |
 | reconnectSeconds | 120 | 在此期限内重连可以拿回自己的席位。 |

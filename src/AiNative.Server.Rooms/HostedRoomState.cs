@@ -415,7 +415,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             { return Complete("RoomNotWaiting"); }
             if (_host != seat)
             { return Complete("NotRoomHost"); }
-            if (_seats.Count < options.MinPlayers || _seats.Any(s => !s.Online))
+            if (_seats.Count(s => s.Online) < options.MinPlayers)
             { return Complete("NotEnoughPlayers"); }
             Start();
             return Complete("Ok");

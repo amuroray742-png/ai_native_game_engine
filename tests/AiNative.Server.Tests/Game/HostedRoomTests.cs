@@ -23,6 +23,54 @@ public sealed class HostedRoomTests
 {
     private readonly GridRoomFixture _fixture = new();
 
+    [Fact]
+    public async Task FourPlayerRoomStartsOnceAfterFourthSeatIsSynchronized()
+    {
+        int starts = 0;
+        await using var room = new HostedRoom(_fixture.Route, () =>
+        {
+            starts++;
+            return new Scores(0);
+        }, new RoomOptions(MaxPlayers: 4), () => { });
+        var members = new[] { _fixture.A, _fixture.B, GridRoomFixture.Player(), GridRoomFixture.Player() };
+        foreach (var member in members.Take(3))
+        { await Join(room, member); }
+        Assert.Equal("WaitingForPlayers", (await room.SnapshotAsync(members[0].PlayerId)).Status);
+        Assert.Equal(0, starts);
+        await Join(room, members[3]);
+        await room.SynchronizeAsync(members[3].PlayerId, members[3].Connection);
+        Assert.Equal("Running", (await room.SnapshotAsync(members[0].PlayerId)).Status);
+        Assert.Equal(1, starts);
+    }
+
+    [Fact]
+    public async Task HostReturnsToSameSeatThenPassesControlOverAnOfflineMember()
+    {
+        await using var room = NewRoom(new RoomOptions(2, 4, "host", true, true));
+        var a = _fixture.A;
+        var b = _fixture.B;
+        var c = GridRoomFixture.Player();
+        var d = GridRoomFixture.Player();
+        foreach (var member in new[] { a, b, c, d })
+        { await Join(room, member); }
+        await room.DisconnectAsync(a.PlayerId, a.Connection);
+        var nextA = a.Connection with { ConnectionGeneration = 2, ConnectionId = Guid.NewGuid() };
+        await room.BindAsync(a.PlayerId, nextA);
+        var returned = await room.SynchronizeAsync(a.PlayerId, nextA);
+        Assert.Equal(0, Json(returned.Configuration).GetProperty("hostSeat").GetInt32());
+        await room.DisconnectAsync(b.PlayerId, b.Connection);
+        await room.LeaveAsync(a.PlayerId, nextA);
+        var inherited = await room.SnapshotAsync(c.PlayerId);
+        Assert.Equal(2, Json(inherited.Configuration).GetProperty("hostSeat").GetInt32());
+        Assert.Equal("NotRoomHost", (await room.SubmitAsync(Input(d, 1, start: true))).Code);
+        Assert.Equal("Ok", (await room.SubmitAsync(Input(c, 1, start: true))).Code);
+        var nextB = b.Connection with { ConnectionGeneration = 2, ConnectionId = Guid.NewGuid() };
+        await room.BindAsync(b.PlayerId, nextB);
+        await room.SynchronizeAsync(b.PlayerId, nextB);
+        Assert.Equal(3, (await room.SnapshotAsync(d.PlayerId)).Players.Count);
+        Assert.Equal("RoomFull", (await Assert.ThrowsAsync<RoomAdmissionException>(() => room.AdmitAsync(a.PlayerId))).Code);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(60)]
