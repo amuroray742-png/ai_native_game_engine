@@ -6,6 +6,8 @@ using System.Numerics;
 using System.Text.Json;
 using AiNative.GridGame.Server;
 using AiNative.Hosting;
+using AiNative.Multiplayer.Protocol.Messages;
+using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Physics;
 using AiNative.Physics.Jolt;
 using AiNative.PhysicsSandbox.Hosting;
@@ -125,12 +127,42 @@ public sealed class SandboxPredictionTests(ITestOutputHelper output)
             }
         }
         double reconcileMs = watch.Elapsed.TotalMilliseconds;
-        Assert.InRange(maxPosition, 0, 0.015f);
-        Assert.InRange(maxSpinError, 0, 0.001f);
-        Assert.InRange(maxVelocity, 0, 0.8f);
+        Assert.InRange(maxPosition, 0, 0.002f);
+        Assert.InRange(maxSpinError, 0, 0.0002f);
+        Assert.InRange(maxVelocity, 0, 0.05f);
+        int packetBytes = SnapshotBytes(fixture, frame);
         output.WriteLine($"boxes={boxes} movedBeforeConfirmation={movedBoxes} authority=4,5 correction={correction:F6} m " +
             $"sameStepPositionError={maxPosition:F6} m rotationError={maxSpinError:F6} velocityError={maxVelocity:F6} m/s " +
-            $"twoClientPrediction={predictMs:F3} ms reconcileAndVerify={reconcileMs:F3} ms worldPayload={frame.Length} bytes");
+            $"twoClientPrediction={predictMs:F3} ms reconcileAndVerify={reconcileMs:F3} ms worldPayload={frame.Length} bytes framedSnapshot={packetBytes} bytes");
+    }
+
+    private static int SnapshotBytes(GridRoomFixture fixture, ByteString world)
+    {
+        var seats = new[] { new GridRoomPlayer(fixture.A.PlayerId, 0, true), new GridRoomPlayer(fixture.B.PlayerId, 1, true) };
+        var snapshot = new GridRoomSnapshot("Running", null, 8, 8, ByteString.Empty, world, 0, seats, 1, null);
+        var envelope = GridWorkerWire.Snapshot(fixture.Route, snapshot);
+        envelope.ProtocolVersion = MultiplayerCodec.Version;
+        int bytes = MultiplayerCodec.Encode(envelope, MessageDirection.ServerToClient).Length;
+        Assert.InRange(bytes, 1, MultiplayerCodec.MaximumBytes);
+        return sizeof(int) + bytes; // The TCP transport prefixes each envelope with its payload length.
+    }
+
+    [Theory]
+    [InlineData(64)]
+    [InlineData(65)]
+    [InlineData(1024)]
+    public void LargeWorldsKeepTheVisibleGeometryAndUseTheCompactSnapshot(int count)
+    {
+        var bodies = Enumerable.Range(0, count).Select(i =>
+        {
+            var definition = Body(ulong.MaxValue - (ulong)(count - 1 - i), ShapeKind.Box, Vector3.One, new Vector3(i, 1, 0), true);
+            return new ObservedBody(definition, definition.Position, definition.Rotation, Vector3.UnitX, Vector3.UnitY, true);
+        }).ToArray();
+        var frame = SandboxWire.EncodeWorld(bodies, 1, false, prediction: true);
+        var world = SandboxWire.ReadWorld(frame, out var received);
+        Assert.Equal(count <= SandboxWire.PredictionBodyLimit ? count * 9 : 0, world.PredictionMotion.Count);
+        Assert.Equal(bodies.Select(body => (body.Id, body.Position)), received.Select(body => (body.Id, body.Position)));
+        output.WriteLine($"bodies={count} framedSnapshot={SnapshotBytes(new GridRoomFixture(), frame)} bytes");
     }
 
     [Fact]

@@ -34,3 +34,5 @@ else { DrawAuthoritativeView(session.Observation); }
 `SandboxPredictionTests` 让两名客户端基于同一步发出不同推力，在收到 Worker 回报前先画出球和相邻箱子，再校正到同一步，继续推进并核对位置、旋转和速度。覆盖一个箱子、四箱连锁和 64 个刚体的场景。测试输出给出两笔输入实际落在哪一步、首次确认前移动的箱子数、最大误差、重算时间和快照大小。
 
 Unity PlayMode 的 `SandboxPredictionPlayTests` 核对真实物体的 Transform、连续输入、拒绝后的恢复，以及同一套临时世界在通用 JSON 房间里的调用。Apple Silicon 上还可以用 `python3 scripts/server/verify_physics_clients.py --prediction` 构建两个 IL2CPP 客户端实例，连接真实 Gateway。脚本把每个发往服务器的请求延迟 350 毫秒，核对两个客户端收到权威回执前的实际画面和同一服务器步的最终结果，保存在本次报告的 `prediction-A.json`、`prediction-B.json` 中。
+
+2026-12-03 在 Apple M4 Pro 上对两个独立 Mac 客户端同时推同一颗球做了验证。A 推球后 108.29 毫秒看到箱子移动，391.79 毫秒收到回执。B 在 16.58 毫秒看到球上移，408.32 毫秒收到回执。两端最终在 Tick 225 读到相同的球和箱子状态，画面与该帧位置的误差均为零。64 个可见刚体的测试帧含 TCP 长度共 5579 字节，1024 个刚体使用紧凑快照共 50316 字节。[当次机器、程序指纹、逐玩家时间及碰撞测试数值](evidence/physics-sandbox-macos/20261203/realtime-prediction.json)
