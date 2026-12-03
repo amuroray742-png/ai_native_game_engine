@@ -335,7 +335,17 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         if (Ticking)
         { _nextTick = Now + Step; }
         CaptureViews(EmptyEvents);
+        CheckCompletion();
         Refresh();
+    }
+
+    private bool CheckCompletion()
+    {
+        if (_game is not IGameCompletion { IsFinished: true }) { return false; }
+        _status = "Finished";
+        _reason = "GameWon";
+        _activityDeadline = After(120);
+        return true;
     }
 
     private void CaptureViews(JsonElement events)
@@ -438,14 +448,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         }
         var frame = game.Advance();
         CaptureViews(frame.GetProperty("events"));
-        if (game is IGameCompletion { IsFinished: true })
-        {
-            _status = "Finished";
-            _reason = "GameWon";
-            _activityDeadline = After(120);
-        }
-        else if (_inputs.Count > 0)
-        { _activityDeadline = After(1800); }
+        if (!CheckCompletion() && _inputs.Count > 0) { _activityDeadline = After(1800); }
 
         _revision++;
         foreach (var result in frame.GetProperty("inputs").EnumerateArray())

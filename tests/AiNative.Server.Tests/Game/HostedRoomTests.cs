@@ -23,6 +23,22 @@ public sealed class HostedRoomTests
 {
     private readonly GridRoomFixture _fixture = new();
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(60)]
+    public async Task InitiallyFinishedRulesPublishTickZeroAndRejectFurtherInput(int ticks)
+    {
+        var clock = new Clock();
+        await using var room = new HostedRoom(_fixture.Route, () => new FinishedScores(ticks), new RoomOptions(), () => { }, clock);
+        var member = _fixture.A;
+        await Join(room, member);
+        await Join(room, _fixture.B);
+        Assert.Equal("Finished", (await room.SnapshotAsync(member.PlayerId)).Status);
+        Assert.Equal("RoomNotRunning", (await room.SubmitAsync(Input(member, 1))).Code);
+        clock.Milliseconds = 1000;
+        Assert.Equal(0, (await room.CheckTimeoutsAsync()).Tick);
+    }
+
     [Fact]
     public async Task HostStartsAfterMinimumLocksEmptySeatsAndProjectsPrivateViewsOnReconnect()
     {
@@ -387,6 +403,11 @@ public sealed class HostedRoomTests
             return seat == 0 ? JsonSerializer.SerializeToElement(new[] { new { kind = "draw", count = 2, card = "hearts-ace" } }) :
                 JsonSerializer.SerializeToElement(new[] { new { kind = "draw", count = 2 } });
         }
+    }
+
+    private sealed class FinishedScores(int ticks) : Scores(ticks), IGameCompletion
+    {
+        public bool IsFinished => true;
     }
 
     private class Scores(int ticks) : IHostedGame, IPlayerGameView, IPlayerGameInput
