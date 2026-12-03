@@ -220,6 +220,187 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
+        public IEnumerator BallMovesBothBoxesItHitsBeforeAnotherServerFrame()
+        {
+            // The space between the two boxes is wide enough to stop them touching each other.
+            return CheckPredictedCollisions(new[] { new V(.99f, .5f, -.65f), new V(.99f, .5f, .65f) },
+                new[] { (2UL, 3UL), (2UL, 4UL) });
+        }
+
+        [UnityTest]
+        public IEnumerator BallMovesThreeBoxesThroughSuccessiveContactsBeforeAnotherServerFrame()
+        {
+            return CheckPredictedCollisions(
+                new[] { new V(1.015f, .5f, 0), new V(2.035f, .5f, 0), new V(3.055f, .5f, 0) },
+                new[] { (2UL, 3UL), (3UL, 4UL), (4UL, 5UL) });
+        }
+
+        private static IEnumerator CheckPredictedCollisions(V[] boxes, (ulong, ulong)[] expectedContacts)
+        {
+            var link = new Link();
+            var owner = new GameObject("Predicted collision display");
+            owner.SetActive(false);
+            var frontend = owner.AddComponent<SandboxFrontend>();
+            var boxPrefab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var ballPrefab = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            try
+            {
+                frontend.Initialize(boxPrefab, ballPrefab);
+                frontend.Online(link);
+                var client = frontend.Session;
+                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+                link.Hello();
+                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+
+                using var world = new JoltWorldFactory().Create();
+                world.Add(new BodyDefinition(1, ShapeKind.Box, false, new V(6, .5f, 6),
+                    new V(0, -.5f, 0), Q.Identity, friction: 0));
+                world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f),
+                    new V(0, .5f, 0), Q.Identity, friction: 0));
+                for (int i = 0; i < boxes.Length; i++)
+                {
+                    world.Add(new BodyDefinition((ulong)i + 3, ShapeKind.Box, true, new V(.5f),
+                        boxes[i], Q.Identity, friction: 0));
+                }
+                world.Add(new BodyDefinition(10, ShapeKind.Box, true, new V(.5f),
+                    new V(0, .5f, 3), Q.Identity, friction: 0));
+                link.Snapshot(world.GetBodies(), 0, 0, true);
+                var rendered = boxes.Select((_, i) => owner.transform.Find($"Physics bodies/Body {i + 3}")).ToArray();
+                var untouched = owner.transform.Find("Physics bodies/Body 10");
+                var displacements = new float[boxes.Length];
+                yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+                double deadline = Time.realtimeSinceStartupAsDouble + 2;
+                do
+                {
+                    frontend.Update();
+                    for (int i = 0; i < boxes.Length; i++)
+                    {
+                        displacements[i] = rendered[i].position.x - boxes[i].X;
+                    }
+                    if (displacements.All(distance => distance > .005f)) { break; }
+                    yield return null;
+                } while (Time.realtimeSinceStartupAsDouble < deadline);
+                Assert.AreEqual(0, client.Tick, "The client has only the pre-push frame.");
+                Assert.AreEqual(1, link.Requests.Count(frame => frame.SubmitCommand != null));
+                Assert.That(displacements, Has.All.GreaterThan(.005f));
+                Assert.That(untouched.position.x, Is.EqualTo(0).Within(.0001f));
+                Debug.Log("Predicted box X displacements before any server update: " + string.Join(", ", displacements));
+
+                // Check which bodies actually touched in this layout. No further frames are sent to the client.
+                var firstContact = new Dictionary<(ulong, ulong), int>();
+                world.ApplyImpulse(2, SandboxWire.PushImpulse(Action.PushX));
+                for (int step = 1; step <= 24; step++)
+                {
+                    foreach (var contact in world.Step(1f / 60))
+                    {
+                        if (contact.Started && contact.First != 1 && contact.Second != 1)
+                        {
+                            var pair = (contact.First, contact.Second);
+                            if (!firstContact.ContainsKey(pair)) { firstContact.Add(pair, step); }
+                        }
+                    }
+                }
+                CollectionAssert.AreEquivalent(expectedContacts, firstContact.Keys);
+                if (expectedContacts.All(pair => pair.Item1 == 2))
+                {
+                    Assert.AreEqual(1, firstContact.Values.Distinct().Count(), "The ball hits both boxes on the same step.");
+                }
+            }
+            finally
+            {
+                frontend.Menu();
+                Object.Destroy(owner);
+                Object.Destroy(boxPrefab);
+                Object.Destroy(ballPrefab);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ConfirmedPushKeepsMovingForwardAcrossUnrevisedFramesAndReceipt() =>
+            CheckForwardMotion(false);
+
+        [UnityTest]
+        public IEnumerator PartialConfirmationPreservesTheSecondQueuedPush() => CheckForwardMotion(true);
+
+        private static IEnumerator CheckForwardMotion(bool twice)
+        {
+            var link = new Link();
+            var owner = new GameObject("Rollback display");
+            owner.SetActive(false);
+            var frontend = owner.AddComponent<SandboxFrontend>();
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            try
+            {
+                frontend.Initialize(box, sphere);
+                frontend.Online(link);
+                var client = frontend.Session;
+                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+                link.Hello();
+                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+                using var revised = new JoltWorldFactory().Create();
+                revised.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity, friction: 0));
+                var old = revised.GetBodies();
+                using var firstOnly = new JoltWorldFactory().CreatePredictionWorld(old);
+                link.Snapshot(old, 0, 0, true);
+                client.SubmitAsync(Action.PushX, 2).GetAwaiter().GetResult();
+                var sent = link.Requests.Last().SubmitCommand;
+                long click = SandboxWire.ReadCommand(sent.Command).PushTick;
+                Assert.AreEqual(1, click);
+                var ball = owner.transform.Find("Physics bodies/Body 2");
+                float previous = ball.position.x;
+                for (int tick = 1; tick <= 42; tick++)
+                {
+                    if (tick == click)
+                    {
+                        revised.ApplyImpulse(2, V.UnitX);
+                        firstOnly.ApplyImpulse(2, V.UnitX);
+                    }
+                    if (twice && tick == 4)
+                    {
+                        client.SubmitAsync(Action.PushX, 2).GetAwaiter().GetResult();
+                        revised.ApplyImpulse(2, V.UnitX);
+                        Assert.AreEqual(1, link.Requests.Count(r => r.SubmitCommand != null));
+                    }
+                    revised.Step(1f / 60);
+                    firstOnly.Step(1f / 60);
+                    if (tick == 22)
+                    {
+                        link.Ack(1, true, tick);
+                        if (twice)
+                        { Assert.AreEqual(4, SandboxWire.ReadCommand(link.Requests.Last().SubmitCommand.Command).PushTick); }
+                    }
+                    if (twice && tick == 28) { link.Ack(2, true, tick); }
+                    frontend.Update();
+                    Assert.GreaterOrEqual(ball.position.x, previous - .0001f, $"before snapshot {tick}");
+                    previous = ball.position.x;
+                    if (tick % 3 == 0)
+                    {
+                        if (tick < 22) { link.Snapshot(old, tick, 0, false); }
+                        else if (twice && tick < 28) { link.Snapshot(firstOnly.GetBodies(), tick, 1, false); }
+                        else { link.Snapshot(revised.GetBodies(), tick, twice ? 2 : 1, false); }
+                    }
+                    frontend.Update();
+                    Assert.GreaterOrEqual(ball.position.x, previous - .0001f, $"after snapshot {tick}");
+                    if (tick == 21) { Assert.Greater(ball.position.x, .05f, "the push is already visible"); }
+                    if (twice && tick == 27)
+                    {
+                        var stillPredicted = client.PredictThrough(tick);
+                        Assert.NotNull(stillPredicted);
+                        Assert.That(stillPredicted![0].Position.X,
+                            Is.EqualTo(revised.GetBodies()[0].Position.X).Within(.001f));
+                    }
+                    previous = ball.position.x;
+                }
+            }
+            finally
+            {
+                frontend.Menu();
+                Object.Destroy(owner); Object.Destroy(box); Object.Destroy(sphere);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BoxMovesOnScreenBeforeConfirmationAndRejectedPushIsRemoved()
         {
             uint active = JoltWorldFactory.ActiveWorldCount;

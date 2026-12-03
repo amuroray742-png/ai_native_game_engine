@@ -1,0 +1,137 @@
+using System.Collections.Generic;
+using System.Numerics;
+using System.Text.Json;
+using AiNative.GridGame.Server;
+using AiNative.Physics.Jolt;
+using AiNative.PhysicsSandbox;
+using AiNative.PhysicsSandbox.Hosting;
+using AiNative.PhysicsSandbox.Multiplayer.Protocol;
+using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
+using AiNative.PhysicsSandbox.Server;
+using Google.Protobuf;
+using Xunit;
+using Push = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action;
+
+namespace AiNative.Server.Tests.Game;
+
+public sealed class SandboxRollbackTests
+{
+    private readonly GridRoomFixture _fixture = new();
+    private readonly JsonElement _config = JsonSerializer.Deserialize<JsonElement>("""
+        {"workerThreads":0,"bodies":[
+          {"id":"1","shape":"Box","dynamic":false,"size":[8,0.5,4],"position":[0,-0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
+          {"id":"2","shape":"Sphere","dynamic":true,"size":[0.5,0.5,0.5],"position":[0,0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
+          {"id":"3","shape":"Box","dynamic":true,"size":[0.5,0.5,0.5],"position":[1.01,0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
+          {"id":"4","shape":"Box","dynamic":true,"size":[0.5,0.5,0.5],"position":[2.02,0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0}]}
+        """);
+    private SandboxRoomGame Room() => new(new PhysicsSandboxModule(new JoltWorldFactory()), _config, 0);
+
+    private void Submit(SandboxRoomGame room, Push action, int seat, long sequence, long? click,
+        List<(long Head, long? Sequence, string? Error)> receipts, ulong target = 2)
+    {
+        var command = new Command { Action = action, Generation = 1, Target = target };
+        if (click.HasValue) { command.PushTick = click.Value; }
+        var payload = command.ToByteString();
+        var sender = seat == 0 ? _fixture.A : _fixture.B;
+        room.Submit(GridRoomRequest.FromPayload(_fixture.Relay(sender, sequence, room.Tick, payload), payload), seat,
+            (error, input) => receipts.Add((room.Tick, input, error)));
+    }
+
+    [Theory]
+    [InlineData(1, 1, 22)]    // 350 ms late
+    [InlineData(1, 16, 40)]   // only the latest 24 steps can be compensated
+    [InlineData(120, 40, 40)] // a future estimate cannot move an input beyond the next step
+    public void LatePushReachesTheSameWorldAsAnOnTimePush(long click, long applied, long arrival)
+    {
+        using var reference = Room();
+        using var delayed = Room();
+        var receipts = new List<(long, long?, string?)>();
+        for (long step = 1; step <= arrival + 8; step++)
+        {
+            if (step == applied) { Submit(reference, Push.PushX, 0, 1, null, [], 2); }
+            if (step == arrival) { Submit(delayed, Push.PushX, 0, 1, click, receipts); }
+            reference.Step();
+            delayed.Step();
+            if (step >= arrival) { Assert.Equal(reference.Capture(), delayed.Capture()); }
+        }
+        Assert.Equal([(arrival, (long?)1, (string?)null)], receipts);
+    }
+
+    [Fact]
+    public void EarlierClickArrivingLastReplaysBothPlayersWithoutDuplicatingReceipts()
+    {
+        using var reference = Room();
+        using var delayed = Room();
+        var receipts = new List<(long, long?, string?)>();
+        for (int step = 1; step <= 39; step++)
+        {
+            if (step == 8) { Submit(reference, Push.PushX, 0, 1, null, []); }
+            if (step == 11) { Submit(reference, Push.PushY, 1, 1, null, []); }
+            if (step == 21) { Submit(delayed, Push.PushY, 1, 1, 11, receipts); }
+            if (step == 29) { Submit(delayed, Push.PushX, 0, 1, 8, receipts); }
+            reference.Step();
+            delayed.Step();
+            if (step >= 29) { Assert.Equal(reference.Capture(), delayed.Capture()); }
+        }
+        Assert.Equal([(21L, (long?)1, (string?)null), (29L, (long?)2, (string?)null)], receipts);
+    }
+
+    [Fact]
+    public void SameStepPushesAndFurtherBackfillsReuseTheRevisedCheckpoints()
+    {
+        using var reference = new PhysicsSandboxModule(new JoltWorldFactory()).CreatePlay(_config, 0);
+        using var delayed = Room();
+        var receipts = new List<(long, long?, string?)>();
+        for (int step = 1; step <= 48; step++)
+        {
+            if (step == 9)
+            {
+                reference.Submit(new ApplyImpulse(2, Vector3.UnitX));
+                reference.Submit(new ApplyImpulse(2, Vector3.UnitY));
+            }
+            if (step == 18) { reference.Submit(new ApplyImpulse(3, Vector3.UnitX)); }
+            if (step == 23) { Submit(delayed, Push.PushX, 0, 1, 9, receipts); }
+            if (step == 27) { Submit(delayed, Push.PushY, 1, 1, 9, receipts); }
+            if (step == 36) { Submit(delayed, Push.PushX, 0, 2, 18, receipts, 3); }
+            reference.AdvanceTick();
+            delayed.Step();
+            if (step >= 36)
+            {
+                var world = SandboxWire.EncodeWorld(reference.CaptureObservation().State, 1, false, prediction: true);
+                Assert.Equal(world, delayed.Capture());
+            }
+        }
+        Assert.Equal([(23L, (long?)1, (string?)null), (27L, (long?)2, (string?)null),
+            (36L, (long?)3, (string?)null)], receipts);
+    }
+
+    [Fact]
+    public void OldPushCannotCrossRemovalOrControlLoss()
+    {
+        using var reference = Room();
+        using var delayed = Room();
+        var receipts = new List<(long, long?, string?)>();
+        for (int step = 1; step <= 32; step++)
+        {
+            if (step == 3)
+            {
+                Submit(reference, Push.Remove, 0, 1, null, [], 3);
+                Submit(delayed, Push.Remove, 0, 1, null, receipts, 3);
+            }
+            if (step == 4) { Submit(reference, Push.PushX, 1, 1, null, []); }
+            if (step == 11) { Submit(delayed, Push.PushX, 1, 1, 1, receipts); }
+            if (step == 14) { Submit(delayed, Push.PushX, 1, 2, 1, receipts, 3); }
+            if (step == 16)
+            {
+                reference.CancelPending("RoomNotRunning");
+                delayed.CancelPending("RoomNotRunning");
+                Submit(reference, Push.PushY, 0, 2, null, []);
+            }
+            if (step == 25) { Submit(delayed, Push.PushY, 0, 2, 1, receipts); }
+            reference.Step();
+            delayed.Step();
+            if (step >= 25) { Assert.Equal(reference.Capture(), delayed.Capture()); }
+        }
+        Assert.Equal((14L, (long?)3, "UnknownBody"), receipts[2]);
+    }
+}

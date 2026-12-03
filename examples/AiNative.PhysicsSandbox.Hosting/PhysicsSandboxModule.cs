@@ -82,9 +82,12 @@ namespace AiNative.PhysicsSandbox.Hosting
             state = ReadState(configuration, state, runtime.Processed);
             JsonData.Require(runtime.Timing.TicksPerSecond == 60, "TimingMismatch", "$.runtime.ticksPerSecond");
             SandboxState snapshot = SandboxData.ReadState(state, _factory.Backend);
-            return new SandboxHost(SimulationRuntime<SandboxCommand, IReadOnlyList<ObservedBody>, SandboxState>.Restore(
-                new SimulationSnapshot<SandboxState>(runtime, snapshot), data => SandboxSimulation.Restore(_factory, data)));
+            return RestorePlay(new SimulationSnapshot<SandboxState>(runtime, snapshot));
         }
+
+        public SandboxHost RestorePlay(SimulationSnapshot<SandboxState> snapshot) =>
+            new SandboxHost(SimulationRuntime<SandboxCommand, IReadOnlyList<ObservedBody>, SandboxState>.Restore(
+                snapshot, data => SandboxSimulation.Restore(_factory, data)));
 
         private static T Input<T>(Func<T> action, string code)
         {
@@ -100,6 +103,7 @@ namespace AiNative.PhysicsSandbox.Hosting
     public sealed class SandboxHost : HostedGame<SandboxCommand, IReadOnlyList<ObservedBody>, SandboxState>
     {
         internal SandboxHost(SimulationRuntime<SandboxCommand, IReadOnlyList<ObservedBody>, SandboxState> runtime) : base(runtime) { }
+        public SimulationSnapshot<SandboxState> CaptureCheckpoint() => Runtime.ExportState();
         protected override SandboxCommand ReadCommand(JsonElement command) => SandboxData.ReadCommand(command);
         protected override void WriteObservation(Utf8JsonWriter writer, IReadOnlyList<ObservedBody> bodies) => SandboxData.WriteObservation(writer, bodies);
         protected override void WriteState(Utf8JsonWriter writer, SandboxState state) => SandboxData.WriteState(writer, state);

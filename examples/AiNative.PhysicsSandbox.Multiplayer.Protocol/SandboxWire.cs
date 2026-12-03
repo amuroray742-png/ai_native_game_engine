@@ -14,6 +14,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
     {
         // Bound work on the Unity main thread as well as the public frame size.
         public const int PredictionBodyLimit = 64;
+        public const int PushHistorySteps = 24;
 
         public static Command ReadCommand(ByteString data)
         {
@@ -22,7 +23,9 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             var command = Command.Parser.ParseFrom(data);
             bool needsTarget = command.Action == SandboxAction.Remove || command.Action == SandboxAction.PushX || command.Action == SandboxAction.PushY;
             if (!command.HasGeneration || command.Generation == 0 || command.Action == SandboxAction.None ||
-                command.HasTarget != needsTarget || (needsTarget && command.Target == 0))
+                command.HasTarget != needsTarget || (needsTarget && command.Target == 0) ||
+                (command.HasPushTick && (command.PushTick < 1 ||
+                    (command.Action != SandboxAction.PushX && command.Action != SandboxAction.PushY))))
             { throw new ProtocolException("InvalidMessage", "Invalid sandbox command fields."); }
             return command;
         }

@@ -13,10 +13,12 @@ namespace AiNative.PhysicsSandbox.Server;
 public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement configuration, ulong seed) : IRealtimeRoomGame
 {
     private SandboxHost _host = module.CreatePlay(configuration, seed);
+    private readonly SandboxPushHistory _history = new(module);
     private ulong _generation = 1;
     // Delivery serializes submissions until the previous command has a definitive receipt.
     private Action<string?, long?>? _onApplied;
     private SandboxCommand? _pending;
+    private long? _pushTick;
     public long Tick => _host.Tick;
     public bool Paused { get; private set; }
 
@@ -24,15 +26,16 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
 
     public void Step()
     {
-        if (_pending != null)
-        { _host.Submit(_pending); _pending = null; }
-        var step = _host.AdvanceTick();
+        // Receipts keep their unique arrival-order sequence even when inputs execute in another order.
+        long sequence = checked(_host.Submitted + 1);
+        string? error = _history.Advance(ref _host, _pending, _pushTick);
+        _pending = null;
+        _pushTick = null;
         if (_onApplied != null)
         {
-            var input = step.Inputs[0];
             var complete = _onApplied;
             _onApplied = null;
-            complete(input.Result.Error, input.Sequence);
+            complete(error, sequence);
         }
     }
 
@@ -54,6 +57,7 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
                 _generation++;
             }
             Paused = command.Action == SandboxAction.Pause;
+            _history.Clear();
             complete(null, null);
             return;
         }
@@ -72,6 +76,7 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
             _ => throw new InvalidOperationException("Unrecognized validated action.")
         };
         _pending = input;
+        _pushTick = command.HasPushTick ? command.PushTick : null;
         _onApplied = complete;
     }
 
@@ -79,6 +84,8 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
     {
         var complete = _onApplied;
         _pending = null;
+        _pushTick = null;
+        _history.Clear();
         _onApplied = null;
         complete?.Invoke(reason, null);
     }

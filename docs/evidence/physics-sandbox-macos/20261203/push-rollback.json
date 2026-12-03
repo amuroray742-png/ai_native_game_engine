@@ -1,0 +1,48 @@
+{
+  "baseCommit": "d0d35e2632348f28e56a118d353ce8794c8c5074",
+  "workingTreeCodeAndTestsSha256": "4131d6c80d138e56a1f298de7982db9e14204e1412ea03067e6672f29ea49eff",
+  "platform": "macOS 26.7.3 arm64, Unity 6000.3.23f1, .NET 10.0.202",
+  "playerBackend": "IL2CPP",
+  "graphics": "Metal",
+  "binarySha256": {
+    "AI Native PhysicsSandbox": "27aa5be496e4843fa0d1a87409cd3304f429577977db2975e443e7a23c2582cd",
+    "GameAssembly.dylib": "6b084ab85a3a4e95eb05816024513c69b4157d150e9d0f69bb0c65d78d5aaba4",
+    "libainative_jolt.dylib": "45f3af9e38c9175660f7921d890964161449afc5c3d3c96dea1e1051aa706c5d"
+  },
+  "outboundFrameDelayMs": 350,
+  "serverRollbackLimitSteps": 24,
+  "players": {
+    "A": {
+      "observedBody": "box",
+      "firstMotionMs": 99.622,
+      "receiptMs": 383.701,
+      "settledAtServerTick": 197,
+      "finalTick": 228,
+      "finalWorldSha256": "437306d63cd673daf8700fd928a3936fbd3281e8876f0b7f2da65c9f3d520cf8",
+      "maxDisplayedPositionError": 0
+    },
+    "B": {
+      "observedBody": "ball",
+      "firstMotionMs": 16.489,
+      "receiptMs": 516.677,
+      "settledAtServerTick": 205,
+      "finalTick": 228,
+      "finalWorldSha256": "437306d63cd673daf8700fd928a3936fbd3281e8876f0b7f2da65c9f3d520cf8",
+      "maxDisplayedPositionError": 0
+    }
+  },
+  "playModePassed": 8,
+  "predictedBoxDisplacementsX": {
+    "BallMovesBothBoxesItHitsBeforeAnotherServerFrame": [
+      0.005012512,
+      0.005012512
+    ],
+    "BallMovesThreeBoxesThroughSuccessiveContactsBeforeAnotherServerFrame": [
+      0.04509711,
+      0.02509427,
+      0.005095005
+    ]
+  },
+  "physicsHostTestsPassed": 43,
+  "serverTestsPassed": 370
+}

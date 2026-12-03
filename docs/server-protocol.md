@@ -55,6 +55,8 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 在可见刚体不超过 64 个时，沙盒世界帧附带速度、材质和活动状态。客户端用这一帧和自己的命令回执预测碰撞，并在新权威帧到达时校正。通用 Unity 会话和双人推球验证见[固定步玩法的客户端预测](realtime-prediction.md)。
 
+PhysicsSandbox 的 `PushX`、`PushY` 可以在游戏载荷里带正整数 `push_tick`，表示点击时估算的服务器物理步。Worker 接受缺少该字段的旧推球并在下一步执行。升级应先部署 Worker，再使用发送该字段的新客户端。带该字段的推球最多向前补算 24 步。通用 `expected_tick` 仍指发请求时客户端持有的服务器快照。回执的 `tick` 指结算时的服务器当前步，`input_sequence` 保留原有接收顺序。同一步的推球按服务器收到的顺序进入模拟。[补偿窗口与世界边界](realtime-prediction.md#晚到的推球怎样补算)
+
 ## TLS 与启动身份
 
 `AuthenticatedServerStream` 工厂取得底层 Stream 所有权，成功由返回对象拥有，认证、握手失败或取消均关闭流。调用方拥有本地证书，至少保持到握手完成。失败后不得复用底层连接；当前 Dispose 中止连接，不代表业务排空或消息送达。
