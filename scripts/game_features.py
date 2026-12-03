@@ -119,12 +119,16 @@ def install_features(changes, features):
         project = "Rules/Game.Rules.csproj"
         if not (root / project).exists():
             changes.write(project, (root / "Framework/templates/singleplayer" / project).read_bytes(), new=True)
-        presenter = "Unity/Assets/Game/ScoreScreen.cs"
-        if (root / presenter).is_file():
-            original = (root / presenter).read_bytes().replace(b"\r\n", b"\n")
-            # Only migrate the original, unedited presenter shipped before rooms were available.
-            if hashlib.sha256(original).hexdigest() == "9ba09744897a9ce2b2fa8035e2d601ff6ee421e0309a3f7c80ba107ace0b0015":
-                changes.write(presenter, (root / "Framework/templates/singleplayer" / presenter).read_bytes())
+        # Upgrade only untouched files from the original starter; keep the game's authored UI and tests.
+        originals = {
+            "Unity/Assets/Game/ScoreScreen.cs": "9ba09744897a9ce2b2fa8035e2d601ff6ee421e0309a3f7c80ba107ace0b0015",
+            "Unity/Assets/Tests/ScorePlayTests.cs": "072c39b7070823a220abf453a4e20aa4c38584d7cc5971f8ffe84f6da251b1ba",
+        }
+        for path, original_hash in originals.items():
+            if (root / path).is_file():
+                original = (root / path).read_bytes().replace(b"\r\n", b"\n")
+                if hashlib.sha256(original).hexdigest() == original_hash:
+                    changes.write(path, (root / "Framework/templates/singleplayer" / path).read_bytes())
         merge_network_packages(changes)
 
     asm = read_json(root, ASSEMBLY)

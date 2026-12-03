@@ -291,6 +291,8 @@ class FeatureTests(unittest.TestCase):
             selected = ["multiplayer", "physics"] if self.supports_physics else ["multiplayer"]
             run(game, sys.executable, GAME, "add", *selected)
             self.assertEqual(json.loads((game / "game.json").read_bytes())["features"], selected)
+            for path in ("Unity/Assets/Game/ScoreScreen.cs", "Unity/Assets/Tests/ScorePlayTests.cs"):
+                self.assertEqual((game / path).read_bytes(), (game / "Framework/templates/singleplayer" / path).read_bytes())
             self.assertEqual(readme, (game / "README.md").read_bytes())
             self.assertEqual(run(game / "Framework", "git", "status", "--porcelain"), "")
 

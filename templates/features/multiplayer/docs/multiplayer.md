@@ -6,8 +6,9 @@
 
 1. 运行 `dotnet run --project Server -- demo`。它读取游戏场景和 `click.commands.json`，执行输入并打印最终得分，随后退出。可以用它快速检查服务端确实编译了刚改过的规则。
 2. 运行 `python Framework/scripts/game.py server start`。等命令输出本次的 `artifacts/server/<run-id>/manifest.json` 路径。此时网关已可以接收客户端连接。每次启动使用本次运行专属的证书和日志。
-3. 打开游戏的两个客户端，选择联机，连接 `127.0.0.1` 的 `18082` 端口。A 建房，将房间码给 B。B 输入房间码加入，默认两人到齐开局。任意一人可以点加分，双方看到同一分数。
-4. A 离房后双方回大厅。这次由 B 建房，让 A 加入。测试完运行 `python Framework/scripts/game.py server stop artifacts/server/<run-id>/manifest.json`，把路径换成第 2 步输出的值。
+3. 在 Mac 上，打开 Unity 工程，点 **Game → Build Mac client**。应用位于游戏目录的 `Unity/Build/Mac/Game.app`。在游戏根目录连续执行两次 `open -n Unity/Build/Mac/Game.app`，打开两个独立窗口。也可以从命令行构建：`unity run Unity -- -executeMethod GameRooms.Editor.RoomMenuBuild.BuildMac`。
+4. 在两个窗口中选择联机，连接 `127.0.0.1` 的 `18082` 端口。A 建房，将房间码给 B。B 输入房间码加入，默认两人到齐开局。任意一人可以点加分，双方看到同一分数。
+5. A 离房后双方回大厅。这次由 B 建房，让 A 加入。测试完运行 `python Framework/scripts/game.py server stop artifacts/server/<run-id>/manifest.json`，把路径换成第 2 步输出的值。
 
 需要多套服务并行时，在 `server start` 后加 `--dynamic-ports`，然后在同目录的 `deployment.json` 里读网关的 `clientPort`，填进两个客户端。长期使用的本机端口在 [deployment.local.json](../Server/deployment.local.json) 里改。
 
@@ -23,7 +24,7 @@
 
 游戏没有私有信息时，所有玩家都收到相同的观察和事件。有手牌等私有信息时，对局实现 `IPlayerGameView`，分别在 `ObserveFor`、`EventsFor` 中返回这个席位能看的状态和事件。开局、更新与恢复都从这个入口取数据。需要知道谁执行操作时，实现 `IPlayerGameInput.SubmitFor`，使用框架传入的席位检查权限。游戏可以通过 `IGameCompletion.IsFinished` 通知房间本局已结束。
 
-按操作推进的游戏将 `Timing.TicksPerSecond` 设为 0；实时游戏填正整数，服务端按这个频率推进。完整存档与发给玩家的可见状态各有用途。有隐藏信息时，只把允许该席位知道的数据放进可见结果。
+按操作推进的游戏将 `Timing.TicksPerSecond` 设为 0；实时游戏填正整数，服务端按这个频率推进。实时游戏需要预测时，可在 RoomApplication.ConfigurePrediction 中接入 UsePrediction。推球和碰撞校正的示例见 `Framework/docs/realtime-prediction.md`。有隐藏信息时，只把允许该席位知道的数据放进可见结果。
 
 ## 房间设置
 
