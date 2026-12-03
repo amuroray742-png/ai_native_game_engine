@@ -47,6 +47,7 @@ def play(project, editor, output, reload):
                    cwd=ROOT, env=env, check=True, timeout=360)
     tests = ET.parse(output / "play.xml").findall(".//test-case")
     required = {"UniformSteps", "CatchupAndRestoreBothBoundaries", "FractionalPauseAndFailedReplacement", "PausedInputAndDebt",
+                "MenuAndLobbyAllocateNoLocalWorldAndSinglePlayerReleasesItOnReturn",
                 "SceneResourcesAndCommandsAreRevokedAcrossRapidReconnect", "CompletedStepCannotRecursivelyPumpOrReplace", "FileSaveAndPausedRestore", "GameViewPointerQueuesInputWhilePaused",
                 "DefaultLoggerAndPooledInitializationStartTheDrivers", "EveryStartupFailureCleansBothEnteredModules",
                 "CloseDuringInitializationCancelsAndSharesCleanup", "RestartPreservesInstancesAndRegistrationOrder",
@@ -139,6 +140,8 @@ def verify(output):
     inventory = json.loads(subprocess.check_output(["unity", "editors", "--installed", "--format", "json"]))
     version = (PROJECT / "ProjectSettings/ProjectVersion.txt").read_text().splitlines()[0].split()[1]
     editor = next(x["location"] for x in inventory["data"]["items"] if x["version"] == version)
+    if Path(editor).suffix == ".app":
+        editor = str(Path(editor) / "Contents/MacOS/Unity")
     summary["editor"] = version
     with contextlib.nullcontext(verification_workspace(output)) as tmp:
         project = copy_verification_project(PROJECT, Path(tmp))
@@ -174,7 +177,7 @@ def verify(output):
             for name in MANAGED:
                 plugin = project / "Assets/Plugins/AiNative" / (name + ".dll")
                 require(hashlib.sha256(plugin.read_bytes()).hexdigest() == components[name], f"Wrong loaded {name}")
-            for name in ("ainative_jolt.dll", "ainative_jolt.build"):
+            for name in ("libainative_jolt.dylib" if os.sys.platform == "darwin" else "ainative_jolt.dll", "ainative_jolt.build"):
                 require(components[name] == full["initialSnapshot"]["environment"]["components"][name], f"Native identity differs: {name}")
             changed = read(report / "pause.replay.json")
             refusal = changed["checkpoints"][7]

@@ -29,7 +29,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             var input = new GameObject("Other application's input").AddComponent<EventSystem>();
             Object.DontDestroyOnLoad(input.gameObject);
             LogAssert.Expect(LogType.Exception, new Regex("Core must be stopped, current state: Running"));
-            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return SceneManager.LoadSceneAsync("PhysicsSandboxSingle");
             yield return null;
             Assert.AreEqual(CoreState.Running, owner.State);
             Assert.AreSame(root, owner.RootGameObject);
@@ -46,7 +46,7 @@ namespace AiNative.Examples.PhysicsPlayTests
         {
             bool reload = !EditorSettings.enterPlayModeOptionsEnabled ||
                 !EditorSettings.enterPlayModeOptions.HasFlag(EnterPlayModeOptions.DisableDomainReload);
-            EditorSceneManager.OpenScene("Assets/Scenes/PhysicsSandbox.unity");
+            EditorSceneManager.OpenScene("Assets/Scenes/PhysicsSandboxSingle.unity");
             Assert.AreEqual(0, JoltWorldFactory.ActiveWorldCount);
             yield return new EnterPlayMode(expectDomainReload: reload);
             Assert.True(Application.isPlaying);

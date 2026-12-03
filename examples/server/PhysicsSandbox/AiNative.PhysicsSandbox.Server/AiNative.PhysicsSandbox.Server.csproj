@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../GridGame/AiNative.GridGame.Server/AiNative.GridGame.Server.csproj" />
+    <ProjectReference Include="../../../AiNative.PhysicsSandbox.Multiplayer.Protocol/AiNative.PhysicsSandbox.Multiplayer.Protocol.csproj" />
+    <ProjectReference Include="../../../../src/AiNative.Physics.Jolt/AiNative.Physics.Jolt.csproj" />
+  </ItemGroup>
+</Project>

@@ -35,7 +35,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             _frames.Clear();
             _sequences.Clear();
             _nextSeconds = 0;
-            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return SceneManager.LoadSceneAsync("PhysicsSandboxSingle");
             _scene = UnityEngine.Object.FindFirstObjectByType<SandboxScene>();
             _scene.FrameSeconds = () =>
             {

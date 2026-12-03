@@ -35,7 +35,7 @@ namespace AiNative.GridGame.Server
         private readonly List<Seat> _seats = new(2);
         private readonly RoomRoute _route;
         private readonly ByteString _board;
-        private readonly Func<GridHost> _createHost;
+        private readonly Func<GridHost>? _createHost;
         private readonly TimeProvider _clock;
         private readonly Action _requestStop;
         private readonly Action _wakeDeadline;
@@ -46,6 +46,13 @@ namespace AiNative.GridGame.Server
         private GridHost? _host;
         private readonly GridRoomTrace? _trace;
         private readonly JsonElement _configuration;
+        private readonly Func<IRealtimeRoomGame>? _startRealtime;
+        private readonly Action? _frameReady;
+        private IRealtimeRoomGame? _realtime;
+        private long _previousTime;
+        private double _accumulatedSeconds;
+        private const double StepSeconds = 1d / 60;
+
         private long? _waitingSince;
         private long? _lastActivity;
         private long? _finished;
@@ -57,9 +64,10 @@ namespace AiNative.GridGame.Server
         private bool _controlAvailable = true;
         private bool Terminal => _status is "Closed" or "Faulted";
 
-        internal GridGameRoomState(RoomRoute route, ByteString board, Func<GridHost> createHost, TimeProvider clock,
+        internal GridGameRoomState(RoomRoute route, ByteString board, Func<GridHost>? createHost, TimeProvider clock,
             Action requestStop, Action wakeDeadline, Func<bool> overloaded, TaskCompletionSource<GridRoomSnapshot> closed,
-            Dictionary<Guid, GridClosedMember> closedMembers, GridRoomTrace? trace, JsonElement configuration)
+            Dictionary<Guid, GridClosedMember> closedMembers, GridRoomTrace? trace, JsonElement configuration,
+            Func<IRealtimeRoomGame>? startRealtime = null, Action? frameReady = null)
         {
             _route = route;
             _board = board;
@@ -72,6 +80,8 @@ namespace AiNative.GridGame.Server
             _closedMembers = closedMembers;
             _trace = trace;
             _configuration = configuration;
+            _startRealtime = startRealtime;
+            _frameReady = frameReady;
         }
 
         public void OnStart()
@@ -97,6 +107,8 @@ namespace AiNative.GridGame.Server
                 if (Terminal)
                 { return; }
                 var remaining = Deadline().Remaining;
+                if (ShouldStep)
+                { remaining = TimeSpan.FromSeconds(Math.Max(0.001, StepSeconds - _accumulatedSeconds)); }
                 _timer!.Change(remaining <= TimeSpan.Zero ? TimeSpan.Zero : remaining, Timeout.InfiniteTimeSpan);
             }
             catch
@@ -116,7 +128,7 @@ namespace AiNative.GridGame.Server
                 {
                     try
                     { _timer?.Dispose(); }
-                    finally { _host?.Dispose(); }
+                    finally { _host?.Dispose(); _realtime?.Dispose(); }
                 }
             }
             catch
@@ -184,13 +196,50 @@ namespace AiNative.GridGame.Server
             { return; }
             if (_overloaded())
             { Terminate("RoomOverloaded", faulted: true); return; }
+            PumpRealtime();
             var (remaining, reason) = Deadline();
             if (remaining <= TimeSpan.Zero)
             { Terminate(reason, faulted: false); }
         }
 
+        private bool ShouldStep => _realtime is { Paused: false } && _status == "Running" && _controlAvailable;
+
+        private void ResetClock()
+        {
+            _previousTime = _clock.GetTimestamp();
+            _accumulatedSeconds = 0;
+        }
+
+        private void PumpRealtime()
+        {
+            if (!ShouldStep)
+            { return; }
+            long now = _clock.GetTimestamp();
+            _accumulatedSeconds += _clock.GetElapsedTime(_previousTime, now).TotalSeconds;
+            _previousTime = now;
+            for (int steps = 0; steps < 4 && _accumulatedSeconds >= StepSeconds; steps++)
+            {
+                _accumulatedSeconds -= StepSeconds;
+                _realtime!.Step();
+                if (_realtime.Tick % 3 == 0)
+                { PublishRealtime(); }
+            }
+        }
+
+        private void PublishRealtime()
+        {
+            _tick = _realtime!.Tick;
+            _observation = _realtime.Capture();
+            _revision++;
+            _frameReady!();
+        }
+
         internal GridRoomSnapshot SetControlAvailable(bool available)
         {
+            if (!available)
+            { _realtime?.CancelPending("ControlUnavailable"); }
+            if (_controlAvailable != available)
+            { ResetClock(); }
             _controlAvailable = available;
             return Snapshot();
         }
@@ -213,22 +262,30 @@ namespace AiNative.GridGame.Server
             if (_seats.Count == 2)
             {
                 _waitingSince = _clock.GetTimestamp();
-                try
+                if (_startRealtime != null)
                 {
-                    _host = _createHost();
-                    if (_host.Tick != 0 || _host.Submitted != 0 || _host.Processed != 0 || _host.Pending != 0)
+                    _realtime = _startRealtime();
+                    _observation = _realtime.Capture();
+                }
+                else
+                {
+                    try
                     {
-                        Terminate("SimulationFaulted", faulted: true);
-                        return Snapshot(admitted);
+                        _host = _createHost!();
+                        if (_host.Tick != 0 || _host.Submitted != 0 || _host.Processed != 0 || _host.Pending != 0)
+                        {
+                            Terminate("SimulationFaulted", faulted: true);
+                            return Snapshot(admitted);
+                        }
                     }
+                    catch { Terminate("SimulationFaulted", faulted: true); return Snapshot(admitted); }
+                    try
+                    {
+                        _observation = GridWire.EncodeObservation(_host.CaptureObservation().State);
+                        _trace?.Start(_configuration, _host);
+                    }
+                    catch { Terminate("ResultEncodingFailed", faulted: true); return Snapshot(admitted); }
                 }
-                catch { Terminate("SimulationFaulted", faulted: true); return Snapshot(admitted); }
-                try
-                {
-                    _observation = GridWire.EncodeObservation(_host.CaptureObservation().State);
-                    _trace?.Start(_configuration, _host);
-                }
-                catch { Terminate("ResultEncodingFailed", faulted: true); return Snapshot(admitted); }
                 _tick = 0;
                 _seats[0].Synchronized = false;
             }
@@ -332,9 +389,10 @@ namespace AiNative.GridGame.Server
         {
             if (_finished.HasValue)
             { return; }
+            bool wasRunning = _status == "Running";
             if (_seats.Exists(seat => seat.RecoveryStarted.HasValue))
             { _status = "WaitingForReconnect"; }
-            else if (_host != null && _seats.TrueForAll(seat => seat.Synchronized))
+            else if ((_host != null || _realtime != null) && _seats.TrueForAll(seat => seat.Synchronized))
             {
                 _status = "Running";
                 _waitingSince = null;
@@ -342,6 +400,13 @@ namespace AiNative.GridGame.Server
             }
             else
             { _status = "WaitingForPlayers"; }
+            if (_realtime != null && wasRunning != (_status == "Running"))
+            {
+                if (!ShouldStep)
+                { _realtime.CancelPending("RoomNotRunning"); }
+                ResetClock();
+                PublishRealtime();
+            }
         }
 
         internal GridRoomSnapshot Leave(Guid player, ConnectionRoute connection)
@@ -367,15 +432,18 @@ namespace AiNative.GridGame.Server
             return seat.LeaveReceipt.Reply;
         }
 
-        internal GridRoomReply Submit(GridRoomRequest request)
+        internal Task<GridRoomReply> Submit(GridRoomRequest request)
         {
-            GridRoomReply reply = Process(request);
+            var pending = new TaskCompletionSource<GridRoomReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+            GridRoomReply? reply = Process(request, pending);
+            if (reply == null)
+            { return pending.Task; }
             if (_trace != null && reply.InputSequence == null && !_trace.RecordRejection(request, reply, _tick, _revision))
             { Terminate("RoomOverloaded", faulted: true); }
-            return reply;
+            return Task.FromResult(reply);
         }
 
-        private GridRoomReply Process(GridRoomRequest request)
+        private GridRoomReply? Process(GridRoomRequest request, TaskCompletionSource<GridRoomReply> pending)
         {
             GridRoomReply DenyAccess(string code) => new(request.RequestId, request.RequestSequence,
                 code, false, null, null, null, null, 0);
@@ -409,6 +477,22 @@ namespace AiNative.GridGame.Server
             GridRoomReply result;
             if (_status != "Running")
             { result = Reject("RoomNotRunning", consumed: true); }
+            else if (_realtime != null)
+            {
+                _realtime.Submit(request, seat.Index, (error, input) =>
+                {
+                    if (error == null)
+                    { _lastActivity = _clock.GetTimestamp(); }
+                    if (!input.HasValue && error == null)
+                    { ResetClock(); PublishRealtime(); }
+                    var reply = new GridRoomReply(request.RequestId, request.RequestSequence, error ?? "Ok",
+                        true, input, _realtime.Tick, error == null, error, _revision);
+                    seat.Digest = request.Digest;
+                    seat.Result = reply;
+                    pending.TrySetResult(reply);
+                });
+                return null;
+            }
             else if (request.Prepare(seat.Index == 0 ? Side.A : Side.B) is not GridCommand command)
             { result = Reject("InvalidCommand", consumed: true); }
             else if (_tick != request.ExpectedTick)

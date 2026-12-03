@@ -1,11 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <CopyNativeBridge>true</CopyNativeBridge>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AiNative.Server.TestClient/AiNative.Server.TestClient.csproj" />
+    <ProjectReference Include="../../examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/AiNative.PhysicsSandbox.Server.csproj" />
     <ProjectReference Include="../../examples/server/GridGame/AiNative.GridGame.Server/AiNative.GridGame.Server.csproj" />
     <ProjectReference Include="../../examples/server/GridGame/AiNative.Examples.GameServer/AiNative.Examples.GameServer.csproj" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

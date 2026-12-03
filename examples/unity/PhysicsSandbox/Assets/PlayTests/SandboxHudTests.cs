@@ -38,7 +38,7 @@ namespace AiNative.Examples.PhysicsPlayTests
         [UnityTest]
         public IEnumerator SceneResourcesAndCommandsAreRevokedAcrossRapidReconnect()
         {
-            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return SceneManager.LoadSceneAsync("PhysicsSandboxSingle");
             var scene = Object.FindFirstObjectByType<SandboxScene>();
             scene.FrameSeconds = () => 0;
             yield return WaitForWorld(scene);
@@ -71,7 +71,7 @@ namespace AiNative.Examples.PhysicsPlayTests
         [UnityTest]
         public IEnumerator GameViewPointerQueuesInputWhilePaused()
         {
-            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return SceneManager.LoadSceneAsync("PhysicsSandboxSingle");
             var scene = Object.FindFirstObjectByType<SandboxScene>();
             scene.FrameSeconds = () => 0;
             yield return WaitForWorld(scene);

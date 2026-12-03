@@ -383,7 +383,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2113974163}
-  - component: {fileID: 2113974162}
+  - component: {fileID: 2113974164}
   m_Layer: 0
   m_Name: PhysicsSandbox
   m_TagString: Untagged
@@ -391,18 +391,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2113974162
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2113974161}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8b119e3863977134db99c5813da0bdfd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: PhysicsSandbox.Play::AiNative.Examples.PhysicsPlay.SandboxScene
 --- !u!4 &2113974163
 Transform:
   m_ObjectHideFlags: 0
@@ -418,6 +406,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2113974164
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2113974161}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48af213920b4c81a2da7207afebff1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PhysicsSandbox.Play::AiNative.Examples.PhysicsPlay.SandboxFrontend
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

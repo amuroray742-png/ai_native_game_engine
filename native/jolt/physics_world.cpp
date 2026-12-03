@@ -272,7 +272,15 @@ template<class F> int Guard(F action)
 }
 
 API const char *aj_error() { return lastError.c_str(); }
-API const char *aj_version() { return "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;sse4;capacity=1024"; }
+API const char *aj_version()
+{
+#if defined(__aarch64__) || defined(_M_ARM64)
+    constexpr auto version = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;neon;capacity=1024";
+#else
+    constexpr auto version = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;sse4;capacity=1024";
+#endif
+    return version;
+}
 API uint64_t aj_worker_contact_count() { return workerContactCount.load(); }
 API uint32_t aj_world_count() { std::lock_guard<std::mutex> lock(foundationMutex); return worldCount; }
 API int aj_create(uint32_t workerThreads, void **result)

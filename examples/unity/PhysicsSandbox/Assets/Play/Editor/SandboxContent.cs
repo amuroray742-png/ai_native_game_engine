@@ -17,7 +17,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             try
             {
                 string output = Path.GetFullPath("BuildArtifacts/Sandbox/" + Guid.NewGuid().ToString("N"));
-                AssetBuilder.Build(build, output);
+                AssetBuilder.Build(build, output, new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget });
                 AssetDeployment.CopyLatestToStreamingAssets(build);
             }
             finally { UnityEngine.Object.DestroyImmediate(build); }

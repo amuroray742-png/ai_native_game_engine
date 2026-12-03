@@ -135,7 +135,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             long sequence = Host.Submit(command);
             Recorder?.Submitted(Module.EncodePlayCommand(command), sequence);
-            Feedback = $"Input {sequence} queued";
+            Feedback = $"操作 {sequence} 已排队";
             return sequence;
         }
 
@@ -152,7 +152,7 @@ namespace AiNative.Examples.PhysicsPlay
             {
                 foreach (var input in batch.Inputs)
                 {
-                    Feedback = input.Result.Succeeded ? $"Input {input.Sequence} applied at tick {batch.Tick}" :
+                    Feedback = input.Result.Succeeded ? $"操作 {input.Sequence} 已于第 {batch.Tick} 步执行" :
                         $"Tick {batch.Tick}   {input.Result.Error}";
                 }
                 foreach (var value in batch.Events)
@@ -176,7 +176,7 @@ namespace AiNative.Examples.PhysicsPlay
                 else { File.Move(temp, path); }
             }
             finally { if (File.Exists(temp)) { File.Delete(temp); } }
-            Feedback = $"Saved tick {Session.Tick}";
+            Feedback = $"已保存第 {Session.Tick} 步";
         }
 
         internal void LoadFile(string path) => Load(JsonData.Parse(File.ReadAllBytes(path)));

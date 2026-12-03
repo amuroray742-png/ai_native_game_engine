@@ -79,6 +79,14 @@ namespace AiNative.GridGame.Server
             }
         }
 
+        internal GridGameRoom(RoomRoute route, Func<IRealtimeRoomGame> start, Action frameReady, TimeProvider clock)
+        {
+            _actor = new RoomActor<GridGameRoomState>(route.RoomId, () =>
+                new GridGameRoomState(route, ByteString.Empty, null, clock, RequestStop, WakeDeadline,
+                    () => _actor!.Overloaded, _closed, _closedMembers, null, default, start, frameReady));
+            _ = ObserveExitAsync();
+        }
+
         public Task Started => _actor.Started;
         public Task Completion => _actor.Completion;
         public Task<GridRoomSnapshot> ClosedSummary => _closed.Task;
@@ -107,8 +115,8 @@ namespace AiNative.GridGame.Server
         {
             ArgumentNullException.ThrowIfNull(request);
             return _actor.Ask(room => room.Submit(request), control: false, bytes: request.RetainedBytes,
-                onRejected: result => new GridRoomReply(request.RequestId, request.RequestSequence,
-                    result == PostResult.Full ? "Busy" : "RoomLost", false, null, null, null, null, 0));
+                onRejected: result => Task.FromResult(new GridRoomReply(request.RequestId, request.RequestSequence,
+                    result == PostResult.Full ? "Busy" : "RoomLost", false, null, null, null, null, 0))).Unwrap();
         }
 
         /// <summary>停止接纳、在房间线程排空并释放 GridHost，等待线程退出。取消仅取消等待。</summary>

@@ -19,7 +19,7 @@ namespace AiNative.Examples.PhysicsPlay
             _view = view;
         }
 
-        public override void Bind() { }
+        public override void Bind() => _scene.ApplicationHost.ApplyFont(_view);
 
         public override void Resume()
         {
@@ -36,6 +36,7 @@ namespace AiNative.Examples.PhysicsPlay
             _view.save.onClick.AddListener(_scene.SaveSlot);
             _view.load.onClick.AddListener(_scene.LoadSlot);
             _view.restart.onClick.AddListener(_scene.NewWorld);
+            _view.menu.onClick.AddListener(Menu);
             Refresh();
         }
 
@@ -53,6 +54,7 @@ namespace AiNative.Examples.PhysicsPlay
             _view.pause.onClick.RemoveListener(TogglePause);
             _view.save.onClick.RemoveListener(_scene.SaveSlot);
             _view.load.onClick.RemoveListener(_scene.LoadSlot);
+            _view.menu.onClick.RemoveListener(Menu);
             _view.restart.onClick.RemoveListener(_scene.NewWorld);
         }
 
@@ -62,13 +64,14 @@ namespace AiNative.Examples.PhysicsPlay
         private void Refresh()
         {
             if (_scene.Session == null) { return; }
-            _view.status.text = (_scene.Paused ? "Paused" : "Live") + "     /     Tick " + _scene.Session.Tick;
-            _view.details.text = $"{_scene.Display.Count} bodies · {_scene.Session.Pending} queued · {_scene.Contacts} contacts";
+            _view.status.text = (_scene.Paused ? "已暂停" : "运行中") + "     /     步数 " + _scene.Session.Tick;
+            _view.details.text = $"物体 {_scene.Display.Count} · 待处理 {_scene.Session.Pending} · 接触 {_scene.Contacts}";
             _view.feedback.text = _scene.Feedback;
-            _view.pauseLabel.text = _scene.Paused ? "Resume" : "Pause";
+            _view.pauseLabel.text = _scene.Paused ? "继续" : "暂停";
             bool valid = ulong.TryParse(_view.Target.text, out _);
             _view.impulseX.interactable = _view.impulseY.interactable = _view.remove.interactable = valid;
         }
+        private void Menu() => UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("PhysicsSandbox");
         private void SpawnSphere() => _scene.Spawn(ShapeKind.Sphere);
         private void SpawnBox() => _scene.Spawn(ShapeKind.Box);
         private void TogglePause() => _scene.Paused = !_scene.Paused;

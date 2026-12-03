@@ -1,0 +1,196 @@
+using System;
+using System.Linq;
+using AiNative.UnityCore.Assets.Editor;
+using AiNative.UnityCore.UI;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace AiNative.Examples.PhysicsPlay.Editor
+{
+    public static class SandboxUiBuilder
+    {
+        private const string Directory = "Assets/Presentation/";
+        private const string MenuScene = "Assets/Scenes/PhysicsSandbox.unity";
+        private const string SingleScene = "Assets/Scenes/PhysicsSandboxSingle.unity";
+        private static readonly Color Surface = new Color(.08f, .15f, .18f, .97f);
+        private static readonly Color ActionColor = new Color(.13f, .33f, .35f);
+        private static Font Font => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+        [MenuItem("PhysicsSandbox/Rebuild menu and room views")]
+        public static void BuildViews()
+        {
+            var scene = EditorSceneManager.OpenScene(MenuScene);
+            var local = UnityEngine.Object.FindFirstObjectByType<SandboxScene>();
+            if (local != null)
+            {
+                EditorSceneManager.SaveScene(scene, SingleScene, true);
+                var owner = local.gameObject;
+                UnityEngine.Object.DestroyImmediate(local);
+                owner.AddComponent<SandboxFrontend>();
+                EditorSceneManager.SaveScene(scene);
+            }
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MenuScene, true), new EditorBuildSettingsScene(SingleScene, true) };
+            var root = new GameObject("SandboxFrontView", typeof(RectTransform), typeof(CanvasGroup), typeof(SandboxFrontView));
+            var rootRect = (RectTransform)root.transform;
+            rootRect.anchorMin = Vector2.zero;
+            rootRect.anchorMax = Vector2.one;
+            rootRect.offsetMin = rootRect.offsetMax = Vector2.zero;
+            var view = root.GetComponent<SandboxFrontView>();
+            try
+            {
+                var safe = Stretch("SafeArea", root.transform);
+                var visual = Stretch("Visual", safe);
+                view.menu = Panel("Menu", visual, 360, 220, true);
+                Label(view.menu, "Title", "物理沙盒", 28, 22, 300, 48, 32);
+                view.single = Button(view.menu, "Single", "单机游戏", 30, 92, 300);
+                view.online = Button(view.menu, "Online", "联机游戏", 30, 146, 300);
+
+                view.lobby = Panel("Lobby", visual, 474, 392, true);
+                Label(view.lobby, "Title", "联机大厅", 20, 12, 180, 42, 26);
+                view.back = Button(view.lobby, "Back", "返回菜单", 342, 15, 110);
+                view.status = Label(view.lobby, "Status", "", 20, 65, 435, 32);
+                Label(view.lobby, "Server", "服务器", 20, 105, 74, 34);
+                view.host = Input(view.lobby, "Host", "127.0.0.1", 100, 105, 162);
+                view.port = Input(view.lobby, "Port", "19082", 274, 105, 82);
+                view.connect = Button(view.lobby, "Connect", "连接", 365, 105, 86);
+                view.create = Button(view.lobby, "Create", "创建房间", 20, 162, 134);
+                view.copy = Button(view.lobby, "Copy", "复制房间码", 164, 162, 140);
+                view.disconnect = Button(view.lobby, "Disconnect", "断开连接", 315, 162, 137);
+                view.room = Label(view.lobby, "RoomCode", "", 20, 210, 432, 40, 13);
+                Label(view.lobby, "CodeLabel", "对方的房间码", 20, 255, 200, 26);
+                view.code = Input(view.lobby, "Code", "", 20, 287, 295);
+                view.join = Button(view.lobby, "Join", "加入房间", 326, 287, 125);
+                view.leaveLobby = Button(view.lobby, "LeaveWaiting", "离开房间", 20, 341, 128);
+
+                view.play = Panel("World", visual, 274, 393, false);
+                Label(view.play, "Title", "双人物理沙盒", 14, 8, 244, 35, 23);
+                view.counters = Label(view.play, "WorldStatus", "", 14, 49, 250, 27, 15);
+                view.feedback = Label(view.play, "Feedback", "", 14, 77, 248, 29, 15);
+                view.sphere = Button(view.play, "Sphere", "生成球", 14, 116, 117);
+                view.box = Button(view.play, "Box", "生成方块", 141, 116, 117);
+                Label(view.play, "TargetLabel", "物体编号", 14, 166, 113, 36);
+                view.target = Input(view.play, "Target", "2", 141, 166, 117);
+                view.pushX = Button(view.play, "PushX", "向右推", 14, 211, 77);
+                view.pushY = Button(view.play, "PushY", "向上推", 98, 211, 77);
+                view.remove = Button(view.play, "Remove", "删除", 182, 211, 76);
+                view.pause = Button(view.play, "Pause", "暂停", 14, 268, 117);
+                view.restart = Button(view.play, "Restart", "重开", 141, 268, 117);
+                view.drop = Button(view.play, "Drop", "断开连接", 14, 331, 117);
+                view.leave = Button(view.play, "Leave", "离开房间", 141, 331, 117);
+
+                view.dialog = Panel("Confirmation", visual, 390, 158, true);
+                view.question = Label(view.dialog, "Question", "", 20, 17, 350, 65, 21);
+                view.cancel = Button(view.dialog, "Cancel", "取消", 20, 99, 165);
+                view.confirm = Button(view.dialog, "Confirm", "确定", 204, 99, 165);
+                var fields = new SerializedObject(view);
+                fields.FindProperty("_canvasGroup").objectReferenceValue = root.GetComponent<CanvasGroup>();
+                fields.FindProperty("_safeArea").objectReferenceValue = safe;
+                fields.FindProperty("_visual").objectReferenceValue = visual;
+                fields.FindProperty("_defaultSelection").objectReferenceValue = view.single;
+                fields.ApplyModifiedPropertiesWithoutUndo();
+                view.lobby.SetActive(false);
+                view.play.SetActive(false);
+                view.dialog.SetActive(false);
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, Directory + "SandboxFrontView.prefab");
+                var groups = AssetDatabase.LoadAssetAtPath<AssetGroups>(Directory + "ResourceGroups.asset");
+                var hud = groups.Groups.Single(group => group.Id == "Hud");
+                if (!hud.Assets.Any(address => address.Asset == prefab))
+                { hud.Assets = hud.Assets.Append(new ResourceAddress { Asset = prefab }).ToArray(); }
+                EditorUtility.SetDirty(groups);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+            UpdateHud();
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void UpdateHud()
+        {
+            string path = Directory + "SandboxHud.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var hud = root.GetComponent<SandboxHud>();
+                var panel = hud.restart.transform.parent.gameObject;
+                if (hud.menu == null) { hud.menu = Button(panel, "Menu", "返回菜单", 12, 319, 232); }
+                ((RectTransform)panel.transform).sizeDelta = new Vector2(256, 373);
+                foreach (var label in root.GetComponentsInChildren<Text>(true))
+                {
+                    label.text = label.text switch
+                    {
+                        "Physics Sandbox" => "物理沙盒", "Spawn sphere" => "生成球", "Spawn box" => "生成方块",
+                        "Impulse X" => "向右推", "Impulse Y" => "向上推", "Remove" => "删除", "Pause" => "暂停",
+                        "Body ID" => "物体编号", "Save" => "存档", "Load" => "读档", "New world" => "重开", _ => label.text
+                    };
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+
+        private static RectTransform Rect(string name, Transform parent)
+        {
+            var rect = new GameObject(parent.name + " " + name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            return rect;
+        }
+
+        private static RectTransform Stretch(string name, Transform parent)
+        {
+            var rect = Rect(name, parent);
+            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            return rect;
+        }
+
+        private static RectTransform Place(string name, Transform parent, float x, float y, float w, float h)
+        {
+            var rect = Rect(name, parent);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(w, h);
+            return rect;
+        }
+
+        private static GameObject Panel(string name, Transform parent, int w, int h, bool center)
+        {
+            var rect = Place(name, parent, 16, 16, w, h);
+            if (center) { rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f); rect.anchoredPosition = Vector2.zero; }
+            rect.gameObject.AddComponent<Image>().color = Surface;
+            return rect.gameObject;
+        }
+
+        private static Text Label(GameObject parent, string name, string value, int x, int y, int w, int h, int size = 17)
+        {
+            var text = Place(name, parent.transform, x, y, w, h).gameObject.AddComponent<Text>();
+            text.font = Font; text.fontSize = size; text.text = value;
+            text.alignment = TextAnchor.MiddleLeft;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private static Button Button(GameObject parent, string name, string caption, int x, int y, int w)
+        {
+            var rect = Place(name, parent.transform, x, y, w, 38);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = ActionColor;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            Label(rect.gameObject, "Label", caption, 0, 0, w, 38).alignment = TextAnchor.MiddleCenter;
+            return button;
+        }
+
+        private static InputField Input(GameObject parent, string name, string value, int x, int y, int w)
+        {
+            var rect = Place(name, parent.transform, x, y, w, 38);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = new Color(.15f, .21f, .24f);
+            var input = rect.gameObject.AddComponent<InputField>();
+            input.targetGraphic = image;
+            input.textComponent = Label(rect.gameObject, "Value", value, 6, 0, w-12, 38, 16);
+            input.text = value;
+            return input;
+        }
+    }
+}

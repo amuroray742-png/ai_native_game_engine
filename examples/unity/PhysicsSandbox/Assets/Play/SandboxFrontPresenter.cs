@@ -1,0 +1,160 @@
+#nullable enable
+using System;
+using AiNative.UnityCore.UI;
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.UI;
+using SandboxAction = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action;
+
+namespace AiNative.Examples.PhysicsPlay
+{
+    internal sealed class SandboxFrontPresenter : UIPresenter
+    {
+        private readonly SandboxFrontView _view;
+        private readonly SandboxFrontend _game;
+        private readonly SandboxApplication _app;
+        private readonly System.Collections.Generic.List<System.Action> _unbind = new();
+        private string _error = "";
+        private bool _writing, _bound;
+        private Text _pauseLabel = null!;
+        private enum Confirmation { None, Leave, Restart }
+        private Confirmation _confirmation;
+        private SandboxRemoteSession Session => _game.Session;
+
+        internal SandboxFrontPresenter(SandboxFrontView view, SandboxFrontend game, SandboxApplication app)
+        { _view = view; _game = game; _app = app; }
+
+        public override void Bind()
+        {
+            _bound = true;
+            _app.ApplyFont(_view);
+            _pauseLabel = _view.pause.GetComponentInChildren<Text>(true);
+            Listen(_view.single, _game.Single);
+            Listen(_view.online, () => { _error = ""; _game.Online(); });
+            Listen(_view.back, _game.Menu);
+            Listen(_view.connect, Connect);
+            Listen(_view.disconnect, Disconnect);
+            Listen(_view.drop, Disconnect);
+            Listen(_view.create, () => Run(Session.CreateRoomAsync).Forget());
+            Listen(_view.join, Join);
+            Listen(_view.copy, () => GUIUtility.systemCopyBuffer = RoomCode);
+            Listen(_view.leaveLobby, () => Ask(Confirmation.Leave));
+            Listen(_view.leave, () => Ask(Confirmation.Leave));
+            Listen(_view.sphere, () => Send(SandboxAction.SpawnSphere));
+            Listen(_view.box, () => Send(SandboxAction.SpawnBox));
+            Listen(_view.pushX, () => Target(SandboxAction.PushX));
+            Listen(_view.pushY, () => Target(SandboxAction.PushY));
+            Listen(_view.remove, () => Target(SandboxAction.Remove));
+            Listen(_view.pause, () => Send(Session.Paused ? SandboxAction.Resume : SandboxAction.Pause));
+            Listen(_view.restart, () => Ask(Confirmation.Restart));
+            Listen(_view.confirm, Confirm);
+            Listen(_view.cancel, () => Ask(Confirmation.None));
+        }
+
+        private void Listen(Button button, UnityEngine.Events.UnityAction action)
+        {
+            button.onClick.AddListener(action);
+            _unbind.Add(() => button.onClick.RemoveListener(action));
+        }
+
+        public override void Resume() { _game.Changed += Refresh; Refresh(); }
+        public override void Suspend() => _game.Changed -= Refresh;
+        public override void Unbind()
+        {
+            _bound = false;
+            Suspend();
+            if (_view != null) { foreach (var remove in _unbind) { remove(); } }
+            _unbind.Clear();
+        }
+
+        private string RoomCode => "physics-sandbox/" + Session.ControlEpoch + "/" + Session.RoomId;
+        private void Disconnect() => Run(Session.DisconnectAsync).Forget();
+        private void Connect()
+        {
+            string host = _view.host.text.Trim();
+            if (host.Length == 0 || !int.TryParse(_view.port.text, out int port) || port < 1 || port > 65535)
+            { Fail("请填写服务器地址和有效端口。"); return; }
+            Run(() => Session.ConnectAsync(host, port)).Forget();
+        }
+
+        private void Join()
+        {
+            var parts = _view.code.text.Trim().Split('/');
+            if (parts.Length != 3 || parts[0] != "physics-sandbox") { Fail("请粘贴对方复制的完整房间码。"); return; }
+            Run(() => Session.JoinRoomAsync(parts[1], parts[2])).Forget();
+        }
+
+        private void Ask(Confirmation confirmation) { _confirmation = confirmation; Refresh(); }
+        private void Confirm()
+        {
+            var choice = _confirmation;
+            Ask(Confirmation.None);
+            if (choice == Confirmation.Restart) { Send(SandboxAction.Restart); }
+            if (choice == Confirmation.Leave) { Run(Session.LeaveRoomAsync).Forget(); }
+        }
+        private void Send(SandboxAction action) => Run(() => Session.SubmitAsync(action)).Forget();
+        private void Target(SandboxAction action)
+        {
+            if (!ulong.TryParse(_view.target.text, out ulong id) || id == 0)
+            { Fail("请输入有效的物体编号。"); return; }
+            Run(() => Session.SubmitAsync(action, id)).Forget();
+        }
+        private void Fail(string message) { _error = message; Refresh(); }
+
+        private async UniTask Run(Func<UniTask> action)
+        {
+            if (_writing || !_bound) { return; }
+            _writing = true;
+            _error = "";
+            try { await action(); }
+            catch (Exception error) { _error = error.Message; }
+            finally { _writing = false; if (_bound) { Refresh(); } }
+        }
+
+        private void Refresh()
+        {
+            bool online = _game.OnlineMode;
+            _view.menu.SetActive(!online);
+            bool room = online && Session.RoomId != null;
+            bool live = room && Session.Welcomed && Session.HasBaseline && Session.Status == "Running";
+            if (!room || !Session.Welcomed) { _confirmation = Confirmation.None; }
+            bool dialog = online && _confirmation != Confirmation.None;
+            _view.lobby.SetActive(online && !live && !dialog);
+            _view.play.SetActive(live && !dialog);
+            _view.dialog.SetActive(dialog);
+            if (!online) { return; }
+            bool ready = !Session.Busy && !_writing;
+            bool connected = Session.Welcomed;
+            bool act = live && Session.CanAct && !_writing;
+            bool edit = act && !Session.Paused;
+            _view.connect.interactable = _view.host.interactable = _view.port.interactable = ready && !connected;
+            _view.disconnect.interactable = _view.drop.interactable = ready && connected;
+            _view.back.interactable = ready && !room;
+            _view.code.interactable = _view.create.interactable = _view.join.interactable = ready && connected && !room;
+            _view.copy.interactable = room;
+            _view.leaveLobby.interactable = _view.leave.interactable = ready && connected && room;
+            _view.sphere.interactable = _view.box.interactable = _view.remove.interactable =
+                _view.pushX.interactable = _view.pushY.interactable = edit;
+            _view.pause.gameObject.SetActive(Session.Seat == 0);
+            _view.restart.gameObject.SetActive(Session.Seat == 0);
+            _view.pause.interactable = _view.restart.interactable = act;
+            _pauseLabel.text = Session.Paused ? "继续" : "暂停";
+            string problem = _error.Length > 0 ? _error : Explain(Session.LastError);
+            _view.status.text = problem.Length > 0 ? problem : !connected ? (room ? "已掉线，请重连" : "连接服务器后可建房或加入") :
+                !room ? "已连接，可建房或加入" : Session.Status == "WaitingForReconnect" ? "物理已冻结，等待玩家重连" : "等待另一名玩家加入";
+            _view.room.text = room ? RoomCode : "";
+            _view.counters.text = $"{(Session.Seat == 0 ? "房主" : "玩家")} · {(Session.Paused ? "已暂停" : "运行中")} · 步数 {Session.Tick}";
+            _view.feedback.text = problem.Length > 0 ? problem : $"物体数量 {Session.Bodies.Count}";
+            _view.question.text = _confirmation == Confirmation.Restart ? "重开会清除双方摆好的物体，确定重开？" : "离开后双方都会回到大厅，确定离开？";
+        }
+
+        private static string Explain(string? code) => code switch
+        {
+            null => "", "PlayerLeft" => "玩家已离开，本局结束。", "ReconnectTimeout" => "重连超时，房间已关闭。",
+            "HostOnly" => "只有房主可以操作。", "UnknownBody" => "找不到这个物体。", "StaticBody" => "静态物体不能推动。",
+            "StaleWorld" => "世界已重开，请重新操作。", "WorldPaused" => "世界已暂停。", "RoomFull" => "房间已满。",
+            "RoomNotFound" or "RoomLost" => "房间已关闭或房间码有误。", "ConnectFailed" => "连接失败，请检查服务器和端口。",
+            _ => code
+        };
+    }
+}

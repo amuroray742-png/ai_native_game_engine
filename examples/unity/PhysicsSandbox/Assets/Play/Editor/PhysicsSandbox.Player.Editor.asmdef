@@ -3,7 +3,10 @@
   "references": [
     "PhysicsSandbox.Play",
     "AiNative.UnityCore.Assets.Editor",
-    "AiNative.UnityCore.Assets"
+    "AiNative.UnityCore.Assets",
+    "AiNative.UnityCore.UI",
+    "UnityEngine.UI",
+    "AiNative.Unity"
   ],
   "includePlatforms": [
     "Editor"

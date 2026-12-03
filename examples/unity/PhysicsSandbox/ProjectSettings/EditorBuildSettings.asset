@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/PhysicsSandbox.unity
     guid: beadb29eec51e4b478e4d67b13be3780
+  - enabled: 1
+    path: Assets/Scenes/PhysicsSandboxSingle.unity
+    guid: 455f9012a86054c2e9f386be207a3db2
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

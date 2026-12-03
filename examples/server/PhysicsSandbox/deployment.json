@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "serviceId": "lobby-1",
+      "role": "lobby",
+      "address": "127.0.0.1",
+      "internalPort": 19101,
+      "certificateIdentity": "lobby-1"
+    },
+    {
+      "serviceId": "auth-1",
+      "role": "auth",
+      "address": "127.0.0.1",
+      "internalPort": 19100,
+      "certificateIdentity": "auth-1"
+    },
+    {
+      "serviceId": "worker-1",
+      "role": "game",
+      "address": "127.0.0.1",
+      "internalPort": 19201,
+      "certificateIdentity": "worker-1",
+      "gameId": "physics-sandbox",
+      "gameVersion": "2",
+      "configurationDigest": "14e0518560eeb1b628b5adde1dd9d219052ed19108a19112aa4faad68f2202c4"
+    },
+    {
+      "serviceId": "worker-2",
+      "role": "game",
+      "address": "127.0.0.1",
+      "internalPort": 19202,
+      "certificateIdentity": "worker-2",
+      "gameId": "physics-sandbox",
+      "gameVersion": "2",
+      "configurationDigest": "14e0518560eeb1b628b5adde1dd9d219052ed19108a19112aa4faad68f2202c4"
+    },
+    {
+      "serviceId": "gateway-1",
+      "role": "gateway",
+      "address": "127.0.0.1",
+      "clientPort": 19082,
+      "certificateIdentity": "gateway-1"
+    },
+    {
+      "serviceId": "gateway-2",
+      "role": "gateway",
+      "address": "127.0.0.1",
+      "clientPort": 19083,
+      "certificateIdentity": "gateway-2"
+    }
+  ]
+}

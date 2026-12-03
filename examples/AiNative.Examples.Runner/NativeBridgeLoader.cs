@@ -9,7 +9,8 @@ namespace AiNative.Examples.Runner
     {
         // DllImport pointers remain bound for the process lifetime. World resources are owned separately.
         private static readonly Lazy<IntPtr> Library = new Lazy<IntPtr>(() => NativeLibrary.Load(Path.Combine(
-            AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "ainative_jolt.dll" : "libainative_jolt.so")));
+            AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "ainative_jolt.dll" :
+            OperatingSystem.IsMacOS() ? "libainative_jolt.dylib" : "libainative_jolt.so")));
         private static readonly Lazy<bool> Configured = new Lazy<bool>(() =>
         {
             NativeLibrary.SetDllImportResolver(typeof(JoltWorldFactory).Assembly,

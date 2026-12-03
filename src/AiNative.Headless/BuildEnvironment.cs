@@ -35,14 +35,14 @@ namespace AiNative.Headless
                 {
                     components.Add(assembly.GetName().Name!, JsonData.Hash(File.ReadAllBytes(assembly.Location)));
                 }
-                string os = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" : "unsupported";
+                string os = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsMacOS() ? "macos" : "unsupported";
                 foreach (string library in module.NativeLibraries)
                 {
-                    if (os == "unsupported" || RuntimeInformation.ProcessArchitecture != Architecture.X64)
+                    if (os == "unsupported" || RuntimeInformation.ProcessArchitecture != (os == "macos" ? Architecture.Arm64 : Architecture.X64))
                     {
-                        throw new PlatformNotSupportedException("物理宿主只验收 Windows/Linux x64。");
+                        throw new PlatformNotSupportedException("当前平台或架构不支持 Jolt。");
                     }
-                    string name = os == "windows" ? library + ".dll" : "lib" + library + ".so";
+                    string name = os == "windows" ? library + ".dll" : "lib" + library + (os == "macos" ? ".dylib" : ".so");
                     components.Add(name, JsonData.Hash(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, name))));
                     components.Add(library + ".build", JsonData.Hash(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "native-build.json"))));
                 }

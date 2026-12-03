@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <CopyNativeBridge>true</CopyNativeBridge>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../PhysicsSandbox/AiNative.PhysicsSandbox.Server/AiNative.PhysicsSandbox.Server.csproj" />
     <ProjectReference Include="../AiNative.GridGame.Server/AiNative.GridGame.Server.csproj" />
     <ProjectReference Include="../../../../src/AiNative.Headless/AiNative.Headless.csproj" />
   </ItemGroup>

@@ -1,0 +1,99 @@
+"""Build and run the PhysicsSandbox single-player and two real multiplayer clients on Apple Silicon."""
+import argparse
+from pathlib import Path
+import platform
+import plistlib
+import subprocess
+import sys
+import time
+
+from local_run import ROOT, RESULTS, check_service_logs, load, new_id, run_path, save
+from start_local import start
+from stop_local import stop
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import unity_physics
+from unity_packages import copy_verification_project, verification_workspace
+from verify_unity_players import run_unity, sha256
+
+
+def play_pair(executable, report, ports):
+    clients = []
+    try:
+        for seat in ("A", "B"):
+            args = [str(executable), "-force-metal", "-screen-fullscreen", "0", "-screen-width", "900",
+                    "-screen-height", "600", "-sandboxSeat", seat, "-sandboxOutput", str(report),
+                    "-sandboxPort1", str(ports["gateway-1"]), "-sandboxPort2", str(ports["gateway-2"]),
+                    "-logFile", str(report / (seat + ".log"))]
+            clients.append(subprocess.Popen(args, cwd=ROOT))
+        deadline = time.monotonic() + 300
+        while any(client.poll() is None for client in clients):
+            if time.monotonic() >= deadline or any(client.poll() not in (None, 0) for client in clients):
+                raise RuntimeError(f"Two-client check failed; see {report}")
+            time.sleep(.25)
+        if any(client.returncode for client in clients) or not all((report / ("passed-" + s)).is_file() for s in ("A", "B")):
+            raise RuntimeError(f"Incomplete multiplayer run: {report}")
+    finally:
+        for client in clients:
+            if client.poll() is None:
+                client.kill()
+            client.wait()
+    checks = [(report / (stage + "-world-" + seat)).read_text() for stage in ("paused", "restored") for seat in ("A", "B")]
+    if len(set(checks)) != 1:
+        raise RuntimeError(f"The two paused worlds or their recovered frames differ: {checks}")
+    return checks[0]
+
+
+def verify(run_id, built_player):
+    if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
+        raise ValueError("Run on an Apple Silicon Mac.")
+    report = RESULTS / run_path(run_id).name
+    report.mkdir(parents=True, exist_ok=False)
+    if built_player:
+        app = built_player.resolve(strict=True)
+    else:
+        unity_physics.prepare()
+        workspace = verification_workspace(report)
+        project = copy_verification_project(unity_physics.PROJECT, workspace)
+        app = workspace / "player/PhysicsSandbox.app"
+        methods = "AiNative.Examples.PhysicsPlay.Editor."
+        run_unity(project, report, "content", methods + "SandboxContent.BuildContent", app)
+        run_unity(project, report, "build", methods + "PhysicsPlayerBuild.MacIl2Cpp", app)
+    contents = app / "Contents"
+    with (contents / "Info.plist").open("rb") as stream:
+        player = contents / "MacOS" / plistlib.load(stream)["CFBundleExecutable"]
+    binaries = [player, contents / "Frameworks/GameAssembly.dylib", next((contents / "PlugIns").rglob("libainative_jolt.dylib"))]
+    for binary in binaries:
+        if subprocess.check_output(["lipo", "-archs", str(binary)], text=True).strip() != "arm64":
+            raise RuntimeError(f"Expected arm64: {binary}")
+    subprocess.run([str(player), "-force-metal", "-screen-fullscreen", "0", "-screen-width", "900", "-screen-height", "600",
+                    "-playerSmokeResult", str(report / "single.json"), "-logFile", str(report / "single.log")],
+                   cwd=ROOT, check=True, timeout=120)
+    if not load(report / "single.json")["success"]:
+        raise RuntimeError("Single-player check failed.")
+    manifest = start(run_id, dynamic_ports=True, game="physics-sandbox")
+    try:
+        ports = {s["serviceId"]: s["clientPort"] for s in load(manifest.parent / "deployment.json")["services"] if s["role"] == "gateway"}
+        frozen = play_pair(player, report, ports)
+    finally:
+        stop(manifest)
+    check_service_logs(manifest.parent, load(manifest)["services"])
+    for log in ("single.log", "A.log", "B.log"):
+        lines = (report / log).read_text(errors="replace").splitlines()
+        if any("Exception:" in line or "DllNotFoundException" in line for line in lines):
+            raise RuntimeError(f"Runtime error in {log}")
+    for name in ("menu.png", "shared-world.png"):
+        if (report / name).read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+            raise RuntimeError(f"Missing screenshot: {name}")
+    save(report / "summary.json", {"app": str(app), "backend": "IL2CPP", "graphics": "Metal", "architecture": "arm64",
+         "sha256": {p.name: sha256(p) for p in binaries}, "single": load(report / "single.json"),
+         "pausedAndRecoveredWorld": frozen, "secondRoom": True, "services": load(manifest)["state"]})
+    print(report / "summary.json")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run-id", default=new_id())
+    parser.add_argument("--built-player", type=Path, help="Verify an existing PhysicsSandbox.app.")
+    args = parser.parse_args()
+    verify(args.run_id, args.built_player)

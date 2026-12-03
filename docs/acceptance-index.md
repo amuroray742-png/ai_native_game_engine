@@ -8,6 +8,14 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### PhysicsSandbox 统一菜单与 macOS 双人沙盒
+
+在 Apple M4 Pro、macOS 26.7.3、Unity 6000.3.23f1 上打包并运行了 arm64 IL2CPP 客户端。交付的应用先从主菜单进入单机，完成暂停、输入、存档、读档和返回。随后打开两个客户端，通过联机界面建房、加入并共同操作物体。房主可以暂停、继续和重开，客人的重开请求被服务器拒绝。分别在运行中和暂停时断开连接并切换网关，双方看到同一份恢复结果。第一局离房后双方回到大厅，原客人建房，原房主加入了第二局。[应用和源码指纹](evidence/physics-sandbox-macos/20261203/summary.json) · [主菜单](evidence/physics-sandbox-macos/20261203/menu.png) · [双人沙盒](evidence/physics-sandbox-macos/20261203/shared-world.png) · [复现步骤](../examples/unity/PhysicsSandbox/README.md)
+
+2026-12-03 在本机用两个 Mac 客户端人工试玩，确认可以建房、加入，离房后也能再开第二局。
+
+PhysicsSandbox 在开启、关闭 Domain Reload 时各通过 29 项 PlayMode 和 26 项 EditMode 测试，10 组回放与 CLI 逐 Tick 对照通过。本机 .NET 引擎和服务器测试分别通过 273 项和 341 项。共用的联机代码也用 GridGame 双 Editor 和两个 Mac 客户端复测，双方棋盘与 CLI 的 16 份记录、Worker 的 13 个检查点吻合。新版 Windows 和 Linux 尚待复验。
+
 ### GridGame 统一菜单与 macOS 客户端
 
 2026-12-02 在 Apple Silicon Mac、Unity 6000.3.23f1 上验证了中文菜单、单机和双人联机。Mac Editor 开启、关闭 Domain Reload 各通过 18 项 PlayMode 检查，另有 2 项 EditMode 检查。四组单机记录各与 CLI 的 16 个检查点一致。两名联机客户端在每轮均完成跨网关恢复和对局。
@@ -47,7 +55,7 @@
 | Core／Hosting／Headless | 在主线无头 CI 验证规则、快照、回放、CLI 及原生损坏探针；2026-11-09 Windows 专项另有故障分类、恢复与编码边界的回归 | [主线 CI](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038)、[修复与复现](review-fixes-20261109.md)、[专项指纹](evidence/review-fixes-20261109/summary.json) | 严格恢复仍要求同构建与同环境 |
 | ABI 4 托管物理分层：已实现／有历史验收 | 2026-11-04 Windows／Linux CI 各 236 项测试、108 次 CLI，两类原生探针与五组平台比较 | 被测提交 `f746ead912ebb160643c9939e9ce838d11ee344f`；[迁移记录与 CI 41837315399](managed-physics-migration.md) | 原生 Add 内存耗尽回滚未做注入验收；该固定提交结果不替代后续代码验证 |
 | GridGame Unity Play：已实现／有历史验收 | 2026-11-10 URP Windows Editor：双 Domain Reload、同域重入、棋盘颜色像素；四条快慢表现轨迹各与 CLI 的 16 检查点一致 | [URP 记录](assets-enhancement-urp.md)及[源码指纹](evidence/assets-enhancement-urp/package-sources.json)；基础契约与历史证据见 [Play 宿主](unity-play-host.md) | Windows IL2CPP Player 已完成人工试玩，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收)。本轮 macOS 菜单与 Player 见[统一入口实测](#gridgame-统一菜单与-macos-客户端) |
-| PhysicsSandbox Unity Play：已实现／有历史验收 | 2026-11-10 URP Windows Editor：双重载各 27 项及退出／重入；暂停输入、Tick 90／91 恢复与十组 CLI 比较 | [URP 记录](assets-enhancement-urp.md)及[源码指纹](evidence/assets-enhancement-urp/package-sources.json)；基础场景与通过条件见 [PhysicsSandbox](phase-3-physics-sandbox-unity-plan.md) | Windows IL2CPP Player 已完成暂停、存读档人工试玩，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收)。其他平台待验收 |
+| PhysicsSandbox Unity Play：已实现／有历史验收 | 2026-11-10 URP Windows Editor：双重载各 27 项及退出／重入；暂停输入、Tick 90／91 恢复与十组 CLI 比较 | [URP 记录](assets-enhancement-urp.md)及[源码指纹](evidence/assets-enhancement-urp/package-sources.json)；基础场景与通过条件见 [PhysicsSandbox](phase-3-physics-sandbox-unity-plan.md) | Windows IL2CPP Player 已完成暂停、存读档人工试玩，见[Windows 人工验收](phase-4-delivery.md#windows-人工验收)。新菜单和双人沙盒见 [macOS 验收](#physicssandbox-统一菜单与-macos-双人沙盒) |
 | UnityCore Audio | 2026-12-02 Windows x64、Unity 6000.3.23f1、FMOD for Unity 2.02.30。独立工程开启和关闭 Domain Reload，各通过两项 PlayMode 测试，Windows x64 Mono Player 同样两项通过、零跳过，覆盖仅注册 IAudio、经接口播放真实 Bank 的音效叠加、音乐换曲与停止、关闭和重启 | [接入与复验](../packages/com.ainative.unitycore.audio/README.md)、[接口重构复验](evidence/unitycore-audio/20261202/interface-registration.json)、[初版记录](evidence/unitycore-audio/20261202/summary.json) | 人工听感、IL2CPP 与其他平台待验 |
 | UnityCore Network / NetworkDemo | 2026-11-26 独立 NetworkDemo 在 Windows Editor 双 Domain Reload 各通过 34 项 PlayMode 和 1 项退出重入测试，Windows x64 IL2CPP Player 验证 HTTP 配置、TCP 推送、断开与重连 | [包契约](../packages/com.ainative.unitycore.network/README.md)、[回环与指纹](evidence/unitycore-network/20261126-standalone/summary.json)、[缓冲、队列与关闭的分轮记录](v2-acceptance.md#networkdemo-工程拆分2026-11-26) | 场景限定本机回环，其他平台、公网条件和 Unity CI 待验 |
 | UnityCore：已实现／有历史验收 | 2026-11-09 生命周期、取消、关闭、调度及双重载回归；后续日志专项另记；异步关闭与 Assets 的集成还由资源回归覆盖 | [生命周期分轮记录](unitycore-lifecycle.md)、[回归摘要](evidence/unitycore/simplify-20261109/summary.json)、[Assets 集成记录](unitycore-assets.md) | 日志专项不是完整生命周期回归；独立包测试与示例集成不能互相替代 |

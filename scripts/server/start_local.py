@@ -12,7 +12,7 @@ from local_run import Child, ORDER, ROOT, build, load, new_id, provision, run_pa
 from stop_local import stop
 
 
-def supervise(run, dynamic_ports, room_evidence=False):
+def supervise(run, dynamic_ports, room_evidence=False, game="grid-game"):
     # A run directory and its supervisor claim are single-use, even after failure.
     (run / "supervisor.lock").touch(exist_ok=False)
     children = {}
@@ -26,7 +26,7 @@ def supervise(run, dynamic_ports, room_evidence=False):
 
     try:
         publish()
-        services = provision(run, dynamic_ports, ports)
+        services = provision(run, dynamic_ports, ports, game)
         dotnet = str(Path(shutil.which("dotnet") or "dotnet").resolve(strict=True))
         for name in ORDER:
             if (run / "cancel-start").exists():
@@ -96,12 +96,12 @@ def supervise(run, dynamic_ports, room_evidence=False):
     return 0 if ok else 1
 
 
-def start(run_id, dynamic_ports=False, no_build=False, room_evidence=False):
+def start(run_id, dynamic_ports=False, no_build=False, room_evidence=False, game="grid-game"):
     run = run_path(run_id)
     run.mkdir(mode=0o700, parents=True, exist_ok=False)
     if not no_build:
         build()
-    args = [sys.executable, str(Path(__file__).resolve()), "--supervise", "--run-id", run.name]
+    args = [sys.executable, str(Path(__file__).resolve()), "--supervise", "--run-id", run.name, "--game", game]
     if dynamic_ports:
         args.append("--dynamic-ports")
     if room_evidence:
@@ -146,8 +146,9 @@ if __name__ == "__main__":
     parser.add_argument("--dynamic-ports", action="store_true", help="reserve isolated loopback ports")
     parser.add_argument("--no-build", action="store_true", help="use existing Debug/net10.0 assemblies")
     parser.add_argument("--room-evidence", action="store_true", help="record Worker replay and network trace for each room")
+    parser.add_argument("--game", choices=("grid-game", "physics-sandbox"), default="grid-game")
     parser.add_argument("--supervise", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.supervise:
-        sys.exit(supervise(run_path(args.run_id), args.dynamic_ports, args.room_evidence))
-    print(start(args.run_id, args.dynamic_ports, args.no_build, args.room_evidence))
+        sys.exit(supervise(run_path(args.run_id), args.dynamic_ports, args.room_evidence, args.game))
+    print(start(args.run_id, args.dynamic_ports, args.no_build, args.room_evidence, args.game))

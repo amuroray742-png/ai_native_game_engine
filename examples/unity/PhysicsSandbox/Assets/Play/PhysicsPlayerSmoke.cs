@@ -29,6 +29,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             string? resultPath = Argument("-playerSmokeResult");
             if (resultPath == null) { yield break; }
+            DontDestroyOnLoad(gameObject);
             var result = new Result();
             var run = Verify(result, resultPath);
             while (true)
@@ -109,13 +110,18 @@ namespace AiNative.Examples.PhysicsPlay
             Check(scene.Session.Tick == 0 && !scene.Paused && scene.Display.Count == 2,
                 "New world did not restore the initial presentation.");
 
-            scene.enabled = false;
-            result.worldsAfterDisconnect = JoltWorldFactory.ActiveWorldCount;
-            Check(result.worldsAfterDisconnect == 0, "Jolt world remained after scene disconnect.");
+            var app = scene.ApplicationHost;
+            hud.menu.onClick.Invoke();
             deadline = Time.realtimeSinceStartup + 30;
-            while (!scene.ApplicationHost.Idle && Time.realtimeSinceStartup < deadline) { yield return null; }
-            var diagnostics = scene.ApplicationHost.Diagnostics;
-            Check(scene.ApplicationHost.Idle && diagnostics.Bundles.Count == 0 && diagnostics.Resources.Count == 0 &&
+            while (FindFirstObjectByType<SandboxFrontView>() == null && Time.realtimeSinceStartup < deadline) { yield return null; }
+            Check(FindFirstObjectByType<SandboxFrontView>() != null, "Single player did not return to the menu.");
+            result.worldsAfterDisconnect = JoltWorldFactory.ActiveWorldCount;
+            Check(result.worldsAfterDisconnect == 0, "Jolt world remained after returning to menu.");
+            var menu = FindFirstObjectByType<SandboxFrontend>();
+            menu.enabled = false;
+            while (!app.Idle && Time.realtimeSinceStartup < deadline) { yield return null; }
+            var diagnostics = app.Diagnostics;
+            Check(app.Idle && diagnostics.Bundles.Count == 0 && diagnostics.Resources.Count == 0 &&
                 diagnostics.PendingOperations == 0 && diagnostics.Errors.Count == 0, "Presentation resources remain after disconnect.");
             result.message = "Physics Player pause, input, save, restore, screenshot and cleanup passed.";
         }
@@ -150,7 +156,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
         }
 
-        private static string? Argument(string name)
+        internal static string? Argument(string name)
         {
             string[] args = Environment.GetCommandLineArgs();
             int index = Array.IndexOf(args, name);

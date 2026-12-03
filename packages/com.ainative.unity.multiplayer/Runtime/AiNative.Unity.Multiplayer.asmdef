@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.Unity.Multiplayer",
+  "references": [
+    "AiNative.UnityCore.Network",
+    "UniTask"
+  ]
+}
