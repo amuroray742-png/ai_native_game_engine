@@ -27,7 +27,7 @@ namespace AiNative.Server.Lifecycle
                 if (new FileInfo(path).Length > 1024 * 1024)
                 { throw new ArgumentException("部署清单过大。"); }
                 DeploymentConfiguration deployment = DeploymentConfiguration.Parse(await File.ReadAllBytesAsync(path));
-                ServiceConfiguration service = deployment.Select(Required(options, "--service"), Required(options, "--role"));
+                ServiceConfiguration service = deployment.Select(Required(options, "--service"), Required(options, "--role"), configureWorker != null);
                 if (options.ContainsKey("--validate"))
                 {
                     Console.WriteLine(JsonSerializer.Serialize(new { serviceId = service.ServiceId, role = service.Role.ToString(), validated = true }));

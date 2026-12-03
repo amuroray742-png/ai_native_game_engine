@@ -39,10 +39,12 @@ namespace AiNative.Server.Configuration
         private DeploymentConfiguration(List<ServiceConfiguration> services) { Services = services.AsReadOnly(); }
         public ReadOnlyCollection<ServiceConfiguration> Services { get; }
 
-        public ServiceConfiguration Select(string serviceId, string role)
+        public ServiceConfiguration Select(string serviceId, string role) => Select(serviceId, role, hasGameWorker: false);
+
+        internal ServiceConfiguration Select(string serviceId, string role, bool hasGameWorker)
         {
             ServerRole requestedRole = ParseRole(role);
-            if (requestedRole == ServerRole.Game)
+            if ((requestedRole == ServerRole.Game) != hasGameWorker)
             { throw new ArgumentException("Game 角色只能由显式装配游戏的 GameServer 入口启动。"); }
             foreach (ServiceConfiguration service in Services)
             {

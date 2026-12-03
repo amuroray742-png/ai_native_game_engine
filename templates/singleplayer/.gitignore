@@ -14,3 +14,7 @@ __pycache__/
 /Unity/*.sln*
 /Unity/Assets/Plugins/Framework/
 /Unity/Assets/Plugins/Framework.meta
+/Unity/Build/
+/Unity/BuildArtifacts/
+/Unity/Assets/StreamingAssets/AiNativeAssets/
+/Unity/Assets/StreamingAssets/AiNativeAssets.meta
