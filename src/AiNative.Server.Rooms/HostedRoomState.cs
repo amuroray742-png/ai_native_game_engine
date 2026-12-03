@@ -341,7 +341,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
     private bool CheckCompletion()
     {
-        if (_game is not IGameCompletion { IsFinished: true }) { return false; }
+        if (_game is not IGameCompletion { IsFinished: true })
+        { return false; }
         _status = "Finished";
         _reason = "GameWon";
         _activityDeadline = After(120);
@@ -448,7 +449,8 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         }
         var frame = game.Advance();
         CaptureViews(frame.GetProperty("events"));
-        if (!CheckCompletion() && _inputs.Count > 0) { _activityDeadline = After(1800); }
+        if (!CheckCompletion() && _inputs.Count > 0)
+        { _activityDeadline = After(1800); }
 
         _revision++;
         foreach (var result in frame.GetProperty("inputs").EnumerateArray())
