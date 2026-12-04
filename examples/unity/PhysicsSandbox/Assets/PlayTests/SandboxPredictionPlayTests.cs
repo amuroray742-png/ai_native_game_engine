@@ -46,7 +46,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             public MatchRef Match => new MatchRef { RoomId = WireUuid.Encode(Room), ControlEpoch = WireUuid.Encode(Epoch) };
             public void Receive(ClientEnvelope frame, bool reply)
             {
-                if (reply) { frame.RequestId = Requests[Requests.Count - 1].RequestId; }
+                if (reply) { frame.RequestId = Requests.Last(request => request.Ping == null).RequestId; }
                 frame.ProtocolVersion = MultiplayerCodec.Version;
                 MessageReceived!(MultiplayerCodec.Encode(frame, MessageDirection.ServerToClient));
             }
@@ -96,6 +96,75 @@ namespace AiNative.Examples.PhysicsPlayTests
             public int Score;
             public Counter(int score) { Score = score; }
             public void Dispose() { }
+        }
+
+        [UnityTest]
+        public IEnumerator ReducingDelayKeepsWireOrderAndDisconnectDiscardsQueuedFrames()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            client.SimulatedUplinkMs = 100;
+            client.PollUplinkLatency();
+            client.SimulatedUplinkMs = 0;
+            var create = client.CreateRoomAsync();
+            client.UpdateNetwork();
+            Assert.AreEqual(1, link.Requests.Count, "Only Hello should have reached the wire.");
+            yield return new WaitForSecondsRealtime(.12f);
+            client.UpdateNetwork();
+            yield return create.ToCoroutine();
+            Assert.NotNull(link.Requests[1].Ping);
+            Assert.NotNull(link.Requests[2].CreateRoom);
+
+            client.SimulatedUplinkMs = 100;
+            link.Receive(new ClientEnvelope { Ping = new Heartbeat { Nonce = 19 } }, false);
+            yield return client.DisconnectAsync().ToCoroutine();
+            client.SimulatedUplinkMs = 0;
+            yield return client.ConnectAsync("another-gateway", 2).ToCoroutine();
+            yield return new WaitForSecondsRealtime(.12f);
+            client.UpdateNetwork();
+            Assert.AreEqual(4, link.Requests.Count);
+            Assert.NotNull(link.Requests[3].Hello);
+        }
+
+        [UnityTest]
+        public IEnumerator UplinkProbeUsesGatewayArrivalAndDoesNotFinishAnOutstandingRoomRequest()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.CreateRoomAsync().ToCoroutine();
+            client.PollUplinkLatency();
+            long sent = link.Requests.Last().Ping.Nonce;
+            void Pong(long nonce, long? gatewayTime)
+            {
+                var pong = new Heartbeat { Nonce = nonce };
+                if (gatewayTime.HasValue) { pong.GatewayReceivedUnixMs = gatewayTime.Value; }
+                link.Receive(new ClientEnvelope { RequestId = MultiplayerCodec.UplinkProbeRequestId, Pong = pong }, false);
+            }
+            Pong(sent - 1, sent);
+            Assert.IsNull(client.UplinkMilliseconds);
+            yield return new WaitForSecondsRealtime(.05f);
+            Pong(sent, sent + 3);
+            Assert.AreEqual(3, client.UplinkMilliseconds);
+            Assert.True(client.Busy);
+            yield return client.DisconnectAsync().ToCoroutine();
+            Assert.IsNull(client.UplinkMilliseconds);
+            yield return client.ConnectAsync("other-gateway", 2).ToCoroutine();
+            link.Hello(2);
+            client.PollUplinkLatency();
+            long next = link.Requests.Last().Ping.Nonce;
+            Pong(next, next + 60000);
+            Assert.IsNull(client.UplinkMilliseconds);
+            Assert.True(client.Welcomed);
+            yield return client.ConnectAsync("legacy-gateway", 3).ToCoroutine();
+            link.Hello(3);
+            client.PollUplinkLatency();
+            Pong(link.Requests.Last().Ping.Nonce, null);
+            Assert.IsNull(client.UplinkMilliseconds);
+            Assert.True(client.Welcomed);
         }
 
         [UnityTest]

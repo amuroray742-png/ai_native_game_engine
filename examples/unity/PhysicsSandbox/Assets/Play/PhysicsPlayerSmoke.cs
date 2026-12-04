@@ -83,31 +83,31 @@ namespace AiNative.Examples.PhysicsPlay
             for (int frame = 0; scene.Session.Tick != 1 && frame < 300; frame++) { yield return null; }
             Check(scene.Session.Tick == 1 && scene.Session.Processed == 2, "First physical Tick did not consume both inputs.");
             scene.Paused = true;
-            Check(scene.Display.Count == 4, "Spawned bodies are not visible.");
+            Check(scene.Display.Count == 9, "Spawned bodies are not visible.");
             string saveFile = Path.ChangeExtension(resultPath, ".snapshot.json");
             scene.SavePath = saveFile;
             hud.save.onClick.Invoke();
             Check(File.Exists(saveFile), "The HUD did not write the save slot.");
 
-            hud.Target.text = "3";
+            hud.Target.text = "8";
             hud.remove.onClick.Invoke();
             scene.Paused = false;
             _nextSeconds = 1d / 60d;
             for (int frame = 0; scene.Session.Tick != 2 && frame < 300; frame++) { yield return null; }
-            Check(scene.Session.Tick == 2 && scene.Display.Count == 3, "Remove did not reach the scene.");
+            Check(scene.Session.Tick == 2 && scene.Display.Count == 8, "Remove did not reach the scene.");
             hud.load.onClick.Invoke();
             Check(scene.Paused && scene.Session.Tick == 1 && scene.Frames.Current.Tick == 1,
                 "Restore did not return to the saved Tick.");
-            Check(scene.Display.Count == 4 && JoltWorldFactory.ActiveWorldCount == 1,
+            Check(scene.Display.Count == 9 && JoltWorldFactory.ActiveWorldCount == 1,
                 "Restore did not rebuild exactly one physical world.");
-            Check(scene.Frames.Current.State.Select(body => body.Id).SequenceEqual(new ulong[] { 1, 2, 3, 4 }),
+            Check(scene.Frames.Current.State.Select(body => body.Id).SequenceEqual(new ulong[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }),
                 "Restored body identities differ.");
             result.restoredTick = scene.Session.Tick;
             result.restoredBodies = scene.Display.Count;
             string screenshot = Path.ChangeExtension(resultPath, ".png");
             CaptureScene(screenshot);
             hud.restart.onClick.Invoke();
-            Check(scene.Session.Tick == 0 && !scene.Paused && scene.Display.Count == 2,
+            Check(scene.Session.Tick == 0 && !scene.Paused && scene.Display.Count == 7,
                 "New world did not restore the initial presentation.");
 
             var app = scene.ApplicationHost;

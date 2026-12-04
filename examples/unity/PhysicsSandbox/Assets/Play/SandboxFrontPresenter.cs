@@ -49,6 +49,10 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.restart, () => Ask(Confirmation.Restart));
             Listen(_view.confirm, Confirm);
             Listen(_view.cancel, () => Ask(Confirmation.None));
+            _view.lobbyDelay.onValueChanged.AddListener(SetDelay);
+            _view.playDelay.onValueChanged.AddListener(SetDelay);
+            _unbind.Add(() => _view.lobbyDelay.onValueChanged.RemoveListener(SetDelay));
+            _unbind.Add(() => _view.playDelay.onValueChanged.RemoveListener(SetDelay));
         }
 
         private void Listen(Button button, UnityEngine.Events.UnityAction action)
@@ -68,6 +72,11 @@ namespace AiNative.Examples.PhysicsPlay
         }
 
         private string RoomCode => "physics-sandbox/" + Session.ControlEpoch + "/" + Session.RoomId;
+        private void SetDelay(float value)
+        {
+            Session.SimulatedUplinkMs = Mathf.RoundToInt(value) * 10;
+            Refresh();
+        }
         private void Disconnect() => Run(Session.DisconnectAsync).Forget();
         private void Connect()
         {
@@ -140,6 +149,12 @@ namespace AiNative.Examples.PhysicsPlay
             _view.pause.interactable = _view.restart.interactable = act;
             _pauseLabel.text = Session.Paused ? "继续" : "暂停";
             string problem = _error.Length > 0 ? _error : Explain(Session.LastError);
+            string uplink = Session.UplinkMilliseconds is long ms ? $"上行约 {ms} ms" : "上行 --";
+            _view.lobbyUplink.text = connected ? uplink : "";
+            _view.playUplink.text = uplink;
+            _view.lobbyDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
+            _view.playDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
+            _view.lobbyDelayLabel.text = _view.playDelayLabel.text = $"模拟上行 +{Session.SimulatedUplinkMs} ms";
             _view.status.text = problem.Length > 0 ? problem : !connected ? (room ? "已掉线，请重连" : "连接服务器后可建房或加入") :
                 !room ? "已连接，可建房或加入" : Session.Status == "WaitingForReconnect" ? "物理已冻结，等待玩家重连" : "等待另一名玩家加入";
             _view.room.text = room ? RoomCode : "";
@@ -151,7 +166,7 @@ namespace AiNative.Examples.PhysicsPlay
         private static string Explain(string? code) => code switch
         {
             null => "", "PlayerLeft" => "玩家已离开，本局结束。", "ReconnectTimeout" => "重连超时，房间已关闭。",
-            "HostOnly" => "只有房主可以操作。", "UnknownBody" => "找不到这个物体。", "StaticBody" => "静态物体不能推动。",
+            "HostOnly" => "只有房主可以操作。", "UnknownBody" => "找不到这个物体。", "StaticBody" => "场地固定，不能推动或删除。",
             "StaleWorld" => "世界已重开，请重新操作。", "WorldPaused" => "世界已暂停。", "RoomFull" => "房间已满。",
             "RoomNotFound" or "RoomLost" => "房间已关闭或房间码有误。", "ConnectFailed" => "连接失败，请检查服务器和端口。",
             _ => code

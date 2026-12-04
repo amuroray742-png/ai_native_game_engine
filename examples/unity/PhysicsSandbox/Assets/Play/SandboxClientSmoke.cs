@@ -41,7 +41,7 @@ namespace AiNative.Examples.PhysicsPlay
                 if (PhysicsPlayerSmoke.Argument("-playerSmokeResult") != null)
                 {
                     string directory = Path.GetDirectoryName(PhysicsPlayerSmoke.Argument("-playerSmokeResult"))!;
-                    await Capture(Path.Combine(directory, "menu.png"));
+                    if (!Application.isBatchMode) { await Capture(Path.Combine(directory, "menu.png")); }
                     await Click(_view.single);
                     return;
                 }
@@ -50,26 +50,41 @@ namespace AiNative.Examples.PhysicsPlay
                 string first = PhysicsPlayerSmoke.Argument("-sandboxPort1")!;
                 string second = PhysicsPlayerSmoke.Argument("-sandboxPort2")!;
                 await Click(_view.online);
+                bool testPrediction = PhysicsPlayerSmoke.Argument("-sandboxPrediction") != null;
+                if (testPrediction && Owner) { _view.lobbyDelay.value = 35; }
                 _view.port.text = Owner ? first : second;
                 await Click(_view.connect);
                 await Until(() => Session.Welcomed && !Session.Busy, "gateway welcome");
+                await Until(() => Session.UplinkMilliseconds.HasValue && _view.lobbyUplink.isActiveAndEnabled && _view.lobbyUplink.text == $"上行约 {Session.UplinkMilliseconds} ms",
+                    "lobby uplink reading");
+                Debug.Log("Lobby uplink: " + _view.lobbyUplink.text);
                 await Room("first", Owner);
+                await Until(() => Session.UplinkMilliseconds.HasValue && _view.playUplink.isActiveAndEnabled && _view.playUplink.text == $"上行约 {Session.UplinkMilliseconds} ms",
+                    "in-game uplink reading");
+                Debug.Log("In-game uplink: " + _view.playUplink.text);
+                if (testPrediction)
+                {
+                    await CheckDelay(Owner ? 350 : 0);
+                    _view.playDelay.value = 0;
+                    await CheckDelay(0);
+                }
                 string original = Session.RoomId!;
                 if (Owner) { await Click(_view.sphere); }
-                await Until(() => Session.Bodies.Any(b => b.Id == 3), "shared sphere");
+                await Until(() => Session.Bodies.Any(b => b.Id == 8), "shared sphere");
                 await Barrier("spawn");
                 if (!Owner)
                 {
-                    _view.target.text = "3";
+                    _view.target.text = "8";
                     await Click(_view.pushX);
                     await Until(() => !Session.Busy && Session.LastError == null, "confirmed push");
                 }
                 await Barrier("push");
-                await Until(() => Session.Bodies.Single(b => b.Id == 3).Position.X > -1.99f, "physical motion");
+                await Until(() => Session.Bodies.Single(b => b.Id == 8).Position.X > -1.99f, "physical motion");
                 if (Owner) { await Click(_view.pause); }
                 await Until(() => Session.Paused && !Session.Busy, "paused world");
                 Record("paused");
-                if (Owner) { await Capture(Path.Combine(_output, "shared-world.png")); }
+                // Window screenshots need a visible player; batch runs still exercise both clients' UI.
+                if (Owner && !Application.isBatchMode) { await Capture(Path.Combine(_output, "shared-world.png")); }
                 await Barrier("paused");
                 if (!Owner)
                 {
@@ -84,10 +99,10 @@ namespace AiNative.Examples.PhysicsPlay
                 await Until(() => !Session.Paused && Session.CanAct, "resumed");
                 if (!Owner)
                 {
-                    _view.target.text = "3";
+                    _view.target.text = "8";
                     await Click(_view.remove);
                 }
-                await Until(() => Session.Bodies.Count == 2, "shared deletion");
+                await Until(() => Session.Bodies.Count == 7, "shared deletion");
                 await Barrier("deleted");
                 await Reconnect("running-recovery", first, false);
                 if (Owner)
@@ -98,18 +113,21 @@ namespace AiNative.Examples.PhysicsPlay
                     await Click(_view.restart);
                     await Click(_view.confirm);
                 }
-                await Until(() => Session.Generation == 2 && Session.Bodies.Count == 2, "fresh world");
+                await Until(() => Session.Generation == 2 && Session.Bodies.Count == 7, "fresh world");
                 await Barrier("restarted");
                 if (Owner) { await Click(_view.leave); await Click(_view.confirm); }
                 await Until(() => Session.RoomId == null && Session.Welcomed && !Session.Busy, "return to lobby");
                 await Barrier("lobby");
                 await Room("second", !Owner);
-                if (Session.RoomId == original || Session.Generation != 1 || Session.Bodies.Count != 2)
+                if (Session.RoomId == original || Session.Generation != 1 || Session.Bodies.Count != 7)
                 { throw new InvalidDataException("Second room retained the first world."); }
                 await Barrier("second-ready");
-                if (PhysicsPlayerSmoke.Argument("-sandboxPrediction") != null)
+                if (testPrediction)
                 {
+                    _view.playDelay.value = 35;
+                    await CheckDelay(350);
                     await CheckPrediction();
+                    if (!Owner) { _view.playDelay.value = 0; await CheckDelay(0); }
                     await CheckObserver();
                 }
                 if (!Owner) { await Click(_view.leave); await Click(_view.confirm); }
@@ -125,6 +143,14 @@ namespace AiNative.Examples.PhysicsPlay
             }
         }
 
+        private async UniTask CheckDelay(int milliseconds)
+        {
+            await Until(() => _view.playDelay.value * 10 == milliseconds &&
+                _view.lobbyDelay.value == _view.playDelay.value && Session.UplinkMilliseconds is long measured &&
+                measured >= milliseconds && measured < milliseconds + 120, "uplink slider " + milliseconds);
+            Debug.Log($"Uplink slider {milliseconds} ms: {_view.playUplink.text}");
+        }
+
         private async UniTask ArrangeBallAndBox()
         {
             // The second room is hosted by B. Its fourth physics input spawns a box at x=1,
@@ -138,7 +164,7 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 await Click(_view.box);
             }
-            await Until(() => Session.Bodies.Count == 3 && Session.Bodies[2].Position.Y < 0.46f &&
+            await Until(() => Session.Bodies.Count == 8 && Session.Bodies[7].Position.Y < 0.46f &&
                 Session.Bodies.All(body => !body.Active), "settled ball and box");
         }
 
@@ -146,7 +172,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             await ArrangeBallAndBox();
             var ball = _game.transform.Find("Physics bodies/Body 2");
-            var box = _game.transform.Find("Physics bodies/Body 3");
+            var box = _game.transform.Find("Physics bodies/Body 8");
             float startBall = ball.position.y, startBox = box.position.x;
             await Barrier("prediction-ready");
             _view.target.text = "2";
@@ -155,7 +181,7 @@ namespace AiNative.Examples.PhysicsPlay
             await Click(Owner ? _view.pushX : _view.pushY);
             await Until(() => Owner ? box.position.x > startBox + 0.001f : ball.position.y > startBall + 0.001f, "visible prediction");
             long visible = DateTime.UtcNow.Ticks;
-            if (Session.LastRequestSequence != before || (Owner && Session.Bodies[2].Position.X > startBox + 0.001f))
+            if (Session.LastRequestSequence != before || (Owner && Session.Bodies[7].Position.X > startBox + 0.001f))
             { throw new InvalidDataException("Motion first appeared after authority arrived."); }
             await Until(() => !Session.Busy && Session.LastRequestSequence == before + 1 && Session.LastError == null, "authoritative push");
             long ack = DateTime.UtcNow.Ticks;
@@ -167,10 +193,10 @@ namespace AiNative.Examples.PhysicsPlay
             double settle = Time.realtimeSinceStartupAsDouble + 1;
             while (Time.realtimeSinceStartupAsDouble < settle &&
                 (Vector3.Distance(ball.position, SandboxDisplay.Vector(Session.Bodies[1].Position)) > 0.001f ||
-                 Vector3.Distance(box.position, SandboxDisplay.Vector(Session.Bodies[2].Position)) > 0.001f))
+                 Vector3.Distance(box.position, SandboxDisplay.Vector(Session.Bodies[7].Position)) > 0.001f))
             { await UniTask.NextFrame(); }
             float error = Math.Max(Vector3.Distance(ball.position, SandboxDisplay.Vector(Session.Bodies[1].Position)),
-                Vector3.Distance(box.position, SandboxDisplay.Vector(Session.Bodies[2].Position)));
+                Vector3.Distance(box.position, SandboxDisplay.Vector(Session.Bodies[7].Position)));
             if (error > 0.001f || visible >= ack)
             { throw new InvalidDataException("Predicted presentation failed to settle on the authority."); }
             File.WriteAllBytes(Path.Combine(_output, "prediction-" + _seat + ".json"), JsonData.Bytes(writer =>
@@ -190,7 +216,7 @@ namespace AiNative.Examples.PhysicsPlay
             await Until(() => Session.Generation == 2 && Session.CanAct, "new observer trial");
             await ArrangeBallAndBox();
             var ball = _game.transform.Find("Physics bodies/Body 2");
-            var box = _game.transform.Find("Physics bodies/Body 3");
+            var box = _game.transform.Find("Physics bodies/Body 8");
             float initialX = ball.position.x, initialBox = box.position.x;
             await Barrier("observer-ready");
             if (Owner)
@@ -202,6 +228,8 @@ namespace AiNative.Examples.PhysicsPlay
             {
                 await Until(() => Session.MotionFrame!.Trails.Any(t => t.Id == 2 && t.SettledB > 0),
                     "remote push trajectory"); // B created this room (seat 0), so A occupies seat 1.
+                // Sample after Draw so each pose and timestamp belong to the same rendered frame.
+                await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
                 double start = Time.unscaledTimeAsDouble, lastTime = start;
                 float lastX = ball.position.x, first = lastX - initialX;
                 float gap = Session.Bodies[1].Position.X - initialX;
@@ -209,7 +237,7 @@ namespace AiNative.Examples.PhysicsPlay
                 double ballTime = -1, boxTime = -1;
                 while (Time.unscaledTimeAsDouble < start + 2.8)
                 {
-                    await UniTask.NextFrame();
+                    await UniTask.NextFrame(PlayerLoopTiming.LastPostLateUpdate);
                     double now = Time.unscaledTimeAsDouble;
                     if (now <= lastTime) { continue; }
                     float x = ball.position.x;
@@ -248,7 +276,7 @@ namespace AiNative.Examples.PhysicsPlay
                 _view.code.text = File.ReadAllText(path);
                 await Click(_view.join);
             }
-            await Until(() => Session.CanAct && Session.Bodies.Count >= 2, "both players " + name);
+            await Until(() => Session.CanAct && Session.Bodies.Count >= 7, "both players " + name);
         }
 
         private async UniTask Reconnect(string stage, string port, bool paused)
@@ -279,7 +307,10 @@ namespace AiNative.Examples.PhysicsPlay
             foreach (var body in Session.Bodies)
             {
                 var item = GameObject.Find("Body " + body.Id);
-                if (item == null || Vector3.Distance(item.transform.position, SandboxDisplay.Vector(body.Position)) > .0001f ||
+                if (item == null) { throw new InvalidDataException("Missing displayed body " + body.Id); }
+                // The terrain is drawn in cutaway; moving bodies must match their full authoritative poses.
+                if (!body.Dynamic) { continue; }
+                if (Vector3.Distance(item.transform.position, SandboxDisplay.Vector(body.Position)) > .0001f ||
                     Quaternion.Angle(item.transform.rotation, SandboxDisplay.Rotation(body.Rotation)) > .1f)
                 { throw new InvalidDataException("Displayed pose differs for body " + body.Id); }
             }

@@ -12,6 +12,7 @@ namespace AiNative.Multiplayer.Protocol.Serialization
         public const int Version = 2;
         public const int MaximumBytes = 64 * 1024;
         public const int MaximumDepth = 16;
+        public const string UplinkProbeRequestId = "uplink-probe-v1";
 
         public static bool TryDecode(ReadOnlyMemory<byte> bytes, MessageDirection direction,
             out ClientEnvelope? message, out MessageError error) =>
@@ -101,9 +102,11 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                     return Text(value.Error.Code) && (value.Error.MatchNull || Match(value.Error.Match)) &&
                         (!value.Error.HasMessage || Text(value.Error.Message, 1024));
                 case Body.Ping:
-                    return value.Ping.HasNonce && value.Ping.Nonce >= 0;
+                    return value.Ping.HasNonce && value.Ping.Nonce >= 0 && !value.Ping.HasGatewayReceivedUnixMs;
                 case Body.Pong:
-                    return value.Pong.HasNonce && value.Pong.Nonce >= 0;
+                    return value.Pong.HasNonce && value.Pong.Nonce >= 0 &&
+                        (!value.Pong.HasGatewayReceivedUnixMs || (direction == MessageDirection.ServerToClient &&
+                        value.RequestId == UplinkProbeRequestId && value.Pong.GatewayReceivedUnixMs >= 0));
                 default:
                     return false;
             }

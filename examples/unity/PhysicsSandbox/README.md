@@ -12,7 +12,7 @@ python scripts/unity_physics.py prepare
 unity run examples/unity/PhysicsSandbox -- -executeMethod AiNative.Examples.PhysicsPlay.Editor.SandboxContent.BuildContent
 ```
 
-打开入口场景并按 Play。选择单机后，可以生成球或方块、按编号推动或删除物体，也可以暂停、存读档、重开或回菜单。初始球的编号是 2，新建的第一个物体是 3。修改 HUD 或刚体预制体后可在 Editor 选择 **PhysicsSandbox / Build and deploy presentation content** 重新构建。
+打开入口场景并按 Play。选择单机后，可以生成球或方块、按编号推动或删除物体，也可以暂停、存读档、重开或回菜单。初始球是 2 号，新生成的第一个物体是 8 号。单机和联机共用四面固定墙，球和箱子都能碰到。画面沿边缘显示矮栏；碰撞墙向外加厚并延伸到高处的顶面，连续推球也能留在场内。新场地从新局开始，单机旧场地的存档只能用对应场地版本读取。修改 HUD 或刚体预制体后可在 Editor 选择 **PhysicsSandbox / Build and deploy presentation content** 重新构建。
 
 ## 双人联机
 
@@ -26,6 +26,8 @@ python3 scripts/server/start_local.py --game physics-sandbox --run-id sandbox-ma
 2. A 点「创建房间」「复制房间码」。B 粘贴完整房间码，点「加入房间」。两人到齐后物体开始运动。
 3. 两人都可以生成、推动和删除物体。房主可以暂停、继续或确认重开。重开会一起回到初始世界。
 4. 任一方确认离开后，两人回到大厅，可以交换房主再开一局。短暂掉线会冻结世界，120 秒内用同一个客户端重连即可继续。大厅会保留连接，点「返回菜单」可切换到单机。
+
+连接后，大厅底部和对局的「断开连接」按钮上方会显示本机到网关的上行估值，每次收到读数后约两秒再测一次。大厅和对局都可以拖动「模拟上行」滑条，范围为 0–500 ms，每格 10 ms，默认 0。两个客户端直连网关，在 A 调到 350 ms、B 保持 0，等下一次探测就能看到 A 的上行读数接近 350 ms。滑条只影响本客户端发出的新消息，已在途的消息按原顺序送出。若同时经过外部延迟代理，两段延迟会叠加。跨机器测试需要同步系统时钟。等待读数、探测超时或时间戳超出实测往返范围时显示「上行 --」。
 
 ```sh
 python3 scripts/server/stop_local.py artifacts/server/sandbox-manual/manifest.json

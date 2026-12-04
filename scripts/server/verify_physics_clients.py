@@ -1,9 +1,11 @@
 """Build and run the PhysicsSandbox single-player and two real multiplayer clients on Apple Silicon."""
 import argparse
+from collections import deque
 import contextlib
 from pathlib import Path
 import platform
 import plistlib
+import select
 import socket
 import socketserver
 import threading
@@ -23,7 +25,7 @@ from verify_unity_players import run_unity, sha256
 
 @contextlib.contextmanager
 def delayed_gateways(ports, delay):
-    """Delay each outgoing TCP request while immediately forwarding the real Worker's frames."""
+    """Add a fixed one-way delay; probes and gameplay bytes can be in flight together."""
     class Relay(socketserver.BaseRequestHandler):
         def handle(self):
             with socket.create_connection(("127.0.0.1", self.server.gateway_port)) as upstream:
@@ -40,18 +42,24 @@ def delayed_gateways(ports, delay):
                 sender = threading.Thread(target=receive, daemon=True)
                 sender.start()
                 try:
-                    with self.request.makefile("rb") as incoming:
-                        while header := incoming.read(4):
-                            if len(header) != 4:
-                                break
-                            size = int.from_bytes(header, "big")
-                            if not 0 < size <= 65536:
-                                break
-                            frame = incoming.read(size)
-                            if len(frame) != size:
-                                break
-                            time.sleep(delay)
-                            upstream.sendall(header + frame)
+                    pending = deque()
+                    reading = True
+                    while reading or pending:
+                        if pending:
+                            remaining = pending[0][0] - time.monotonic()
+                            if remaining <= 0:
+                                upstream.sendall(pending.popleft()[1])
+                                continue
+                            if not reading or len(pending) >= 64:
+                                time.sleep(remaining)
+                                continue
+                            if not select.select([self.request], [], [], remaining)[0]:
+                                continue
+                        data = self.request.recv(65536)
+                        if data:
+                            pending.append((time.monotonic() + delay, data))
+                        else:
+                            reading = False
                 except OSError:
                     pass
                 finally:
@@ -129,14 +137,11 @@ def verify(run_id, built_player, prediction=False):
     manifest = start(run_id, dynamic_ports=True, game="physics-sandbox")
     try:
         ports = {s["serviceId"]: s["clientPort"] for s in load(manifest.parent / "deployment.json")["services"] if s["role"] == "gateway"}
+        frozen = play_pair(player, report, ports, prediction=prediction)
         if prediction:
-            with delayed_gateways(ports, 0.35) as delayed:
-                frozen = play_pair(player, report, delayed, prediction=True)
             a, b = [load(report / ("prediction-" + seat + ".json")) for seat in ("A", "B")]
             if a["authority"] != b["authority"] or a["tick"] != b["tick"]:
                 raise RuntimeError("Predicted clients disagreed at the final authoritative tick")
-        else:
-            frozen = play_pair(player, report, ports)
     finally:
         stop(manifest)
     check_service_logs(manifest.parent, load(manifest)["services"])

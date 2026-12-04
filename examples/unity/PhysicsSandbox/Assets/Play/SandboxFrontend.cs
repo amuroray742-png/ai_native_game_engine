@@ -101,7 +101,11 @@ namespace AiNative.Examples.PhysicsPlay
             Draw();
         }
 
-        internal void Update() => Draw();
+        internal void Update()
+        {
+            if (OnlineMode) { Session.UpdateNetwork(); }
+            Draw();
+        }
 
         private void Draw()
         {

@@ -76,7 +76,7 @@ Worker 在补算时也重建每步的接触关系和位姿。小场景的快照�
 
 `SandboxPredictionTests` 让两名客户端基于同一步发出不同推力，在收到 Worker 回报前先画出球和相邻箱子，再校正到同一步，继续推进并核对位置、旋转和速度。覆盖一个箱子、四箱连锁和 64 个刚体的场景。测试输出给出两笔输入实际落在哪一步、首次确认前移动的箱子数、最大误差、重算时间和快照大小。
 
-Unity PlayMode 的 `SandboxPredictionPlayTests` 核对真实物体的 Transform、连续输入、拒绝后的恢复，以及同一套临时世界在通用 JSON 房间里的调用。Apple Silicon 上还可以用 `python3 scripts/server/verify_physics_clients.py --prediction` 构建两个 IL2CPP 客户端实例，连接真实 Gateway。脚本把每个发往服务器的请求延迟 350 毫秒，核对两个客户端收到权威回执前的实际画面和同一服务器步的最终结果，保存在本次报告的 `prediction-A.json`、`prediction-B.json` 中。
+Unity PlayMode 的 `SandboxPredictionPlayTests` 核对真实物体的 Transform、连续输入、拒绝后的恢复，以及同一套临时世界在通用 JSON 房间里的调用。Apple Silicon 上还可以用 `python3 scripts/server/verify_physics_clients.py --prediction` 构建两个 IL2CPP 客户端实例，连接真实 Gateway。脚本通过各自客户端的「模拟上行」滑条调节延迟。先检查 A 增加 350 毫秒时 B 的直连读数，再给双方各增加 350 毫秒测试同时推球，最后让 B 恢复直连观察 A 推球。测试将两端收到权威回执前的画面测量值和同一服务器步的最终结果保存在 `prediction-A.json`、`prediction-B.json` 中。
 
 `SandboxRollbackTests` 对比迟到推球与按时推球的完整世界帧，覆盖 350 毫秒延迟、超过补偿窗口、两人输入先后颠倒、移除物体和断线冻结。PlayMode 还分别摆出两个互不接触的并排箱子和三个串联箱子，检查接触对象及客户端画面位移，并单独检查无碰撞的球能持续向右通过回执和快照切换。
 

@@ -114,4 +114,8 @@ message Error {
   oneof match_value { MatchRef match = 2; bool match_null = 3; }
   optional string message = 4;
 }
-message Heartbeat { optional int64 nonce = 1; }
+message Heartbeat {
+  optional int64 nonce = 1;
+  // Only returned by the Gateway for a client Ping with the uplink probe request ID.
+  optional int64 gateway_received_unix_ms = 2;
+}

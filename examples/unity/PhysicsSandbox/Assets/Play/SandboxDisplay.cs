@@ -42,6 +42,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _visible.Clear();
             // Both observations are sorted by stable ID. Skip bodies removed between the two ticks.
+            Bounds? arena = ArenaCutaway(current);
             int prior = 0;
             for (int index = 0; index < current.Count; ++index)
             {
@@ -64,6 +65,21 @@ namespace AiNative.Examples.PhysicsPlay
                 var from = prior < previous.Count && previous[prior].Id == body.Id ? previous[prior] : body;
                 var position = Vector3.Lerp(Vector(from.Position), Vector(body.Position), fraction);
                 var rotation = Quaternion.Slerp(Rotation(from.Rotation), Rotation(body.Rotation), fraction);
+                if (arena.HasValue && !body.Dynamic && body.Id <= 7)
+                {
+                    var solid = new Bounds(Vector(body.Position), 2 * Vector(body.Size));
+                    if (body.Id == 7)
+                    {
+                        if (created) { item.GetComponent<Renderer>().enabled = false; }
+                    }
+                    else
+                    {
+                        var visible = new Bounds();
+                        visible.SetMinMax(Vector3.Max(solid.min, arena.Value.min), Vector3.Min(solid.max, arena.Value.max));
+                        position = visible.center;
+                        if (created) { item.transform.localScale = visible.size; }
+                    }
+                }
                 if (!created && playback != null)
                 {
                     var pose = playback.Present(index, body, new Pose(position, rotation),
@@ -87,6 +103,33 @@ namespace AiNative.Examples.PhysicsPlay
             FromTick = fromTick;
             ToTick = toTick;
             Fraction = fraction;
+        }
+
+        // The shipped scenario reserves 1 for the floor, 3..6 for its sides and 7 for the lid.
+        // Custom scenes without this surround keep their original geometry.
+        private static Bounds? ArenaCutaway(IReadOnlyList<ObservedBody> bodies)
+        {
+            if (bodies.Count < 6 || bodies[0].Id != 1 || bodies[0].Dynamic) { return null; }
+            int first = bodies[1].Id == 2 ? 2 : 1;
+            if (bodies.Count < first + 5) { return null; }
+            for (int i = 0; i < 5; i++)
+            {
+                var boundary = bodies[first + i];
+                if (boundary.Id != (ulong)(3 + i) || boundary.Dynamic || boundary.Shape != ShapeKind.Box ||
+                    boundary.Rotation != NRotation.Identity) { return null; }
+            }
+            var left = bodies[first];
+            var right = bodies[first + 1];
+            var front = bodies[first + 2];
+            var back = bodies[first + 3];
+            float surface = bodies[0].Position.Y + bodies[0].Size.Y;
+            const float rim = .5f;
+            var min = new Vector3(left.Position.X + left.Size.X - rim, surface - 1, front.Position.Z + front.Size.Z - rim);
+            var max = new Vector3(right.Position.X - right.Size.X + rim, surface + 1.25f, back.Position.Z - back.Size.Z + rim);
+            if (min.x >= max.x || min.z >= max.z || bodies[first + 4].Position.Y <= surface) { return null; }
+            var view = new Bounds();
+            view.SetMinMax(min, max);
+            return view;
         }
         internal static Vector3 Vector(NVector value) => new Vector3(value.X, value.Y, value.Z);
         internal static Quaternion Rotation(NRotation value) => new Quaternion(value.X, value.Y, value.Z, value.W);

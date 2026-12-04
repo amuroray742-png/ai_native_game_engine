@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using AiNative.Hosting;
@@ -13,6 +14,80 @@ namespace AiNative.Tests
 {
     public sealed class PhysicsPlayTests
     {
+        [Theory]
+        [InlineData(-1, 0, 3)]
+        [InlineData(1, 0, 4)]
+        [InlineData(0, -1, 5)]
+        [InlineData(0, 1, 6)]
+        public void BallAndBoxHitEachArenaWallAndStayOnTheFloor(int x, int z, int wallId)
+        {
+            var module = new PhysicsSandboxModule(new JoltWorldFactory());
+            var config = module.ReadConfiguration(Fixtures.Read("physics.scenario.json").GetProperty("configuration"));
+            using var game = module.CreatePlay(config, 42);
+            var direction = new Vector3(x, 0, z);
+            game.Submit(new SpawnBody(ShapeKind.Box, new Vector3(.45f), new Vector3(2 * z, 4, -2 * x)));
+            game.Submit(new RemoveBody((ulong)wallId));
+            game.Submit(new ApplyImpulse(2, direction * 20));
+            game.Submit(new ApplyImpulse(8, direction * 20));
+            var touched = new HashSet<ulong>();
+            for (int tick = 0; tick < 180; tick++)
+            {
+                var step = game.AdvanceTick();
+                if (tick == 0)
+                { Assert.Equal("StaticBody", step.Inputs[1].Result.Error); }
+                foreach (var contact in step.Events.OfType<ContactChanged>())
+                {
+                    if (contact.Contact.First == (ulong)wallId)
+                    { touched.Add(contact.Contact.Second); }
+                    if (contact.Contact.Second == (ulong)wallId)
+                    { touched.Add(contact.Contact.First); }
+                }
+                foreach (ObservedBody body in step.Observation.State.Where(body => body.Dynamic))
+                {
+                    Assert.InRange(body.Position.X, -9.5f, 9.5f);
+                    Assert.InRange(body.Position.Z, -9.5f, 9.5f);
+                    Assert.True(body.Position.Y > 0);
+                }
+            }
+            Assert.Contains(2UL, touched);
+            Assert.Contains(8UL, touched);
+        }
+
+        [Fact]
+        public void QueuedAndRepeatedPushesCannotLaunchBodiesOutOfTheArena()
+        {
+            var module = new PhysicsSandboxModule(new JoltWorldFactory());
+            var config = module.ReadConfiguration(Fixtures.Read("physics.scenario.json").GetProperty("configuration"));
+            using var game = module.CreatePlay(config, 42);
+            game.Submit(new SpawnBody(ShapeKind.Box, new Vector3(.45f), new Vector3(0, 4, 2)));
+            for (int click = 0; click < 500; click++)
+            {
+                game.Submit(new ApplyImpulse(2, Vector3.UnitY));
+                game.Submit(new ApplyImpulse(8, Vector3.UnitX));
+            }
+            for (int tick = 0; tick < 320; tick++)
+            {
+                if (tick < 80 && tick % 2 == 0)
+                {
+                    game.Submit(new ApplyImpulse(2, Vector3.UnitX));
+                    game.Submit(new ApplyImpulse(8, Vector3.UnitY));
+                }
+                foreach (ObservedBody body in game.AdvanceTick().Observation.State.Where(body => body.Dynamic))
+                {
+                    // A discrete step can penetrate the inner face before the solver pushes it back.
+                    Assert.InRange(body.Position.X, -33.5f, 33.5f);
+                    Assert.InRange(body.Position.Z, -33.5f, 33.5f);
+                    Assert.InRange(body.Position.Y, -24f, 45f);
+                }
+            }
+            foreach (ObservedBody body in game.CaptureObservation().State.Where(body => body.Dynamic))
+            {
+                Assert.InRange(body.Position.X, -9.5f, 9.5f);
+                Assert.InRange(body.Position.Z, -9.5f, 9.5f);
+                Assert.InRange(body.Position.Y, .1f, 1f);
+            }
+        }
+
         [Fact]
         public void LiveGeometrySurvivesRestoreAndQueriesLeaveV2StateUntouched()
         {
@@ -21,23 +96,23 @@ namespace AiNative.Tests
             using var game = module.CreatePlay(config, 42);
             game.Submit(new SpawnBody(ShapeKind.Box, new Vector3(.4f), new Vector3(2, 4, 0)));
             var first = game.AdvanceTick().Observation;
-            Assert.Equal(ShapeKind.Box, first.State[2].Shape);
-            Assert.Equal(new Vector3(.4f), first.State[2].Size);
-            game.Submit(new RemoveBody(3));
+            Assert.Equal(ShapeKind.Box, first.State[7].Shape);
+            Assert.Equal(new Vector3(.4f), first.State[7].Size);
+            game.Submit(new RemoveBody(8));
             game.Submit(new SpawnBody(ShapeKind.Sphere, new Vector3(.3f), new Vector3(2, 4, 0)));
             game.AdvanceTick();
             var snapshot = StateCodec.Encode(module, config, game, Fixtures.Environment());
             var saved = StateCodec.Read(snapshot, new GameRegistry(module));
             using var restored = (SandboxHost)StateCodec.Restore(saved, Fixtures.Environment());
-            var body = restored.CaptureObservation().State[2];
-            Assert.Equal(4UL, body.Id);
+            var body = restored.CaptureObservation().State[7];
+            Assert.Equal(9UL, body.Id);
             Assert.Equal(ShapeKind.Sphere, body.Shape);
             Assert.Equal(new Vector3(.3f), body.Size);
-            Assert.Equal("Sphere", restored.Observe()[2].GetProperty("shape").GetString());
-            Assert.False(snapshot.GetProperty("state").GetProperty("bodies")[2].TryGetProperty("shape", out _));
+            Assert.Equal("Sphere", restored.Observe()[7].GetProperty("shape").GetString());
+            Assert.False(snapshot.GetProperty("state").GetProperty("bodies")[7].TryGetProperty("shape", out _));
             Assert.Equal(snapshot.GetProperty("stateHash").GetString(),
                 StateCodec.Encode(module, config, restored, Fixtures.Environment()).GetProperty("stateHash").GetString());
-            Assert.Equal(3UL, first.State[2].Id);
+            Assert.Equal(8UL, first.State[7].Id);
         }
 
         [Fact]

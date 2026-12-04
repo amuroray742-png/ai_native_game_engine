@@ -23,6 +23,8 @@ namespace AiNative.Unity.Multiplayer
         private Body _requestType;
         private long? _confirmedTick;
         private long _generation, _sentSequence, _snapshotRevision = -1;
+        private long? _probeSentUnixMs;
+        private double _probeStartedAt, _nextProbeAt;
         private bool _disposed, _controlAvailable = true;
         private readonly string _gameId, _version;
         protected abstract string PayloadError { get; }
@@ -50,6 +52,8 @@ namespace AiNative.Unity.Multiplayer
         /// <summary>Requests included in the snapshot currently being presented.</summary>
         protected long SnapshotRequestSequence { get; private set; }
         public bool Welcomed { get; private set; }
+        /// <summary>Estimated time from this client to its Gateway, assuming synchronized UTC clocks.</summary>
+        public long? UplinkMilliseconds { get; private set; }
         public bool HasBaseline { get; private set; }
         public bool Busy => _connecting != null || _requestId != null;
         protected bool CanSendRoomRequest => Welcomed && HasBaseline && _controlAvailable && !Busy;
@@ -118,6 +122,8 @@ namespace AiNative.Unity.Multiplayer
             _connecting = null;
             FinishRequest();
             Welcomed = false;
+            _probeSentUnixMs = UplinkMilliseconds = null;
+            _nextProbeAt = 0;
             HasBaseline = false;
             _controlAvailable = true;
             LastError = error;
@@ -129,6 +135,25 @@ namespace AiNative.Unity.Multiplayer
         {
             RequireLobby();
             return RequestAsync(new ClientEnvelope { CreateRoom = new CreateRoom { GameId = _gameId, GameVersion = _version } });
+        }
+
+        /// <summary>Call from the main loop to sample this connection without occupying a room request.</summary>
+        public void PollUplinkLatency()
+        {
+            if (!Welcomed) { return; }
+            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
+            if (now < _nextProbeAt) { return; }
+
+            bool expired = _probeSentUnixMs.HasValue && UplinkMilliseconds.HasValue;
+            long sent = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            _probeSentUnixMs = sent;
+            _probeStartedAt = now;
+            _nextProbeAt = now + 5;
+            var ping = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version,
+                RequestId = MultiplayerCodec.UplinkProbeRequestId, Ping = new Heartbeat { Nonce = sent } };
+            if (expired) { UplinkMilliseconds = null; }
+            SendAsync(MultiplayerCodec.Encode(ping, MessageDirection.ClientToServer)).Forget();
+            if (expired) { Changed?.Invoke(); }
         }
 
         public UniTask JoinRoomAsync(string epoch, string roomId)
@@ -207,13 +232,16 @@ namespace AiNative.Unity.Multiplayer
         private async UniTask SendAsync(byte[] bytes)
         {
             var connection = _connection!;
-            try { await connection.SendAsync(bytes); }
+            try { await WriteFrameAsync(connection, bytes); }
             catch (Exception)
             {
                 // An interrupted write has an unknown outcome. Resume from the server's high-water mark.
                 if (ReferenceEquals(_connection, connection)) { await CloseAsync("SendFailed"); }
             }
         }
+
+        /// <summary>Writes one outbound frame. A host that delays writes must preserve their order and cancel pending frames on disconnect.</summary>
+        protected virtual UniTask WriteFrameAsync(IMessageConnection connection, byte[] bytes) => connection.SendAsync(bytes);
 
         private void FinishRequest()
         {
@@ -236,6 +264,11 @@ namespace AiNative.Unity.Multiplayer
 
         private void Apply(ClientEnvelope message)
         {
+            if (message.BodyCase == Body.Pong && message.RequestId == MultiplayerCodec.UplinkProbeRequestId)
+            {
+                ReceiveUplinkSample(message.Pong);
+                return;
+            }
             if (message.BodyCase == Body.Ping)
             {
                 var pong = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version,
@@ -303,6 +336,25 @@ namespace AiNative.Unity.Multiplayer
                     break;
                 default: return;
             }
+            Changed?.Invoke();
+        }
+
+        private void ReceiveUplinkSample(Heartbeat pong)
+        {
+            if (_probeSentUnixMs != pong.Nonce) { return; }
+            long? sample = null;
+            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
+            if (pong.HasGatewayReceivedUnixMs && now < _nextProbeAt)
+            {
+                long upstream = pong.GatewayReceivedUnixMs - pong.Nonce;
+                // A one-way duration outside the measured round trip indicates incompatible clocks.
+                if (upstream >= 0 && upstream <= Math.Ceiling((now - _probeStartedAt) * 1000))
+                { sample = upstream; }
+            }
+            _probeSentUnixMs = null;
+            _nextProbeAt = now + 2;
+            if (UplinkMilliseconds == sample) { return; }
+            UplinkMilliseconds = sample;
             Changed?.Invoke();
         }
 
