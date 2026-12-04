@@ -40,7 +40,12 @@ namespace AiNative.Hosting
 
         /// <summary>The receipt watermark must describe this exact simulation step.
         /// The restore function must own an immutable, recipient-visible frame.</summary>
-        public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState)
+        public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState) =>
+            Correct(tick, processedRequest, restoreVisibleState, null);
+
+        /// <summary>A local input may start from a delayed view. On an authoritative rebase,
+        /// replay its recorded server step instead of the step on that older view.</summary>
+        public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState, Func<TCommand, long>? serverStep)
         {
             if (tick < _baseline || processedRequest < _processed)
             { return; }
@@ -53,6 +58,8 @@ namespace AiNative.Hosting
             _pending.RemoveAll(input => input.Sequence <= processedRequest || input.AppliedAt <= tick);
             foreach (var input in _pending)
             {
+                if (serverStep != null)
+                { input.Step = input.AppliedAt ?? serverStep(input.Command); }
                 if (input.Step <= tick)
                 { input.Step = checked(tick + 1); }
             }

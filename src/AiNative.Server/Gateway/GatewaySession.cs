@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Multiplayer.Protocol.Wire;
@@ -24,7 +25,8 @@ internal interface IGatewayClient
 /// <summary>每连接 Actor 的私有状态。网关只转发，提交结果与重试序号由原房间确认。</summary>
 internal sealed class GatewaySession(GatewayService service, IGatewayClient client)
 {
-    private sealed record Pending(Guid Id, string Stage, string RequestId, ServerPeer Peer, long Since);
+    private sealed record Pending(Guid Id, string Stage, string RequestId, ServerPeer Peer, long Since, bool Pipelined);
+    private readonly Queue<ClientEnvelope> _queued = new();
     private Pending? _pending;
     private ConnectionRoute _connection = new(service.Local.ServiceId, service.Local.BootId, client.Id, 0);
     private Guid _player;
@@ -40,7 +42,14 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         { return; }
         string id = message.RequestId!;
         if (_pending != null)
-        { Error(id, "Busy"); return; }
+        {
+            if (_pending.Pipelined && message.SubmitCommand is { Pipelined: true } queued &&
+                Matches(_room, queued.Match) && _queued.Count < MultiplayerCodec.MaximumPipelinedCommands - 1)
+            { _queued.Enqueue(message); }
+            else
+            { Error(id, "Busy"); }
+            return;
+        }
         var type = message.BodyCase;
         if (type == ClientBody.Hello)
         {
@@ -96,7 +105,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
                     ExpectedTick = command.ExpectedTick,
                     Command = command.Command
                 }
-            });
+            }, pipelined: command.Pipelined);
             return;
         }
         if (type is ClientBody.GetRoom or ClientBody.LeaveRoom or ClientBody.ResumeRoom)
@@ -113,14 +122,14 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
     private void RoomRequest(RoomRoute route, string id, string type) =>
         Forward(type, id, Worker(route), new ServerEnvelope { RoomRequest = new() { Route = route.ToWire(), PlayerId = WireUuid.Encode(_player), Connection = _connection.ToWire(), RequestId = id, RequestType = type } });
 
-    private void Forward(string stage, string id, ServerPeer? target, ServerEnvelope payload, Guid? identity = null)
+    private void Forward(string stage, string id, ServerPeer? target, ServerEnvelope payload, Guid? identity = null, bool pipelined = false)
     {
         if (target == null)
         { Error(id, "ServiceUnavailable"); return; }
         Guid op = identity ?? Guid.NewGuid();
         if (!service.Track(op, client.Id))
         { Error(id, "Busy"); return; }
-        _pending = new(op, stage, id, target, service.Clock.GetTimestamp());
+        _pending = new(op, stage, id, target, service.Clock.GetTimestamp(), pipelined);
         if (!service.Send(target, op, payload))
         {
             ClearPending();
@@ -247,6 +256,10 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
             if (_room == route)
             { _closedRoom = _room; _room = null; _synchronized = false; }
         }
+        // The Worker handles one input at a time. Release the next one as soon as its
+        // predecessor settles here, independently of the client receiving either result.
+        while (!_closing && _pending == null && _queued.TryDequeue(out var next))
+        { Receive(next); }
     }
 
     private static bool Expected(string stage, ClientBody type) => type == ClientBody.Error || (stage, type) is

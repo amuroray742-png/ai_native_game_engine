@@ -16,6 +16,7 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly Dictionary<ulong, GameObject> _objects = new Dictionary<ulong, GameObject>();
         private readonly List<ulong> _removed = new List<ulong>();
         private readonly HashSet<ulong> _visible = new HashSet<ulong>();
+        private IReadOnlyList<ObservedBody> _drawn = Array.Empty<ObservedBody>();
         internal GameObject Body(ulong id) => _objects[id];
         internal int Count => _objects.Count;
         internal long FromTick { get; private set; }
@@ -99,10 +100,47 @@ namespace AiNative.Examples.PhysicsPlay
                 _objects[id].SetActive(false);
                 Object.Destroy(_objects[id]);
                 _objects.Remove(id);
+                playback?.Remove(id);
             }
+            _drawn = current;
             FromTick = fromTick;
             ToTick = toTick;
             Fraction = fraction;
+        }
+
+        // Test the displayed geometry so prediction, interpolation and the visible wall cutaway
+        // agree with the pixel the player clicks. The presentation has no Unity physics colliders.
+        internal bool TryPick(Ray ray, out ulong target)
+        {
+            float nearest = float.PositiveInfinity;
+            target = 0;
+            foreach (var body in _drawn)
+            {
+                var item = _objects[body.Id];
+                if (!item.GetComponent<Renderer>().enabled) { continue; }
+                var transform = item.transform;
+                var local = new Ray(transform.InverseTransformPoint(ray.origin),
+                    transform.InverseTransformVector(ray.direction));
+                float distance;
+                if (body.Shape == ShapeKind.Box)
+                {
+                    if (!new Bounds(Vector3.zero, Vector3.one).IntersectRay(local, out distance)) { continue; }
+                }
+                else
+                {
+                    float projection = -Vector3.Dot(local.origin, local.direction);
+                    float discriminant = .25f - Vector3.Cross(local.origin, local.direction).sqrMagnitude;
+                    if (discriminant < 0) { continue; }
+                    float halfChord = Mathf.Sqrt(discriminant);
+                    if (projection + halfChord < 0) { continue; }
+                    distance = Mathf.Max(0, projection - halfChord);
+                }
+                float worldDistance = (transform.TransformPoint(local.GetPoint(distance)) - ray.origin).sqrMagnitude;
+                if (worldDistance >= nearest) { continue; }
+                nearest = worldDistance;
+                target = body.Dynamic ? body.Id : 0;
+            }
+            return target != 0;
         }
 
         // The shipped scenario reserves 1 for the floor, 3..6 for its sides and 7 for the lid.

@@ -21,10 +21,10 @@ namespace AiNative.Examples.PhysicsPlay
             internal long Stamp, IgnoreThrough;
             internal Clock? Clock;
             internal BodyTrail? Trail;
-            internal bool Anchor, Local;
+            internal bool Anchor, Local, Confirmed;
             internal Vector3 Offset;
             internal Quaternion RotationOffset = Quaternion.identity;
-            internal double AnchorTick, CloseTick, LocalStart, LocalUntil;
+            internal double AnchorTick, CloseTick, LocalStart, LocalUntil, ConfirmedLeadSeconds;
             internal long FirstCorrectedFrame;
         }
 
@@ -34,6 +34,7 @@ namespace AiNative.Examples.PhysicsPlay
         private double _now, _tick;
         private IReadOnlyList<ObservedBody>? _predicted;
         private SandboxPredictedBodies? _local;
+        private SandboxConfirmedPlayback? _confirmed;
 
         internal void Reset(long tick)
         {
@@ -41,6 +42,8 @@ namespace AiNative.Examples.PhysicsPlay
             _clocks.Clear();
             _ignoreThrough = tick;
         }
+
+        internal void Remove(ulong id) => _bodies.Remove(id);
 
         internal void Frame(World world, int seat, long head, double now)
         {
@@ -84,18 +87,19 @@ namespace AiNative.Examples.PhysicsPlay
             foreach (var id in new List<ulong>(_bodies.Keys))
             {
                 var body = _bodies[id];
-                if (body.Trail == null && !body.Local && body.LocalUntil <= now) { _bodies.Remove(id); }
+                if (body.Trail == null && !body.Local && !body.Confirmed && body.LocalUntil <= now) { _bodies.Remove(id); }
             }
             foreach (long stamp in new List<long>(_clocks.Keys))
             { if (!clocks.Contains(stamp)) { _clocks.Remove(stamp); } }
         }
 
-        internal void BeginDraw(double now, double tick, IReadOnlyList<ObservedBody>? predicted, SandboxPredictedBodies? local)
+        internal void BeginDraw(double now, double tick, IReadOnlyList<ObservedBody>? predicted, SandboxPredictedBodies? local, SandboxConfirmedPlayback? confirmed = null)
         {
             _now = now;
             _tick = tick;
             _predicted = predicted;
             _local = local;
+            _confirmed = confirmed;
         }
 
         internal Pose Present(int index, ObservedBody current, Pose ordinary, Pose shown, float blend)
@@ -106,7 +110,7 @@ namespace AiNative.Examples.PhysicsPlay
                 if (body == null) { _bodies.Add(current.Id, body = new Body()); }
                 if (!body.Local)
                 {
-                    bool takeover = body.Clock != null || _now < body.LocalUntil;
+                    bool takeover = body.Confirmed || body.Clock != null || _now < body.LocalUntil;
                     body.Offset = takeover ? shown.position - SandboxDisplay.Vector(before.Position) : Vector3.zero;
                     body.RotationOffset = takeover ? shown.rotation * Quaternion.Inverse(SandboxDisplay.Rotation(before.Rotation)) : Quaternion.identity;
                     body.LocalStart = _now;
@@ -114,9 +118,11 @@ namespace AiNative.Examples.PhysicsPlay
                     double pendingBlend = body.Clock == null ? 0 :
                         (body.CloseTick - Math.Min(_tick, body.Clock.At(_now))) / (60 * SandboxWire.ObserverSpeed);
                     double duration = Math.Max(pendingBlend, lag / (60 * (SandboxWire.ObserverSpeed - 1)));
+                    if (body.Confirmed) { duration = Math.Max(duration, body.ConfirmedLeadSeconds); }
                     body.LocalUntil = Math.Max(body.LocalUntil, _now + Math.Max(.12, duration));
                 }
                 body.Local = true;
+                body.Confirmed = false;
                 body.IgnoreThrough = Math.Max(body.IgnoreThrough, body.Stamp);
                 body.Clock = null;
                 var predicted = _predicted[index];
@@ -124,7 +130,26 @@ namespace AiNative.Examples.PhysicsPlay
                 return Blend(shown, new Pose(SandboxDisplay.Vector(predicted.Position) + body.Offset * residual,
                     Quaternion.Slerp(Quaternion.identity, body.RotationOffset, residual) * SandboxDisplay.Rotation(predicted.Rotation)), blend);
             }
+            // A new remote push still takes ownership of its observer trajectory.
+            if (body?.Clock == null && _confirmed != null && _confirmed.TryPose(index, current.Id, out var confirmed, out var bodyLead))
+            {
+                if (body == null) { _bodies.Add(current.Id, body = new Body()); }
+                if (!body.Confirmed)
+                {
+                    body.Local = false;
+                    body.Confirmed = true;
+                    body.Offset = shown.position - confirmed.position;
+                    body.RotationOffset = shown.rotation * Quaternion.Inverse(confirmed.rotation);
+                    body.LocalStart = _now;
+                    body.LocalUntil = _now + .12;
+                }
+                body.ConfirmedLeadSeconds = bodyLead;
+                float residual = Remaining(body);
+                return new Pose(confirmed.position + body.Offset * residual,
+                    Quaternion.Slerp(Quaternion.identity, body.RotationOffset, residual) * confirmed.rotation);
+            }
             if (body == null) { return ordinary; }
+            body.Confirmed = false;
             if (body.Local)
             {
                 body.Local = false;

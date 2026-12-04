@@ -1,4 +1,5 @@
 #nullable enable
+using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using System;
 using AiNative.UnityCore.UI;
 using Cysharp.Threading.Tasks;
@@ -16,13 +17,23 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly System.Collections.Generic.List<System.Action> _unbind = new();
         private string _error = "";
         private bool _writing, _bound;
+        private readonly SandboxRandomPush _random;
+        private string? _room;
+        private ulong _world;
         private Text _pauseLabel = null!;
         private enum Confirmation { None, Leave, Restart }
         private Confirmation _confirmation;
         private SandboxRemoteSession Session => _game.Session;
 
         internal SandboxFrontPresenter(SandboxFrontView view, SandboxFrontend game, SandboxApplication app)
-        { _view = view; _game = game; _app = app; }
+        {
+            _view = view;
+            _game = game;
+            _app = app;
+            _random = new SandboxRandomPush(view.target, view.randomPush, view.autoPush, () => Session.Bodies,
+                () => _view.play.activeInHierarchy && Session.CanPush,
+                (id, impulse) => Session.PushHorizontalAsync(id, impulse).Forget(error => Fail(error.Message)));
+        }
 
         public override void Bind()
         {
@@ -44,11 +55,17 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.box, () => Send(SandboxAction.SpawnBox));
             Listen(_view.pushX, () => Target(SandboxAction.PushX));
             Listen(_view.pushY, () => Target(SandboxAction.PushY));
+            Listen(_view.randomPush, _random.Once);
+            Listen(_view.autoPush, _random.Toggle);
             Listen(_view.remove, () => Target(SandboxAction.Remove));
             Listen(_view.pause, () => Send(Session.Paused ? SandboxAction.Resume : SandboxAction.Pause));
             Listen(_view.restart, () => Ask(Confirmation.Restart));
             Listen(_view.confirm, Confirm);
             Listen(_view.cancel, () => Ask(Confirmation.None));
+            _view.lobbyDownlink.onValueChanged.AddListener(SetDownlink);
+            _view.playDownlink.onValueChanged.AddListener(SetDownlink);
+            _unbind.Add(() => _view.lobbyDownlink.onValueChanged.RemoveListener(SetDownlink));
+            _unbind.Add(() => _view.playDownlink.onValueChanged.RemoveListener(SetDownlink));
             _view.lobbyDelay.onValueChanged.AddListener(SetDelay);
             _view.playDelay.onValueChanged.AddListener(SetDelay);
             _unbind.Add(() => _view.lobbyDelay.onValueChanged.RemoveListener(SetDelay));
@@ -61,8 +78,25 @@ namespace AiNative.Examples.PhysicsPlay
             _unbind.Add(() => button.onClick.RemoveListener(action));
         }
 
-        public override void Resume() { _game.Changed += Refresh; Refresh(); }
-        public override void Suspend() => _game.Changed -= Refresh;
+        public override void Resume()
+        {
+            _game.Changed += Refresh;
+            _game.MatchUpdated += UpdatePush;
+            Refresh();
+        }
+
+        public override void Suspend()
+        {
+            _game.Changed -= Refresh;
+            _game.MatchUpdated -= UpdatePush;
+            if (_view != null) { _random.Stop(); }
+        }
+
+        private void UpdatePush()
+        {
+            if (_view.play.activeInHierarchy) { _random.Update(); }
+            else { _random.Wait(); }
+        }
         public override void Unbind()
         {
             _bound = false;
@@ -72,6 +106,11 @@ namespace AiNative.Examples.PhysicsPlay
         }
 
         private string RoomCode => "physics-sandbox/" + Session.ControlEpoch + "/" + Session.RoomId;
+        private void SetDownlink(float value)
+        {
+            Session.SimulatedDownlinkMs = Mathf.RoundToInt(value) * 10;
+            Refresh();
+        }
         private void SetDelay(float value)
         {
             Session.SimulatedUplinkMs = Mathf.RoundToInt(value) * 10;
@@ -106,7 +145,11 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (!ulong.TryParse(_view.target.text, out ulong id) || id == 0)
             { Fail("请输入有效的物体编号。"); return; }
-            Run(() => Session.SubmitAsync(action, id)).Forget();
+            if (SandboxWire.IsPush(action))
+            {
+                if (Session.CanPush) { Session.SubmitAsync(action, id).Forget(error => Fail(error.Message)); }
+            }
+            else { Run(() => Session.SubmitAsync(action, id)).Forget(); }
         }
         private void Fail(string message) { _error = message; Refresh(); }
 
@@ -126,6 +169,15 @@ namespace AiNative.Examples.PhysicsPlay
             _view.menu.SetActive(!online);
             bool room = online && Session.RoomId != null;
             bool live = room && Session.Welcomed && Session.HasBaseline && Session.Status == "Running";
+            string? roomId = online ? Session.RoomId : null;
+            ulong world = room ? Session.Generation : 0;
+            if (_room != roomId || (world != 0 && _world != world))
+            {
+                _random.Stop();
+                _view.target.text = "2";
+                _room = roomId;
+                _world = world;
+            }
             if (!room || !Session.Welcomed) { _confirmation = Confirmation.None; }
             bool dialog = online && _confirmation != Confirmation.None;
             _view.lobby.SetActive(online && !live && !dialog);
@@ -154,6 +206,9 @@ namespace AiNative.Examples.PhysicsPlay
             _view.playUplink.text = uplink;
             _view.lobbyDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
             _view.playDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
+            _view.lobbyDownlink.SetValueWithoutNotify(Session.SimulatedDownlinkMs / 10);
+            _view.playDownlink.SetValueWithoutNotify(Session.SimulatedDownlinkMs / 10);
+            _view.lobbyDownlinkLabel.text = _view.playDownlinkLabel.text = $"模拟下行 +{Session.SimulatedDownlinkMs} ms";
             _view.lobbyDelayLabel.text = _view.playDelayLabel.text = $"模拟上行 +{Session.SimulatedUplinkMs} ms";
             _view.status.text = problem.Length > 0 ? problem : !connected ? (room ? "已掉线，请重连" : "连接服务器后可建房或加入") :
                 !room ? "已连接，可建房或加入" : Session.Status == "WaitingForReconnect" ? "物理已冻结，等待玩家重连" : "等待另一名玩家加入";

@@ -139,6 +139,16 @@ namespace AiNative.Examples.PhysicsPlay
             return sequence;
         }
 
+        protected override void SampleInput()
+        {
+            if (Input.GetMouseButtonDown(0)) { HandlePointer(Input.mousePosition); }
+        }
+
+        internal void HandlePointer(Vector2 screen)
+        {
+            if (Ready) { ApplicationHost.SelectBodyAt(Display, screen); }
+        }
+
         protected override void PumpFrame() => Host.Pump(FrameSeconds(), Paused || Time.timeScale == 0,
             Recorder == null ? null : RecordStep);
 

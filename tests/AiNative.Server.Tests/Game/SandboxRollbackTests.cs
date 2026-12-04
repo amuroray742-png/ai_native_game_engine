@@ -73,6 +73,11 @@ public sealed class SandboxRollbackTests
         List<(long Head, long? Sequence, string? Error)> receipts, ulong target = 2)
     {
         var command = new Command { Action = action, Generation = 1, Target = target };
+        if (action == Push.PushHorizontal)
+        {
+            command.HorizontalX = .6f;
+            command.HorizontalZ = -.8f;
+        }
         if (click.HasValue)
         { command.PushTick = click.Value; }
         var payload = command.ToByteString();
@@ -102,6 +107,26 @@ public sealed class SandboxRollbackTests
             { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal([(arrival, (long?)1, (string?)null)], receipts);
+    }
+
+    [Fact]
+    public void HorizontalClickUsesTheRecordedDirectionWhenRewound()
+    {
+        using var reference = Room();
+        using var delayed = Room();
+        for (int step = 1; step <= 30; step++)
+        {
+            if (step == 3)
+            { Submit(reference, Push.PushHorizontal, 0, 1, null, [], 5); }
+            if (step == 24)
+            { Submit(delayed, Push.PushHorizontal, 0, 1, 3, [], 5); }
+            reference.Step();
+            delayed.Step();
+        }
+        Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture()));
+        SandboxWire.ReadWorld(delayed.Capture(), out var bodies);
+        var box = bodies.Single(body => body.Id == 5);
+        Assert.True(box.Position.X > .1f && box.Position.Z < 2.9f);
     }
 
     [Fact]

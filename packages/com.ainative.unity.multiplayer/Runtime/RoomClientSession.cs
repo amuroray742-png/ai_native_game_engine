@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using Google.Protobuf;
 using System.Threading;
 using AiNative.Multiplayer.Protocol.Wire;
@@ -25,6 +26,8 @@ namespace AiNative.Unity.Multiplayer
         private long _generation, _sentSequence, _snapshotRevision = -1;
         private long? _probeSentUnixMs;
         private double _probeStartedAt, _nextProbeAt;
+        private readonly Dictionary<string, (long Sequence, CancellationTokenSource Deadline)> _inFlight = new();
+        private bool _refreshAfterCommands;
         private bool _disposed, _controlAvailable = true;
         private readonly string _gameId, _version;
         protected abstract string PayloadError { get; }
@@ -55,7 +58,11 @@ namespace AiNative.Unity.Multiplayer
         /// <summary>Estimated time from this client to its Gateway, assuming synchronized UTC clocks.</summary>
         public long? UplinkMilliseconds { get; private set; }
         public bool HasBaseline { get; private set; }
-        public bool Busy => _connecting != null || _requestId != null;
+        public bool Busy => _connecting != null || _requestId != null || _inFlight.Count != 0;
+        protected bool CanPipelineCommand => UsesContinuousSnapshots && Welcomed && HasBaseline && _controlAvailable &&
+            Status == "Running" && _connecting == null && _requestId == null && !_refreshAfterCommands &&
+            _inFlight.Count < MultiplayerCodec.MaximumPipelinedCommands;
+        protected long NextCommandSequence => checked((_inFlight.Count == 0 ? LastRequestSequence : Math.Max(_sentSequence, LastRequestSequence)) + 1);
         protected bool CanSendRoomRequest => Welcomed && HasBaseline && _controlAvailable && !Busy;
         protected bool CanSendCommand => CanSendRoomRequest && Status == "Running";
         public event Action? Changed;
@@ -83,7 +90,10 @@ namespace AiNative.Unity.Multiplayer
                 var next = await _client.ConnectAsync(host, port, attempt.Token);
                 if (_generation != generation) { await next.CloseAsync(); return; }
                 _connection = next;
-                next.MessageReceived += bytes => Receive(generation, bytes);
+                next.MessageReceived += bytes =>
+                {
+                    if (_generation == generation) { ReceiveFrame(generation, bytes); }
+                };
                 next.Disconnected += reason =>
                 {
                     if (_generation == generation) { Retire(LastError ?? reason.ToString()); }
@@ -118,6 +128,7 @@ namespace AiNative.Unity.Multiplayer
         {
             ++_generation;
             _connection = null;
+            ClearPipelinedCommands();
             _connecting?.Cancel();
             _connecting = null;
             FinishRequest();
@@ -162,7 +173,7 @@ namespace AiNative.Unity.Multiplayer
             if (!Guid.TryParseExact(epoch, "D", out Guid targetEpoch) || !Guid.TryParseExact(roomId, "D", out Guid room) ||
                 !string.Equals(targetEpoch.ToString("D"), ControlEpoch, StringComparison.OrdinalIgnoreCase))
             { throw new ArgumentException("Invalid room address for this Gateway."); }
-            if (_requestId != null) { throw new InvalidOperationException("Waiting for a Gateway response."); }
+            if (_requestId != null || _inFlight.Count != 0) { throw new InvalidOperationException("Waiting for a Gateway response."); }
             _joiningRoom = room.ToString("D");
             return RequestAsync(new ClientEnvelope { JoinRoom = new MatchRequest { Match = Match(targetEpoch, room) } });
         }
@@ -189,6 +200,36 @@ namespace AiNative.Unity.Multiplayer
             } });
         }
 
+        protected UniTask SendPipelinedCommandAsync(long sequence, ByteString command)
+        {
+            if (!CanPipelineCommand || sequence != NextCommandSequence)
+            { throw new InvalidOperationException("Cannot send another pipelined command."); }
+            string id = Guid.NewGuid().ToString("N");
+            var message = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version, RequestId = id,
+                SubmitCommand = new SubmitCommand { Match = CurrentMatch(), RequestSequence = sequence,
+                    ExpectedTick = Tick ?? 0, Command = command, Pipelined = true } };
+            byte[] bytes = MultiplayerCodec.Encode(message, MessageDirection.ClientToServer);
+            _sentSequence = sequence;
+            var deadline = new CancellationTokenSource();
+            _inFlight.Add(id, (sequence, deadline));
+            WatchReplyAsync(deadline.Token).Forget();
+            var sent = SendAsync(bytes);
+            Changed?.Invoke();
+            return sent;
+        }
+
+        private void ClearPipelinedCommands()
+        {
+            foreach (var entry in _inFlight.Values)
+            {
+                entry.Deadline.Cancel();
+                entry.Deadline.Dispose();
+            }
+            _inFlight.Clear();
+            _sentSequence = 0;
+            _refreshAfterCommands = false;
+        }
+
         private static MatchRef Match(Guid epoch, Guid room) => new MatchRef {
             ControlEpoch = WireUuid.Encode(epoch), RoomId = WireUuid.Encode(room)
         };
@@ -208,7 +249,7 @@ namespace AiNative.Unity.Multiplayer
 
         private UniTask RequestAsync(ClientEnvelope message)
         {
-            if (_requestId != null) { throw new InvalidOperationException("Waiting for a Gateway response."); }
+            if (_requestId != null || _inFlight.Count != 0) { throw new InvalidOperationException("Waiting for a Gateway response."); }
             string id = Guid.NewGuid().ToString("N");
             message.ProtocolVersion = MultiplayerCodec.Version;
             message.RequestId = id;
@@ -245,6 +286,7 @@ namespace AiNative.Unity.Multiplayer
 
         private void FinishRequest()
         {
+            if (_requestType == Body.GetRoom) { _refreshAfterCommands = false; }
             _requestId = _joiningRoom = null;
             _requestType = Body.None;
             _confirmedTick = null;
@@ -253,7 +295,10 @@ namespace AiNative.Unity.Multiplayer
             _deadline = null;
         }
 
-        private void Receive(long generation, ReadOnlySpan<byte> bytes)
+        // A host may defer delivery. The transport only lends the span for this callback.
+        protected virtual void ReceiveFrame(long generation, ReadOnlySpan<byte> bytes) => DeliverFrame(generation, bytes);
+
+        protected void DeliverFrame(long generation, ReadOnlySpan<byte> bytes)
         {
             if (_generation != generation) { return; }
             if (!MultiplayerCodec.TryDecodeSpan(bytes, MessageDirection.ServerToClient, out var message, out _) || message == null)
@@ -274,6 +319,34 @@ namespace AiNative.Unity.Multiplayer
                 var pong = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version,
                     RequestId = message.HasRequestId ? message.RequestId : "heartbeat", Pong = new Heartbeat { Nonce = message.Ping.Nonce } };
                 SendAsync(MultiplayerCodec.Encode(pong, MessageDirection.ClientToServer)).Forget();
+                return;
+            }
+            if (message.HasRequestId && _inFlight.TryGetValue(message.RequestId, out var entry))
+            {
+                _inFlight.Remove(message.RequestId);
+                entry.Deadline.Cancel();
+                entry.Deadline.Dispose();
+                var result = message.CommandResult;
+                if (result != null && Matches(result.Match) && result.RequestSequence == entry.Sequence)
+                {
+                    if (result.Consumed) { LastRequestSequence = Math.Max(LastRequestSequence, entry.Sequence); }
+                    else { _refreshAfterCommands = true; }
+                    LastError = ResultError(result);
+                    OnCommandResult(result);
+                }
+                else if (message.Error != null && (message.Error.MatchNull || Matches(message.Error.Match)))
+                {
+                    _refreshAfterCommands = true;
+                    ApplyError(message.Error.Code);
+                }
+                else { CloseAsync("InvalidMessage").Forget(); return; }
+
+                if (_inFlight.Count == 0 && _refreshAfterCommands)
+                {
+                    _sentSequence = 0;
+                    Resync();
+                }
+                Changed?.Invoke();
                 return;
             }
             if (message.HasRequestId && message.RequestId != _requestId) { return; }
@@ -360,6 +433,7 @@ namespace AiNative.Unity.Multiplayer
 
         private void ClearRoom()
         {
+            ClearPipelinedCommands();
             RoomId = Status = EndReason = null;
             Seat = null;
             Revision = LastRequestSequence = SnapshotRequestSequence = 0;
@@ -459,12 +533,20 @@ namespace AiNative.Unity.Multiplayer
             HasBaseline = false;
             // If a command is awaiting confirmation the Gateway is busy. Its result releases the query.
             if (_confirmedTick.HasValue) { FinishRequest(); }
-            if (_requestId == null) { RoomRequestAsync(Body.GetRoom).Forget(); }
+            if (_inFlight.Count != 0) { _refreshAfterCommands = true; }
+            else if (_requestId == null) { RoomRequestAsync(Body.GetRoom).Forget(); }
         }
 
         private void ApplyError(string code)
         {
             Body request = _requestType;
+            if (request == Body.GetRoom && _refreshAfterCommands && code == "RateLimited")
+            {
+                // The Gateway did not admit this read. Keep the original timeout and request
+                // lock while its budget refills. Disconnect or a completed refresh cancels it.
+                RetryBaselineAsync(_requestId!, _deadline!.Token).Forget();
+                return;
+            }
             FinishRequest();
             LastError = code;
             if (code == "SessionExpired" || code == "InvalidResumeToken")
@@ -480,6 +562,16 @@ namespace AiNative.Unity.Multiplayer
             { CloseAsync(code).Forget(); }
             else if (request == Body.SubmitCommand && !HasBaseline && RoomId != null)
             { Resync(); }
+        }
+
+        private async UniTask RetryBaselineAsync(string id, CancellationToken token)
+        {
+            try { await UniTask.Delay(TimeSpan.FromMilliseconds(150), ignoreTimeScale: true, cancellationToken: token); }
+            catch (OperationCanceledException) { return; }
+            if (token.IsCancellationRequested || _requestId != id || RoomId == null) { return; }
+            var message = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version, RequestId = id,
+                GetRoom = new MatchRequest { Match = CurrentMatch() } };
+            await SendAsync(MultiplayerCodec.Encode(message, MessageDirection.ClientToServer));
         }
 
         public void Dispose()

@@ -11,6 +11,7 @@ namespace AiNative.Multiplayer.Protocol.Serialization
     {
         public const int Version = 2;
         public const int MaximumBytes = 64 * 1024;
+        public const int MaximumPipelinedCommands = 16;
         public const int MaximumDepth = 16;
         public const string UplinkProbeRequestId = "uplink-probe-v1";
 

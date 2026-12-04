@@ -104,6 +104,11 @@ def play_pair(executable, report, ports, prediction=False):
     checks = [(report / (stage + "-world-" + seat)).read_text() for stage in ("paused", "restored") for seat in ("A", "B")]
     if len(set(checks)) != 1:
         raise RuntimeError(f"The two paused worlds or their recovered frames differ: {checks}")
+    if prediction:
+        for stage in ("downlink", "rapid", "auto"):
+            frames = [(report / (stage + "-world-" + seat)).read_text() for seat in ("A", "B")]
+            if frames[0] != frames[1]:
+                raise RuntimeError(f"Clients disagreed after {stage}: {frames}")
     return checks[0]
 
 

@@ -25,19 +25,27 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.False(view.create.IsInteractable());
             yield return null;
             Canvas.ForceUpdateCanvases();
-            var track = (RectTransform)view.lobbyDelay.handleRect.parent;
-            var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
-            Vector2 ScreenPoint(float fraction) => RectTransformUtility.WorldToScreenPoint(null,
-                track.TransformPoint(new Vector3(Mathf.Lerp(track.rect.xMin, track.rect.xMax, fraction), track.rect.center.y)));
-            pointer.position = ScreenPoint(.3f);
-            var hits = new List<RaycastResult>();
-            EventSystem.current.RaycastAll(pointer, hits);
-            Assert.That(hits, Is.Not.Empty, $"Slider at {pointer.position} on {Screen.width}×{Screen.height}");
-            Assert.AreSame(view.lobbyDelay.gameObject, ExecuteEvents.GetEventHandler<IDragHandler>(hits[0].gameObject));
-            view.lobbyDelay.OnPointerDown(pointer);
-            pointer.position = ScreenPoint(.7f);
-            view.lobbyDelay.OnDrag(pointer);
-            view.lobbyDelay.OnPointerUp(pointer);
+            void Drag(UnityEngine.UI.Slider slider)
+            {
+                var track = (RectTransform)slider.handleRect.parent;
+                var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+                Vector2 ScreenPoint(float fraction) => RectTransformUtility.WorldToScreenPoint(null,
+                    track.TransformPoint(new Vector3(Mathf.Lerp(track.rect.xMin, track.rect.xMax, fraction), track.rect.center.y)));
+                pointer.position = ScreenPoint(.3f);
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                Assert.That(hits, Is.Not.Empty, $"Slider at {pointer.position} on {Screen.width}×{Screen.height}");
+                Assert.AreSame(slider.gameObject, ExecuteEvents.GetEventHandler<IDragHandler>(hits[0].gameObject));
+                slider.OnPointerDown(pointer);
+                pointer.position = ScreenPoint(.7f);
+                slider.OnDrag(pointer);
+                slider.OnPointerUp(pointer);
+            }
+            Drag(view.lobbyDelay);
+            Assert.AreEqual(0, view.playDownlink.value);
+            Drag(view.lobbyDownlink);
+            Assert.AreEqual("模拟下行 +350 ms", view.lobbyDownlinkLabel.text);
+            Assert.AreEqual(35, view.playDownlink.value);
             Assert.AreEqual("模拟上行 +350 ms", view.lobbyDelayLabel.text);
             Assert.AreEqual(35, view.playDelay.value);
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);

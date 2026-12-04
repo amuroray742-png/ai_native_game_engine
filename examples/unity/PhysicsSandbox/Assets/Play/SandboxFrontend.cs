@@ -22,6 +22,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal SandboxRemoteSession Session { get; private set; } = null!;
         internal bool OnlineMode { get; private set; }
         internal event Action? Changed;
+        internal event Action? MatchUpdated;
 
         private void OnEnable()
         {
@@ -103,8 +104,18 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Update()
         {
-            if (OnlineMode) { Session.UpdateNetwork(); }
+            if (OnlineMode)
+            {
+                Session.UpdateNetwork();
+                if (Input.GetMouseButtonDown(0)) { HandlePointer(Input.mousePosition); }
+                MatchUpdated?.Invoke();
+            }
             Draw();
+        }
+
+        internal void HandlePointer(Vector2 screen)
+        {
+            if (_display != null) { _app.SelectBodyAt(_display, screen); }
         }
 
         private void Draw()
@@ -115,7 +126,9 @@ namespace AiNative.Examples.PhysicsPlay
             long lead = (long)Math.Min(24, elapsed * 60);
             var prediction = Session.PredictThrough(_to + lead);
             float fraction = _to == _from ? 1 : Mathf.Clamp01((float)(elapsed * 60 / (_to - _from)));
-            _playback.BeginDraw(now, _from + (_to - _from) * (double)fraction, prediction, Session.LocalPrediction);
+            double ordinaryTick = _from + (_to - _from) * (double)fraction;
+            Session.SampleConfirmed(_from, _previous, ordinaryTick, now);
+            _playback.BeginDraw(now, ordinaryTick, prediction, Session.LocalPrediction, Session.ConfirmedPlayback);
             float blend = 1f - Mathf.Exp(-Mathf.Max(Time.unscaledDeltaTime, 0.001f) * 45f);
             _display.Draw(_from, _previous, _to, _current, fraction, blend, _playback);
         }
