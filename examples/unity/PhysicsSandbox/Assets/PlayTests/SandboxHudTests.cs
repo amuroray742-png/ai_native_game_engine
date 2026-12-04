@@ -89,7 +89,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             scene.FrameSeconds = () => { double delta = time; time = 0; return delta; };
             yield return null;
             Assert.AreEqual(1, scene.Session.Tick);
-            Assert.AreEqual(3, scene.Display.Count);
+            Assert.AreEqual(8, scene.Display.Count);
         }
     }
 }

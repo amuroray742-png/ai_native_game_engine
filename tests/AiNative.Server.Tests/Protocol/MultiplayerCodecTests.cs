@@ -151,6 +151,19 @@ public sealed class MultiplayerCodecTests
     }
 
     [Fact]
+    public void OnlyTheGatewayReplyToAnUplinkProbeCanCarryItsReceiveTime()
+    {
+        var pong = new Heartbeat { Nonce = 7, GatewayReceivedUnixMs = 100 };
+        var message = new ClientEnvelope { ProtocolVersion = 2, RequestId = MultiplayerCodec.UplinkProbeRequestId, Pong = pong };
+        Assert.True(MultiplayerCodec.TryDecode(message.ToByteArray(), MessageDirection.ServerToClient, out _, out _));
+        AssertInvalid(message.ToByteArray(), MessageDirection.ClientToServer);
+        message.RequestId = "keepalive";
+        AssertInvalid(message.ToByteArray(), MessageDirection.ServerToClient);
+        message.Ping = pong;
+        AssertInvalid(message.ToByteArray(), MessageDirection.ClientToServer);
+    }
+
+    [Fact]
     public void GoldenPingAndUuidUsePublishedFieldNumbersAndNetworkOrder()
     {
         var request = new ClientEnvelope { ProtocolVersion = 2, RequestId = "a", Ping = new Heartbeat { Nonce = 0 } };
@@ -165,7 +178,7 @@ public sealed class MultiplayerCodecTests
     [Theory]
     [InlineData("0802120161CA0100")]                 // absent nonce, as distinct from zero
     [InlineData("0802120161CA010408000801")]         // duplicate nested scalar
-    [InlineData("0802120161CA01021000")]             // unknown nested field
+    [InlineData("0802120161CA01021800")]             // unknown nested field
     [InlineData("0802120161CA01020A00")]             // wrong nonce wire type
     [InlineData("0802120161CA01020800D201020800")]   // two arms of body
     [InlineData("08021201FFCA01020800")]             // malformed UTF-8

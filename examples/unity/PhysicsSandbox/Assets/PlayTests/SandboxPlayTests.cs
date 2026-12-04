@@ -221,18 +221,35 @@ namespace AiNative.Examples.PhysicsPlayTests
         private void CheckDisplay(int tick)
         {
             var state = _scene.Frames.Current.State;
-            CollectionAssert.AreEqual(new ulong[] {1, 2, tick == 90 ? 3UL : 4UL}, state.Select(b => b.Id).ToArray());
+            CollectionAssert.AreEqual(new ulong[] {1, 2, 3, 4, 5, 6, 7, tick == 90 ? 8UL : 9UL}, state.Select(b => b.Id).ToArray());
             Assert.AreEqual(tick, _scene.Display.FromTick);
             Assert.AreEqual(tick, _scene.Display.ToTick);
             Assert.AreEqual(state.Count, _scene.Display.Count);
-            Assert.AreEqual(tick == 90 ? ShapeKind.Box : ShapeKind.Sphere, state[2].Shape);
-            Assert.AreEqual(.4f, state[2].Size.X);
+            Assert.AreEqual(tick == 90 ? ShapeKind.Box : ShapeKind.Sphere, state[7].Shape);
+            Assert.AreEqual(.4f, state[7].Size.X);
             foreach (var body in state)
             {
                 var item = _scene.Display.Body(body.Id);
                 Assert.True(item.activeInHierarchy);
                 StringAssert.Contains(body.Shape == ShapeKind.Box ? "Cube" : "Sphere", item.GetComponent<MeshFilter>().sharedMesh.name);
                 var scale = body.Shape == ShapeKind.Box ? 2 * SandboxDisplay.Vector(body.Size) : Vector3.one * (2 * body.Size.X);
+                if (body.Id == 1)
+                {
+                    Assert.AreEqual(new Vector3(20, 1, 20), item.transform.localScale);
+                    Assert.AreEqual(new Vector3(0, -.5f, 0), item.transform.position);
+                    continue;
+                }
+                if (body.Id >= 3 && body.Id <= 7)
+                {
+                    Assert.AreEqual(body.Id != 7, item.GetComponent<Renderer>().enabled);
+                    if (body.Id != 7)
+                    {
+                        var rail = item.GetComponent<Renderer>().bounds;
+                        Assert.AreEqual(1.25f, rail.max.y, .001f);
+                        Assert.AreEqual(.5f, Mathf.Min(rail.size.x, rail.size.z), .001f);
+                    }
+                    continue;
+                }
                 Assert.Less(Vector3.Distance(scale, item.transform.localScale), 1e-5f);
                 Assert.Less(Vector3.Distance(SandboxDisplay.Vector(body.Position), item.transform.position), 1e-5f);
                 Assert.Less(Quaternion.Angle(SandboxDisplay.Rotation(body.Rotation), item.transform.rotation), .05f);
@@ -321,7 +338,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.True(_scene.Paused);
             Assert.AreEqual(2, _scene.Session.Tick);
             Assert.AreEqual(0, _scene.Session.Pending);
-            Assert.AreEqual(2, _scene.Display.Count);
+            Assert.AreEqual(7, _scene.Display.Count);
         }
 
         [UnityTest]

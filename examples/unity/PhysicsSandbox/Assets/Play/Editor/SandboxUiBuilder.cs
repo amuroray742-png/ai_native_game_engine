@@ -47,7 +47,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.single = Button(view.menu, "Single", "单机游戏", 30, 92, 300);
                 view.online = Button(view.menu, "Online", "联机游戏", 30, 146, 300);
 
-                view.lobby = Panel("Lobby", visual, 474, 392, true);
+                view.lobby = Panel("Lobby", visual, 474, 428, true);
                 Label(view.lobby, "Title", "联机大厅", 20, 12, 180, 42, 26);
                 view.back = Button(view.lobby, "Back", "返回菜单", 342, 15, 110);
                 view.status = Label(view.lobby, "Status", "", 20, 65, 435, 32);
@@ -63,8 +63,11 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.code = Input(view.lobby, "Code", "", 20, 287, 295);
                 view.join = Button(view.lobby, "Join", "加入房间", 326, 287, 125);
                 view.leaveLobby = Button(view.lobby, "LeaveWaiting", "离开房间", 20, 341, 128);
+                view.lobbyUplink = Label(view.lobby, "Uplink", "", 165, 341, 285, 36, 16);
+                view.lobbyDelayLabel = Label(view.lobby, "DelayLabel", "", 20, 385, 150, 28, 15);
+                view.lobbyDelay = DelaySlider(view.lobby, 170, 385, 282);
 
-                view.play = Panel("World", visual, 274, 393, false);
+                view.play = Panel("World", visual, 274, 417, false);
                 Label(view.play, "Title", "双人物理沙盒", 14, 8, 244, 35, 23);
                 view.counters = Label(view.play, "WorldStatus", "", 14, 49, 250, 27, 15);
                 view.feedback = Label(view.play, "Feedback", "", 14, 77, 248, 29, 15);
@@ -77,8 +80,11 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.remove = Button(view.play, "Remove", "删除", 182, 211, 76);
                 view.pause = Button(view.play, "Pause", "暂停", 14, 268, 117);
                 view.restart = Button(view.play, "Restart", "重开", 141, 268, 117);
-                view.drop = Button(view.play, "Drop", "断开连接", 14, 331, 117);
-                view.leave = Button(view.play, "Leave", "离开房间", 141, 331, 117);
+                view.playUplink = Label(view.play, "Uplink", "", 14, 309, 110, 26, 15);
+                view.playDelayLabel = Label(view.play, "DelayLabel", "", 130, 309, 135, 26, 15);
+                view.playDelay = DelaySlider(view.play, 14, 334, 244);
+                view.drop = Button(view.play, "Drop", "断开连接", 14, 368, 117);
+                view.leave = Button(view.play, "Leave", "离开房间", 141, 368, 117);
 
                 view.dialog = Panel("Confirmation", visual, 390, 158, true);
                 view.question = Label(view.dialog, "Question", "", 20, 17, 350, 65, 21);
@@ -179,6 +185,26 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             button.targetGraphic = image;
             Label(rect.gameObject, "Label", caption, 0, 0, w, 38).alignment = TextAnchor.MiddleCenter;
             return button;
+        }
+
+        private static Slider DelaySlider(GameObject parent, int x, int y, int width)
+        {
+            var root = Place("Delay", parent.transform, x, y, width, 28);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
+            var track = Place("Track", root, 8, 11, width - 16, 6);
+            track.gameObject.AddComponent<Image>().color = ActionColor;
+            var fill = Stretch("Fill", track);
+            fill.gameObject.AddComponent<Image>().color = new Color(.23f, .82f, .74f);
+            var handle = Rect("Handle", track);
+            handle.sizeDelta = new Vector2(16, 14);
+            var thumb = handle.gameObject.AddComponent<Image>();
+            var slider = root.gameObject.AddComponent<Slider>();
+            slider.fillRect = fill;
+            slider.handleRect = handle;
+            slider.targetGraphic = thumb;
+            slider.maxValue = SandboxRemoteSession.MaxSimulatedUplinkMs / 10;
+            slider.wholeNumbers = true;
+            return slider;
         }
 
         private static InputField Input(GameObject parent, string name, string value, int x, int y, int w)

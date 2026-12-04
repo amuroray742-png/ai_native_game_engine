@@ -1,8 +1,10 @@
 using System.Collections;
+using System.Collections.Generic;
 using AiNative.Examples.PhysicsPlay;
 using AiNative.Physics.Jolt;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -21,6 +23,23 @@ namespace AiNative.Examples.PhysicsPlayTests
             view.online.onClick.Invoke();
             Assert.True(view.lobby.activeInHierarchy);
             Assert.False(view.create.IsInteractable());
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var track = (RectTransform)view.lobbyDelay.handleRect.parent;
+            var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+            Vector2 ScreenPoint(float fraction) => RectTransformUtility.WorldToScreenPoint(null,
+                track.TransformPoint(new Vector3(Mathf.Lerp(track.rect.xMin, track.rect.xMax, fraction), track.rect.center.y)));
+            pointer.position = ScreenPoint(.3f);
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            Assert.That(hits, Is.Not.Empty, $"Slider at {pointer.position} on {Screen.width}×{Screen.height}");
+            Assert.AreSame(view.lobbyDelay.gameObject, ExecuteEvents.GetEventHandler<IDragHandler>(hits[0].gameObject));
+            view.lobbyDelay.OnPointerDown(pointer);
+            pointer.position = ScreenPoint(.7f);
+            view.lobbyDelay.OnDrag(pointer);
+            view.lobbyDelay.OnPointerUp(pointer);
+            Assert.AreEqual("模拟上行 +350 ms", view.lobbyDelayLabel.text);
+            Assert.AreEqual(35, view.playDelay.value);
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             view.back.onClick.Invoke();
             Assert.True(view.menu.activeInHierarchy);

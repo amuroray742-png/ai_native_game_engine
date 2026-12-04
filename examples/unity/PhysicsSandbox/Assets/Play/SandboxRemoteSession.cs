@@ -27,6 +27,9 @@ namespace AiNative.Examples.PhysicsPlay
         }
 
         private readonly Queue<Submission> _pushes = new Queue<Submission>();
+        private readonly Queue<(double Due, UniTaskCompletionSource Ready)> _outbound = new();
+        internal const int MaxSimulatedUplinkMs = 500;
+        internal int SimulatedUplinkMs { get; set; }
         private readonly JoltWorldFactory _factory = new JoltWorldFactory();
         private readonly RealtimePrediction<SandboxPredictedBodies, Command> _prediction =
             new RealtimePrediction<SandboxPredictedBodies, Command>((world, command) => world.Push(command), world => world.Step());
@@ -48,6 +51,33 @@ namespace AiNative.Examples.PhysicsPlay
         internal long? LastAppliedTick { get; private set; }
         internal World? MotionFrame { get; private set; }
         internal SandboxPredictedBodies? LocalPrediction => _prediction.World;
+
+        protected override async UniTask WriteFrameAsync(IMessageConnection connection, byte[] bytes)
+        {
+            if (SimulatedUplinkMs > 0 || _outbound.Count > 0)
+            {
+                var ready = new UniTaskCompletionSource();
+                _outbound.Enqueue((UnityEngine.Time.realtimeSinceStartupAsDouble + SimulatedUplinkMs / 1000d, ready));
+                await ready.Task;
+            }
+            await connection.SendAsync(bytes);
+        }
+
+        internal void UpdateNetwork()
+        {
+            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
+            // Lowering the slider cannot let a newer frame overtake an older frame.
+            while (_outbound.Count > 0 && _outbound.Peek().Due <= now)
+            {
+                _outbound.Dequeue().Ready.TrySetResult();
+            }
+            PollUplinkLatency();
+        }
+
+        protected override void OnDisconnected()
+        {
+            while (_outbound.Count > 0) { _outbound.Dequeue().Ready.TrySetCanceled(); }
+        }
 
         internal IReadOnlyList<ObservedBody>? PredictThrough(long tick)
         {

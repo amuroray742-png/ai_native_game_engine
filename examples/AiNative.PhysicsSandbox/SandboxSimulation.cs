@@ -141,9 +141,14 @@ namespace AiNative.PhysicsSandbox
             }
             if (command is RemoveBody remove)
             {
-                if (!bodies.Any(body => body.Id == remove.Id))
+                BodyState? body = bodies.FirstOrDefault(value => value.Id == remove.Id);
+                if (body == null)
                 {
                     return CommandResult.Rejected("UnknownBody");
+                }
+                if (!body.Dynamic)
+                {
+                    return CommandResult.Rejected("StaticBody");
                 }
                 _world.Remove(remove.Id);
                 return CommandResult.Accepted(new BodyChanged(remove.Id, false));

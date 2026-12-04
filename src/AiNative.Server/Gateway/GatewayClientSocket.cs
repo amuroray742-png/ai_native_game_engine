@@ -200,7 +200,14 @@ internal sealed class GatewayClientSocket : IGatewayClient
                 if (!Authenticated)
                 { SendError(message.RequestId, "InvalidMessage"); }
                 else if (message.Ping != null)
-                { SendPublic(new ClientEnvelope { Pong = message.Ping, RequestId = message.RequestId }); }
+                {
+                    var pong = new Heartbeat { Nonce = message.Ping.Nonce };
+                    if (message.RequestId == MultiplayerCodec.UplinkProbeRequestId)
+                    {
+                        pong.GatewayReceivedUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    }
+                    SendPublic(new ClientEnvelope { Pong = pong, RequestId = message.RequestId });
+                }
                 continue;
             }
             // 房间网关 Actor 消费当前输入后才读下一帧，排队压力留在该客户端的 TCP 连接上。

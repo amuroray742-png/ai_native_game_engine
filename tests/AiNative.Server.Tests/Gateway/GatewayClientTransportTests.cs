@@ -90,6 +90,16 @@ public sealed class GatewayClientTransportTests
             Assert.Equal("Pong", reply.BodyCase.ToString());
             Assert.Equal("keepalive", reply.RequestId);
             Assert.Equal(11, reply.Pong.Nonce);
+            Assert.False(reply.Pong.HasGatewayReceivedUnixMs);
+
+            long before = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            await frames.WriteAsync(MultiplayerCodec.Encode(ClientWireJson.ReadRequest("Ping",
+                MultiplayerCodec.UplinkProbeRequestId, ping), MessageDirection.ClientToServer), token);
+            using var sample = Assert.IsType<ReceivedFrame>(await frames.ReadAsync(token));
+            var measured = Decode(sample);
+            Assert.Equal(MultiplayerCodec.UplinkProbeRequestId, measured.RequestId);
+            Assert.Equal(11, measured.Pong.Nonce);
+            Assert.InRange(measured.Pong.GatewayReceivedUnixMs, before, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         }
         finally { await listener.StopAsync(token); }
     }
