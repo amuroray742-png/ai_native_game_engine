@@ -16,8 +16,9 @@ namespace AiNative.Examples.PhysicsPlay
         private IReadOnlyList<ObservedBody> _current = Array.Empty<ObservedBody>();
         private ulong _generation;
         private long _from, _to;
-        private double _arrival, _smoothUntil;
-        private bool _wasPredicting;
+        private double _arrival;
+        private bool _running;
+        private readonly SandboxObserverPlayback _playback = new SandboxObserverPlayback();
         internal SandboxRemoteSession Session { get; private set; } = null!;
         internal bool OnlineMode { get; private set; }
         internal event Action? Changed;
@@ -72,8 +73,8 @@ namespace AiNative.Examples.PhysicsPlay
             _display?.Dispose();
             _display = null;
             _generation = 0;
-            _wasPredicting = false;
-            _smoothUntil = 0;
+            _running = false;
+            _playback.Reset(0);
             _previous = _current = Array.Empty<ObservedBody>();
         }
 
@@ -93,6 +94,10 @@ namespace AiNative.Examples.PhysicsPlay
             _generation = Session.Generation;
             _current = Session.Bodies;
             _arrival = Time.unscaledTimeAsDouble;
+            if (reset || !_running) { _playback.Reset(_to); }
+            _running = Session.Status == "Running" && !Session.Paused;
+            if (_running && Session.MotionFrame != null && Session.Seat.HasValue)
+            { _playback.Frame(Session.MotionFrame, Session.Seat.Value, _to, _arrival); }
             Draw();
         }
 
@@ -105,20 +110,10 @@ namespace AiNative.Examples.PhysicsPlay
             double elapsed = Math.Max(0, now - _arrival);
             long lead = (long)Math.Min(24, elapsed * 60);
             var prediction = Session.PredictThrough(_to + lead);
-            if (_wasPredicting && prediction == null)
-            {
-                // The pre-replay frame belongs to the discarded trajectory.
-                _previous = _current;
-                _from = _to;
-                _smoothUntil = now + 0.12;
-            }
-            _wasPredicting = prediction != null;
-            float blend = prediction != null || now < _smoothUntil
-                ? 1f - Mathf.Exp(-Mathf.Max(Time.unscaledDeltaTime, 0.001f) * 45f) : 1f;
-            if (prediction != null)
-            { _display.Draw(_to, prediction, _to + lead, prediction, 1, blend); return; }
             float fraction = _to == _from ? 1 : Mathf.Clamp01((float)(elapsed * 60 / (_to - _from)));
-            _display.Draw(_from, _previous, _to, _current, fraction, blend);
+            _playback.BeginDraw(now, _from + (_to - _from) * (double)fraction, prediction, Session.LocalPrediction);
+            float blend = 1f - Mathf.Exp(-Mathf.Max(Time.unscaledDeltaTime, 0.001f) * 45f);
+            _display.Draw(_from, _previous, _to, _current, fraction, blend, _playback);
         }
 
         private void OnDisable()

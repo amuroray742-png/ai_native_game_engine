@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using AiNative.GridGame.Server;
@@ -22,9 +23,51 @@ public sealed class SandboxRollbackTests
           {"id":"1","shape":"Box","dynamic":false,"size":[8,0.5,4],"position":[0,-0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
           {"id":"2","shape":"Sphere","dynamic":true,"size":[0.5,0.5,0.5],"position":[0,0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
           {"id":"3","shape":"Box","dynamic":true,"size":[0.5,0.5,0.5],"position":[1.01,0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
+          {"id":"5","shape":"Box","dynamic":true,"size":[0.5,0.5,0.5],"position":[0,0.5,3],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
           {"id":"4","shape":"Box","dynamic":true,"size":[0.5,0.5,0.5],"position":[2.02,0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0}]}
         """);
     private SandboxRoomGame Room() => new(new PhysicsSandboxModule(new JoltWorldFactory()), _config, 0);
+
+    private static ByteString Physics(ByteString frame)
+    {
+        var world = SandboxWire.ReadWorld(frame, out _);
+        world.Trails.Clear();
+        world.ClearTrailFirstTick();
+        return world.ToByteString();
+    }
+
+    [Fact]
+    public void LatePushPublishesTheRevisedBallAndBothBoxesWithTheirRealContactTiming()
+    {
+        using var delayed = Room();
+        using var reference = Room();
+        var expected = new List<World> { World.Parser.ParseFrom(reference.Capture()) };
+        for (int step = 1; step <= 24; ++step)
+        {
+            if (step == 1)
+            { Submit(reference, Push.PushX, 1, 1, null, []); }
+            if (step == 22)
+            { Submit(delayed, Push.PushX, 1, 1, 1, []); }
+            delayed.Step();
+            reference.Step();
+            expected.Add(World.Parser.ParseFrom(reference.Capture()));
+        }
+        var world = SandboxWire.ReadWorld(delayed.Capture(), out _);
+        Assert.Equal(0, world.TrailFirstTick);
+        Assert.Equal(new ulong[] { 2, 3, 4 }, world.Trails.Select(t => t.Id));
+        foreach (var trail in world.Trails)
+        {
+            Assert.Equal(0, trail.SettledA);
+            Assert.Equal(22, trail.SettledB);
+            Assert.Equal(1, trail.PushedB);
+            int index = world.Ids.IndexOf(trail.Id);
+            for (int tick = 0; tick <= 24; ++tick)
+            {
+                Assert.Equal(expected[tick].Transforms.Skip(index * 10 + 3).Take(7),
+                    trail.Poses.Skip(tick * 7).Take(7));
+            }
+        }
+    }
 
     private void Submit(SandboxRoomGame room, Push action, int seat, long sequence, long? click,
         List<(long Head, long? Sequence, string? Error)> receipts, ulong target = 2)
@@ -56,7 +99,7 @@ public sealed class SandboxRollbackTests
             reference.Step();
             delayed.Step();
             if (step >= arrival)
-            { Assert.Equal(reference.Capture(), delayed.Capture()); }
+            { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal([(arrival, (long?)1, (string?)null)], receipts);
     }
@@ -80,7 +123,7 @@ public sealed class SandboxRollbackTests
             reference.Step();
             delayed.Step();
             if (step >= 29)
-            { Assert.Equal(reference.Capture(), delayed.Capture()); }
+            { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal([(21L, (long?)1, (string?)null), (29L, (long?)2, (string?)null)], receipts);
     }
@@ -111,7 +154,7 @@ public sealed class SandboxRollbackTests
             if (step >= 36)
             {
                 var world = SandboxWire.EncodeWorld(reference.CaptureObservation().State, 1, false, prediction: true);
-                Assert.Equal(world, delayed.Capture());
+                Assert.Equal(world, Physics(delayed.Capture()));
             }
         }
         Assert.Equal([(23L, (long?)1, (string?)null), (27L, (long?)2, (string?)null),
@@ -148,7 +191,7 @@ public sealed class SandboxRollbackTests
             reference.Step();
             delayed.Step();
             if (step >= 25)
-            { Assert.Equal(reference.Capture(), delayed.Capture()); }
+            { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal((14L, (long?)3, "UnknownBody"), receipts[2]);
     }

@@ -28,8 +28,8 @@ namespace AiNative.Examples.PhysicsPlay
 
         private readonly Queue<Submission> _pushes = new Queue<Submission>();
         private readonly JoltWorldFactory _factory = new JoltWorldFactory();
-        private readonly RealtimePrediction<IPhysicsWorld, Command> _prediction =
-            new RealtimePrediction<IPhysicsWorld, Command>(SandboxWire.PredictPush, world => world.Step(1f / 60));
+        private readonly RealtimePrediction<SandboxPredictedBodies, Command> _prediction =
+            new RealtimePrediction<SandboxPredictedBodies, Command>((world, command) => world.Push(command), world => world.Step());
         private long _next, _processed;
         private double _snapshotTime;
         private bool _hasMotion;
@@ -46,11 +46,13 @@ namespace AiNative.Examples.PhysicsPlay
         internal IReadOnlyList<ObservedBody> Bodies { get; private set; } = Array.Empty<ObservedBody>();
         internal event System.Action? Frame;
         internal long? LastAppliedTick { get; private set; }
+        internal World? MotionFrame { get; private set; }
+        internal SandboxPredictedBodies? LocalPrediction => _prediction.World;
 
         internal IReadOnlyList<ObservedBody>? PredictThrough(long tick)
         {
             _prediction.AdvanceTo(tick);
-            return _prediction.World?.GetBodies();
+            return _prediction.World?.World.GetBodies();
         }
 
         internal UniTask SubmitAsync(SandboxAction action, ulong? target = null)
@@ -115,6 +117,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             ClearPrediction();
             Generation = 0;
+            MotionFrame = null;
             Paused = false;
             Bodies = Array.Empty<ObservedBody>();
         }
@@ -123,10 +126,13 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (snapshot.TickNull) { ResetView(); return; }
             var world = SandboxWire.ReadWorld(snapshot.Observation, out var bodies);
+            if (world.HasTrailFirstTick && world.TrailFirstTick + world.Trails[0].Poses.Count / 7 - 1 != snapshot.Tick)
+            { throw new ProtocolException("InvalidMessage", "Physics trail does not end at the current snapshot."); }
             if (world.Generation < Generation || (world.Generation == Generation && snapshot.Tick < Tick))
             { throw new ProtocolException("InvalidMessage", "Sandbox snapshot moved backwards."); }
             if (world.Generation != Generation || world.Paused || snapshot.Status != "Running") { ClearPrediction(); }
             Generation = world.Generation;
+            MotionFrame = world;
             Paused = world.Paused;
             bool bodiesChanged = Bodies.Count != bodies.Count;
             for (int i = 0; !bodiesChanged && i < bodies.Count; ++i)
@@ -153,7 +159,7 @@ namespace AiNative.Examples.PhysicsPlay
                 if (processed == _processed || (withinOverlap && _next - _processed < 16)) { return; }
             }
             _processed = processed;
-            _prediction.Correct(snapshot.Tick, _processed, () => _factory.CreatePredictionWorld(bodies));
+            _prediction.Correct(snapshot.Tick, _processed, () => new SandboxPredictedBodies(_factory, bodies));
         }
 
         protected override void AfterSnapshot() => Frame?.Invoke();

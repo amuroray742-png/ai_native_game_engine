@@ -37,13 +37,15 @@ namespace AiNative.Examples.PhysicsPlay
         }
 
         internal void Draw(long fromTick, IReadOnlyList<ObservedBody> previous,
-            long toTick, IReadOnlyList<ObservedBody> current, float fraction, float correctionBlend = 1f)
+            long toTick, IReadOnlyList<ObservedBody> current, float fraction, float correctionBlend = 1f,
+            SandboxObserverPlayback playback = null)
         {
             _visible.Clear();
             // Both observations are sorted by stable ID. Skip bodies removed between the two ticks.
             int prior = 0;
-            foreach (var body in current)
+            for (int index = 0; index < current.Count; ++index)
             {
+                var body = current[index];
                 _visible.Add(body.Id);
                 bool created = !_objects.TryGetValue(body.Id, out var item);
                 if (created)
@@ -62,10 +64,12 @@ namespace AiNative.Examples.PhysicsPlay
                 var from = prior < previous.Count && previous[prior].Id == body.Id ? previous[prior] : body;
                 var position = Vector3.Lerp(Vector(from.Position), Vector(body.Position), fraction);
                 var rotation = Quaternion.Slerp(Rotation(from.Rotation), Rotation(body.Rotation), fraction);
-                if (!created && correctionBlend < 1)
+                if (!created && playback != null)
                 {
-                    position = Vector3.Lerp(item.transform.position, position, correctionBlend);
-                    rotation = Quaternion.Slerp(item.transform.rotation, rotation, correctionBlend);
+                    var pose = playback.Present(index, body, new Pose(position, rotation),
+                        new Pose(item.transform.position, item.transform.rotation), correctionBlend);
+                    position = pose.position;
+                    rotation = pose.rotation;
                 }
                 item.transform.SetPositionAndRotation(position, rotation);
             }

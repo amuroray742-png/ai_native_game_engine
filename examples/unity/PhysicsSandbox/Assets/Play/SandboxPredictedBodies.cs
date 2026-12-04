@@ -1,0 +1,64 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using AiNative.Physics;
+using AiNative.Physics.Jolt;
+using AiNative.PhysicsSandbox.Multiplayer.Protocol;
+using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
+
+namespace AiNative.Examples.PhysicsPlay
+{
+    internal sealed class SandboxPredictedBodies : IDisposable
+    {
+        private readonly HashSet<ulong> _dynamic = new HashSet<ulong>();
+        private readonly HashSet<(ulong, ulong)> _contacts = new HashSet<(ulong, ulong)>();
+        internal readonly HashSet<ulong> Affected = new HashSet<ulong>();
+        internal readonly Dictionary<ulong, ObservedBody> BeforeImpact = new Dictionary<ulong, ObservedBody>();
+        internal readonly IPhysicsWorld World;
+
+        public SandboxPredictedBodies(JoltWorldFactory factory, IReadOnlyList<ObservedBody> bodies)
+        {
+            foreach (var body in bodies) { if (body.Dynamic) { _dynamic.Add(body.Id); } }
+            World = factory.CreatePredictionWorld(bodies);
+        }
+
+        internal void Push(Command command)
+        {
+            if (!_dynamic.Contains(command.Target)) { return; }
+            if (Affected.Add(command.Target))
+            {
+                foreach (var body in World.GetBodies())
+                { if (body.Id == command.Target) { BeforeImpact.Add(body.Id, body); break; } }
+            }
+            World.ApplyImpulse(command.Target, SandboxWire.PushImpulse(command.Action));
+        }
+
+        internal void Step()
+        {
+            var before = Affected.Count < _dynamic.Count ? World.GetBodies() : null;
+            foreach (var contact in World.Step(1f / 60))
+            {
+                if (!_dynamic.Contains(contact.First) || !_dynamic.Contains(contact.Second)) { continue; }
+                var pair = (contact.First, contact.Second);
+                if (contact.Started) { _contacts.Add(pair); } else { _contacts.Remove(pair); }
+            }
+            int count;
+            do
+            {
+                count = Affected.Count;
+                foreach (var (a, b) in _contacts)
+                {
+                    if (Affected.Contains(a)) { Affected.Add(b); }
+                    else if (Affected.Contains(b)) { Affected.Add(a); }
+                }
+            } while (count != Affected.Count);
+            if (before != null && BeforeImpact.Count != Affected.Count)
+            {
+                foreach (var body in before)
+                { if (Affected.Contains(body.Id) && !BeforeImpact.ContainsKey(body.Id)) { BeforeImpact.Add(body.Id, body); } }
+            }
+        }
+
+        public void Dispose() => World.Dispose();
+    }
+}

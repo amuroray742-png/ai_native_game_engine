@@ -31,4 +31,17 @@ message World {
   // Optional per-visible-body correction: velocity xyz, angular velocity xyz, mass, friction, restitution.
   // The active bit lives in flags. A large room still receives its complete display frame.
   repeated float prediction_motion = 6;
+  optional int64 trail_first_tick = 7;
+  repeated BodyTrail trails = 8;
+}
+
+// Consecutive authoritative poses (xyz, quaternion xyzw) for one affected body.
+// Each seat has a separate push stamp so simultaneous pushes preserve local prediction.
+message BodyTrail {
+  fixed64 id = 1;
+  int64 settled_a = 2;
+  int64 pushed_a = 3;
+  int64 settled_b = 4;
+  int64 pushed_b = 5;
+  repeated float poses = 6;
 }

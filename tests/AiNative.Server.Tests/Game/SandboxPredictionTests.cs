@@ -167,6 +167,31 @@ public sealed class SandboxPredictionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void EveryVisibleBodyCanHaveBothPlayersAndAFullTrailInOnePublicFrame()
+    {
+        var bodies = Enumerable.Range(0, SandboxWire.PredictionBodyLimit).Select(i =>
+        {
+            var body = Body(ulong.MaxValue - 63 + (ulong)i, ShapeKind.Box, Vector3.One, new Vector3(i, 1, 0), true);
+            return new ObservedBody(body, body.Position, body.Rotation, Vector3.Zero, Vector3.Zero, true);
+        }).ToArray();
+        var world = SandboxWire.CreateWorld(bodies, ulong.MaxValue, false, prediction: true);
+        long head = long.MaxValue - 1;
+        world.TrailFirstTick = head - SandboxWire.TrailSteps;
+        foreach (var body in bodies)
+        {
+            var trail = new BodyTrail { Id = body.Id, PushedA = head - 24, PushedB = head - 23, SettledA = head, SettledB = head };
+            for (int tick = 0; tick <= SandboxWire.TrailSteps; tick++)
+            { trail.Poses.Add(new[] { body.Position.X, 1f, 0f, 0f, 0f, 0f, 1f }); }
+            world.Trails.Add(trail);
+        }
+        ByteString payload = world.ToByteString();
+        Assert.Equal(bodies.Length, SandboxWire.ReadWorld(payload, out _).Trails.Count);
+        output.WriteLine($"maximum two-seat trajectory snapshot={SnapshotBytes(new GridRoomFixture(), payload)} bytes");
+        world.Trails[0].Poses[0] = float.NaN;
+        Assert.Throws<ProtocolException>(() => SandboxWire.ReadWorld(world.ToByteString(), out _));
+    }
+
+    [Fact]
     public void ExplicitPushStepPreservesSimultaneousClicksAndRespondsAtThePredictionLimit()
     {
         var body = Body(2, ShapeKind.Sphere, Vector3.One, Vector3.Zero, true);

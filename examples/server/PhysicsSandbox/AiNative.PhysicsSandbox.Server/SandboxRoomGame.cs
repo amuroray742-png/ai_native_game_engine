@@ -19,16 +19,23 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
     private Action<string?, long?>? _onApplied;
     private SandboxCommand? _pending;
     private long? _pushTick;
+    private int _seat;
     public long Tick => _host.Tick;
     public bool Paused { get; private set; }
 
-    public ByteString Capture() => SandboxWire.EncodeWorld(_host.CaptureObservation().State, _generation, Paused, prediction: true);
+    public ByteString Capture()
+    {
+        var world = SandboxWire.CreateWorld(_host.CaptureObservation().State, _generation, Paused, prediction: true);
+        if (!Paused)
+        { _history.Observer.Write(world); }
+        return world.ToByteString();
+    }
 
     public void Step()
     {
         // Receipts keep their unique arrival-order sequence even when inputs execute in another order.
         long sequence = checked(_host.Submitted + 1);
-        string? error = _history.Advance(ref _host, _pending, _pushTick);
+        string? error = _history.Advance(ref _host, _pending, _pushTick, _seat);
         _pending = null;
         _pushTick = null;
         if (_onApplied != null)
@@ -57,7 +64,7 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
                 _generation++;
             }
             Paused = command.Action == SandboxAction.Pause;
-            _history.Clear();
+            _history.Clear(sameWorld: command.Action != SandboxAction.Restart);
             complete(null, null);
             return;
         }
@@ -76,6 +83,7 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
             _ => throw new InvalidOperationException("Unrecognized validated action.")
         };
         _pending = input;
+        _seat = seat;
         _pushTick = command.HasPushTick ? command.PushTick : null;
         _onApplied = complete;
     }
