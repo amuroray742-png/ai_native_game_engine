@@ -68,6 +68,21 @@ namespace AiNative.Examples.PhysicsPlay
             _core = core;
         }
 
+        private readonly System.Collections.Generic.List<RaycastResult> _pointerHits = new();
+        internal void SelectBodyAt(SandboxDisplay display, Vector2 screen)
+        {
+            InputField target;
+            if (_ui.TryGet<SandboxHud>(out var hud, out _) && hud.isActiveAndEnabled) { target = hud.Target; }
+            else if (_ui.TryGet<SandboxFrontView>(out var front, out _) && front.play.activeInHierarchy) { target = front.target; }
+            else { return; }
+
+            var events = EventSystem.current;
+            _pointerHits.Clear();
+            events.RaycastAll(new PointerEventData(events) { position = screen }, _pointerHits);
+            if (_pointerHits.Count == 0 && display.TryPick(Camera.main.ScreenPointToRay(screen), out ulong id))
+            { target.text = id.ToString(); }
+        }
+
         internal void ApplyFont(UIView view)
         {
             foreach (var text in view.GetComponentsInChildren<Text>(true)) { text.font = _font; }

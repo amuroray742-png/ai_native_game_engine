@@ -115,6 +115,12 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 await Until(() => Session.Generation == 2 && Session.Bodies.Count == 7, "fresh world");
                 await Barrier("restarted");
+                if (testPrediction)
+                {
+                    await CheckRandomPushWithDownlink();
+                    await CheckRapidPushes();
+                    await CheckSimultaneousAutoPush();
+                }
                 if (Owner) { await Click(_view.leave); await Click(_view.confirm); }
                 await Until(() => Session.RoomId == null && Session.Welcomed && !Session.Busy, "return to lobby");
                 await Barrier("lobby");
@@ -149,6 +155,136 @@ namespace AiNative.Examples.PhysicsPlay
                 _view.lobbyDelay.value == _view.playDelay.value && Session.UplinkMilliseconds is long measured &&
                 measured >= milliseconds && measured < milliseconds + 120, "uplink slider " + milliseconds);
             Debug.Log($"Uplink slider {milliseconds} ms: {_view.playUplink.text}");
+        }
+
+        private async UniTask CheckRandomPushWithDownlink()
+        {
+            if (Owner) { _view.playDownlink.value = 35; }
+            await Until(() => Session.Bodies.All(body => !body.Active), "settled ball before scene click");
+            var ball = _game.transform.Find("Physics bodies/Body 2");
+            Vector3 start = ball.position;
+            await Barrier("downlink-ready");
+            if (Owner)
+            {
+                long before = Session.LastRequestSequence;
+                _view.target.text = "8";
+                _game.HandlePointer(Camera.main.WorldToScreenPoint(ball.position));
+                if (_view.target.text != "2" || Session.LocalPrediction != null)
+                { throw new InvalidDataException("Picking the ball must only select its ID."); }
+                await Click(_view.randomPush);
+                double clicked = Time.unscaledTimeAsDouble;
+                var direction = SandboxDisplay.Vector(Session.LocalPrediction!.World.GetBodies()[1].Velocity);
+                direction.y = 0;
+                direction.Normalize();
+                double visible = -1, ack = -1, snapshot = -1;
+                float furthest = 0, pullback = 0, handoffLead = 0, atHandoff = 0;
+                float? afterHandoff = null;
+                var trace = new System.Text.StringBuilder("seconds,displayMeters,serverMeters,requestSequence,serverTick\n");
+                do
+                {
+                    await UniTask.NextFrame(PlayerLoopTiming.LastPostLateUpdate);
+                    double elapsed = Time.unscaledTimeAsDouble - clicked;
+                    float shown = Vector3.Dot(ball.position - start, direction);
+                    float authority = Vector3.Dot(SandboxDisplay.Vector(Session.Bodies[1].Position) - start, direction);
+                    if (visible < 0 && shown > .001f) { visible = elapsed; }
+                    if (ack < 0 && Session.LastAppliedTick.HasValue && Session.LastRequestSequence == before + 1) { ack = elapsed; }
+                    if (snapshot < 0 && Session.LocalPrediction == null && authority > .001f)
+                    { snapshot = elapsed; handoffLead = shown - authority; atHandoff = shown; }
+                    if (snapshot >= 0 && elapsed >= snapshot + .2 && !afterHandoff.HasValue) { afterHandoff = shown; }
+                    furthest = Mathf.Max(furthest, shown);
+                    pullback = Mathf.Max(pullback, furthest - shown);
+                    trace.AppendLine(FormattableString.Invariant($"{elapsed:F6},{shown:F6},{authority:F6},{Session.LastRequestSequence},{Session.Tick}"));
+                } while (Time.unscaledTimeAsDouble < clicked + 2.5);
+                File.WriteAllText(Path.Combine(_output, "downlink-click.csv"), trace.ToString());
+                Debug.Log($"Random push: visible {visible:F3}s, receipt {ack:F3}s, corrected snapshot {snapshot:F3}s, lead {handoffLead:F4}m, max pullback {pullback:F4}m");
+                Vector3 movement = SandboxDisplay.Vector(Session.Bodies[1].Position) - start;
+                if (visible < 0 || visible >= ack || ack < .34 || snapshot < .34 ||
+                    Vector3.Dot(movement.normalized, direction) < .98f || pullback > .003f ||
+                    !afterHandoff.HasValue || afterHandoff.Value - atHandoff < .035f)
+                { throw new InvalidDataException("Solo downlink push lost its immediate or continuous forward motion"); }
+                await Click(_view.pause);
+            }
+            await Until(() => Session.Paused && !Session.Busy, "freeze scene click");
+            if (Vector3.Distance(start, SandboxDisplay.Vector(Session.Bodies[1].Position)) < .01f)
+            { throw new InvalidDataException("Random push did not move the shared ball"); }
+            Record("downlink");
+            await Barrier("downlink-confirmed");
+            if (Owner) { _view.playDownlink.value = 0; }
+        }
+
+        private async UniTask CheckRapidPushes()
+        {
+            int previousRate = Application.targetFrameRate;
+            Application.targetFrameRate = 60;
+            ulong previous = Session.Generation;
+            await Barrier("rapid-before-restart");
+            if (Owner)
+            {
+                await Click(_view.restart);
+                await Click(_view.confirm);
+                _view.playDownlink.value = 35;
+            }
+            await Until(() => Session.Generation > previous && Session.CanAct && Session.Bodies.All(b => !b.Active),
+                "fresh settled world before rapid pushes");
+            await Barrier("rapid-ready");
+            if (Owner)
+            {
+                var ball = _game.transform.Find("Physics bodies/Body 2");
+                long before = Session.LastRequestSequence;
+                float peak = ball.position.x, pullback = 0;
+                var writes = new List<double>();
+                double firstReceipt = -1, lastReceipt = -1;
+                double start = Time.unscaledTimeAsDouble;
+                var trace = new System.Text.StringBuilder("seconds,writes,requestSequence,screenX,serverX\n");
+                do
+                {
+                    await UniTask.NextFrame(PlayerLoopTiming.LastPostLateUpdate);
+                    double elapsed = Time.unscaledTimeAsDouble - start;
+                    if (writes.Count < 4 && elapsed >= writes.Count * .15)
+                    {
+                        await Session.SubmitAsync(SandboxAction.PushX, 2);
+                        writes.Add(Time.unscaledTimeAsDouble - start);
+                    }
+                    if (Session.LastRequestSequence > before && firstReceipt < 0) { firstReceipt = elapsed; }
+                    if (Session.LastRequestSequence == before + 4 && lastReceipt < 0) { lastReceipt = elapsed; }
+                    peak = Mathf.Max(peak, ball.position.x);
+                    pullback = Mathf.Max(pullback, peak - ball.position.x);
+                    trace.AppendLine(FormattableString.Invariant($"{elapsed:F6},{writes.Count},{Session.LastRequestSequence},{ball.position.x:F6},{Session.Bodies[1].Position.X:F6}"));
+                } while (Time.unscaledTimeAsDouble - start < 2.5);
+                File.WriteAllText(Path.Combine(_output, "rapid-push.csv"), trace.ToString());
+                Debug.Log($"Rapid push: second write {writes[1]:F3}s, fourth write {writes[3]:F3}s, first receipt {firstReceipt:F3}s, fourth receipt {lastReceipt:F3}s, max pullback {pullback:F4}m");
+                if (writes[1] >= firstReceipt || writes[3] - writes[0] > .5 || lastReceipt < firstReceipt ||
+                    Session.LastError != null || ball.position.x < 1 || pullback > .003f)
+                { throw new InvalidDataException("Four rapid pushes must go out on time and keep rolling forward."); }
+                await Click(_view.pause);
+            }
+            await Until(() => Session.Paused && !Session.Busy, "freeze rapid pushes");
+            Record("rapid");
+            await Barrier("rapid-confirmed");
+            Application.targetFrameRate = previousRate;
+            if (Owner) { _view.playDownlink.value = 0; }
+        }
+
+        private async UniTask CheckSimultaneousAutoPush()
+        {
+            if (Owner) { _view.playDownlink.value = 35; await Click(_view.pause); }
+            await Until(() => !Session.Paused && Session.CanPush, "resume for automatic pushes");
+            _view.target.text = "2";
+            await Barrier("auto-ready");
+            long before = Session.LastRequestSequence;
+            await Click(_view.autoPush);
+            await Until(() => Session.LastRequestSequence >= before + 3, "three automatic pushes confirmed");
+            await Barrier("auto-both-pushing");
+            await Click(_view.autoPush);
+            await Until(() => Session.CanAct && !Session.Busy, "all automatic pushes confirmed");
+            if (Session.LastError != null) { throw new InvalidDataException(Session.LastError); }
+            Debug.Log($"Automatic pushes confirmed for body 2: {Session.LastRequestSequence - before}");
+            await Barrier("auto-stopped");
+            if (Owner) { await Click(_view.pause); }
+            await Until(() => Session.Paused && !Session.Busy, "freeze after automatic pushes");
+            Record("auto");
+            await Barrier("auto-confirmed");
+            if (Owner) { _view.playDownlink.value = 0; }
         }
 
         private async UniTask ArrangeBallAndBox()

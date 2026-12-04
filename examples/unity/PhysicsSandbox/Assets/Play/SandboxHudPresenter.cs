@@ -11,12 +11,16 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly SandboxScene _scene;
         private readonly SandboxHud _view;
         private readonly CancellationToken _lifetime;
+        private readonly SandboxRandomPush _random;
 
         internal SandboxHudPresenter(SandboxHud view, SandboxScene scene, CancellationToken lifetime)
         {
             _scene = scene;
             _lifetime = lifetime;
             _view = view;
+            _random = new SandboxRandomPush(view.Target, view.randomPush, view.autoPush,
+                () => _scene.Frames.Current.State, () => _scene.Ready && !_scene.Paused && UnityEngine.Time.timeScale > 0,
+                (id, impulse) => _scene.Impulse(id, impulse));
         }
 
         public override void Bind() => _scene.ApplicationHost.ApplyFont(_view);
@@ -31,6 +35,8 @@ namespace AiNative.Examples.PhysicsPlay
             _view.box.onClick.AddListener(SpawnBox);
             _view.impulseX.onClick.AddListener(PushX);
             _view.impulseY.onClick.AddListener(PushY);
+            _view.randomPush.onClick.AddListener(_random.Once);
+            _view.autoPush.onClick.AddListener(_random.Toggle);
             _view.remove.onClick.AddListener(Remove);
             _view.pause.onClick.AddListener(TogglePause);
             _view.save.onClick.AddListener(_scene.SaveSlot);
@@ -46,10 +52,13 @@ namespace AiNative.Examples.PhysicsPlay
             _scene.WorldChanged -= ResetTarget;
             _scene.Disconnecting -= Suspend;
             if (_view == null) { return; }
+            _random.Stop();
             _view.sphere.onClick.RemoveListener(SpawnSphere);
             _view.box.onClick.RemoveListener(SpawnBox);
             _view.impulseX.onClick.RemoveListener(PushX);
             _view.impulseY.onClick.RemoveListener(PushY);
+            _view.randomPush.onClick.RemoveListener(_random.Once);
+            _view.autoPush.onClick.RemoveListener(_random.Toggle);
             _view.remove.onClick.RemoveListener(Remove);
             _view.pause.onClick.RemoveListener(TogglePause);
             _view.save.onClick.RemoveListener(_scene.SaveSlot);
@@ -59,11 +68,16 @@ namespace AiNative.Examples.PhysicsPlay
         }
 
         public override void Unbind() => Suspend();
-        private void ResetTarget() => _view.Target.text = "2";
+        private void ResetTarget()
+        {
+            _random.Stop();
+            _view.Target.text = "2";
+        }
 
         private void Refresh()
         {
             if (_scene.Session == null) { return; }
+            _random.Update();
             _view.status.text = (_scene.Paused ? "已暂停" : "运行中") + "     /     步数 " + _scene.Session.Tick;
             _view.details.text = $"物体 {_scene.Display.Count} · 待处理 {_scene.Session.Pending} · 接触 {_scene.Contacts}";
             _view.feedback.text = _scene.Feedback;

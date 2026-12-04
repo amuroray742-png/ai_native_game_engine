@@ -116,6 +116,93 @@ public sealed class GatewaySessionTests : IAsyncLifetime
     }
 
     [Fact]
+    public void PipelinedCommandsWaitAtGatewayInOrderAndRespectTheWindow()
+    {
+        Request("Hello", new { resumeToken = "original" });
+        _session.Handle(LoginResult(_room));
+        Request("ResumeRoom", new { match = Match() });
+        var match = new MatchRef { ControlEpoch = WireUuid.Encode(_epoch), RoomId = WireUuid.Encode(_room.RoomId) };
+        void Reply(ClientEnvelope frame)
+        {
+            frame.ProtocolVersion = MultiplayerCodec.Version;
+            var envelope = new AiNative.Server.Protocol.Wire.ServerEnvelope
+            {
+                RoomEnvelope = new()
+                {
+                    Route = _room.ToWire(),
+                    Connection = new ConnectionRoute(_gateway.ServiceId, _gateway.BootId, _client.Id, 3).ToWire(),
+                    Message = ByteString.CopyFrom(MultiplayerCodec.Encode(frame, MessageDirection.ServerToClient))
+                }
+            };
+            var codecContext = new ServerReceiveContext(_gateway, _worker, _epoch);
+            var bytes = AiNative.Server.Protocol.Serialization.ServerCodec.Encode(envelope, _sent.Last().Id, _worker, _gateway, _epoch, _epoch);
+            Assert.True(AiNative.Server.Protocol.Serialization.ServerCodec.TryDecode(bytes, codecContext, out var message, out _));
+            _session.Handle(message!);
+        }
+        Reply(new ClientEnvelope
+        {
+            RequestId = "request",
+            RoomSnapshot = new RoomSnapshot
+            {
+                Match = match,
+                Revision = 1,
+                Status = "Running",
+                Seat = 0,
+                Players = new RoomPlayers(),
+                Configuration = ByteString.Empty,
+                Tick = 0,
+                Observation = ByteString.Empty,
+                LastRequestSequence = 0,
+                LastCommandResultNull = true,
+                EndReasonNull = true
+            }
+        });
+        var input = AiNative.GridGame.Multiplayer.Protocol.GridWireJson.EncodeCommand(JsonSerializer.SerializeToElement(new { type = "EndTurn" }));
+        int limit = MultiplayerCodec.MaximumPipelinedCommands;
+        for (int n = 1; n <= limit + 1; n++)
+        {
+            _session.Receive(new ClientEnvelope
+            {
+                RequestId = $"push-{n}",
+                SubmitCommand = new SubmitCommand
+                {
+                    Match = match,
+                    ExpectedTick = 0,
+                    RequestSequence = n,
+                    Command = input,
+                    Pipelined = true
+                }
+            });
+        }
+        Assert.Equal($"push-{limit + 1}", _client.Messages.Last().RequestId);
+        Assert.Equal("Busy", _client.Messages.Last().Error.Code);
+        Request("GetRoom", new { match = Match() });
+        Assert.Equal("Busy", _client.Messages.Last().Error.Code);
+        for (int n = 1; n <= limit; n++)
+        {
+            Assert.Equal(n, _sent.Count(m => m.Type == "RelayCommand"));
+            Assert.Equal($"push-{n}", _sent.Last().Payload.GetProperty("requestId").GetString());
+            Reply(new ClientEnvelope
+            {
+                RequestId = $"push-{n}",
+                CommandResult = new CommandResult
+                {
+                    Match = match,
+                    RequestSequence = n,
+                    Consumed = true,
+                    Accepted = true,
+                    Code = "Ok",
+                    InputSequence = n,
+                    Tick = n,
+                    Revision = n,
+                    RuleErrorNull = true
+                }
+            });
+        }
+        Assert.Equal(limit, _client.Messages.Count(m => m.CommandResult != null));
+    }
+
+    [Fact]
     public void BackpressuredOfflineNoticeRetriesOnlyOriginalConnection()
     {
         Request("Hello", new { resumeToken = "original" });

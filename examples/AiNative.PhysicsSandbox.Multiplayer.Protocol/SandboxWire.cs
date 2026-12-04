@@ -23,14 +23,23 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             if (!WireValidation.TryValidate(data.Span, Command.Descriptor, 2))
             { throw new ProtocolException("InvalidMessage", "Invalid sandbox command."); }
             var command = Command.Parser.ParseFrom(data);
-            bool needsTarget = command.Action == SandboxAction.Remove || command.Action == SandboxAction.PushX || command.Action == SandboxAction.PushY;
+            bool push = IsPush(command.Action);
+            bool horizontal = command.Action == SandboxAction.PushHorizontal;
+            bool needsTarget = command.Action == SandboxAction.Remove || push;
             if (!command.HasGeneration || command.Generation == 0 || command.Action == SandboxAction.None ||
                 command.HasTarget != needsTarget || (needsTarget && command.Target == 0) ||
-                (command.HasPushTick && (command.PushTick < 1 ||
-                    (command.Action != SandboxAction.PushX && command.Action != SandboxAction.PushY))))
+                command.HasHorizontalX != horizontal || command.HasHorizontalZ != horizontal ||
+                (horizontal && !(Math.Abs(PushImpulse(command).LengthSquared() - 1f) <= 0.00001f)) ||
+                (command.HasPushTick && (command.PushTick < 1 || !push)))
             { throw new ProtocolException("InvalidMessage", "Invalid sandbox command fields."); }
             return command;
         }
+
+        public static bool IsPush(SandboxAction action) =>
+            action == SandboxAction.PushX || action == SandboxAction.PushY || action == SandboxAction.PushHorizontal;
+
+        public static Vector3 PushImpulse(Command command) => command.Action == SandboxAction.PushHorizontal
+            ? new Vector3(command.HorizontalX, 0, command.HorizontalZ) : PushImpulse(command.Action);
 
         public static Vector3 PushImpulse(SandboxAction action) => action switch
         {
@@ -45,7 +54,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             {
                 if (body.Id != command.Target || !body.Dynamic)
                 { continue; }
-                world.ApplyImpulse(body.Id, PushImpulse(command.Action));
+                world.ApplyImpulse(body.Id, PushImpulse(command));
                 return;
             }
         }

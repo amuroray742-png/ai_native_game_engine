@@ -30,28 +30,38 @@ namespace AiNative.Examples.PhysicsPlay
                 foreach (var body in World.GetBodies())
                 { if (body.Id == command.Target) { BeforeImpact.Add(body.Id, body); break; } }
             }
-            World.ApplyImpulse(command.Target, SandboxWire.PushImpulse(command.Action));
+            World.ApplyImpulse(command.Target, SandboxWire.PushImpulse(command));
         }
 
-        internal void Step()
+        internal IReadOnlyCollection<(ulong, ulong)> StepContacts()
         {
-            var before = Affected.Count < _dynamic.Count ? World.GetBodies() : null;
             foreach (var contact in World.Step(1f / 60))
             {
                 if (!_dynamic.Contains(contact.First) || !_dynamic.Contains(contact.Second)) { continue; }
                 var pair = (contact.First, contact.Second);
                 if (contact.Started) { _contacts.Add(pair); } else { _contacts.Remove(pair); }
             }
+            return _contacts;
+        }
+
+        internal static void IncludeContacts(HashSet<ulong> members, IReadOnlyCollection<(ulong, ulong)> contacts)
+        {
             int count;
             do
             {
-                count = Affected.Count;
-                foreach (var (a, b) in _contacts)
+                count = members.Count;
+                foreach (var (a, b) in contacts)
                 {
-                    if (Affected.Contains(a)) { Affected.Add(b); }
-                    else if (Affected.Contains(b)) { Affected.Add(a); }
+                    if (members.Contains(a)) { members.Add(b); }
+                    else if (members.Contains(b)) { members.Add(a); }
                 }
-            } while (count != Affected.Count);
+            } while (count != members.Count);
+        }
+
+        internal void Step()
+        {
+            var before = Affected.Count < _dynamic.Count ? World.GetBodies() : null;
+            IncludeContacts(Affected, StepContacts());
             if (before != null && BeforeImpact.Count != Affected.Count)
             {
                 foreach (var body in before)

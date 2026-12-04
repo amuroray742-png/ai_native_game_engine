@@ -47,7 +47,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.single = Button(view.menu, "Single", "单机游戏", 30, 92, 300);
                 view.online = Button(view.menu, "Online", "联机游戏", 30, 146, 300);
 
-                view.lobby = Panel("Lobby", visual, 474, 428, true);
+                view.lobby = Panel("Lobby", visual, 474, 460, true);
                 Label(view.lobby, "Title", "联机大厅", 20, 12, 180, 42, 26);
                 view.back = Button(view.lobby, "Back", "返回菜单", 342, 15, 110);
                 view.status = Label(view.lobby, "Status", "", 20, 65, 435, 32);
@@ -65,26 +65,33 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.leaveLobby = Button(view.lobby, "LeaveWaiting", "离开房间", 20, 341, 128);
                 view.lobbyUplink = Label(view.lobby, "Uplink", "", 165, 341, 285, 36, 16);
                 view.lobbyDelayLabel = Label(view.lobby, "DelayLabel", "", 20, 385, 150, 28, 15);
-                view.lobbyDelay = DelaySlider(view.lobby, 170, 385, 282);
+                view.lobbyDelay = DelaySlider(view.lobby, "Delay", 170, 385, 282);
+                view.lobbyDownlinkLabel = Label(view.lobby, "DownlinkLabel", "", 20, 417, 150, 28, 15);
+                view.lobbyDownlink = DelaySlider(view.lobby, "Downlink", 170, 417, 282);
 
-                view.play = Panel("World", visual, 274, 417, false);
+                view.play = Panel("World", visual, 274, 462, false);
                 Label(view.play, "Title", "双人物理沙盒", 14, 8, 244, 35, 23);
-                view.counters = Label(view.play, "WorldStatus", "", 14, 49, 250, 27, 15);
-                view.feedback = Label(view.play, "Feedback", "", 14, 77, 248, 29, 15);
-                view.sphere = Button(view.play, "Sphere", "生成球", 14, 116, 117);
-                view.box = Button(view.play, "Box", "生成方块", 141, 116, 117);
-                Label(view.play, "TargetLabel", "物体编号", 14, 166, 113, 36);
-                view.target = Input(view.play, "Target", "2", 141, 166, 117);
-                view.pushX = Button(view.play, "PushX", "向右推", 14, 211, 77);
-                view.pushY = Button(view.play, "PushY", "向上推", 98, 211, 77);
-                view.remove = Button(view.play, "Remove", "删除", 182, 211, 76);
+                view.counters = Label(view.play, "WorldStatus", "", 14, 39, 250, 27, 15);
+                view.feedback = Label(view.play, "Feedback", "", 14, 61, 248, 29, 15);
+                view.sphere = Button(view.play, "Sphere", "生成球", 14, 89, 117);
+                view.box = Button(view.play, "Box", "生成方块", 141, 89, 117);
+                Label(view.play, "TargetLabel", "物体编号", 14, 130, 113, 36);
+                view.target = Input(view.play, "Target", "2", 141, 130, 117);
+                view.pushX = Button(view.play, "PushX", "向右推", 14, 171, 77);
+                view.pushY = Button(view.play, "PushY", "向上推", 98, 171, 77);
+                view.remove = Button(view.play, "Remove", "删除", 182, 171, 76);
+                view.randomPush = Button(view.play, "RandomPush", "随机推一下", 14, 212, 117);
+                view.autoPush = Button(view.play, "AutoPush", "自动随机推", 141, 212, 117);
+                Label(view.play, "ClickHint", "点球或箱子可选中编号", 14, 249, 244, 19, 13);
                 view.pause = Button(view.play, "Pause", "暂停", 14, 268, 117);
                 view.restart = Button(view.play, "Restart", "重开", 141, 268, 117);
                 view.playUplink = Label(view.play, "Uplink", "", 14, 309, 110, 26, 15);
                 view.playDelayLabel = Label(view.play, "DelayLabel", "", 130, 309, 135, 26, 15);
-                view.playDelay = DelaySlider(view.play, 14, 334, 244);
-                view.drop = Button(view.play, "Drop", "断开连接", 14, 368, 117);
-                view.leave = Button(view.play, "Leave", "离开房间", 141, 368, 117);
+                view.playDelay = DelaySlider(view.play, "Delay", 14, 334, 244);
+                view.playDownlinkLabel = Label(view.play, "DownlinkLabel", "", 14, 362, 244, 21, 15);
+                view.playDownlink = DelaySlider(view.play, "Downlink", 14, 383, 244);
+                view.drop = Button(view.play, "Drop", "断开连接", 14, 414, 117);
+                view.leave = Button(view.play, "Leave", "离开房间", 141, 414, 117);
 
                 view.dialog = Panel("Confirmation", visual, 390, 158, true);
                 view.question = Label(view.dialog, "Question", "", 20, 17, 350, 65, 21);
@@ -120,7 +127,12 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 var hud = root.GetComponent<SandboxHud>();
                 var panel = hud.restart.transform.parent.gameObject;
                 if (hud.menu == null) { hud.menu = Button(panel, "Menu", "返回菜单", 12, 319, 232); }
-                ((RectTransform)panel.transform).sizeDelta = new Vector2(256, 373);
+                var hint = panel.transform.Find(panel.name + " ClickHint");
+                if (hint == null) { Label(panel, "ClickHint", "点球或箱子可选中编号", 12, 358, 232, 22, 14); }
+                else { hint.GetComponent<Text>().text = "点球或箱子可选中编号"; }
+                if (hud.randomPush == null) { hud.randomPush = Button(panel, "RandomPush", "随机推一下", 12, 383, 112); }
+                if (hud.autoPush == null) { hud.autoPush = Button(panel, "AutoPush", "自动随机推", 132, 383, 112); }
+                ((RectTransform)panel.transform).sizeDelta = new Vector2(256, 433);
                 foreach (var label in root.GetComponentsInChildren<Text>(true))
                 {
                     label.text = label.text switch
@@ -187,9 +199,9 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             return button;
         }
 
-        private static Slider DelaySlider(GameObject parent, int x, int y, int width)
+        private static Slider DelaySlider(GameObject parent, string name, int x, int y, int width)
         {
-            var root = Place("Delay", parent.transform, x, y, width, 28);
+            var root = Place(name, parent.transform, x, y, width, 28);
             root.gameObject.AddComponent<Image>().color = Color.clear;
             var track = Place("Track", root, 8, 11, width - 16, 6);
             track.gameObject.AddComponent<Image>().color = ActionColor;
@@ -202,7 +214,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             slider.fillRect = fill;
             slider.handleRect = handle;
             slider.targetGraphic = thumb;
-            slider.maxValue = SandboxRemoteSession.MaxSimulatedUplinkMs / 10;
+            slider.maxValue = SandboxRemoteSession.MaxSimulatedDelayMs / 10;
             slider.wholeNumbers = true;
             return slider;
         }

@@ -87,7 +87,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                     Consumed = true, Tick = tick, Revision = tick + 2, InputSequence = sequence,
                     Code = accepted ? "Ok" : "RuleRejected" };
                 if (accepted) { result.RuleErrorNull = true; } else { result.RuleError = "Denied"; }
-                Receive(new ClientEnvelope { CommandResult = result }, true);
+                Receive(new ClientEnvelope { RequestId = Requests.Last(r => r.SubmitCommand?.RequestSequence == sequence).RequestId, CommandResult = result }, false);
             }
         }
 
@@ -126,6 +126,166 @@ namespace AiNative.Examples.PhysicsPlayTests
             client.UpdateNetwork();
             Assert.AreEqual(4, link.Requests.Count);
             Assert.NotNull(link.Requests[3].Hello);
+        }
+
+        [UnityTest]
+        public IEnumerator DownlinkDelaysWelcomeAndGameplayInOrderAndClearsOnDisconnect()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link) { SimulatedDownlinkMs = 100 };
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            client.SimulatedDownlinkMs = 0;
+            link.Receive(new ClientEnvelope { Ping = new Heartbeat { Nonce = 19 } }, false);
+            Assert.False(client.Welcomed);
+            Assert.False(link.Requests.Any(request => request.Pong != null));
+            yield return new WaitForSecondsRealtime(.12f);
+            client.UpdateNetwork();
+            Assert.True(client.Welcomed);
+            Assert.True(link.Requests.Any(request => request.Pong?.Nonce == 19));
+            yield return client.CreateRoomAsync().ToCoroutine();
+
+            using var world = new JoltWorldFactory().Create();
+            world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), new V(0, 3, 0), Q.Identity));
+            client.SimulatedDownlinkMs = 500;
+            link.Snapshot(world.GetBodies(), 100, 0, true);
+            Assert.IsNull(client.Tick);
+            yield return new WaitForSecondsRealtime(.51f);
+            client.UpdateNetwork();
+            Assert.AreEqual(100, client.Tick);
+            yield return client.PushHorizontalAsync(2, new V(-.6f, 0, .8f)).ToCoroutine();
+            var command = SandboxWire.ReadCommand(link.Requests.Last().SubmitCommand.Command);
+            Assert.GreaterOrEqual(command.PushTick, 130, "Synthetic downlink must not backdate the actual click");
+            Assert.AreEqual(new V(-.6f, 0, .8f), SandboxWire.PushImpulse(command));
+            var predicted = client.PredictThrough(101)![0];
+            Assert.Less(predicted.Position.X, 0);
+            Assert.Greater(predicted.Position.Z, 0);
+            link.Ack(1, true, 131);
+            Assert.Zero(client.LastRequestSequence);
+            yield return client.DisconnectAsync().ToCoroutine();
+            client.SimulatedDownlinkMs = 0;
+            yield return client.ConnectAsync("other-gateway", 2).ToCoroutine();
+            link.Hello(2);
+            yield return new WaitForSecondsRealtime(.51f);
+            client.UpdateNetwork();
+            Assert.Zero(client.LastRequestSequence);
+            Assert.IsNull(client.LastAppliedTick);
+        }
+
+        [UnityTest]
+        public IEnumerator MovingBallReachesNearbyBoxBeforeItMovesWith350msDownlink()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.CreateRoomAsync().ToCoroutine();
+            using var server = new JoltWorldFactory().Create();
+            server.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.25f), V.Zero, Q.Identity));
+            server.Add(new BodyDefinition(3, ShapeKind.Box, true, new V(.25f), V.UnitX, Q.Identity));
+            server.ApplyImpulse(2, V.UnitX);
+            client.SimulatedDownlinkMs = 350;
+            link.Snapshot(server.GetBodies(), 100, 0, true);
+            yield return new WaitForSecondsRealtime(.36f);
+            client.UpdateNetwork();
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            var playback = new SandboxObserverPlayback();
+            Pose ball = new Pose(Vector3.zero, Quaternion.identity), box = new Pose(Vector3.right, Quaternion.identity);
+            for (int step = 1; step <= 30; step++)
+            {
+                var poses = client.PredictThrough(100 + step);
+                playback.BeginDraw(step / 60d, 100 + step, poses, client.LocalPrediction);
+                ball = playback.Present(0, client.Bodies[0], new Pose(Vector3.zero, Quaternion.identity), ball, 1);
+                box = playback.Present(1, client.Bodies[1], new Pose(Vector3.right, Quaternion.identity), box, 1);
+                if (step == 1) { Assert.That(ball.position.x, Is.InRange(.01f, .04f)); }
+                if (box.position.x > 1.001f)
+                {
+                    Assert.Less(box.position.x - ball.position.x - .5f, .02f, "First box motion must coincide with contact.");
+                    yield break;
+                }
+            }
+            Assert.Fail("The predicted ball never moved the box.");
+        }
+
+        [UnityTest]
+        public IEnumerator PartialDownlinkSnapshotKeepsTheRemainingClickAtItsOriginalStep()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.CreateRoomAsync().ToCoroutine();
+            using var initial = new JoltWorldFactory().Create();
+            initial.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
+            client.SimulatedDownlinkMs = 100;
+            link.Snapshot(initial.GetBodies(), 100, 0, true);
+            yield return new WaitForSecondsRealtime(.11f);
+            client.UpdateNetwork();
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            yield return new WaitForSecondsRealtime(.10f);
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            long[] steps = link.Requests.Where(r => r.SubmitCommand != null)
+                .Select(r => SandboxWire.ReadCommand(r.SubmitCommand.Command).PushTick).ToArray();
+            Assert.AreEqual(2, steps.Length);
+            Assert.Greater(steps[1], steps[0] + 1);
+            var local = client.PredictThrough(steps[1] + 2)![0];
+            float originalX = local.Position.X;
+
+            // A correction to the base position must reach the new world. Its velocity
+            // already includes the first push; only the second one remains to replay.
+            using var server = new JoltWorldFactory().Create();
+            server.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), new V(5, 0, 0), Q.Identity));
+            for (long tick = 101; tick <= steps[0] + 1; tick++)
+            {
+                if (tick == steps[0]) { server.ApplyImpulse(2, V.UnitX); }
+                server.Step(1f / 60);
+            }
+            client.SimulatedDownlinkMs = 0;
+            link.Ack(1, true, steps[0]);
+            link.Snapshot(server.GetBodies(), steps[0] + 1, 1, false);
+            var replayed = client.PredictThrough(steps[1] + 2)![0];
+            Assert.That(replayed.Position.X, Is.EqualTo(originalX + 5).Within(.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator RejectedPipelinedWriteDrainsRepliesAndRecoversTheServersSequence()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.CreateRoomAsync().ToCoroutine();
+            using var world = new JoltWorldFactory().Create();
+            world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
+            link.Snapshot(world.GetBodies(), 0, 0, true);
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            var first = link.Requests.Single(r => r.SubmitCommand?.RequestSequence == 1);
+            // A later write can be rate-limited before the previous Worker reply has returned.
+            link.Receive(new ClientEnvelope { Error = new Error { MatchNull = true, Code = "RateLimited" } }, true);
+            Assert.True(client.Welcomed);
+            Assert.False(client.CanPush);
+            Assert.False(link.Requests.Any(r => r.GetRoom != null));
+            link.Ack(1, true, 1);
+            Assert.NotNull(link.Requests.Last().GetRoom);
+            string refresh = link.Requests.Last().RequestId;
+            link.Receive(new ClientEnvelope { Error = new Error { MatchNull = true, Code = "RateLimited" } }, true);
+            Assert.True(client.Welcomed);
+            Assert.False(client.CanPush);
+            yield return new WaitForSecondsRealtime(.2f);
+            Assert.AreEqual(2, link.Requests.Count(r => r.GetRoom != null && r.RequestId == refresh));
+            link.Snapshot(world.GetBodies(), 1, 1, true);
+            Assert.True(client.CanPush);
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            Assert.AreEqual(2, link.Requests.Last().SubmitCommand.RequestSequence);
+            yield return client.DisconnectAsync().ToCoroutine();
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello(2, resume: true);
+            link.Snapshot(world.GetBodies(), 2, 2, true);
+            Assert.True(client.CanPush);
+            link.Receive(new ClientEnvelope { RequestId = first.RequestId, Error = new Error { Code = "Busy", MatchNull = true } }, false);
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            Assert.AreEqual(3, link.Requests.Last().SubmitCommand.RequestSequence);
         }
 
         [UnityTest]
@@ -429,7 +589,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                     {
                         client.SubmitAsync(Action.PushX, 2).GetAwaiter().GetResult();
                         revised.ApplyImpulse(2, V.UnitX);
-                        Assert.AreEqual(1, link.Requests.Count(r => r.SubmitCommand != null));
+                        Assert.AreEqual(2, link.Requests.Count(r => r.SubmitCommand != null));
                     }
                     revised.Step(1f / 60);
                     firstOnly.Step(1f / 60);
@@ -500,7 +660,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 double issued = Time.realtimeSinceStartupAsDouble;
                 yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
                 yield return client.SubmitAsync(Action.PushY, 2).ToCoroutine();
-                Assert.AreEqual(1, link.Requests.Count(f => f.SubmitCommand != null), "second local push is queued");
+                Assert.AreEqual(2, link.Requests.Count(f => f.SubmitCommand != null && f.SubmitCommand.Pipelined), "both pushes are on the wire before either reply");
                 double deadline = issued + 2;
                 while ((cube.position.x <= x + 0.001f || ball.position.y <= y + 0.001f) &&
                     Time.realtimeSinceStartupAsDouble < deadline)

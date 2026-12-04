@@ -12,6 +12,7 @@ enum Action {
   PAUSE = 6;
   RESUME = 7;
   RESTART = 8;
+  PUSH_HORIZONTAL = 9;
 }
 message Command {
   optional uint64 generation = 1;
@@ -19,6 +20,9 @@ message Command {
   optional uint64 target = 3;
   // Estimated server physics step at the click, retained while queued.
   optional int64 push_tick = 4;
+  // Unit horizontal impulse chosen once by the clicking player.
+  optional float horizontal_x = 5;
+  optional float horizontal_z = 6;
 }
 // Packed columns keep the full 1024-body scene within the public 64 KiB envelope.
 // Per body: id, flags (box=1, dynamic=2), then size xyz, position xyz, rotation xyzw.

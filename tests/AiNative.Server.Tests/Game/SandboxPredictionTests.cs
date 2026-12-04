@@ -26,6 +26,23 @@ public sealed class SandboxPredictionTests(ITestOutputHelper output)
 {
     private readonly JoltWorldFactory _factory = new();
 
+    [Fact]
+    public void HorizontalClickRequiresTwoFiniteUnitComponentsOnlyForThatAction()
+    {
+        var push = new Command { Action = Action.PushHorizontal, Generation = 1, Target = 2, HorizontalX = -.6f, HorizontalZ = .8f };
+        Assert.Equal(new Vector3(-.6f, 0, .8f), SandboxWire.PushImpulse(SandboxWire.ReadCommand(push.ToByteString())));
+        foreach (float x in new[] { float.NaN, float.PositiveInfinity, 2f, 0f })
+        {
+            var invalid = push.Clone();
+            invalid.HorizontalX = x;
+            Assert.Throws<ProtocolException>(() => SandboxWire.ReadCommand(invalid.ToByteString()));
+        }
+        push.ClearHorizontalZ();
+        Assert.Throws<ProtocolException>(() => SandboxWire.ReadCommand(push.ToByteString()));
+        push.Action = Action.PushX;
+        Assert.Throws<ProtocolException>(() => SandboxWire.ReadCommand(push.ToByteString()));
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(4)]
