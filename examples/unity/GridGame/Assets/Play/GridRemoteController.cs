@@ -96,7 +96,7 @@ namespace AiNative.Examples.GridGame.Play
                 _updates.Clear();
                 _animating = false;
                 _selected = null;
-                if (_presented != null) { Display?.Draw(_presented, null, null, 1); }
+                if (_presented != null && Display != null) { Display.Draw(_presented, null, null, 1); }
             }
             Changed?.Invoke();
         }
@@ -148,7 +148,7 @@ namespace AiNative.Examples.GridGame.Play
             _updates.Clear();
             _animating = false;
             _selected = null;
-            Display?.Retire();
+            if (Display != null) { Display.Retire(); }
             Display = null;
             _presented = null;
             DisplayedTick = null;

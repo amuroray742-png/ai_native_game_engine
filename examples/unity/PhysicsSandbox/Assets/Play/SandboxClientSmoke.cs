@@ -404,7 +404,8 @@ namespace AiNative.Examples.PhysicsPlay
                 await Click(_view.create);
                 await Until(() => Session.RoomId != null && !Session.Busy, "created " + name);
                 await Click(_view.copy);
-                File.WriteAllText(path, GUIUtility.systemCopyBuffer);
+                File.WriteAllText(path + ".tmp", GUIUtility.systemCopyBuffer);
+                File.Move(path + ".tmp", path);
             }
             else
             {

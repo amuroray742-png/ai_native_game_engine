@@ -88,7 +88,7 @@ namespace AiNative.Examples.GridGame.Play
                 string code = GUIUtility.systemCopyBuffer;
                 if (code != session.ControlEpoch + "/" + session.RoomId) { throw new InvalidDataException("Clipboard room code differs."); }
                 File.WriteAllText(roomFile, session.RoomId);
-                File.WriteAllText(Path.Combine(_output, "invite.txt"), code);
+                PublishInvite(Path.Combine(_output, "invite.txt"), code);
             }
             else
             {
@@ -186,7 +186,7 @@ namespace AiNative.Examples.GridGame.Play
                 await GridSmokeInput.PressAsync(_panel.create);
                 await Until(() => session.RoomId != null, "second room");
                 await GridSmokeInput.PressAsync(_panel.copy);
-                File.WriteAllText(next, GUIUtility.systemCopyBuffer);
+                PublishInvite(next, GUIUtility.systemCopyBuffer);
             }
             else
             {
@@ -206,6 +206,12 @@ namespace AiNative.Examples.GridGame.Play
             {
                 await Until(() => session.EndReason == "PlayerLeft" || session.RoomId == null, "peer left the match");
             }
+        }
+
+        private static void PublishInvite(string path, string code)
+        {
+            File.WriteAllText(path + ".tmp", code);
+            File.Move(path + ".tmp", path);
         }
 
         private async UniTask Barrier(string phase)

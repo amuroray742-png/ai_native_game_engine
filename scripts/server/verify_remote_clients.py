@@ -5,6 +5,7 @@ import json
 import platform
 import plistlib
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import time
@@ -68,6 +69,11 @@ def play_pair(commands, report, ports, graphics):
             if p.poll() is None:
                 p.kill()
             p.wait()
+    for seat in ("A", "B"):
+        log = report / (seat + ".log")
+        exception = re.search(r"^[\w.]*Exception:.*", log.read_text(encoding="utf-8", errors="replace"), re.MULTILINE)
+        if exception:
+            raise RuntimeError(f"Client {seat} logged {exception.group(0)}; see {log}")
     save(report / "remote-frames.json", load(report / "A-frames.json") + load(report / "B-frames.json"))
     save(report / "clients.json", {"processIds": [p.pid for p in processes], "exitCodes": [p.returncode for p in processes],
                                   "reconnectToOperableMs": float((report / "reconnect-ms.txt").read_text())})
