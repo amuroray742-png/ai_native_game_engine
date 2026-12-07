@@ -18,6 +18,8 @@
 
 运行 `python scripts/server/verify_remote_clients.py --clients il2cpp --run-id grid-player-duel` 可构建两个客户端共用的 Windows x64 IL2CPP Player，并验证对局与跨网关重连。将 `--clients` 设为 `editor` 可在两个独立 Editor 工程中运行同一局。客户端使用与服务器匹配的公开和 GridGame 协议程序集。两种运行方式的棋盘、回放检查点和 Player 指纹见[迁移验收](../../../docs/server-protobuf-acceptance.md)，协议版本与字段见[线协议](../../../docs/server-protocol.md)。
 
+2026-12-07 的 Windows 复验覆盖单机结算、重开、双 Editor 和双 IL2CPP Player 的跨网关重连，两个独立客户端的退出日志也参与判定。[本轮对照结果与可执行文件指纹](../../../docs/evidence/windows-clients/20261207/summary.json)
+
 ## 在 Mac 上打包和测试
 
 在 Apple Silicon Mac 上安装 Unity 6000.3.23f1（含 Mac IL2CPP）、Xcode、.NET SDK 10.0.202、Python 3 和 OpenSSL。仓库根目录执行以下命令，使用新的 run-id。脚本创建隔离的 Unity 工程，部署 macOS 资源包，并生成使用 Metal 的 arm64 应用。

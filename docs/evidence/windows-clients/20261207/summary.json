@@ -1,0 +1,399 @@
+{
+  "date": "2026-12-07",
+  "baseCommit": "30e1e80396faf0f6ba74b95bfe35772ffa3aa245",
+  "workspaceFilesSha256": {
+    "examples/unity/GridGame/Assets/Play/GridRemoteController.cs": "17343ef994909744099ebfa9805e9b9a6cb3e2f4995099d81f5ae5b3d4511c64",
+    "examples/unity/GridGame/Assets/Play/GridRemoteSmoke.cs": "6e89691d801a12b3188113c7adae64ad7fc5471c475d74546c15702e50ec2239",
+    "examples/unity/GridGame/Assets/Play/Editor/GridPlayerBuild.cs": "82c0cfd831dd2fee6640278d389d7e61082384b81552d17ac0afa960907d5c55",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxClientSmoke.cs": "1cdf3bc609c03ea2217f39e0cc5600680f779657ea8268fa7458b92ea57b8a2f",
+    "scripts/server/verify_remote_clients.py": "64dae0605f05f78cf45d41702daf739c04f91e1cf4c32c1f79251c7519b8c959",
+    "scripts/server/verify_physics_clients.py": "50494923a0de245c8fd6ddc7d1688b7d6b6b6783f4a62ec084b1ec672d02f14c"
+  },
+  "environment": {
+    "os": "Windows 10 Enterprise LTSC 10.0.19044 x64",
+    "gpu": "NVIDIA GeForce RTX 3070",
+    "unity": "6000.3.23f1",
+    "unityCli": "1.3.0",
+    "dotnetSdk": "10.0.202",
+    "python": "3.12.7",
+    "network": "local loopback"
+  },
+  "headlessCI": {
+    "commit": "30e1e80396faf0f6ba74b95bfe35772ffa3aa245",
+    "url": "https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/47300778498",
+    "jobs": {
+      "windows": {
+        "testAssemblies": {
+          "AiNative.Tests.dll": {
+            "passed": 278,
+            "trxSha256": "cd8aebdaa3c602b6d380c1ebc518ee8c4bd77b13487601fed2d35fcdbc08709c"
+          },
+          "AiNative.Server.Tests.dll": {
+            "passed": 376,
+            "trxSha256": "a762341eeb1649096272ffbbcfa0f24849f84459ad6ecaf2514c9aac38b938bf"
+          }
+        },
+        "realCliProcesses": 108
+      },
+      "ubuntu": {
+        "testAssemblies": {
+          "AiNative.Tests.dll": {
+            "passed": 278,
+            "trxSha256": "3ca6637aeb9dfd7168e5c1ad98b66f9dd00fc078d650a186997d1a2a2eca53b0"
+          },
+          "AiNative.Server.Tests.dll": {
+            "passed": 376,
+            "trxSha256": "7e9570275d5acf1d7082e52e6633edabc97fe7c7c0e248466b8c6f01c368a60a"
+          }
+        },
+        "realCliProcesses": 108
+      }
+    },
+    "platformComparison": [
+      {
+        "game": "grid-game",
+        "exitCode": 0,
+        "code": "HostTracesMatched"
+      },
+      {
+        "game": "physics-sandbox",
+        "exitCode": 0,
+        "code": "HostTracesMatched"
+      },
+      {
+        "game": "physics-workers-0",
+        "exitCode": 0,
+        "code": "HostTracesMatched"
+      },
+      {
+        "game": "physics-workers-2",
+        "exitCode": 0,
+        "code": "HostTracesMatched"
+      },
+      {
+        "game": "physics-workers-4",
+        "exitCode": 0,
+        "code": "HostTracesMatched"
+      }
+    ]
+  },
+  "initialFindings": [
+    {
+      "log": "TestResults/server/win-30e1e80-grid-player-1207/il2cpp/B.log",
+      "sha256": "f7abff3912bfe905d3d9e5640d9e33f78756a95c7e3b3169bea90bf22bbbe695",
+      "error": "NullReferenceException",
+      "context": "GridBoard.Retire"
+    },
+    {
+      "log": "TestResults/server/win-30e1e80-grid-editors-1207/editor/B.log",
+      "sha256": "05526377e4287455cd43f002c7bf4f0916bdf7948a9e71a5af274ae976f40b19",
+      "error": "MissingReferenceException",
+      "context": "GridRemoteController.Refresh"
+    },
+    {
+      "log": "TestResults/server/win-30e1e80-physics-player-1207/B-failure.txt",
+      "sha256": "7e2e9174d41bafaabea5c1b8a3c7e060668408de3aa23dcfbe4e32ccbfce3af6",
+      "error": "Sharing violation",
+      "context": "first-invite"
+    },
+    {
+      "log": "TestResults/server/win-30e1e80-grid-editors-fixed-1207/editor/A.log",
+      "sha256": "e3a4763d31f638cb3845af078a03c76b8b3b72896d9e286f896e4b582cec6c7f",
+      "error": "ArgumentOutOfRangeException",
+      "context": "SearchDatabase.GetDefaultSearchDatabase"
+    }
+  ],
+  "gridGame": {
+    "singlePlayer": {
+      "success": true,
+      "message": "Single-player win, automatic menu return, new match, restart and cleanup passed.",
+      "completedTick": 6,
+      "returnedToMenuAfterWin": true,
+      "bundlesAfterDisconnect": 0,
+      "scopesAfterClose": 0
+    },
+    "windowsIL2CPP": {
+      "binaries": {
+        "backend": "IL2CPP",
+        "target": "StandaloneWindows64",
+        "sha256": {
+          "GridGame.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+          "GameAssembly.dll": "58d016d28ca1c022c5f30807f057eccc5ee3e36cea2ada92cb24dab066460475"
+        }
+      },
+      "duel": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "winner": "A",
+        "roomId": "dfcb3bd1-a212-445d-a069-a111c25705ac",
+        "workerCheckpoints": 13,
+        "cleanServiceExits": 6
+      },
+      "clients": {
+        "processIds": [
+          51984,
+          88864
+        ],
+        "exitCodes": [
+          0,
+          0
+        ],
+        "reconnectToOperableMs": 84.0665
+      },
+      "logSha256": {
+        "A.log": "c5756229cdd4fa58e8d91338e202e9a2265b70c8a41af025dff149390abb5025",
+        "B.log": "d85c340c4fce2b26d6a7d8ae316d1232792d7bb94030e9a818696b2433be1ee9"
+      },
+      "report": "TestResults/server/win-30e1e80-grid-fixed-1207"
+    },
+    "twoEditors": {
+      "duel": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "winner": "A",
+        "roomId": "dc145048-0dcf-412d-90bf-7554548b76a6",
+        "workerCheckpoints": 13,
+        "cleanServiceExits": 6
+      },
+      "logSha256": {
+        "A.log": "db9953facf47ec87dcc28bf467d6129c309dc8f8ecab9d2e9cf97a420412c432",
+        "B.log": "4d5eb923242ca6da786f6d9226e800155785f56a8d9181f49e6c2297b1774a64"
+      },
+      "report": "TestResults/server/win-30e1e80-grid-editor-final-1207"
+    },
+    "editorTests": {
+      "report": "TestResults/server/win-30e1e80-grid-reload-1207",
+      "runs": {
+        "play-cycles.xml": {
+          "passed": 2,
+          "xmlSha256": "6e8fc599d930174a8c872665e6cf5bcaa6f28c057ca3abecb901342507a6d8d0"
+        },
+        "reload-off/playmode.xml": {
+          "passed": 18,
+          "xmlSha256": "14770b7f11a8ca2a525d63d26248d8cba542616a4aab74c9b13963017789dd9f"
+        },
+        "reload-on/playmode.xml": {
+          "passed": 18,
+          "xmlSha256": "f79b240989b7a5a0618a576d06d0c7374c91c09c4ba078497c88412b8f034e53"
+        }
+      },
+      "cliCheckpoints": {
+        "on-fast": 16,
+        "on-slow": 16,
+        "off-fast": 16,
+        "off-slow": 16
+      },
+      "duels": {
+        "reload-on": {
+          "frames": 16,
+          "resumed": [
+            [
+              "A",
+              1
+            ],
+            [
+              "B",
+              1
+            ]
+          ],
+          "winner": "A",
+          "roomId": "eb6bac55-27b5-47bc-a1da-1eea34ffab0e",
+          "workerCheckpoints": 13,
+          "cleanServiceExits": 6
+        },
+        "reload-off": {
+          "frames": 16,
+          "resumed": [
+            [
+              "A",
+              1
+            ],
+            [
+              "B",
+              1
+            ]
+          ],
+          "winner": "A",
+          "roomId": "88ef0314-753d-44fd-9351-342e750d5567",
+          "workerCheckpoints": 13,
+          "cleanServiceExits": 6
+        }
+      }
+    }
+  },
+  "physicsSandbox": {
+    "editorTests": {
+      "sourceCommit": "30e1e80396faf0f6ba74b95bfe35772ffa3aa245",
+      "report": "TestResults/win-30e1e80-physics-editor-1207",
+      "runs": {
+        "reload-off/exit.xml": {
+          "passed": 26,
+          "xmlSha256": "808ff1c156b18cfe5a639b12b6e026e2818dfe1f0f6d0a78f36ae7b7a8e03769"
+        },
+        "reload-off/play.xml": {
+          "passed": 55,
+          "xmlSha256": "944460a7e84db4ba86a2b976f800c88386428a0ccd0e3882fde95dd63b30a471"
+        },
+        "reload-on/exit.xml": {
+          "passed": 26,
+          "xmlSha256": "b0f3071417a3037f84b1c27607935ec96274cd7f94fb28fcc00a9d3c0b61582e"
+        },
+        "reload-on/play.xml": {
+          "passed": 55,
+          "xmlSha256": "1a6a87f440c77911416b88eae746c26738f3d208dd51efb2efe2d2c0e9068710"
+        }
+      },
+      "cliComparisons": {
+        "on-uniform": 245,
+        "on-catchup": 245,
+        "on-pause": 14,
+        "on-from-90": 153,
+        "on-from-91": 150,
+        "off-uniform": 245,
+        "off-catchup": 245,
+        "off-pause": 14,
+        "off-from-90": 153,
+        "off-from-91": 150
+      }
+    },
+    "windowsIL2CPP": [
+      {
+        "report": "TestResults/server/win-30e1e80-physics-fixed-1207",
+        "backend": "IL2CPP",
+        "graphics": "Direct3D11",
+        "architecture": "x64",
+        "binarySha256": {
+          "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+          "GameAssembly.dll": "b22da4e90a693d83ecbac464c3e4c15b4c656a5a77bb9f9da675404a976fc65d",
+          "ainative_jolt.dll": "8b22f87bd1d776dd33fa1f4915914dd991aabe34520e2769ddd48559860910a4"
+        },
+        "singlePlayer": {
+          "success": true,
+          "message": "Physics Player pause, input, save, restore, screenshot and cleanup passed.",
+          "restoredTick": 1,
+          "restoredBodies": 9,
+          "worldsAfterDisconnect": 0
+        },
+        "bothSeatsAtEachPause": {
+          "paused": "88/390b00080934c862a19e103cdcfe0b6e2bbc5402467cf1a80989335b2511aec6",
+          "restored": "88/390b00080934c862a19e103cdcfe0b6e2bbc5402467cf1a80989335b2511aec6",
+          "downlink": "251/bf3a802ecd81a9d697642a66858adccffdb38af356b177c4c7b226759c64e31f",
+          "rapid": "250/a0956c4da4ff8eaa793235a1e1428e942ac755d1fcb4301c0c579b4c0829be6f",
+          "auto": "363/fa47e377571a0bc84da06699c8f7bb9d30054ce88372fc69f066a57a21c5c45a"
+        },
+        "secondRoom": true,
+        "simultaneousPush": {
+          "serverTick": 363,
+          "authoritySha256": "80cb3a33dafe054cb90bd3d6b4261b2a36bde96be5779374cb219c95eebc23d7",
+          "positionError": [
+            0,
+            0
+          ]
+        },
+        "observer": {
+          "authorityTravelAtReceipt": 0.0636462942,
+          "displayTravelAtReceipt": 0.0180718042,
+          "peakBallMetersPerSecond": 0.968896925,
+          "ballMotionAfterSeconds": 0.01672129393424271,
+          "boxMotionAfterSeconds": 0.05006529903628376
+        },
+        "playerLogSha256": {
+          "A.log": "c2754d156365c6a806b0d2d98b9f5892c03598dbd8881be16ff0aca599249e5e",
+          "B.log": "f20ccd02f0c9b26df4f3d24bf138718ede3d87e7473af19c3157937d9da79a17"
+        },
+        "cleanServiceExits": 6,
+        "timingLines": [
+          "Random push: visible 0.017s, receipt 0.384s, corrected snapshot 0.417s, lead 0.2213m, max pullback 0.0000m",
+          "Rapid push: second write 0.167s, fourth write 0.467s, first receipt 0.400s, fourth receipt 0.834s, max pullback 0.0000m",
+          "Automatic pushes confirmed for body 2: 3"
+        ]
+      },
+      {
+        "report": "TestResults/server/win-30e1e80-physics-repeat-1207",
+        "backend": "IL2CPP",
+        "graphics": "Direct3D11",
+        "architecture": "x64",
+        "binarySha256": {
+          "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+          "GameAssembly.dll": "b22da4e90a693d83ecbac464c3e4c15b4c656a5a77bb9f9da675404a976fc65d",
+          "ainative_jolt.dll": "8b22f87bd1d776dd33fa1f4915914dd991aabe34520e2769ddd48559860910a4"
+        },
+        "singlePlayer": {
+          "success": true,
+          "message": "Physics Player pause, input, save, restore, screenshot and cleanup passed.",
+          "restoredTick": 1,
+          "restoredBodies": 9,
+          "worldsAfterDisconnect": 0
+        },
+        "bothSeatsAtEachPause": {
+          "paused": "101/acd5b30fa6b8be1cc525b9e9a9723f670711ccde7f8f06335d807e0d6aa4c9a7",
+          "restored": "101/acd5b30fa6b8be1cc525b9e9a9723f670711ccde7f8f06335d807e0d6aa4c9a7",
+          "downlink": "252/bf5404569fce2952f6f697eda7d9175d3f1ec3d9c6bb01b4c4bb5c87dd5d0ffd",
+          "rapid": "251/5b58d66a9aa3d25a5c21fc6f841ce053f1658b977f5a7547a8878dfe73494719",
+          "auto": "388/2cf20ac52386489a28df8fd474e7325eb56ab335b9ba0d6a7e816434249a4163"
+        },
+        "secondRoom": true,
+        "simultaneousPush": {
+          "serverTick": 346,
+          "authoritySha256": "8bf1b14e99460ab8ba1b7c402e2f33cd25170e5cc15a32f6a0626a5c0c111ed4",
+          "positionError": [
+            0,
+            0
+          ]
+        },
+        "observer": {
+          "authorityTravelAtReceipt": 0.0636462942,
+          "displayTravelAtReceipt": 0.0180718116,
+          "peakBallMetersPerSecond": 0.969124436,
+          "ballMotionAfterSeconds": 0.016663605442175822,
+          "boxMotionAfterSeconds": 0.05000890022675719
+        },
+        "playerLogSha256": {
+          "A.log": "599543b11cdf7ba38cb0dfd5be02c751428a6ed1ad183b3d2a3b092738843998",
+          "B.log": "e0f9ac249c253de64978cd4fe3b23c516293ad8f41e244a3d6443aaf2b00f267"
+        },
+        "cleanServiceExits": 6,
+        "timingLines": [
+          "Random push: visible 0.017s, receipt 0.367s, corrected snapshot 0.417s, lead 0.2267m, max pullback 0.0000m",
+          "Rapid push: second write 0.167s, fourth write 0.500s, first receipt 0.417s, fourth receipt 0.884s, max pullback 0.0000m",
+          "Automatic pushes confirmed for body 2: 4"
+        ]
+      }
+    ]
+  },
+  "reproduceFromRepoRoot": [
+    "python scripts/build_native.py",
+    "python scripts/unity_physics.py verify --output TestResults/physics-editor-NEW",
+    "python scripts/server/verify_unity.py --run-id grid-reload-NEW",
+    "python scripts/server/verify_remote_clients.py --clients editor --run-id grid-editors-NEW",
+    "python scripts/server/verify_remote_clients.py --clients il2cpp --run-id grid-player-NEW",
+    "GridGame.exe -force-d3d11 -screen-fullscreen 0 -screen-width 900 -screen-height 650 -playerSmokeResult <new-report-dir>/single.json -logFile <new-report-dir>/single.log",
+    "python scripts/server/verify_physics_clients.py --prediction --run-id physics-NEW",
+    "python scripts/server/verify_physics_clients.py --prediction --built-player <PhysicsSandbox.exe> --run-id physics-repeat-NEW"
+  ],
+  "buildContext": {
+    "headlessCIAndPhysicsEditor": "Unmodified base commit.",
+    "gridPlayerAndGridPlayMode": "Base commit plus the two GridGame runtime/smoke source changes listed above. The GridPlayerBuild delayCall is used only for separate Editor clients.",
+    "physicsPlayer": "Base commit plus the SandboxClientSmoke invitation publication change. Both passing runs used the same Player.",
+    "twoGridEditors": "Includes the GridPlayerBuild startup change. Fresh isolated projects.",
+    "originalReports": "TestResults paths are local. CI job URL, selected log/XML hashes and per-frame samples are archived here."
+  }
+}

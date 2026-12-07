@@ -35,6 +35,19 @@ python3 scripts/server/stop_local.py artifacts/server/sandbox-manual/manifest.js
 
 每次启动使用新的 run-id。GridGame 默认使用原来的开服命令和端口。
 
+## Windows 双客户端验证
+
+在装有 Unity 6000.3.23f1、Windows IL2CPP 模块和 C++ 构建工具的 Windows x64 机器上，从仓库根目录运行以下命令。测试会构建一个 Direct3D 11 客户端，先跑单机存读档，再用两个独立窗口运行联机、断线重连和模拟延迟下的推球检查。
+
+```powershell
+python scripts/build_native.py
+python scripts/server/verify_physics_clients.py --prediction --run-id sandbox-win-01
+```
+
+结果在 `TestResults/server/sandbox-win-01/`，构建目录见其中的 `workspace.txt`。复测同一个程序时可加 `--built-player <PhysicsSandbox.exe 的完整路径>` 并指定新的 run-id。
+
+2026-12-07 的 Windows 实测用了同一个 IL2CPP 程序跑两轮。两次都在模拟 350 ms 下行时连推四次，并在暂停、换网关重连和双方自动推球后核对两端状态。[被测文件和两轮结果](../../../docs/evidence/windows-clients/20261207/summary.json) · [首次随机推球的逐帧位置](../../../docs/evidence/windows-clients/20261207/downlink-click.csv) · [首次连续推球的逐帧位置](../../../docs/evidence/windows-clients/20261207/rapid-push.csv)
+
 ## Mac 打包和双客户端测试
 
 准备好原生库后，以下命令会在独立工程打包、测一局单机，并启动服务器和两个真实 Mac 客户端。客户端会测试两人操作同一物体、房主权限、运行中及暂停时重连、重开、离房和第二局。结束后测试服务器自动关闭。

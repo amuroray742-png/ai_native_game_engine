@@ -8,6 +8,16 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-07 Windows 新版复验
+
+主线 `30e1e80` 的 Windows、Linux CI 各通过 278 项引擎测试、376 项服务器测试和 108 次独立 CLI 调用。已核对两平台 TRX 及比较制品，五组回放均为 `HostTracesMatched`。[主线 CI](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/47300778498)
+
+本机使用 Windows 10 x64、Unity 6000.3.23f1 和 Direct3D 11。GridGame 首轮完成对局后，客人退出时仍访问了已销毁的棋盘。修复后，Windows IL2CPP 单机能结算、返回菜单并再开一局。双 Player 和双独立 Editor 都在断线换网关后完成对局，每轮两端的 16 份棋盘记录和服务器回放的 13 个检查点都与 CLI 相符。双独立 Editor 另修正了首次进入 Play 模式的时机，两侧退出日志均通过异常检查。开启和关闭域重载各通过 18 项 PlayMode，另通过 2 项 EditMode，四组快慢表现轨迹与 CLI 一致。[GridGame 复验入口](../examples/unity/GridGame/README.md) · [被测文件与结果](evidence/windows-clients/20261207/summary.json)
+
+PhysicsSandbox 在 `30e1e80` 上开启和关闭域重载各通过 55 项 PlayMode、26 项 EditMode，10 组轨迹与 CLI 一致。双 Player 首轮发现联机测试读取邀请码文件时与写入方冲突，改为写完后再发布。用同一个修复后 IL2CPP 包执行两轮单机和双人联机，覆盖存读档、运行中及暂停时换网关、交换房主再开局、模拟延迟下随机推球和连续四次推球。两轮双方在同一服务器步的最终位置误差均为零，六个本地服务均正常退出。[Windows 操作步骤及逐帧记录](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
+
+Unity 结果来自本机自动操作。合并提交的 CI 与本次工作区的 Unity 修复分别保留版本和指纹，本轮未做人工试玩。
+
 ### 统一游戏模板与联机房间
 
 2026-12-03，Apple M4 Pro、macOS 26.7.3、Unity 6000.3.23f1 和 .NET SDK 10.0.202。外部游戏的规则从每次加 1 改为加 2 后，Unity 场景、Runner 和服务端演示都算出了新分数。直接创建联机游戏、给定制单机游戏添加联机、换目录递归克隆后执行 `prepare` 三条路径，都各用两个独立 Mac 玩家进程建房、加入、执行操作、离房，再交换房主开第二局。测试同时替换过房间预制体上的建房按钮，并在旧版生成器的原始项目升级后通过了 PlayMode。每组结束后检查了四个本地服务正常关闭。[三条路径的版本、程序指纹和逐玩家结果](evidence/unified-template/20261203/summary.json) · [复验脚本](../scripts/test_generated_room_clients.py)
@@ -30,13 +40,13 @@
 
 2026-12-03 在本机用两个 Mac 客户端人工试玩，确认可以建房、加入，离房后也能再开第二局。
 
-PhysicsSandbox 在开启、关闭 Domain Reload 时各通过 29 项 PlayMode 和 26 项 EditMode 测试，10 组回放与 CLI 逐 Tick 对照通过。本机 .NET 引擎和服务器测试分别通过 273 项和 341 项。共用的联机代码也用 GridGame 双 Editor 和两个 Mac 客户端复测，双方棋盘与 CLI 的 16 份记录、Worker 的 13 个检查点吻合。新版 Windows 和 Linux 尚待复验。
+PhysicsSandbox 在开启、关闭 Domain Reload 时各通过 29 项 PlayMode 和 26 项 EditMode 测试，10 组回放与 CLI 逐 Tick 对照通过。本机 .NET 引擎和服务器测试分别通过 273 项和 341 项。共用的联机代码也用 GridGame 双 Editor 和两个 Mac 客户端复测，双方棋盘与 CLI 的 16 份记录、Worker 的 13 个检查点吻合。该轮使用 Mac。其后的 Windows 客户端及 Windows／Linux 无头验证见[12 月 7 日复验](#2026-12-07-windows-新版复验)。
 
 ### GridGame 统一菜单与 macOS 客户端
 
 2026-12-02 在 Apple Silicon Mac、Unity 6000.3.23f1 上验证了中文菜单、单机和双人联机。Mac Editor 开启、关闭 Domain Reload 各通过 18 项 PlayMode 检查，另有 2 项 EditMode 检查。四组单机记录各与 CLI 的 16 个检查点一致。两名联机客户端在每轮均完成跨网关恢复和对局。
 
-同一个 arm64、IL2CPP、Metal 的 `.app` 先独立完成移动、攻击、结束回合、重开和返回菜单，再启动两个进程，通过联机 UI 创建和加入房间，在第 1 步断开后换网关重连。双方 16 份棋盘记录和 Worker 回放的 13 个检查点与 CLI 相符。取消离房后可以继续对局，在第二场进行中确认离房后对方收到结束通知。两个客户端正常退出，六个服务均正常停机。输入框由程序填入，UI 按钮用 Unity 事件操作。最终包补充了等待启动画面淡出后再截图的处理，并重新执行了单机和联机验证。Windows 合并版本留待复验。[源码与制品指纹、实测结果](evidence/gridgame-macos/20261202/summary.json) · [菜单截图](evidence/gridgame-macos/20261202/menu.png) · [联机窗口](evidence/gridgame-macos/20261202/lobby.png) · [复现命令](../examples/unity/GridGame/README.md#在-mac-上打包和测试)
+同一个 arm64、IL2CPP、Metal 的 `.app` 先独立完成移动、攻击、结束回合、重开和返回菜单，再启动两个进程，通过联机 UI 创建和加入房间，在第 1 步断开后换网关重连。双方 16 份棋盘记录和 Worker 回放的 13 个检查点与 CLI 相符。取消离房后可以继续对局，在第二场进行中确认离房后对方收到结束通知。两个客户端正常退出，六个服务均正常停机。输入框由程序填入，UI 按钮用 Unity 事件操作。最终包补充了等待启动画面淡出后再截图的处理，并重新执行了单机和联机验证。后续 Windows 编辑器和客户端结果见[12 月 7 日复验](#2026-12-07-windows-新版复验)。[源码与制品指纹、实测结果](evidence/gridgame-macos/20261202/summary.json) · [菜单截图](evidence/gridgame-macos/20261202/menu.png) · [联机窗口](evidence/gridgame-macos/20261202/lobby.png) · [复现命令](../examples/unity/GridGame/README.md#在-mac-上打包和测试)
 
 同日在 Mac 上复验了胜负后的自动返回。单机显示胜方 3 秒后回到主菜单，可以重新开局。联机双方都看到胜方后自动回到仍保持连接的大厅，随后成功建房、加入第二局。复测还覆盖了对手最后一击时已打开离房确认框，以及在终局断线后重连。两种 Domain Reload 设置各通过 18 项 PlayMode 检查，2 项 EditMode 检查通过。[结算修复的实测记录和客户端指纹](evidence/gridgame-macos/20261202-result-return/summary.json)
 
