@@ -8,6 +8,7 @@ namespace GameRooms
     internal interface IRoomPreview : IDisposable
     {
         bool CanSubmit { get; }
+        void SetPredictionEnabled(bool enabled);
         UniTask SubmitAsync(JsonElement input);
         bool Advance(long targetTick);
         JsonElement Observation(JsonElement authoritative);
@@ -28,6 +29,7 @@ namespace GameRooms
         }
 
         public bool CanSubmit => room.CanSubmit;
+        public void SetPredictionEnabled(bool enabled) => room.Simulation.SetEnabled(enabled);
         public UniTask SubmitAsync(JsonElement input) => room.SubmitAsync(input);
 
         public bool Advance(long targetTick)

@@ -70,7 +70,8 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.lobbyDownlink = DelaySlider(view.lobby, "Downlink", 170, 417, 282);
 
                 view.play = Panel("World", visual, 274, 462, false);
-                Label(view.play, "Title", "双人物理沙盒", 14, 8, 244, 35, 23);
+                Label(view.play, "Title", "双人物理沙盒", 14, 5, 132, 35, 21);
+                view.prediction = Button(view.play, "Prediction", "本地预测：开", 151, 2, 108);
                 view.counters = Label(view.play, "WorldStatus", "", 14, 39, 250, 27, 15);
                 view.feedback = Label(view.play, "Feedback", "", 14, 61, 248, 29, 15);
                 view.sphere = Button(view.play, "Sphere", "生成球", 14, 89, 117);

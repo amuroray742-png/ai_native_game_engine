@@ -37,7 +37,12 @@ internal sealed class SandboxObserverHistory(int rewindSteps, int checkpointInte
         { _frames.Clear(); }
     }
 
-    public void Rewind(long tick) => _frames.RemoveAll(frame => frame.Tick > tick);
+    public SandboxObserverHistory CopyThrough(long tick)
+    {
+        var copy = new SandboxObserverHistory(rewindSteps, checkpointInterval);
+        copy._frames.AddRange(_frames.Where(frame => frame.Tick <= tick));
+        return copy;
+    }
 
     public void Seed(long tick, IReadOnlyList<ObservedBody> bodies)
     {

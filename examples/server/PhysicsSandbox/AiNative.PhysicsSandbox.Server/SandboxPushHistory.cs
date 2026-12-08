@@ -1,114 +1,66 @@
-using System;
 using System.Collections.Generic;
 using AiNative.Core;
 using AiNative.Physics;
 using AiNative.PhysicsSandbox.Hosting;
+using AiNative.Server.Rooms;
 
 namespace AiNative.PhysicsSandbox.Server;
 
 internal sealed class SandboxPushHistory(PhysicsSandboxModule module, int rewindSteps)
 {
     private const int CheckpointInterval = 6;
-    private sealed record Push(long Tick, ApplyImpulse Command, SandboxObserverHistory.Push Stamp);
-    public SandboxObserverHistory Observer { get; } = new(rewindSteps, CheckpointInterval);
-    private readonly List<SimulationSnapshot<SandboxState>> _checkpoints = [];
-    private readonly List<Push> _pushes = [];
+    private sealed record Input(SandboxCommand Action, int Seat);
+    private sealed record Frame(TickResult<IReadOnlyList<ObservedBody>> Step, List<SandboxObserverHistory.Push> Pushes);
+    public SandboxObserverHistory Observer { get; private set; } = new(rewindSteps, CheckpointInterval);
+    private readonly FixedStepRollback<SandboxHost, SimulationSnapshot<SandboxState>, Input, Frame> _history =
+        new(rewindSteps, CheckpointInterval, host => host.CaptureCheckpoint(), module.RestorePlay, Step);
 
     public void Clear(bool sameWorld = true)
     {
-        _checkpoints.Clear();
-        _pushes.Clear();
+        _history.Clear();
         Observer.Reset(sameWorld);
     }
 
     public string? Advance(ref SandboxHost host, SandboxCommand? command, long? requestedTick, int seat)
     {
-        long next = checked(host.Tick + 1);
         if (Observer.NeedsSeed)
         { Observer.Seed(host.Tick, host.CaptureObservation().State); }
-        if (rewindSteps > 0 && (_checkpoints.Count == 0 || host.Tick % CheckpointInterval == 0))
+        long head = checked(host.Tick + 1);
+        var result = _history.Advance(ref host, host.Tick, command == null ? null : new Input(command, seat), requestedTick, ApplyRevision);
+        if (result.FirstTick == head)
         {
-            _checkpoints.Add(host.CaptureCheckpoint());
-            while (_checkpoints.Count > 1 && _checkpoints[1].Runtime.Tick <= host.Tick - rewindSteps)
-            { _checkpoints.RemoveAt(0); }
-            _pushes.RemoveAll(push => push.Tick <= _checkpoints[0].Runtime.Tick);
+            var frame = result.Frames[0];
+            Observer.Record(frame.Step, frame.Pushes);
         }
-
-        Push? incoming = null;
-        if (command is ApplyImpulse impulse)
-        {
-            long oldest = rewindSteps == 0 ? next : Math.Max(_checkpoints[0].Runtime.Tick + 1, next - rewindSteps);
-            long target = Math.Clamp(requestedTick ?? next, oldest, next);
-            incoming = new Push(target, impulse, new SandboxObserverHistory.Push(seat, impulse.Id, target, next));
-            if (target < next)
-            { return Replay(ref host, incoming, next); }
-            if (rewindSteps > 0)
-            { _pushes.Add(incoming); }
-        }
-        if (command != null)
-        { host.Submit(command); }
-        var step = host.AdvanceTick();
-        Observer.Record(step, incoming != null && step.Inputs[0].Result.Succeeded ? [incoming.Stamp] : []);
-        // Body creation and removal commit a new rollback boundary, including stable body IDs.
+        // Creating or removing a body establishes a boundary, including its stable ID.
         if (command is SpawnBody or RemoveBody)
-        { _checkpoints.Clear(); _pushes.Clear(); }
-        return command == null ? null : step.Inputs[0].Result.Error;
+        { _history.Clear(); }
+        if (command == null)
+        { return null; }
+        var applied = result.Frames[checked((int)(result.InputTick - result.FirstTick))];
+        return applied.Step.Inputs[^1].Result.Error;
     }
 
-    private string? Replay(ref SandboxHost host, Push incoming, long head)
+    private void ApplyRevision(RollbackAdvance<Frame> revision)
     {
-        int checkpoint = _checkpoints.FindLastIndex(frame => frame.Runtime.Tick < incoming.Tick);
-        var baseline = _checkpoints[checkpoint];
-        // Requests in the same physics step retain the order in which the room received them.
-        var replay = new List<Push>(_pushes);
-        int insert = replay.FindIndex(push => push.Tick > incoming.Tick);
-        replay.Insert(insert < 0 ? replay.Count : insert, incoming);
-        int cursor = replay.FindIndex(push => push.Tick > baseline.Runtime.Tick);
-        var revised = new List<SimulationSnapshot<SandboxState>>();
-        var revisedFrames = new List<(TickResult<IReadOnlyList<ObservedBody>> Step, List<SandboxObserverHistory.Push> Pushes)>();
-        SandboxHost candidate = module.RestorePlay(baseline);
-        string? error = null;
-        try
+        var observer = Observer.CopyThrough(revision.FirstTick - 1);
+        foreach (var frame in revision.Frames)
+        { observer.Record(frame.Step, frame.Pushes); }
+        Observer = observer;
+    }
+
+    private static Frame Step(SandboxHost host, IReadOnlyList<RollbackInput<Input>> inputs)
+    {
+        foreach (var input in inputs)
+        { host.Submit(input.Command.Action); }
+        var step = host.AdvanceTick();
+        var pushes = new List<SandboxObserverHistory.Push>();
+        for (int i = 0; i < inputs.Count; ++i)
         {
-            while (candidate.Tick < head)
-            {
-                if (candidate.Tick > baseline.Runtime.Tick && candidate.Tick % CheckpointInterval == 0)
-                { revised.Add(candidate.CaptureCheckpoint()); }
-                long next = candidate.Tick + 1;
-                int first = cursor;
-                int incomingIndex = -1;
-                while (cursor < replay.Count && replay[cursor].Tick == next)
-                {
-                    if (ReferenceEquals(replay[cursor], incoming))
-                    { incomingIndex = cursor - first; }
-                    candidate.Submit(replay[cursor++].Command);
-                }
-                var step = candidate.AdvanceTick();
-                var stamps = new List<SandboxObserverHistory.Push>();
-                for (int i = first; i < cursor; ++i)
-                {
-                    if (step.Inputs[i - first].Result.Succeeded)
-                    { stamps.Add(replay[i].Stamp); }
-                }
-                revisedFrames.Add((step, stamps));
-                if (incomingIndex >= 0)
-                { error = step.Inputs[incomingIndex].Result.Error; }
-            }
+            var input = inputs[i];
+            if (input.Command.Action is ApplyImpulse impulse && step.Inputs[i].Result.Succeeded)
+            { pushes.Add(new(input.Command.Seat, impulse.Id, input.AppliedTick, input.ReceivedTick)); }
         }
-        catch
-        {
-            candidate.Dispose();
-            throw;
-        }
-        host.Dispose();
-        host = candidate;
-        _checkpoints.RemoveRange(checkpoint + 1, _checkpoints.Count - checkpoint - 1);
-        _checkpoints.AddRange(revised);
-        _pushes.Clear();
-        _pushes.AddRange(replay);
-        Observer.Rewind(baseline.Runtime.Tick);
-        foreach (var frame in revisedFrames)
-        { Observer.Record(frame.Step, frame.Pushes); }
-        return error;
+        return new Frame(step, pushes);
     }
 }

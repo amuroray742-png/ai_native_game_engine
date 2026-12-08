@@ -28,11 +28,23 @@ namespace AiNative.Server.Rooms
             int ticksPerSecond, int snapshotIntervalTicks, TimeProvider clock)
         {
             ArgumentNullException.ThrowIfNull(create);
+            return RealtimeFactory(() => create, factory => factory(), ticksPerSecond, snapshotIntervalTicks, clock);
+        }
+
+        internal static Func<RoomRoute, Action, TwoPlayerRoom> RealtimeFactory<TSettings>(Func<TSettings> readSettings,
+            Func<TSettings, IRealtimeRoomGame> create, int ticksPerSecond, int snapshotIntervalTicks, TimeProvider clock)
+        {
+            ArgumentNullException.ThrowIfNull(readSettings);
+            ArgumentNullException.ThrowIfNull(create);
             ArgumentOutOfRangeException.ThrowIfZero(ticksPerSecond);
             var timing = new SimulationTiming(ticksPerSecond);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(snapshotIntervalTicks);
-            return (route, frameReady) => new TwoPlayerRoom(route, room => new RealtimeRoomState(room, route, create,
-                frameReady, clock, timing.TicksPerSecond, snapshotIntervalTicks));
+            return (route, frameReady) =>
+            {
+                var settings = readSettings();
+                return new TwoPlayerRoom(route, room => new RealtimeRoomState(room, route, () => create(settings),
+                    frameReady, clock, timing.TicksPerSecond, snapshotIntervalTicks));
+            };
         }
 
         internal bool Overloaded => _actor.Overloaded;

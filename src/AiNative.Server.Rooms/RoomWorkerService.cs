@@ -38,6 +38,17 @@ public class RoomWorkerService : IGameWorkerService
         return new RoomWorkerService(local, epoch, lobby, send, service, factory, readCommand, publishFrames: true, log);
     }
 
+    /// <summary>每次分配新房间时在房间线程之外读取一份不可变设置。读取失败会拒绝本次分配。
+    /// 房间开始游戏时在自己的线程上使用这份设置，现有房间不重新读取。</summary>
+    public static RoomWorkerService CreateRealtime<TSettings>(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
+        ServiceConfiguration service, Func<TSettings> readSettings, Func<TSettings, IRealtimeRoomGame> createGame,
+        Func<ServerMessage, RoomInput> readCommand, int ticksPerSecond, int snapshotIntervalTicks, ServerLog? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(readCommand);
+        var factory = TwoPlayerRoom.RealtimeFactory(readSettings, createGame, ticksPerSecond, snapshotIntervalTicks, TimeProvider.System);
+        return new RoomWorkerService(local, epoch, lobby, send, service, factory, readCommand, publishFrames: true, log);
+    }
+
     internal RoomWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
         ServiceConfiguration service, Func<RoomRoute, Action, WorkerRoom> createRoom,
         Func<ServerMessage, RoomInput> readCommand, bool publishFrames, ServerLog? log = null, bool synchronizeOnSecondSeat = true)

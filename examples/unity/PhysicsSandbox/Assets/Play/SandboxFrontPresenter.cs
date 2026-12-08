@@ -22,6 +22,7 @@ namespace AiNative.Examples.PhysicsPlay
         private string? _room;
         private ulong _world;
         private Text _pauseLabel = null!;
+        private Text _predictionLabel = null!;
         private enum Confirmation { None, Leave, Restart }
         private Confirmation _confirmation;
         private SandboxRemoteSession Session => _game.Session;
@@ -41,6 +42,7 @@ namespace AiNative.Examples.PhysicsPlay
             _bound = true;
             _app.ApplyFont(_view);
             _pauseLabel = _view.pause.GetComponentInChildren<Text>(true);
+            _predictionLabel = _view.prediction.GetComponentInChildren<Text>(true);
             Listen(_view.single, _game.Single);
             Listen(_view.online, () => { _error = ""; _game.Online(); });
             Listen(_view.back, _game.Menu);
@@ -58,6 +60,7 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.pushY, () => Target(SandboxAction.PushY));
             Listen(_view.randomPush, _random.Once);
             Listen(_view.autoPush, _random.Toggle);
+            Listen(_view.prediction, () => { Session.SetPredictionEnabled(!Session.PredictionEnabled); Refresh(); });
             Listen(_view.remove, () => Target(SandboxAction.Remove));
             Listen(_view.pause, () => Send(Session.Paused ? SandboxAction.Resume : SandboxAction.Pause));
             Listen(_view.restart, () => Ask(Confirmation.Restart));
@@ -200,6 +203,7 @@ namespace AiNative.Examples.PhysicsPlay
             _view.restart.gameObject.SetActive(Session.Seat == 0);
             _view.pause.interactable = _view.restart.interactable = act;
             _pauseLabel.text = Session.Paused ? "继续" : "暂停";
+            _predictionLabel.text = Session.PredictionEnabled ? "本地预测：开" : "本地预测：关";
             string problem = _error.Length > 0 ? _error : Explain(Session.LastError);
             string uplink = Session.UplinkMilliseconds is long ms ? $"上行约 {ms} ms" : "上行 --";
             _view.lobbyUplink.text = connected ? uplink : "";

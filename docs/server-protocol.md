@@ -71,7 +71,7 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 PhysicsSandbox 的 `PushHorizontal` 用于对选中的球或箱子施加一次随机平推，必须携带目标编号及两个 binary32 分量 `horizontal_x`、`horizontal_z`。两者必须组成水平单位向量（长度平方误差最多 0.00001），其他操作不能携带这两个字段。客户端在每次手动或自动推力触发时选定方向，并沿用到重发、预测和回滚。点击选择编号只更新本机界面。
 
-`PushX`、`PushY` 和 `PushHorizontal` 可以在游戏载荷里带正整数 `push_tick`，表示点击时估算的服务器物理步。Worker 接受缺少该字段的旧推球并在下一步执行。Worker 启动参数 `--room-settings <路径>` 读取沙盒房间配置，本机启动器使用 [room.json](../examples/server/PhysicsSandbox/room.json)。省略启动参数时按 400 毫秒执行。`pushRewindMilliseconds` 允许 0–1000 整数毫秒，默认补算 24 步，最大 60 步。旧客户端最多接受相差 24 步的推球标记，启用更长的窗口前须先更新客户端。通用 `expected_tick` 仍指发请求时客户端持有的服务器快照。回执的 `tick` 指结算时的服务器当前步，`input_sequence` 保留原有接收顺序。同一步的推球按服务器收到的顺序进入模拟。回执只确认推力是否执行；其后的碰撞结果可由回算修订，双方用新的权威快照替换旧结果。[补偿窗口与世界边界](realtime-prediction.md#晚到的推球怎样补算)
+`PushX`、`PushY` 和 `PushHorizontal` 可以在游戏载荷里带正整数 `push_tick`，表示点击时估算的服务器物理步。Worker 接受缺少该字段的旧推球并在下一步执行。Worker 启动参数 `--room-settings <路径>` 指定沙盒房间配置文件，Worker 启动时校验它，每次分配新房间时重新读取，本机启动器使用 [room.json](../examples/server/PhysicsSandbox/room.json)。省略启动参数时按 400 毫秒执行。`pushRewindMilliseconds` 允许 0–1000 整数毫秒，默认补算 24 步，最大 60 步。旧客户端最多接受相差 24 步的推球标记，启用更长的窗口前须先更新客户端。通用 `expected_tick` 仍指发请求时客户端持有的服务器快照。回执的 `tick` 指结算时的服务器当前步，`input_sequence` 保留原有接收顺序。同一步的推球按服务器收到的顺序进入模拟。回执只确认推力是否执行；其后的碰撞结果可由回算修订，双方用新的权威快照替换旧结果。[补偿窗口与世界边界](realtime-prediction.md#晚到的推球怎样补算)
 
 新版沙盒 Worker 与客户端配套部署。1 至 64 个可见刚体的 `World` 可带 `trail_first_tick` 和按物体编号排序的 `trails`。每条轨迹记录两席各自最近的相关推球步、结算步，以及从起始步到本帧的逐步位置和四元数。所有轨迹结束于外层快照的当前步，最多 29 个样本。客户端依据自己的席位选择对方造成的轨迹。大于 64 个刚体时沿用原紧凑快照。64 个动态物体同时包含两席标记和全部样本的公开消息测试含 TCP 长度共 61088 字节。[显示与测试](realtime-prediction.md#对方怎样看到推球)
 
