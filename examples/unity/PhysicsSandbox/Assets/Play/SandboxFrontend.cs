@@ -19,6 +19,7 @@ namespace AiNative.Examples.PhysicsPlay
         private bool _running;
         private readonly SandboxObserverPlayback _playback = new SandboxObserverPlayback();
         internal SandboxRemoteSession Session { get; private set; } = null!;
+        internal Bounds? ArenaFloor => _display?.ArenaFloor;
         internal bool OnlineMode { get; private set; }
         internal event Action? Changed;
         internal event Action? MatchUpdated;

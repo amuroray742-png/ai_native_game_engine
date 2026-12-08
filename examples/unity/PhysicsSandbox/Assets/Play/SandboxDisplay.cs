@@ -18,6 +18,7 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly HashSet<ulong> _visible = new HashSet<ulong>();
         private IReadOnlyList<ObservedBody> _drawn = Array.Empty<ObservedBody>();
         internal GameObject Body(ulong id) => _objects[id];
+        internal Bounds? ArenaFloor { get; private set; }
         internal int Count => _objects.Count;
         internal long FromTick { get; private set; }
         internal long ToTick { get; private set; }
@@ -43,7 +44,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _visible.Clear();
             // Both observations are sorted by stable ID. Skip bodies removed between the two ticks.
-            Bounds? arena = ArenaCutaway(current);
+            ArenaFloor = MeasureArenaFloor(current);
             int prior = 0;
             for (int index = 0; index < current.Count; ++index)
             {
@@ -57,7 +58,8 @@ namespace AiNative.Examples.PhysicsPlay
                     var size = Vector(body.Size);
                     item.transform.localScale = body.Shape == ShapeKind.Box ? 2 * size : Vector3.one * (2 * size.x);
                     var tint = new MaterialPropertyBlock();
-                    tint.SetColor("_BaseColor", !body.Dynamic ? new Color(.20f,.29f,.36f) :
+                    bool edge = ArenaFloor.HasValue && IsArenaWall(body.Id);
+                    tint.SetColor("_BaseColor", edge ? new Color(.55f, .72f, .80f) : !body.Dynamic ? new Color(.20f,.29f,.36f) :
                         body.Shape == ShapeKind.Sphere ? new Color(.23f,.82f,.74f) : new Color(.98f,.57f,.32f));
                     item.GetComponent<Renderer>().SetPropertyBlock(tint);
                     _objects.Add(body.Id, item);
@@ -66,22 +68,18 @@ namespace AiNative.Examples.PhysicsPlay
                 var from = prior < previous.Count && previous[prior].Id == body.Id ? previous[prior] : body;
                 var position = Vector3.Lerp(Vector(from.Position), Vector(body.Position), fraction);
                 var rotation = Quaternion.Slerp(Rotation(from.Rotation), Rotation(body.Rotation), fraction);
-                if (arena.HasValue && !body.Dynamic && body.Id <= 7)
+                if (ArenaFloor is Bounds floor && (body.Id == 1 || IsArenaWall(body.Id) || body.Id == 7))
                 {
-                    var solid = new Bounds(Vector(body.Position), 2 * Vector(body.Size));
-                    if (body.Id == 7)
-                    {
-                        if (created) { item.GetComponent<Renderer>().enabled = false; }
-                    }
+                    if (body.Id == 7) { item.GetComponent<Renderer>().enabled = false; }
                     else
                     {
-                        var visible = new Bounds();
-                        visible.SetMinMax(Vector3.Max(solid.min, arena.Value.min), Vector3.Min(solid.max, arena.Value.max));
+                        // Sides are drawn only as narrow markings flush with the playable floor.
+                        Bounds visible = body.Id == 1 ? floor : FloorMarking(body.Id, floor);
                         position = visible.center;
                         if (created) { item.transform.localScale = visible.size; }
                     }
                 }
-                if (!created && playback != null)
+                if (!created && body.Dynamic && playback != null)
                 {
                     var pose = playback.Present(index, body, new Pose(position, rotation),
                         new Pose(item.transform.position, item.transform.rotation), correctionBlend);
@@ -108,14 +106,14 @@ namespace AiNative.Examples.PhysicsPlay
             Fraction = fraction;
         }
 
-        // Test the displayed geometry so prediction, interpolation and the visible wall cutaway
-        // agree with the pixel the player clicks. The presentation has no Unity physics colliders.
+        // Pick the rendered pose, including prediction and interpolation. Floor markings are scenery.
         internal bool TryPick(Ray ray, out ulong target)
         {
             float nearest = float.PositiveInfinity;
             target = 0;
             foreach (var body in _drawn)
             {
+                if (ArenaFloor.HasValue && IsArenaWall(body.Id)) { continue; }
                 var item = _objects[body.Id];
                 if (!item.GetComponent<Renderer>().enabled) { continue; }
                 var transform = item.transform;
@@ -143,9 +141,26 @@ namespace AiNative.Examples.PhysicsPlay
             return target != 0;
         }
 
+        private static bool IsArenaWall(ulong id) => id >= 3 && id <= 6;
+
+        private static Bounds FloorMarking(ulong wall, Bounds floor)
+        {
+            float width = Mathf.Min(.18f, Mathf.Min(floor.extents.x, floor.extents.z));
+            const float height = .012f;
+            var center = floor.center;
+            center.y = floor.max.y + height / 2;
+            if (wall == 3 || wall == 4)
+            {
+                center.x = wall == 3 ? floor.min.x + width / 2 : floor.max.x - width / 2;
+                return new Bounds(center, new Vector3(width, height, floor.size.z));
+            }
+            center.z = wall == 5 ? floor.min.z + width / 2 : floor.max.z - width / 2;
+            return new Bounds(center, new Vector3(floor.size.x - 2 * width, height, width));
+        }
+
         // The shipped scenario reserves 1 for the floor, 3..6 for its sides and 7 for the lid.
         // Custom scenes without this surround keep their original geometry.
-        private static Bounds? ArenaCutaway(IReadOnlyList<ObservedBody> bodies)
+        private static Bounds? MeasureArenaFloor(IReadOnlyList<ObservedBody> bodies)
         {
             if (bodies.Count < 6 || bodies[0].Id != 1 || bodies[0].Dynamic) { return null; }
             int first = bodies[1].Id == 2 ? 2 : 1;
@@ -161,9 +176,8 @@ namespace AiNative.Examples.PhysicsPlay
             var front = bodies[first + 2];
             var back = bodies[first + 3];
             float surface = bodies[0].Position.Y + bodies[0].Size.Y;
-            const float rim = .5f;
-            var min = new Vector3(left.Position.X + left.Size.X - rim, surface - 1, front.Position.Z + front.Size.Z - rim);
-            var max = new Vector3(right.Position.X - right.Size.X + rim, surface + 1.25f, back.Position.Z - back.Size.Z + rim);
+            var min = new Vector3(left.Position.X + left.Size.X, surface - 1, front.Position.Z + front.Size.Z);
+            var max = new Vector3(right.Position.X - right.Size.X, surface, back.Position.Z - back.Size.Z);
             if (min.x >= max.x || min.z >= max.z || bodies[first + 4].Position.Y <= surface) { return null; }
             var view = new Bounds();
             view.SetMinMax(min, max);

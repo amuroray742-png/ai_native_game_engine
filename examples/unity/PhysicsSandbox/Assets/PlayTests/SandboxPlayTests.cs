@@ -235,7 +235,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 var scale = body.Shape == ShapeKind.Box ? 2 * SandboxDisplay.Vector(body.Size) : Vector3.one * (2 * body.Size.X);
                 if (body.Id == 1)
                 {
-                    Assert.AreEqual(new Vector3(20, 1, 20), item.transform.localScale);
+                    Assert.AreEqual(new Vector3(19, 1, 19), item.transform.localScale);
                     Assert.AreEqual(new Vector3(0, -.5f, 0), item.transform.position);
                     continue;
                 }
@@ -244,9 +244,10 @@ namespace AiNative.Examples.PhysicsPlayTests
                     Assert.AreEqual(body.Id != 7, item.GetComponent<Renderer>().enabled);
                     if (body.Id != 7)
                     {
-                        var rail = item.GetComponent<Renderer>().bounds;
-                        Assert.AreEqual(1.25f, rail.max.y, .001f);
-                        Assert.AreEqual(.5f, Mathf.Min(rail.size.x, rail.size.z), .001f);
+                        var stripe = item.GetComponent<Renderer>().bounds;
+                        Assert.AreEqual(0, stripe.min.y, .001f);
+                        Assert.Less(stripe.max.y, .02f);
+                        Assert.That(Mathf.Min(stripe.size.x, stripe.size.z), Is.InRange(.1f, .2f));
                     }
                     continue;
                 }

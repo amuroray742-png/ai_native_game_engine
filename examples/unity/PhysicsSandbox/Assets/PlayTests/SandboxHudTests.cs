@@ -112,6 +112,35 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
+        public IEnumerator BodiesAgainstAllFourCornersCanBeSelectedBesideTheHud()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandboxSingle");
+            var scene = Object.FindFirstObjectByType<SandboxScene>();
+            yield return WaitForWorld(scene);
+            var hud = Object.FindFirstObjectByType<SandboxHud>();
+            var panel = (RectTransform)hud.Target.transform.parent;
+            var corners = new[] { new Vector2(-9, -9), new Vector2(-9, 9), new Vector2(9, -9), new Vector2(9, 9) };
+            for (int i = 0; i < corners.Length; i++)
+            {
+                var shape = i % 2 == 0 ? AiNative.Physics.ShapeKind.Sphere : AiNative.Physics.ShapeKind.Box;
+                scene.Submit(new AiNative.PhysicsSandbox.SpawnBody(shape, new System.Numerics.Vector3(.5f),
+                    new System.Numerics.Vector3(corners[i].x, .5f, corners[i].y)));
+            }
+            scene.FrameSeconds = () => 1d / 60;
+            yield return null;
+            scene.Paused = true;
+            for (int i = 0; i < corners.Length; i++)
+            {
+                var id = (ulong)(8 + i);
+                Vector2 point = Camera.main.WorldToScreenPoint(scene.Display.Body(id).transform.position);
+                Assert.Greater(point.x, RectTransformUtility.WorldToScreenPoint(null, panel.TransformPoint(panel.rect.max)).x);
+                Assert.True(Camera.main.pixelRect.Contains(point));
+                scene.HandlePointer(point);
+                Assert.AreEqual(id.ToString(), hud.Target.text);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AutoPushFollowsSelectionWaitsAfterPauseAndStopsOnRemovalOrRestart()
         {
             yield return SceneManager.LoadSceneAsync("PhysicsSandboxSingle");

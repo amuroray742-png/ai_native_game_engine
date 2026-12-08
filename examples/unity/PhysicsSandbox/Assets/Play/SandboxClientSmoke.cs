@@ -86,6 +86,7 @@ namespace AiNative.Examples.PhysicsPlay
                 if (Owner) { await Click(_view.pause); }
                 await Until(() => Session.Paused && !Session.Busy, "paused world");
                 Record("paused");
+                PhysicsPlayerSmoke.CheckArenaFraming(_game.ArenaFloor!.Value, (RectTransform)_view.play.transform);
                 // Window screenshots need a visible player; batch runs still exercise both clients' UI.
                 if (Owner && !Application.isBatchMode) { await Capture(Path.Combine(_output, "shared-world.png")); }
                 await _run.BarrierAsync("paused");
@@ -124,6 +125,7 @@ namespace AiNative.Examples.PhysicsPlay
                     await CheckRapidPushes();
                     await CheckSimultaneousAutoPush();
                 }
+                await CheckPickingAtWall();
                 if (Owner) { await Click(_view.leave); await Click(_view.confirm); }
                 await Until(() => Session.RoomId == null && Session.Welcomed && !Session.Busy, "return to lobby");
                 await _run.BarrierAsync("lobby");
@@ -150,6 +152,46 @@ namespace AiNative.Examples.PhysicsPlay
                 if (_output.Length > 0) { File.WriteAllText(Path.Combine(_output, _seat + "-failure.txt"), error.ToString()); }
                 Application.Quit(1);
             }
+        }
+
+        private async UniTask CheckPickingAtWall()
+        {
+            ulong previous = Session.Generation;
+            await Barrier("wall-before-restart");
+            if (Owner) { await Click(_view.restart); await Click(_view.confirm); }
+            await Until(() => Session.Generation > previous && Session.CanPush && Session.Bodies.All(body => !body.Active),
+                "settled ball in a fresh arena");
+            await Barrier("wall-ready");
+            if (Owner)
+            {
+                for (int i = 0; i < 8; i++) { await Click(_view.pushX); }
+            }
+            var ball = _game.transform.Find("Physics bodies/Body 2");
+            float wall = _game.ArenaFloor!.Value.max.x;
+            await Until(() => ball.position.x >= wall - .55f, "ball at the right wall");
+            void CheckPick()
+            {
+                PhysicsPlayerSmoke.CheckArenaFraming(_game.ArenaFloor!.Value, (RectTransform)_view.play.transform);
+                _view.target.text = "8";
+                _game.HandlePointer(Camera.main.WorldToScreenPoint(ball.position));
+                if (_view.target.text != "2") { throw new InvalidDataException("Cannot pick the ball against the wall."); }
+            }
+            CheckPick();
+            if (Owner && !Application.isBatchMode && !Screen.fullScreen)
+            {
+                int width = Screen.width, height = Screen.height;
+                int resized = width > 800 ? 720 : 900;
+                Screen.SetResolution(resized, height, false);
+                await Until(() => Screen.width == resized, "resized window");
+                await UniTask.NextFrame(PlayerLoopTiming.LastPostLateUpdate);
+                CheckPick();
+                Screen.SetResolution(width, height, false);
+                await Until(() => Screen.width == width, "original window width");
+                await UniTask.NextFrame(PlayerLoopTiming.LastPostLateUpdate);
+                CheckPick();
+                await Capture(Path.Combine(_output, "wall-pick.png"));
+            }
+            await Barrier("wall-picked");
         }
 
         private async UniTask CheckDelay(int milliseconds)
@@ -446,7 +488,7 @@ namespace AiNative.Examples.PhysicsPlay
             {
                 var item = GameObject.Find("Body " + body.Id);
                 if (item == null) { throw new InvalidDataException("Missing displayed body " + body.Id); }
-                // The terrain is drawn in cutaway; moving bodies must match their full authoritative poses.
+                // Moving bodies show their authoritative poses when the world is paused.
                 if (!body.Dynamic) { continue; }
                 if (Vector3.Distance(item.transform.position, SandboxDisplay.Vector(body.Position)) > .0001f ||
                     Quaternion.Angle(item.transform.rotation, SandboxDisplay.Rotation(body.Rotation)) > .1f)

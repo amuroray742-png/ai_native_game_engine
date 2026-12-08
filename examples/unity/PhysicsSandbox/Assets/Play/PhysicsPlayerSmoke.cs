@@ -105,6 +105,7 @@ namespace AiNative.Examples.PhysicsPlay
             result.restoredTick = scene.Session.Tick;
             result.restoredBodies = scene.Display.Count;
             string screenshot = Path.ChangeExtension(resultPath, ".png");
+            CheckArenaFraming(scene.Display.ArenaFloor!.Value, (RectTransform)hud.Target.transform.parent);
             CaptureScene(screenshot);
             hud.restart.onClick.Invoke();
             Check(scene.Session.Tick == 0 && !scene.Paused && scene.Display.Count == 7,
@@ -124,6 +125,21 @@ namespace AiNative.Examples.PhysicsPlay
             Check(app.Idle && diagnostics.Bundles.Count == 0 && diagnostics.Resources.Count == 0 &&
                 diagnostics.PendingOperations == 0 && diagnostics.Errors.Count == 0, "Presentation resources remain after disconnect.");
             result.message = "Physics Player pause, input, save, restore, screenshot and cleanup passed.";
+        }
+
+        internal static void CheckArenaFraming(Bounds floor, RectTransform panel)
+        {
+            var camera = Camera.main;
+            var edge = RectTransformUtility.WorldToScreenPoint(null, panel.TransformPoint(panel.rect.max));
+            foreach (var x in new[] { floor.min.x, floor.max.x })
+            {
+                foreach (var z in new[] { floor.min.z, floor.max.z })
+                {
+                    var corner = camera.WorldToScreenPoint(new Vector3(x, floor.max.y, z));
+                    Check(corner.z > 0 && corner.x > edge.x + 2 && corner.x < Screen.width - 2 &&
+                        corner.y > 2 && corner.y < Screen.height - 2, $"Arena corner {corner} outside the play area.");
+                }
+            }
         }
 
         private static void Check(bool condition, string message)
