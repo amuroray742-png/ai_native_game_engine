@@ -157,11 +157,11 @@ namespace AiNative.Examples.PhysicsPlay
         private async UniTask CheckPickingAtWall()
         {
             ulong previous = Session.Generation;
-            await Barrier("wall-before-restart");
+            await _run.BarrierAsync("wall-before-restart");
             if (Owner) { await Click(_view.restart); await Click(_view.confirm); }
             await Until(() => Session.Generation > previous && Session.CanPush && Session.Bodies.All(body => !body.Active),
                 "settled ball in a fresh arena");
-            await Barrier("wall-ready");
+            await _run.BarrierAsync("wall-ready");
             if (Owner)
             {
                 for (int i = 0; i < 8; i++) { await Click(_view.pushX); }
@@ -191,7 +191,7 @@ namespace AiNative.Examples.PhysicsPlay
                 CheckPick();
                 await Capture(Path.Combine(_output, "wall-pick.png"));
             }
-            await Barrier("wall-picked");
+            await _run.BarrierAsync("wall-picked");
         }
 
         private async UniTask CheckDelay(int milliseconds)
