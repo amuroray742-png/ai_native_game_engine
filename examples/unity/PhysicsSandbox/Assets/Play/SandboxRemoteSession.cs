@@ -6,6 +6,7 @@ using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Physics;
 using AiNative.Physics.Jolt;
+using AiNative.PhysicsSandbox.Hosting;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.Unity.Multiplayer;
@@ -27,10 +28,11 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly JoltWorldFactory _factory = new JoltWorldFactory();
         private readonly RealtimePrediction<SandboxPredictedBodies, Command> _prediction =
             new RealtimePrediction<SandboxPredictedBodies, Command>((world, command) => world.Push(command), world => world.Step(),
-                SandboxWire.PushHistorySteps + MaxSimulatedDelayMs * 60 / 1000);
+                SandboxWire.PushHistorySteps + MaxSimulatedDelayMs * PhysicsSandboxModule.TicksPerSecond / 1000);
         private long _next, _processed, _localToServerSteps;
         internal readonly SandboxConfirmedPlayback ConfirmedPlayback = new SandboxConfirmedPlayback();
-        private double _snapshotTime, _frameQueueSeconds, _snapshotQueueSeconds;
+        private double _frameQueueSeconds, _snapshotQueueSeconds;
+        internal SnapshotClock Clock { get; private set; }
         private bool _hasMotion, _replayingServerSteps;
         internal SandboxRemoteSession(IMessageClient client) : base(client, "physics-sandbox", "2")
         { Changed += ResetUnavailablePrediction; }
@@ -119,12 +121,10 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (!CanPush) { throw new InvalidOperationException("Cannot queue a push in this room."); }
 
-            long elapsedSteps = (long)Math.Min(SandboxWire.PushHistorySteps - 1,
-                (UnityEngine.Time.unscaledTimeAsDouble - _snapshotTime) * 60);
-            long localStep = checked(Tick!.Value + elapsedSteps + 1);
+            long localStep = checked(Clock.EstimateTick(UnityEngine.Time.unscaledTimeAsDouble, SandboxWire.PushHistorySteps - 1) + 1);
             // Start at the visible world on the first click. Keep the wire step for replay
             // after a snapshot incorporates an earlier local impulse.
-            _localToServerSteps = (long)Math.Round(Math.Min(MaxSimulatedDelayMs / 1000d, _snapshotQueueSeconds) * 60);
+            _localToServerSteps = (long)Math.Round(Math.Min(MaxSimulatedDelayMs / 1000d, _snapshotQueueSeconds) * Clock.TicksPerSecond);
             command.PushTick = checked(localStep + _localToServerSteps);
             long sequence = NextCommandSequence;
             if (_hasMotion)
@@ -186,7 +186,7 @@ namespace AiNative.Examples.PhysicsPlay
             if (world.PredictionMotion.Count == 0) { ConfirmedPlayback.Reset(); }
             else { ConfirmedPlayback.Frame(); }
             Bodies = bodies;
-            _snapshotTime = UnityEngine.Time.unscaledTimeAsDouble;
+            Clock = new SnapshotClock(snapshot.Tick, UnityEngine.Time.unscaledTimeAsDouble, PhysicsSandboxModule.TicksPerSecond);
             _snapshotQueueSeconds = _frameQueueSeconds;
             if (Paused || snapshot.Status != "Running") { return; }
             if (world.PredictionMotion.Count == 0 || !JoltWorldFactory.SupportsPrediction)
@@ -219,7 +219,7 @@ namespace AiNative.Examples.PhysicsPlay
                 // A newer local impulse may still own part of the previous collision group.
                 var released = new HashSet<ulong>(previous.Affected);
                 if (_prediction.World != null) { released.ExceptWith(_prediction.World.Affected); }
-                if (released.Count > 0) { ConfirmedPlayback.Start(released, visibleTick, _snapshotTime); }
+                if (released.Count > 0) { ConfirmedPlayback.Start(released, visibleTick, Clock.ReceivedAt); }
             }
         }
 

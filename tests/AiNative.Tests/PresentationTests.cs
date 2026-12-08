@@ -7,6 +7,19 @@ namespace AiNative.Tests
 {
     public sealed class PresentationTests
     {
+        [Fact]
+        public void SnapshotClockUsesWholeStepsAndBoundsPredictionFromEachSnapshot()
+        {
+            var clock = new SnapshotClock(100, 8, 60);
+            Assert.Equal(100, clock.EstimateTick(7.9, 24));
+            Assert.Equal(7.5, clock.ElapsedSteps(8.125));
+            Assert.Equal(107, clock.EstimateTick(8.125, 24));
+            Assert.Equal(124, clock.EstimateTick(10, 24));
+            var next = new SnapshotClock(110, 10, 30);
+            Assert.Equal(113, next.EstimateTick(10.125, 24));
+            Assert.Equal(long.MaxValue, new SnapshotClock(long.MaxValue - 1, 0, 60).EstimateTick(1, 24));
+        }
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

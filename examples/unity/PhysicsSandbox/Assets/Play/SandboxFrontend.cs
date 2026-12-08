@@ -16,7 +16,6 @@ namespace AiNative.Examples.PhysicsPlay
         private IReadOnlyList<ObservedBody> _current = Array.Empty<ObservedBody>();
         private ulong _generation;
         private long _from, _to;
-        private double _arrival;
         private bool _running;
         private readonly SandboxObserverPlayback _playback = new SandboxObserverPlayback();
         internal SandboxRemoteSession Session { get; private set; } = null!;
@@ -94,11 +93,10 @@ namespace AiNative.Examples.PhysicsPlay
             _to = Session.Tick.Value;
             _generation = Session.Generation;
             _current = Session.Bodies;
-            _arrival = Time.unscaledTimeAsDouble;
             if (reset || !_running) { _playback.Reset(_to); }
             _running = Session.Status == "Running" && !Session.Paused;
             if (_running && Session.MotionFrame != null && Session.Seat.HasValue)
-            { _playback.Frame(Session.MotionFrame, Session.Seat.Value, _to, _arrival); }
+            { _playback.Frame(Session.MotionFrame, Session.Seat.Value, _to, Session.Clock.ReceivedAt); }
             Draw();
         }
 
@@ -122,10 +120,9 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (_display == null) { return; }
             double now = Time.unscaledTimeAsDouble;
-            double elapsed = Math.Max(0, now - _arrival);
-            long lead = (long)Math.Min(24, elapsed * 60);
-            var prediction = Session.PredictThrough(_to + lead);
-            float fraction = _to == _from ? 1 : Mathf.Clamp01((float)(elapsed * 60 / (_to - _from)));
+            var clock = Session.Clock;
+            var prediction = Session.PredictThrough(clock.EstimateTick(now, 24));
+            float fraction = _to == _from ? 1 : Mathf.Clamp01((float)(clock.ElapsedSteps(now) / (_to - _from)));
             double ordinaryTick = _from + (_to - _from) * (double)fraction;
             Session.SampleConfirmed(_from, _previous, ordinaryTick, now);
             _playback.BeginDraw(now, ordinaryTick, prediction, Session.LocalPrediction, Session.ConfirmedPlayback);

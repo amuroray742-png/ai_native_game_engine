@@ -16,6 +16,8 @@ GridGame 和 PhysicsSandbox 都通过 Gateway、Auth、Lobby、GameWorker 分进
 
 Unity 应用侧的 [Network 包](../packages/com.ainative.unitycore.network/README.md)管理 HTTP 请求与 TCP 消息连接。应用层按完整消息消费数据，游戏宿主拥有命令解释和推进权。
 
+Unity 联机包的 [RoomInvitation](../packages/com.ainative.unity.multiplayer/Runtime/RoomInvitation.cs) 和 [RoomEndpoint](../packages/com.ainative.unity.multiplayer/Runtime/RoomEndpoint.cs) 供两个示例及新游戏模板解析房间码和地址。棋盘沿用两段码，沙盒与模板带游戏 ID。双客户端验收通过 [TwoClientRun](../packages/com.ainative.unity.multiplayer/Acceptance/TwoClientRun.cs) 原子发布邀请码并等待双方完成指定步骤。示例的 Editor 构建入口将场景与准备动作传给 [StandaloneAcceptanceBuild](../packages/com.ainative.unitycore.assets/Editor/StandaloneAcceptanceBuild.cs)，由它设置后端、图形 API、构建 Player 并恢复工程设置。
+
 Unity 应用层另有 `AiNative.UnityCore`，用于显式模块装配、日志和表现回调调度。仅其 `Core` 允许应用级单例，模块由该实例拥有，在明确的依赖绑定阶段按接口查询服务。该例外不扩展到纯 C# 内核与玩法，也不接管每局 PlayHost、物理世界或权威 Tick。[UnityCore 生命周期](unitycore-lifecycle.md)
 
 新增 Hosting 是为了让两个游戏共享协议、记录和表现辅助；新增 Physics 是为了隔离游戏规则与原生实现；保留专属协议适配是为了让共享库不认识游戏字段。可移植库保持 netstandard2.1/C# 9，工具使用 .NET 10。

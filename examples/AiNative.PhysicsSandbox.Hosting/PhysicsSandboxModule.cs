@@ -18,7 +18,8 @@ namespace AiNative.PhysicsSandbox.Hosting
         }
         public string Id => "physics-sandbox";
         public int Version => 2;
-        public SimulationTiming Timing { get; } = new SimulationTiming(60);
+        public const int TicksPerSecond = 60;
+        public SimulationTiming Timing { get; } = new SimulationTiming(TicksPerSecond);
         public IReadOnlyList<Type> CodeTypes { get; }
         public IReadOnlyList<string> NativeLibraries { get; }
         public JsonElement Description => JsonData.Write(writer =>
@@ -80,7 +81,7 @@ namespace AiNative.PhysicsSandbox.Hosting
         public IHostedGame Restore(JsonElement configuration, JsonElement state, RuntimeState runtime)
         {
             state = ReadState(configuration, state, runtime.Processed);
-            JsonData.Require(runtime.Timing.TicksPerSecond == 60, "TimingMismatch", "$.runtime.ticksPerSecond");
+            JsonData.Require(runtime.Timing.TicksPerSecond == TicksPerSecond, "TimingMismatch", "$.runtime.ticksPerSecond");
             SandboxState snapshot = SandboxData.ReadState(state, _factory.Backend);
             return RestorePlay(new SimulationSnapshot<SandboxState>(runtime, snapshot));
         }

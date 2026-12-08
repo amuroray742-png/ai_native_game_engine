@@ -23,6 +23,12 @@ UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求�
 
 提交命令的外层错误由 Gateway 处理。Worker 在投递房间前读取游戏正文，未知字段、冲突分支或缺少必填参数返回 InvalidMessage，不消费序号。结构正确的无效意图仍由房间返回 InvalidCommand 并缓存；规则拒绝消耗输入并完成 Tick。Worker 根据 match、expectedTick 和类型化命令映射出原有规范摘要，同义字段重排或换 Gateway 重发仍命中缓存。
 
+### 两人实时房间
+
+两席共享同一份可见世界的固定步游戏可以通过 [RoomWorkerService.CreateRealtime](../src/AiNative.Server.Rooms/RoomWorkerService.cs) 创建 Worker。传入游戏创建函数、命令解码函数、每秒步数及每隔几步发送一次快照。游戏实现 [IRealtimeRoomGame](../src/AiNative.Server.Rooms/IRealtimeRoomGame.cs)，在房间线程推进，按可信席位解释 [RoomInput](../src/AiNative.Server.Rooms/RoomInput.cs)。沙盒每秒 60 步，每 3 步发布一份世界。棋盘沿用按回合发送事件的方式。需要按席隐藏状态的游戏可以使用下面的模板房间。
+
+示例房间和模板都按席位保存最近一笔已处理命令的序号、正文摘要和回执。重试可以更换请求 ID，同序号且相同摘要时返回原结算结果。同序号换正文会断开该玩家连接，旧序号和跳号各自返回对应错误。模板还会将尚在等待结算的同一请求连到原结果上。游戏自己的正文规范化和命令合法性检查仍由适配器负责。
+
 ### 新游戏模板的房间
 
 GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的 `IGameModule`。每间房持有自己的规则实例、种子、席位和时钟。手动玩法收到有效操作后调用一次 `Advance()`，实时玩法按模块的 `Timing.TicksPerSecond` 推进。处于同一步的操作按房间线程的接收顺序结算。
