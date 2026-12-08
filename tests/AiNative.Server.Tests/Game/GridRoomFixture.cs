@@ -8,6 +8,7 @@ using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Protocol.Serialization;
 using AiNative.Server.Protocol.Wire;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 using Xunit;
 
@@ -33,7 +34,7 @@ internal sealed class GridRoomFixture
 
     internal static PlayerBinding Player() => new(Guid.NewGuid(), new ConnectionRoute("gateway", Guid.NewGuid(), Guid.NewGuid(), 1));
 
-    internal async Task Start(GridGameRoom room)
+    internal async Task Start(WorkerRoom room)
     {
         await room.AdmitAsync(A.PlayerId);
         await room.AdmitAsync(B.PlayerId);

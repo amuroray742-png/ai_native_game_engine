@@ -2,13 +2,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
-using AiNative.GridGame.Server;
 using AiNative.Physics.Jolt;
 using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Hosting;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.PhysicsSandbox.Server;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 using Xunit;
 using Push = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action;
@@ -82,7 +82,7 @@ public sealed class SandboxRollbackTests
         { command.PushTick = click.Value; }
         var payload = command.ToByteString();
         var sender = seat == 0 ? _fixture.A : _fixture.B;
-        room.Submit(GridRoomRequest.FromPayload(_fixture.Relay(sender, sequence, room.Tick, payload), payload), seat,
+        room.Submit(RoomInput.FromPayload(_fixture.Relay(sender, sequence, room.Tick, payload), payload), seat,
             (error, input) => receipts.Add((room.Tick, input, error)));
     }
 

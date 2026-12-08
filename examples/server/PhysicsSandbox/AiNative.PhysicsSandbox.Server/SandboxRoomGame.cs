@@ -1,10 +1,10 @@
 using System;
 using System.Numerics;
 using System.Text.Json;
-using AiNative.GridGame.Server;
 using AiNative.Physics;
 using AiNative.PhysicsSandbox.Hosting;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 using SandboxAction = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action;
 
@@ -46,7 +46,7 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
         }
     }
 
-    public void Submit(GridRoomRequest request, int seat, Action<string?, long?> complete)
+    public void Submit(RoomInput request, int seat, Action<string?, long?> complete)
     {
         var command = SandboxWire.ReadCommand(request.Payload);
         if (command.Generation != _generation || request.ExpectedTick > Tick)

@@ -19,6 +19,7 @@ using AiNative.Server.Configuration;
 using AiNative.Server.Diagnostics;
 using AiNative.Server.Lifecycle;
 using AiNative.Server.Protocol.Messages;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 
 namespace AiNative.Examples.GameServer
@@ -61,9 +62,10 @@ namespace AiNative.Examples.GameServer
                     {
                         if (module == physics)
                         {
-                            var realtime = new RealtimeWorkerOptions(() => new SandboxRoomGame(physics, configuration, seed),
-                                message => GridRoomRequest.FromPayload(message, SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command).ToByteString()));
-                            return new GridWorkerService(local, epoch, lobby, send, service, configuration, seed, log: log, realtime: realtime);
+                            return RoomWorkerService.CreateRealtime(local, epoch, lobby, send, service,
+                                () => new SandboxRoomGame(physics, configuration, seed),
+                                message => RoomInput.FromPayload(message, SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command).ToByteString()),
+                                physics.Timing.TicksPerSecond, snapshotIntervalTicks: 3, log);
                         }
                         GridRoomTraceOptions? trace = options.TryGetValue("--evidence-dir", out string? path)
                             ? new GridRoomTraceOptions(WorkerEnvironment(module), evidence = new RoomEvidenceWriter(path)) : null;

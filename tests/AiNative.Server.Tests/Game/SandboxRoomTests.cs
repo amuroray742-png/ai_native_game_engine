@@ -4,7 +4,6 @@ using System.Numerics;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AiNative.GridGame.Server;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Physics;
@@ -51,17 +50,45 @@ public sealed class SandboxRoomTests
     }
 
     [Fact]
+    public async Task RealtimeRoomStepsAtTheSelectedRateAndPublishesAtTheSelectedInterval()
+    {
+        var fixture = new GridRoomFixture();
+        var clock = new Clock();
+        var module = new PhysicsSandboxModule(new JoltWorldFactory());
+        var config = JsonSerializer.Deserialize<JsonElement>("""{"bodies":[],"workerThreads":0}""");
+        await using var room = TwoPlayerRoom.CreateRealtime(fixture.Route, () => new SandboxRoomGame(module, config, 42),
+            () => { }, ticksPerSecond: 10, snapshotIntervalTicks: 2, clock);
+        await fixture.Start(room);
+        var bytes = new Command { Generation = 1, Action = SandboxAction.SpawnBox }.ToByteString();
+        var receipt = room.SubmitAsync(RoomInput.FromPayload(fixture.Relay(fixture.A, 1, 0, bytes), bytes));
+
+        // This clock has 60 units per second. At 10 Hz the first step is due at 6 units.
+        await room.SnapshotAsync(fixture.A.PlayerId);
+        clock.Now = 5;
+        Assert.Equal(0, (await room.CheckTimeoutsAsync()).Tick);
+        Assert.False(receipt.IsCompleted);
+        clock.Now = 6;
+        Assert.Equal(0, (await room.CheckTimeoutsAsync()).Tick);
+        Assert.Equal(1, (await receipt.WaitAsync(TimeSpan.FromSeconds(2))).Tick);
+        clock.Now = 12;
+        var published = await room.CheckTimeoutsAsync();
+        Assert.Equal(2, published.Tick);
+        SandboxWire.ReadWorld(published.Observation!, out var bodies);
+        Assert.Single(bodies);
+    }
+
+    [Fact]
     public async Task ControlLossBeforeNextStepSettlesInputAndReconnectDoesNotApplyIt()
     {
         var fixture = new GridRoomFixture();
         var clock = new Clock();
         var physics = new PhysicsSandboxModule(new JoltWorldFactory());
         var scenario = JsonSerializer.Deserialize<JsonElement>("""{"bodies":[],"workerThreads":0}""");
-        await using var room = new GridGameRoom(fixture.Route, () => new SandboxRoomGame(physics, scenario, 42),
-            () => { }, clock);
+        await using var room = TwoPlayerRoom.CreateRealtime(fixture.Route, () => new SandboxRoomGame(physics, scenario, 42),
+            () => { }, ticksPerSecond: 60, snapshotIntervalTicks: 3, clock);
         await fixture.Start(room);
         var bytes = new Command { Generation = 1, Action = SandboxAction.SpawnBox }.ToByteString();
-        var request = GridRoomRequest.FromPayload(fixture.Relay(fixture.A, 1, 0, bytes), bytes);
+        var request = RoomInput.FromPayload(fixture.Relay(fixture.A, 1, 0, bytes), bytes);
         var pending = room.SubmitAsync(request);
         await room.SnapshotAsync(fixture.A.PlayerId);
         Assert.False(pending.IsCompleted);
@@ -88,14 +115,14 @@ public sealed class SandboxRoomTests
         var clock = new Clock();
         var module = new PhysicsSandboxModule(new JoltWorldFactory());
         var config = JsonSerializer.Deserialize<JsonElement>("""{"bodies":[],"workerThreads":0}""");
-        await using var room = new GridGameRoom(f.Route, () => new SandboxRoomGame(module, config, 42), () => { }, clock);
+        await using var room = TwoPlayerRoom.CreateRealtime(f.Route, () => new SandboxRoomGame(module, config, 42), () => { }, ticksPerSecond: 60, snapshotIntervalTicks: 3, clock);
         await f.Start(room);
 
         async Task<RoomCommandReply> Send(bool owner, SandboxAction action, long sequence)
         {
             var player = owner ? f.A : f.B;
             var bytes = new Command { Generation = 1, Action = action }.ToByteString();
-            return await room.SubmitAsync(GridRoomRequest.FromPayload(f.Relay(player, sequence, 0, bytes), bytes));
+            return await room.SubmitAsync(RoomInput.FromPayload(f.Relay(player, sequence, 0, bytes), bytes));
         }
 
         Assert.Equal("HostOnly", (await Send(false, SandboxAction.Restart, 1)).Code);
