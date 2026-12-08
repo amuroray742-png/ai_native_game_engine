@@ -33,13 +33,9 @@ public class RoomWorkerService : IGameWorkerService
         ServiceConfiguration service, Func<IRealtimeRoomGame> createGame, Func<ServerMessage, RoomInput> readCommand,
         int ticksPerSecond, int snapshotIntervalTicks, ServerLog? log = null)
     {
-        ArgumentNullException.ThrowIfNull(createGame);
         ArgumentNullException.ThrowIfNull(readCommand);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticksPerSecond);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(snapshotIntervalTicks);
-        return new RoomWorkerService(local, epoch, lobby, send, service,
-            (route, notify) => TwoPlayerRoom.CreateRealtime(route, createGame, notify, ticksPerSecond,
-                snapshotIntervalTicks, TimeProvider.System), readCommand, publishFrames: true, log);
+        var factory = TwoPlayerRoom.RealtimeFactory(createGame, ticksPerSecond, snapshotIntervalTicks, TimeProvider.System);
+        return new RoomWorkerService(local, epoch, lobby, send, service, factory, readCommand, publishFrames: true, log);
     }
 
     internal RoomWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,

@@ -10,6 +10,7 @@ internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Fun
 {
     private IRealtimeRoomGame? _game;
     private long _previousTime;
+    private bool _closing;
     // Elapsed clock ticks multiplied by ticksPerSecond. One full step costs TimestampFrequency units.
     // Carry the integer remainder so extra mailbox polls cannot lose fractions of a step.
     private Int128 _stepProgress;
@@ -21,7 +22,13 @@ internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Fun
         return _game.Capture();
     }
 
-    protected override void DisposeGame() => _game?.Dispose();
+    protected override void DisposeGame()
+    {
+        _closing = true;
+        try
+        { _game?.CancelPending("RoomLost"); }
+        finally { _game?.Dispose(); }
+    }
 
     protected override TimeSpan NextWake(TimeSpan deadline) =>
         ShouldStep ? TimeSpan.FromSeconds(Math.Max(0.001,
@@ -44,8 +51,14 @@ internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Fun
         {
             _stepProgress -= Clock.TimestampFrequency;
             _game!.Step();
-            if (_game.Tick % snapshotIntervalTicks == 0)
+            bool paused = _game.Paused;
+            if (paused || _game.Tick % snapshotIntervalTicks == 0)
             { Publish(); }
+            if (paused)
+            {
+                ResetClock();
+                break;
+            }
         }
     }
 
@@ -73,18 +86,49 @@ internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Fun
 
     protected override RoomCommandReply? Apply(RoomInput request, int seat, Action<RoomCommandReply> complete)
     {
-        _game!.Submit(request, seat, (error, input) =>
+        IRealtimeRoomGame game = _game!;
+        bool wasPaused = game.Paused;
+        bool submitting = true;
+        (string? Error, long? Input)? immediate = null;
+        bool settled = false;
+        try
+        { game.Submit(request, seat, ReceiveResult); }
+        catch
         {
-            if (error == null)
-            { RecordActivity(); }
-            if (!input.HasValue && error == null)
-            {
-                ResetClock();
-                Publish();
-            }
-            complete(new RoomCommandReply(request.RequestId, request.RequestSequence, error ?? "Ok",
-                true, input, _game.Tick, error == null, error, Revision));
-        });
+            // A failing Submit has an unknown outcome. Cleanup must not turn a retained callback into a receipt.
+            settled = true;
+            throw;
+        }
+        submitting = false;
+        if (immediate is { } result)
+        { Settle(result.Error, result.Input); }
         return null;
+
+        void ReceiveResult(string? error, long? input)
+        {
+            if (settled)
+            { return; }
+            settled = true;
+            if (submitting)
+            { immediate = (error, input); }
+            else
+            { Settle(error, input); }
+        }
+
+        void Settle(string? error, long? input)
+        {
+            if (!_closing && error == null)
+            {
+                RecordActivity();
+                if (!input.HasValue || (wasPaused && !game.Paused))
+                {
+                    ResetClock();
+                    Publish();
+                }
+            }
+            long? tick = _closing && error != null ? Tick : game.Tick;
+            complete(new RoomCommandReply(request.RequestId, request.RequestSequence, error ?? "Ok",
+                true, input, tick, error == null, error, Revision));
+        }
     }
 }

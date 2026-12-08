@@ -56,8 +56,9 @@ public sealed class SandboxRoomTests
         var clock = new Clock();
         var module = new PhysicsSandboxModule(new JoltWorldFactory());
         var config = JsonSerializer.Deserialize<JsonElement>("""{"bodies":[],"workerThreads":0}""");
-        await using var room = TwoPlayerRoom.CreateRealtime(fixture.Route, () => new SandboxRoomGame(module, config, 42),
-            () => { }, ticksPerSecond: 10, snapshotIntervalTicks: 2, clock);
+        var createRoom = TwoPlayerRoom.RealtimeFactory(() => new SandboxRoomGame(module, config, 42),
+            ticksPerSecond: 10, snapshotIntervalTicks: 2, clock);
+        await using var room = createRoom(fixture.Route, () => { });
         await fixture.Start(room);
         var bytes = new Command { Generation = 1, Action = SandboxAction.SpawnBox }.ToByteString();
         var receipt = room.SubmitAsync(RoomInput.FromPayload(fixture.Relay(fixture.A, 1, 0, bytes), bytes));
@@ -84,8 +85,9 @@ public sealed class SandboxRoomTests
         var clock = new Clock();
         var physics = new PhysicsSandboxModule(new JoltWorldFactory());
         var scenario = JsonSerializer.Deserialize<JsonElement>("""{"bodies":[],"workerThreads":0}""");
-        await using var room = TwoPlayerRoom.CreateRealtime(fixture.Route, () => new SandboxRoomGame(physics, scenario, 42),
-            () => { }, ticksPerSecond: 60, snapshotIntervalTicks: 3, clock);
+        var createRoom = TwoPlayerRoom.RealtimeFactory(() => new SandboxRoomGame(physics, scenario, 42),
+            ticksPerSecond: 60, snapshotIntervalTicks: 3, clock);
+        await using var room = createRoom(fixture.Route, () => { });
         await fixture.Start(room);
         var bytes = new Command { Generation = 1, Action = SandboxAction.SpawnBox }.ToByteString();
         var request = RoomInput.FromPayload(fixture.Relay(fixture.A, 1, 0, bytes), bytes);
@@ -115,7 +117,9 @@ public sealed class SandboxRoomTests
         var clock = new Clock();
         var module = new PhysicsSandboxModule(new JoltWorldFactory());
         var config = JsonSerializer.Deserialize<JsonElement>("""{"bodies":[],"workerThreads":0}""");
-        await using var room = TwoPlayerRoom.CreateRealtime(f.Route, () => new SandboxRoomGame(module, config, 42), () => { }, ticksPerSecond: 60, snapshotIntervalTicks: 3, clock);
+        var createRoom = TwoPlayerRoom.RealtimeFactory(() => new SandboxRoomGame(module, config, 42),
+            ticksPerSecond: 60, snapshotIntervalTicks: 3, clock);
+        await using var room = createRoom(f.Route, () => { });
         await f.Start(room);
 
         async Task<RoomCommandReply> Send(bool owner, SandboxAction action, long sequence)

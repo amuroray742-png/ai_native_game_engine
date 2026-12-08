@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AiNative.Core;
 using AiNative.Server.Actors;
 using AiNative.Server.Game;
 using AiNative.Server.Protocol.Messages;
@@ -23,11 +24,15 @@ namespace AiNative.Server.Rooms
             _ = ObserveExitAsync();
         }
 
-        internal static TwoPlayerRoom CreateRealtime(RoomRoute route, Func<IRealtimeRoomGame> create, Action frameReady,
+        internal static Func<RoomRoute, Action, TwoPlayerRoom> RealtimeFactory(Func<IRealtimeRoomGame> create,
             int ticksPerSecond, int snapshotIntervalTicks, TimeProvider clock)
         {
-            return new TwoPlayerRoom(route, room => new RealtimeRoomState(room, route, create, frameReady,
-                clock, ticksPerSecond, snapshotIntervalTicks));
+            ArgumentNullException.ThrowIfNull(create);
+            ArgumentOutOfRangeException.ThrowIfZero(ticksPerSecond);
+            var timing = new SimulationTiming(ticksPerSecond);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(snapshotIntervalTicks);
+            return (route, frameReady) => new TwoPlayerRoom(route, room => new RealtimeRoomState(room, route, create,
+                frameReady, clock, timing.TicksPerSecond, snapshotIntervalTicks));
         }
 
         internal bool Overloaded => _actor.Overloaded;
@@ -61,9 +66,9 @@ namespace AiNative.Server.Rooms
         public override Task<RoomCommandReply> SubmitAsync(RoomInput request)
         {
             ArgumentNullException.ThrowIfNull(request);
-            return _actor.Ask(room => room.Submit(request), control: false, bytes: request.RetainedBytes,
-                onRejected: result => Task.FromResult(new RoomCommandReply(request.RequestId, request.RequestSequence,
-                    result == PostResult.Full ? "Busy" : "RoomLost", false, null, null, null, null, 0))).Unwrap();
+            return _actor.AskDeferred(room => room.Submit(request), control: false, bytes: request.RetainedBytes,
+                onRejected: result => new RoomCommandReply(request.RequestId, request.RequestSequence,
+                    result == PostResult.Full ? "Busy" : "RoomLost", false, null, null, null, null, 0));
         }
 
         /// <summary>停止接纳、在房间线程排空并释放游戏，等待线程退出。取消仅取消等待。</summary>
