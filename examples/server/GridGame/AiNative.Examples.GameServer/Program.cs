@@ -39,19 +39,20 @@ namespace AiNative.Examples.GameServer
                 var options = Parse(args);
                 if (options["--role"] != "game" || !ulong.TryParse(options["--seed"], NumberStyles.None, CultureInfo.InvariantCulture, out ulong seed))
                 { throw new ArgumentException("需要 game 角色与服务器提供的无符号 64 位种子。"); }
-                DeploymentConfiguration deployment = DeploymentConfiguration.Parse(await ReadFileAsync(options["--deployment"]));
+                DeploymentConfiguration deployment = DeploymentConfiguration.Parse(ReadFile(options["--deployment"]));
                 ServiceConfiguration service = deployment.Services.Single(item => item.ServiceId == options["--service"] && item.Role == ServerRole.Game);
-                var (module, configuration) = registry.ReadScenario(JsonData.Parse(await ReadFileAsync(options["--scenario"])));
+                var (module, configuration) = registry.ReadScenario(JsonData.Parse(ReadFile(options["--scenario"])));
                 if (module.Id != service.GameId || module.Version.ToString(CultureInfo.InvariantCulture) != service.GameVersion ||
                     JsonData.Hash(configuration) != service.ConfigurationDigest)
                 { throw new ArgumentException("服务器场景与部署游戏身份、版本或配置摘要不匹配。"); }
 
-                var sandboxSettings = SandboxRoomSettings.Default;
+                Func<SandboxRoomSettings> readSettings = () => SandboxRoomSettings.Default;
                 if (options.TryGetValue("--room-settings", out string? settingsPath))
                 {
                     if (module != physics)
                     { throw new ArgumentException("--room-settings 只用于物理沙盒。"); }
-                    sandboxSettings = SandboxRoomSettings.Read(JsonData.Parse(await ReadFileAsync(settingsPath)));
+                    readSettings = () => SandboxRoomSettings.Read(JsonData.Parse(ReadFile(settingsPath)));
+                    _ = readSettings();
                 }
                 if (module == physics)
                 {
@@ -70,7 +71,7 @@ namespace AiNative.Examples.GameServer
                         if (module == physics)
                         {
                             return RoomWorkerService.CreateRealtime(local, epoch, lobby, send, service,
-                                () => new SandboxRoomGame(physics, configuration, seed, sandboxSettings),
+                                readSettings, settings => new SandboxRoomGame(physics, configuration, seed, settings),
                                 message => RoomInput.FromPayload(message, SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command).ToByteString()),
                                 physics.Timing.TicksPerSecond, snapshotIntervalTicks: 3, log);
                         }
@@ -110,13 +111,13 @@ namespace AiNative.Examples.GameServer
             BuildEnvironment.Current(module, typeof(GridWorkerService).Assembly, typeof(RoleHost).Assembly,
                 typeof(ServerPeer).Assembly, typeof(AiNative.Multiplayer.Protocol.Serialization.MultiplayerCodec).Assembly);
 
-        private static async Task<byte[]> ReadFileAsync(string path)
+        private static byte[] ReadFile(string path)
         {
             using var file = File.OpenRead(path);
             if (file.Length is <= 0 or > 1024 * 1024)
             { throw new ArgumentException("清单或场景大小无效。"); }
             var bytes = new byte[(int)file.Length];
-            await file.ReadExactlyAsync(bytes);
+            file.ReadExactly(bytes);
             return bytes;
         }
 

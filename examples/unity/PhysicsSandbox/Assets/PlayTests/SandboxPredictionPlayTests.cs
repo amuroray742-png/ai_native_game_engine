@@ -328,6 +328,86 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
+        public IEnumerator RoomButtonSwitchesOnlyLocalPredictionDuringPlay()
+        {
+            yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("PhysicsSandbox");
+            double deadline = Time.realtimeSinceStartupAsDouble + 30;
+            while (Object.FindFirstObjectByType<SandboxFrontView>() == null && Time.realtimeSinceStartupAsDouble < deadline)
+            { yield return null; }
+            var view = Object.FindFirstObjectByType<SandboxFrontView>();
+            Assert.NotNull(view);
+            var frontend = Object.FindFirstObjectByType<SandboxFrontend>();
+            var link = new Link();
+            frontend.Online(link);
+            try
+            {
+                var client = frontend.Session;
+                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+                link.Hello();
+                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+                using var world = new JoltWorldFactory().Create();
+                world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
+                link.Snapshot(world.GetBodies(), 0, 0, true);
+                Assert.True(view.prediction.isActiveAndEnabled);
+                var label = view.prediction.GetComponentInChildren<UnityEngine.UI.Text>();
+                view.prediction.onClick.Invoke();
+                Assert.AreEqual("本地预测：关", label.text);
+                view.pushX.onClick.Invoke();
+                Assert.IsNull(client.LocalPrediction);
+                view.prediction.onClick.Invoke();
+                Assert.AreEqual("本地预测：开", label.text);
+                Assert.NotNull(client.LocalPrediction);
+                Assert.AreEqual(1, link.Requests.Count(frame => frame.SubmitCommand != null));
+            }
+            finally { frontend.enabled = false; }
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            while (!app.Idle && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+            Assert.True(app.Idle);
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchingPredictionKeepsWireTicksAndUsesTheLatestPartiallyConfirmedFrame()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            using var world = new JoltWorldFactory().Create();
+            world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
+            world.Add(new BodyDefinition(3, ShapeKind.Box, true, new V(.5f), new V(20, 0, 0), Q.Identity));
+            link.Snapshot(world.GetBodies(), 0, 0, true);
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            yield return client.SubmitAsync(Action.PushY, 2).ToCoroutine();
+            Assert.NotNull(client.LocalPrediction);
+            world.ApplyImpulse(2, V.UnitX);
+            world.ApplyImpulse(3, V.UnitX * 10);
+            world.Step(1f / 60);
+            link.Ack(1, true, 1);
+            link.Snapshot(world.GetBodies(), 1, 1, false);
+
+            client.SetPredictionEnabled(false);
+            Assert.IsNull(client.PredictThrough(3));
+            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            Assert.IsNull(client.LocalPrediction);
+            var requests = link.Requests.Where(frame => frame.SubmitCommand != null).Select(frame => frame.SubmitCommand).ToArray();
+            CollectionAssert.AreEqual(new long[] { 1, 2, 3 }, requests.Select(request => request.RequestSequence));
+            Assert.GreaterOrEqual(SandboxWire.ReadCommand(requests[2].Command).PushTick, 2);
+            client.SetPredictionEnabled(true);
+            var preview = client.PredictThrough(4)!;
+            Assert.Greater(preview.Single(body => body.Id == 3).Position.X, 20,
+                "Resuming prediction must include the remote push in the latest frame.");
+            Assert.Greater(preview.Single(body => body.Id == 2).Velocity.Y, 0);
+            client.SetPredictionEnabled(false);
+            link.Ack(2, false, 2);
+            link.Ack(3, true, 3);
+            link.Snapshot(world.GetBodies(), 3, 3, false);
+            client.SetPredictionEnabled(true);
+            Assert.IsNull(client.LocalPrediction);
+            Assert.AreEqual(3, link.Requests.Count(frame => frame.SubmitCommand != null));
+        }
+
+        [UnityTest]
         public IEnumerator GeneratedSessionPredictsNewCommandsAndReplaysAfterRejection()
         {
             var link = new Link();
@@ -344,7 +424,10 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return prediction.SubmitAsync(bonus).ToCoroutine();
             Assert.AreEqual(10, prediction.Simulation.World!.Score);
             Assert.AreEqual(1, link.Requests.Count(frame => frame.SubmitCommand != null));
+            prediction.Simulation.SetEnabled(false);
+            Assert.IsNull(prediction.Simulation.World);
             link.Ack(1, false, 1);
+            prediction.Simulation.SetEnabled(true);
             Assert.AreEqual(6, prediction.Simulation.World!.Score);
             Assert.AreEqual(2, link.Requests.Count(frame => frame.SubmitCommand != null));
             link.Ack(2, true, 2);

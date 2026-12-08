@@ -122,6 +122,26 @@ public sealed class RealtimeRoomLifecycleTests
             ticksPerSecond, snapshotIntervalTicks: 2, _clock));
     }
 
+    [Fact]
+    public async Task NewRoomsCaptureSettingsAtAllocationEvenBeforeTheFirstRoomStarts()
+    {
+        int nextWindow = 0;
+        var windows = new System.Collections.Generic.List<int>();
+        var create = TwoPlayerRoom.RealtimeFactory(() => nextWindow, window =>
+        {
+            windows.Add(window);
+            return new DeferredGame();
+        }, ticksPerSecond: 10, snapshotIntervalTicks: 2, _clock);
+        await using var first = create(_fixture.Route, () => { });
+        nextWindow = 400;
+        var secondFixture = new GridRoomFixture();
+        await using var second = create(secondFixture.Route, () => { });
+        nextWindow = 1000;
+        await _fixture.Start(first);
+        await secondFixture.Start(second);
+        Assert.Equal(new[] { 0, 400 }, windows);
+    }
+
     private TwoPlayerRoom CreateRoom(Action? onFrame = null)
     {
         var createRoom = TwoPlayerRoom.RealtimeFactory(() => _game, ticksPerSecond: 10, snapshotIntervalTicks: 2, _clock);

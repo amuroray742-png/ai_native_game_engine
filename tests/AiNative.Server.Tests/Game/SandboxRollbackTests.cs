@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using AiNative.Hosting;
+using AiNative.Physics;
 using AiNative.Physics.Jolt;
 using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Hosting;
@@ -109,6 +110,46 @@ public sealed class SandboxRollbackTests
             { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal([(arrival, (long?)1, (string?)null)], receipts);
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 400)]
+    [InlineData(true, 400)]
+    public void LocalPreviewAndServerRewindIndependentlyControlTheSameLatePush(bool predict, int windowMs)
+    {
+        var settings = SandboxRoomSettings.Read(JsonSerializer.SerializeToElement(new { pushRewindMilliseconds = windowMs }));
+        using var server = Room(settings);
+        using var reference = Room();
+        var factory = new JoltWorldFactory();
+        using var preview = new RealtimePrediction<IPhysicsWorld, Command>(SandboxWire.PredictPush, world => world.Step(1f / 60));
+        preview.SetEnabled(predict);
+        SandboxWire.ReadWorld(server.Capture(), out var initial);
+        preview.Correct(0, 0, () => factory.CreatePredictionWorld(initial));
+        var command = new Command { Action = Push.PushX, Target = 2, Generation = 1, PushTick = 1 };
+        preview.Predict(1, command, command.PushTick);
+        preview.AdvanceTo(4);
+        Assert.Equal(predict, preview.World != null);
+        if (predict) { Assert.True(preview.World!.GetBodies().Single(body => body.Id == 2).Position.X > 0); }
+        var receipts = new List<(long Head, long? Sequence, string? Error)>();
+        int expected = windowMs == 0 ? 8 : 1;
+        for (int tick = 1; tick <= 8; ++tick)
+        {
+            if (tick == expected) { Submit(reference, Push.PushX, 0, 1, null, []); }
+            if (tick == 8)
+            { Submit(server, command.Action, 0, 1, command.PushTick, receipts); }
+            reference.Step();
+            server.Step();
+        }
+        var snapshot = server.Capture();
+        var authoritative = SandboxWire.ReadWorld(snapshot, out var bodies);
+        Assert.Equal(expected, authoritative.Trails.Single(trail => trail.Id == 2).PushedA);
+        Assert.Equal(Physics(reference.Capture()), Physics(snapshot));
+        Assert.Equal([(8L, (long?)1, (string?)null)], receipts);
+        preview.Correct(8, 1, () => factory.CreatePredictionWorld(bodies));
+        Assert.False(preview.HasPending);
+        Assert.Null(preview.World);
     }
 
     [Theory]

@@ -8,6 +8,16 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-08 客户端预测与房间回算独立开关
+
+基于 `487f8ce` 的 Windows x64 工作区，用同一笔第 1 步点击、第 8 步到达的推球测试四种组合。预测开启时球在回执前移动。窗口为零时推力在第 8 步执行，窗口为 400 毫秒时补到第 1 步。四组各收到一次回执，最终物理状态分别与对应的按时执行对照一致。另用两个先后分配的房间核对设置在分配时固定。[四组合对照](../tests/AiNative.Server.Tests/Game/SandboxRollbackTests.cs) · [房间配置隔离](../tests/AiNative.Server.Tests/Game/RealtimeRoomLifecycleTests.cs)
+
+Unity 6000.3.23f1 的 41 项沙盒 PlayMode 用例全部通过。真实对局菜单可以在推球等待回执时关、开预测。最新快照已包含第一笔推球和另一个箱子的移动时，恢复预测保留该移动，并只重放剩余输入。新游戏模板的联机运行时脚本另用该 Editor 的 C# 编译器和项目程序集编译通过。[Unity 切换与回执测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
+
+Windows 上 `dotnet test AiNative.sln --no-restore` 通过 279 项引擎测试和 410 项服务端测试。用 `python scripts/server/verify_physics_clients.py --prediction --run-id sandbox-switches-20261208` 重新构建 Windows x64 IL2CPP Player，默认窗口下两个独立客户端在第 361 步取得相同权威状态，双方位置误差均为零。重连、第二个房间和服务停机通过。该次 `GameAssembly.dll` 的 SHA-256 为 `1723396e1c9f322dbbf6e366e94511f4c8379d9d9a252a524914f18ec410dc95`。[双客户端复现步骤](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
+
+Windows x64 Release 对比了 `487f8ce` 的原沙盒历史和本次公共组件。场景为 64 个动态球、60 步窗口、检查点间隔 6 步，第 84 步收到第 24 步的推力。先预热一次，再交替运行两种实现各 10 次。双方都从第 18 步检查点重放 66 步，保留 11 个检查点，物理状态字节合计 156,783（仅计物理载荷），发布的 6,288 字节世界快照逐字节一致。单次回算耗时原实现平均 4.83 ms、最大 7.51 ms，公共实现平均 4.61 ms、最大 7.22 ms。这些数值对应本机这一固定场景。[沙盒适配](../examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/SandboxPushHistory.cs) · [公共组件](../src/AiNative.Server.Rooms/FixedStepRollback.cs)
+
 ### 2026-12-08 沙盒推球回看与命中改判
 
 基于 `88ed8b1` 的本次工作区在 Windows x64 通过全部 398 项服务端测试。窗口用例覆盖 0、16、17、199、400、1000 毫秒及无效配置。两席房间在第 21 步向双方发布碰撞，第 24 步补入 B 在第 2 步推开箱子的操作。两席随后都读到落空，最终位姿和速度与按时执行一致，A 重发原请求仍取得第 12 步的回执。[窗口与按时执行对照](../tests/AiNative.Server.Tests/Game/SandboxRollbackTests.cs) · [两席命中改判用例](../tests/AiNative.Server.Tests/Game/SandboxRoomTests.cs)

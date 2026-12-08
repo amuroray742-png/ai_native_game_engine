@@ -37,6 +37,16 @@ namespace AiNative.Hosting
         public TWorld? World { get; private set; }
         public long Tick { get; private set; }
         public bool HasPending => _pending.Count > 0;
+        public bool Enabled { get; private set; } = true;
+
+        /// <summary>Switch local simulation for this client. Keep the latest authoritative baseline
+        /// and outstanding inputs so enabling can resume without submitting any input again.</summary>
+        public void SetEnabled(bool enabled)
+        {
+            if (Enabled == enabled) { return; }
+            Enabled = enabled;
+            Rebuild(Tick);
+        }
 
         /// <summary>The receipt watermark must describe this exact simulation step.
         /// The restore function must own an immutable, recipient-visible frame.</summary>
@@ -130,6 +140,11 @@ namespace AiNative.Hosting
             long end = Math.Min(tick, Horizon);
             if (Tick >= end)
             { return; }
+            if (!Enabled)
+            {
+                Tick = end;
+                return;
+            }
             World ??= _restore();
             while (Tick < end)
             {

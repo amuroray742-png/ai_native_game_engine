@@ -29,7 +29,7 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly RealtimePrediction<SandboxPredictedBodies, Command> _prediction =
             new RealtimePrediction<SandboxPredictedBodies, Command>((world, command) => world.Push(command), world => world.Step(),
                 SandboxWire.PushHistorySteps + MaxSimulatedDelayMs * PhysicsSandboxModule.TicksPerSecond / 1000);
-        private long _next, _processed, _localToServerSteps;
+        private long _next, _processed, _frameProcessed, _localToServerSteps;
         internal readonly SandboxConfirmedPlayback ConfirmedPlayback = new SandboxConfirmedPlayback();
         private double _frameQueueSeconds, _snapshotQueueSeconds;
         internal SnapshotClock Clock { get; private set; }
@@ -48,6 +48,19 @@ namespace AiNative.Examples.PhysicsPlay
         internal long? LastAppliedTick { get; private set; }
         internal World? MotionFrame { get; private set; }
         internal SandboxPredictedBodies? LocalPrediction => _prediction.World;
+        internal bool PredictionEnabled => _prediction.Enabled;
+
+        internal void SetPredictionEnabled(bool enabled)
+        {
+            if (_prediction.Enabled == enabled) { return; }
+            _prediction.SetEnabled(enabled);
+            if (!enabled)
+            {
+                ConfirmedPlayback.Reset();
+                // The display may have held an older frame while awaiting another local push.
+                if (_hasMotion) { CorrectPrediction(Clock.Tick, Bodies, _frameProcessed); }
+            }
+        }
 
         protected override async UniTask WriteFrameAsync(IMessageConnection connection, byte[] bytes)
         {
@@ -156,7 +169,7 @@ namespace AiNative.Examples.PhysicsPlay
             _replayingServerSteps = false;
             _localToServerSteps = 0;
             _hasMotion = false;
-            _next = _processed = 0;
+            _next = _processed = _frameProcessed = 0;
         }
 
         protected override void ResetView()
@@ -198,21 +211,19 @@ namespace AiNative.Examples.PhysicsPlay
             _hasMotion = true;
             // A reconnect carries the latest receipt even if the published physics frame is older.
             var receipt = snapshot.LastCommandResult;
-            long processed = _processed;
+            long processed = _frameProcessed;
             if (receipt == null || (!receipt.TickNull && receipt.Tick <= snapshot.Tick))
             { processed = Math.Max(processed, snapshot.LastRequestSequence); }
+            _frameProcessed = processed;
             // A frame with no new input cannot supersede a local impulse it hasn't seen.
-            if (_prediction.HasPending && processed < _next && !bodiesChanged)
+            if (_prediction.Enabled && _prediction.HasPending && processed < _next && !bodiesChanged)
             {
                 bool withinOverlap = _prediction.HoldUnrevisedFrame(snapshot.Tick);
                 if (processed == _processed || (_localToServerSteps == 0 && withinOverlap && _next - _processed < MultiplayerCodec.MaximumPipelinedCommands)) { return; }
             }
             var previous = _prediction.World;
             long visibleTick = checked(_prediction.Tick + (_replayingServerSteps ? 0 : _localToServerSteps));
-            _processed = processed;
-            _prediction.Correct(snapshot.Tick, processed, () => new SandboxPredictedBodies(_factory, bodies),
-                cmd => cmd.PushTick);
-            _replayingServerSteps = _prediction.HasPending;
+            CorrectPrediction(snapshot.Tick, bodies, processed);
             if (_replayingServerSteps) { _prediction.AdvanceTo(visibleTick); }
             if (previous != null && !bodiesChanged && _localToServerSteps > 0 && visibleTick > snapshot.Tick)
             {
@@ -221,6 +232,13 @@ namespace AiNative.Examples.PhysicsPlay
                 if (_prediction.World != null) { released.ExceptWith(_prediction.World.Affected); }
                 if (released.Count > 0) { ConfirmedPlayback.Start(released, visibleTick, Clock.ReceivedAt); }
             }
+        }
+
+        private void CorrectPrediction(long tick, IReadOnlyList<ObservedBody> bodies, long processed)
+        {
+            _processed = processed;
+            _prediction.Correct(tick, processed, () => new SandboxPredictedBodies(_factory, bodies), cmd => cmd.PushTick);
+            _replayingServerSteps = _prediction.HasPending;
         }
 
         protected override void AfterSnapshot() => Frame?.Invoke();

@@ -29,6 +29,14 @@ namespace GameRooms
         internal bool CanSubmit => preview?.CanSubmit ?? Session.CanAct;
         partial void ConfigurePrediction();
 
+        /// <summary>Switch the configured local preview. Queued room commands keep their order.</summary>
+        public void SetPredictionEnabled(bool enabled)
+        {
+            if (preview == null) { throw new InvalidOperationException("Call UsePrediction before switching local prediction."); }
+            preview.SetPredictionEnabled(enabled);
+            Update();
+        }
+
         public void UsePrediction<TWorld>(Func<JsonElement, TWorld> restore, Action<TWorld, JsonElement> apply,
             Action<TWorld> step, Func<TWorld, JsonElement> observe) where TWorld : class, IDisposable
         {
