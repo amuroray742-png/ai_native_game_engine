@@ -43,7 +43,8 @@ namespace AiNative.Hosting
         /// and outstanding inputs so enabling can resume without submitting any input again.</summary>
         public void SetEnabled(bool enabled)
         {
-            if (Enabled == enabled) { return; }
+            if (Enabled == enabled)
+            { return; }
             Enabled = enabled;
             Rebuild(Tick);
         }

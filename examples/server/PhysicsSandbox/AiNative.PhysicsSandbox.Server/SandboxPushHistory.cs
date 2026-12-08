@@ -33,8 +33,10 @@ internal sealed class SandboxPushHistory(PhysicsSandboxModule module, int rewind
             Observer.Record(frame.Step, frame.Pushes);
         }
         // Creating or removing a body establishes a boundary, including its stable ID.
-        if (command is SpawnBody or RemoveBody) { _history.Clear(); }
-        if (command == null) { return null; }
+        if (command is SpawnBody or RemoveBody)
+        { _history.Clear(); }
+        if (command == null)
+        { return null; }
         var applied = result.Frames[checked((int)(result.InputTick - result.FirstTick))];
         return applied.Step.Inputs[^1].Result.Error;
     }
@@ -42,13 +44,15 @@ internal sealed class SandboxPushHistory(PhysicsSandboxModule module, int rewind
     private void ApplyRevision(RollbackAdvance<Frame> revision)
     {
         var observer = Observer.CopyThrough(revision.FirstTick - 1);
-        foreach (var frame in revision.Frames) { observer.Record(frame.Step, frame.Pushes); }
+        foreach (var frame in revision.Frames)
+        { observer.Record(frame.Step, frame.Pushes); }
         Observer = observer;
     }
 
     private static Frame Step(SandboxHost host, IReadOnlyList<RollbackInput<Input>> inputs)
     {
-        foreach (var input in inputs) { host.Submit(input.Command.Action); }
+        foreach (var input in inputs)
+        { host.Submit(input.Command.Action); }
         var step = host.AdvanceTick();
         var pushes = new List<SandboxObserverHistory.Push>();
         for (int i = 0; i < inputs.Count; ++i)

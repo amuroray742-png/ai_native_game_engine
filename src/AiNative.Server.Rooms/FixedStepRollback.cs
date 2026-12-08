@@ -63,7 +63,8 @@ public sealed class FixedStepRollback<TWorld, TCheckpoint, TCommand, TFrame>
         if (target < next)
         { return Replay(ref world, incoming, applyRevision); }
         var frame = _step(world, [incoming]);
-        if (_window > 0) { _inputs.Add(incoming); }
+        if (_window > 0)
+        { _inputs.Add(incoming); }
         return new(next, next, [frame]);
     }
 
@@ -87,7 +88,8 @@ public sealed class FixedStepRollback<TWorld, TCheckpoint, TCommand, TFrame>
                 if (tick > baseline.Tick && tick % _interval == 0)
                 { checkpoints.Add((tick, _capture(candidate))); }
                 int first = cursor;
-                while (cursor < replay.Count && replay[cursor].AppliedTick == tick + 1) { ++cursor; }
+                while (cursor < replay.Count && replay[cursor].AppliedTick == tick + 1)
+                { ++cursor; }
                 frames.Add(_step(candidate, cursor == first ? [] : replay.GetRange(first, cursor - first)));
             }
             applyRevision?.Invoke(revised);

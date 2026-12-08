@@ -131,12 +131,14 @@ public sealed class SandboxRollbackTests
         preview.Predict(1, command, command.PushTick);
         preview.AdvanceTo(4);
         Assert.Equal(predict, preview.World != null);
-        if (predict) { Assert.True(preview.World!.GetBodies().Single(body => body.Id == 2).Position.X > 0); }
+        if (predict)
+        { Assert.True(preview.World!.GetBodies().Single(body => body.Id == 2).Position.X > 0); }
         var receipts = new List<(long Head, long? Sequence, string? Error)>();
         int expected = windowMs == 0 ? 8 : 1;
         for (int tick = 1; tick <= 8; ++tick)
         {
-            if (tick == expected) { Submit(reference, Push.PushX, 0, 1, null, []); }
+            if (tick == expected)
+            { Submit(reference, Push.PushX, 0, 1, null, []); }
             if (tick == 8)
             { Submit(server, command.Action, 0, 1, command.PushTick, receipts); }
             reference.Step();

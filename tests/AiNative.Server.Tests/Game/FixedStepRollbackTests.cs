@@ -25,7 +25,8 @@ public sealed class FixedStepRollbackTests
         var history = new FixedStepRollback<World, (int Position, int Speed), Move, int>(window, 2,
             w => { ++captures; return (w.Position, w.Speed); }, state => new World(state.Position, state.Speed), Step);
         var world = new World();
-        for (int tick = 0; tick < 4; ++tick) { history.Advance(ref world, tick, null); }
+        for (int tick = 0; tick < 4; ++tick)
+        { history.Advance(ref world, tick, null); }
         var revision = history.Advance(ref world, 4, new Move(3), 1);
         Assert.Equal(applied, revision.InputTick);
         Assert.Equal(position, world.Position);
@@ -48,11 +49,13 @@ public sealed class FixedStepRollbackTests
         var history = new FixedStepRollback<World, (int X, int V), Move, int>(8, 2,
             w => (w.Position, w.Speed), state =>
             {
-                if (inject && failure == "restore") { throw new InvalidOperationException(); }
+                if (inject && failure == "restore")
+                { throw new InvalidOperationException(); }
                 return candidate = new World(state.X, state.V);
             }, (w, moves) =>
             {
-                if (inject && failure == "step") { throw new InvalidOperationException(); }
+                if (inject && failure == "step")
+                { throw new InvalidOperationException(); }
                 return Step(w, moves);
             });
         var original = new World();
@@ -65,7 +68,8 @@ public sealed class FixedStepRollbackTests
         Assert.Same(original, current);
         Assert.Equal(4, current.Position);
         Assert.False(current.Disposed);
-        if (candidate != null) { Assert.True(candidate.Disposed); }
+        if (candidate != null)
+        { Assert.True(candidate.Disposed); }
         inject = false;
         var revision = history.Advance(ref current, 2, new Move(5), 1);
         Assert.True(original.Disposed);
@@ -84,8 +88,10 @@ public sealed class FixedStepRollbackTests
         for (int tick = 1; tick <= 10; ++tick)
         {
             // The two inputs for step 2 keep the order in which they reached the room.
-            if (tick == 2) { reference.Speed = 3; }
-            if (tick == 5) { reference.Speed = 4; }
+            if (tick == 2)
+            { reference.Speed = 3; }
+            if (tick == 5)
+            { reference.Speed = 4; }
             reference.Position += reference.Speed;
             var (move, target) = tick switch
             {
@@ -95,14 +101,16 @@ public sealed class FixedStepRollbackTests
                 _ => ((Move?)null, null)
             };
             history.Advance(ref world, tick - 1, move, target);
-            if (tick >= 8) { Assert.Equal(reference.Position, world.Position); }
+            if (tick >= 8)
+            { Assert.Equal(reference.Position, world.Position); }
         }
         world.Dispose();
     }
 
     private static int Step(World world, IReadOnlyList<RollbackInput<Move>> inputs)
     {
-        foreach (var input in inputs) { world.Speed = input.Command.Speed; }
+        foreach (var input in inputs)
+        { world.Speed = input.Command.Speed; }
         world.Position += world.Speed;
         return world.Position;
     }
