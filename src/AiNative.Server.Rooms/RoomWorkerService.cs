@@ -27,6 +27,17 @@ public class RoomWorkerService : IGameWorkerService
     private readonly Task _retry;
     private readonly ServerLog? _log;
 
+    /// <summary>创建双席固定步 Worker。房间线程在第二席入房时创建游戏，双方同步后开始推进。
+    /// readCommand 校验玩法正文并生成稳定的请求摘要。每隔 snapshotIntervalTicks 步发布一次权威快照。</summary>
+    public static RoomWorkerService CreateRealtime(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
+        ServiceConfiguration service, Func<IRealtimeRoomGame> createGame, Func<ServerMessage, RoomInput> readCommand,
+        int ticksPerSecond, int snapshotIntervalTicks, ServerLog? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(readCommand);
+        var factory = TwoPlayerRoom.RealtimeFactory(createGame, ticksPerSecond, snapshotIntervalTicks, TimeProvider.System);
+        return new RoomWorkerService(local, epoch, lobby, send, service, factory, readCommand, publishFrames: true, log);
+    }
+
     internal RoomWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
         ServiceConfiguration service, Func<RoomRoute, Action, WorkerRoom> createRoom,
         Func<ServerMessage, RoomInput> readCommand, bool publishFrames, ServerLog? log = null, bool synchronizeOnSecondSeat = true)

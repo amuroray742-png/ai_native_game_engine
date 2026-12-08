@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text.Json;
+using AiNative.Hosting;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Unity;
 using AiNative.Unity.Multiplayer;
@@ -24,7 +25,7 @@ namespace GameRooms
         internal event Action LocalEnded;
         private void OnLocalEnded() => LocalEnded?.Invoke();
         private IRoomPreview preview;
-        private double receivedAt;
+        private SnapshotClock clock;
         internal bool CanSubmit => preview?.CanSubmit ?? Session.CanAct;
         partial void ConfigurePrediction();
 
@@ -46,15 +47,15 @@ namespace GameRooms
 
         internal void ShowFrame(JsonElement state, JsonElement events)
         {
-            receivedAt = Time.realtimeSinceStartupAsDouble;
+            if (preview != null && Session.Tick.HasValue)
+            { clock = new SnapshotClock(Session.Tick.Value, Time.realtimeSinceStartupAsDouble, Game.Module.Timing.TicksPerSecond); }
             Game.ShowRemote(preview?.Observation(state) ?? state, events);
         }
 
         private void Update()
         {
             if (preview == null || Session.Status != "Running" || !Session.HasBaseline || !Session.Tick.HasValue) { return; }
-            long steps = (long)((Time.realtimeSinceStartupAsDouble - receivedAt) * Game.Module.Timing.TicksPerSecond);
-            if (preview.Advance(Session.Tick.Value + steps))
+            if (preview.Advance(clock.EstimateTick(Time.realtimeSinceStartupAsDouble, 24)))
             { Game.ShowRemotePreview(preview.Observation(Session.Observation)); }
         }
 

@@ -170,6 +170,8 @@ class Child:
         elif role == "game":
             scenario = "physics.scenario.json" if service["gameId"] == "physics-sandbox" else "grid.scenario.json"
             args += ["--scenario", str(ROOT / "examples/data" / scenario), "--seed", "42"]
+            if service["gameId"] == "physics-sandbox":
+                args += ["--room-settings", str(ROOT / "examples/server/PhysicsSandbox/room.json")]
             if room_evidence:
                 args += ["--evidence-dir", str(run / "rooms" / self.name)]
         self.log = run / (self.name + ".jsonl")

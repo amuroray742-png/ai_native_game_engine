@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections;
+using AiNative.Unity.Multiplayer;
 using AiNative.UnityCore.UI;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -104,21 +105,19 @@ namespace AiNative.Examples.GridGame.Play
         }
         private void Connect()
         {
-            string host = _view.host.text.Trim();
-            if (host.Length == 0 || !int.TryParse(_view.port.text, out int port) || port < 1 || port > 65535)
+            if (!RoomEndpoint.TryParse(_view.host.text, _view.port.text, out string host, out int port))
             { _error = "请输入服务器地址和有效端口（1–65535）。"; Refresh(); return; }
             Run(() => _game.Session.ConnectAsync(host, port)).Forget();
         }
         private void Disconnect() => Run(() => _game.Session.DisconnectAsync()).Forget();
         private void Create() => Run(() => _game.Session.CreateRoomAsync()).Forget();
         private void Copy() => GUIUtility.systemCopyBuffer = RoomCode();
-        private string RoomCode() => _game.Session.ControlEpoch + "/" + _game.Session.RoomId;
+        private string RoomCode() => RoomInvitation.Format(null, _game.Session.ControlEpoch!, _game.Session.RoomId!);
         private void Join()
         {
-            string[] parts = _view.code.text.Trim().Split('/');
-            if (parts.Length != 2 || !Guid.TryParseExact(parts[0], "D", out _) || !Guid.TryParseExact(parts[1], "D", out _))
+            if (!RoomInvitation.TryParse(_view.code.text, null, out string epoch, out string roomId))
             { _error = "请输入对方复制的完整房间码。"; Refresh(); return; }
-            Run(() => _game.Session.JoinRoomAsync(parts[0], parts[1])).Forget();
+            Run(() => _game.Session.JoinRoomAsync(epoch, roomId)).Forget();
         }
         private async UniTask Run(Func<UniTask> action)
         {

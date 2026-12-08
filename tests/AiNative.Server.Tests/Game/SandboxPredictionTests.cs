@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
-using AiNative.GridGame.Server;
 using AiNative.Hosting;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
@@ -106,7 +105,7 @@ public sealed class SandboxPredictionTests(ITestOutputHelper output)
         {
             var payload = command.ToByteString();
             var sender = seat == 0 ? fixture.A : fixture.B;
-            server.Submit(GridRoomRequest.FromPayload(fixture.Relay(sender, seq, 0, payload), payload), seat,
+            server.Submit(RoomInput.FromPayload(fixture.Relay(sender, seq, 0, payload), payload), seat,
                 (error, input) => application.Add((seat, server.Tick, error)));
             server.Step();
         }

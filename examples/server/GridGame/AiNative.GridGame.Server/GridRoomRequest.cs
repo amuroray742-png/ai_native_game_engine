@@ -34,16 +34,6 @@ public sealed class GridRoomRequest : RoomInput
 
     private GridRoomRequest(ServerMessage message, RelayCommandBody relay) : base(message, relay) { }
 
-    public new static GridRoomRequest FromPayload(ServerMessage message, ByteString canonical)
-    {
-        var relay = message.Envelope.RelayCommand;
-        return new GridRoomRequest(message, relay)
-        {
-            Payload = canonical,
-            Digest = relay.ExpectedTick.ToString(CultureInfo.InvariantCulture) + "/" + canonical.ToBase64()
-        };
-    }
-
     public static GridRoomRequest FromRelay(ServerMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);

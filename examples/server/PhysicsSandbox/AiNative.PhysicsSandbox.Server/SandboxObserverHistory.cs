@@ -10,7 +10,7 @@ namespace AiNative.PhysicsSandbox.Server;
 
 // The audience sees revised poses for the moving contact island. Static scenery must never
 // connect independent objects into an island merely because they rest on the same floor.
-internal sealed class SandboxObserverHistory
+internal sealed class SandboxObserverHistory(int rewindSteps, int checkpointInterval)
 {
     internal readonly record struct Push(int Seat, ulong Body, long Applied, long Settled);
     private sealed class Frame(long tick, IReadOnlyList<ObservedBody> bodies)
@@ -22,10 +22,9 @@ internal sealed class SandboxObserverHistory
     }
 
     private readonly List<Frame> _frames = [];
-    // One extra checkpoint interval is needed when a later input revises the oldest compensable step.
-    private const int HistoryLength = SandboxWire.TrailSteps + 10;
-    // A 24-step gap closes in 120 steps at 1.2x. Keep enough margin for snapshot delivery.
-    private const int MarkLifetime = SandboxWire.TrailSteps * 6;
+    // Replay needs the contacts and marks at the checkpoint preceding the earliest allowed push.
+    private readonly int _historyLength = Math.Max(SandboxWire.TrailSteps + 1, rewindSteps + checkpointInterval + 1);
+    private readonly int _markLifetime = Math.Max(SandboxWire.TrailSteps, rewindSteps) * 6;
 
     public void Reset(bool sameWorld)
     {
@@ -62,7 +61,7 @@ internal sealed class SandboxObserverHistory
             }
             foreach (var (key, push) in previous.Marks)
             {
-                if (displayTrails && step.Tick - push.Settled <= MarkLifetime && current.Bodies.ContainsKey(key.Body))
+                if (displayTrails && step.Tick - push.Settled <= _markLifetime && current.Bodies.ContainsKey(key.Body))
                 { current.Marks.Add(key, push); }
             }
         }
@@ -86,7 +85,7 @@ internal sealed class SandboxObserverHistory
         if (current.Marks.Count != 0 && current.Contacts.Count != 0)
         { SpreadThroughContacts(current); }
         _frames.Add(current);
-        if (_frames.Count > HistoryLength)
+        if (_frames.Count > _historyLength)
         { _frames.RemoveAt(0); }
     }
 

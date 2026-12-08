@@ -87,6 +87,13 @@ namespace AiNative.Server.Game
             return AwaitReplyAsync(reply.Task);
         }
 
+        /// <summary>房间可在后续逻辑步结算命令。退出时若游戏未能结清已接收的命令，调用方得到 OutcomeUnknown。</summary>
+        public async Task<T> AskDeferred<T>(Func<TState, Task<T>> operation, bool control, int bytes, Func<PostResult, T> onRejected)
+        {
+            Task<T> completion = await Ask(operation, control, bytes, result => Task.FromResult(onRejected(result))).ConfigureAwait(false);
+            return await AwaitReplyAsync(completion).ConfigureAwait(false);
+        }
+
         private async Task<T> AwaitReplyAsync<T>(Task<T> reply)
         {
             // 执行器本身发生异常时可能丢弃已接纳消息，不能让调用方无限等待或认定未执行。

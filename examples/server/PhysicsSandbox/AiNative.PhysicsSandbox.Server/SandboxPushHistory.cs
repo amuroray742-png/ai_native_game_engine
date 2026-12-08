@@ -3,15 +3,14 @@ using System.Collections.Generic;
 using AiNative.Core;
 using AiNative.Physics;
 using AiNative.PhysicsSandbox.Hosting;
-using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 
 namespace AiNative.PhysicsSandbox.Server;
 
-internal sealed class SandboxPushHistory(PhysicsSandboxModule module)
+internal sealed class SandboxPushHistory(PhysicsSandboxModule module, int rewindSteps)
 {
     private const int CheckpointInterval = 6;
     private sealed record Push(long Tick, ApplyImpulse Command, SandboxObserverHistory.Push Stamp);
-    public SandboxObserverHistory Observer { get; } = new();
+    public SandboxObserverHistory Observer { get; } = new(rewindSteps, CheckpointInterval);
     private readonly List<SimulationSnapshot<SandboxState>> _checkpoints = [];
     private readonly List<Push> _pushes = [];
 
@@ -27,10 +26,10 @@ internal sealed class SandboxPushHistory(PhysicsSandboxModule module)
         long next = checked(host.Tick + 1);
         if (Observer.NeedsSeed)
         { Observer.Seed(host.Tick, host.CaptureObservation().State); }
-        if (_checkpoints.Count == 0 || host.Tick % CheckpointInterval == 0)
+        if (rewindSteps > 0 && (_checkpoints.Count == 0 || host.Tick % CheckpointInterval == 0))
         {
             _checkpoints.Add(host.CaptureCheckpoint());
-            while (_checkpoints.Count > 1 && _checkpoints[1].Runtime.Tick <= host.Tick - SandboxWire.PushHistorySteps)
+            while (_checkpoints.Count > 1 && _checkpoints[1].Runtime.Tick <= host.Tick - rewindSteps)
             { _checkpoints.RemoveAt(0); }
             _pushes.RemoveAll(push => push.Tick <= _checkpoints[0].Runtime.Tick);
         }
@@ -38,12 +37,13 @@ internal sealed class SandboxPushHistory(PhysicsSandboxModule module)
         Push? incoming = null;
         if (command is ApplyImpulse impulse)
         {
-            long oldest = Math.Max(_checkpoints[0].Runtime.Tick + 1, next - SandboxWire.PushHistorySteps);
+            long oldest = rewindSteps == 0 ? next : Math.Max(_checkpoints[0].Runtime.Tick + 1, next - rewindSteps);
             long target = Math.Clamp(requestedTick ?? next, oldest, next);
             incoming = new Push(target, impulse, new SandboxObserverHistory.Push(seat, impulse.Id, target, next));
             if (target < next)
             { return Replay(ref host, incoming, next); }
-            _pushes.Add(incoming);
+            if (rewindSteps > 0)
+            { _pushes.Add(incoming); }
         }
         if (command != null)
         { host.Submit(command); }

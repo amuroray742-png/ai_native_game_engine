@@ -1,6 +1,7 @@
 #nullable enable
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using System;
+using AiNative.Unity.Multiplayer;
 using AiNative.UnityCore.UI;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -105,7 +106,7 @@ namespace AiNative.Examples.PhysicsPlay
             _unbind.Clear();
         }
 
-        private string RoomCode => "physics-sandbox/" + Session.ControlEpoch + "/" + Session.RoomId;
+        private string RoomCode => RoomInvitation.Format("physics-sandbox", Session.ControlEpoch!, Session.RoomId!);
         private void SetDownlink(float value)
         {
             Session.SimulatedDownlinkMs = Mathf.RoundToInt(value) * 10;
@@ -119,17 +120,16 @@ namespace AiNative.Examples.PhysicsPlay
         private void Disconnect() => Run(Session.DisconnectAsync).Forget();
         private void Connect()
         {
-            string host = _view.host.text.Trim();
-            if (host.Length == 0 || !int.TryParse(_view.port.text, out int port) || port < 1 || port > 65535)
+            if (!RoomEndpoint.TryParse(_view.host.text, _view.port.text, out string host, out int port))
             { Fail("请填写服务器地址和有效端口。"); return; }
             Run(() => Session.ConnectAsync(host, port)).Forget();
         }
 
         private void Join()
         {
-            var parts = _view.code.text.Trim().Split('/');
-            if (parts.Length != 3 || parts[0] != "physics-sandbox") { Fail("请粘贴对方复制的完整房间码。"); return; }
-            Run(() => Session.JoinRoomAsync(parts[1], parts[2])).Forget();
+            if (!RoomInvitation.TryParse(_view.code.text, "physics-sandbox", out string epoch, out string roomId))
+            { Fail("请粘贴对方复制的完整房间码。"); return; }
+            Run(() => Session.JoinRoomAsync(epoch, roomId)).Forget();
         }
 
         private void Ask(Confirmation confirmation) { _confirmation = confirmation; Refresh(); }

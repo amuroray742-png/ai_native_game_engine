@@ -1,0 +1,190 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using AiNative.Server.Game;
+using AiNative.Server.Rooms;
+using Google.Protobuf;
+using Xunit;
+
+namespace AiNative.Server.Tests.Game;
+
+public sealed class RealtimeRoomLifecycleTests
+{
+    private readonly GridRoomFixture _fixture = new();
+    private readonly Clock _clock = new();
+    private readonly DeferredGame _game = new();
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShutdownSettlesOutstandingInputBeforeDisposing(bool failStep)
+    {
+        _game.FailStep = failStep;
+        await using var room = CreateRoom();
+        await _fixture.Start(room);
+        var pending = room.SubmitAsync(Request());
+        await room.SnapshotAsync(_fixture.A.PlayerId);
+        Assert.False(pending.IsCompleted);
+        if (failStep)
+        {
+            _clock.Milliseconds += 100;
+            var failure = await Assert.ThrowsAsync<RoomAdmissionException>(() => room.CheckTimeoutsAsync());
+            Assert.Equal("OutcomeUnknown", failure.Code);
+        }
+        else
+        {
+            await room.StopAsync().WaitAsync(Timeout);
+        }
+        var receipt = await pending.WaitAsync(Timeout);
+        Assert.Equal("RoomLost", receipt.Code);
+        Assert.True(receipt.Consumed);
+        Assert.False(receipt.Accepted);
+        await room.Completion.WaitAsync(Timeout);
+        Assert.Equal(failStep ? "SimulationFaulted" : "ServerStopping", (await room.ClosedSummary).EndReason);
+        Assert.Equal(receipt, room.ClosedMembers[_fixture.A.PlayerId].Snapshot.LastCommandResult);
+        Assert.True(_game.Disposed);
+    }
+
+    [Fact]
+    public async Task FailedCleanupStillReleasesResourcesAndUnblocksTheUnknownOutcome()
+    {
+        _game.FailCancellation = true;
+        var room = CreateRoom();
+        await _fixture.Start(room);
+        var pending = room.SubmitAsync(Request());
+        await room.SnapshotAsync(_fixture.A.PlayerId);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => room.StopAsync().WaitAsync(Timeout));
+        var error = await Assert.ThrowsAsync<RoomAdmissionException>(() => pending.WaitAsync(Timeout));
+        Assert.Equal("OutcomeUnknown", error.Code);
+        Assert.Equal("SimulationFaulted", (await room.ClosedSummary).EndReason);
+        Assert.True(_game.Disposed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SubmitFailurePublishesNeitherImmediateNorLateReceipts(bool completeBeforeFailure)
+    {
+        _game.FailSubmit = true;
+        _game.CompleteBeforeSubmitFailure = completeBeforeFailure;
+        await using var room = CreateRoom();
+        await _fixture.Start(room);
+        var error = await Assert.ThrowsAsync<RoomAdmissionException>(() => room.SubmitAsync(Request()).WaitAsync(Timeout));
+        Assert.Equal("OutcomeUnknown", error.Code);
+        await room.Completion.WaitAsync(Timeout);
+        Assert.Equal("SimulationFaulted", (await room.ClosedSummary).EndReason);
+        Assert.Null(room.ClosedMembers[_fixture.A.PlayerId].Snapshot.LastCommandResult);
+        Assert.True(_game.Disposed);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task GamePausingDuringCatchupPublishesThatStepOnceAndResumesWithAFreshClock(int pauseAt)
+    {
+        _game.PauseAt = pauseAt;
+        int publications = 0;
+        await using var room = CreateRoom(() => publications++);
+        await _fixture.Start(room);
+        int before = publications;
+        var pending = room.SubmitAsync(Request());
+        await room.SnapshotAsync(_fixture.A.PlayerId);
+        Assert.False(pending.IsCompleted);
+        _clock.Milliseconds = 1000;
+        var paused = await room.SnapshotAsync(_fixture.A.PlayerId);
+        var cancelled = await pending.WaitAsync(Timeout);
+        Assert.Equal("RoomNotRunning", cancelled.Code);
+        Assert.Equal(1, paused.LastRequestSequence);
+        Assert.Equal(cancelled, paused.LastCommandResult);
+        Assert.Equal(pauseAt, _game.Tick);
+        Assert.Equal(pauseAt, paused.Tick);
+        Assert.Equal("paused", paused.Observation!.ToStringUtf8());
+        Assert.Equal(before + 1, publications);
+
+        _clock.Milliseconds += 5000;
+        Assert.Equal(pauseAt, (await room.CheckTimeoutsAsync()).Tick);
+        Assert.Equal("Ok", (await room.SubmitAsync(Request("resume", sequence: 2))).Code);
+        Assert.Equal("running", (await room.CheckTimeoutsAsync()).Observation!.ToStringUtf8());
+        Assert.Equal(pauseAt, _game.Tick);
+        _clock.Milliseconds += 100;
+        await room.CheckTimeoutsAsync();
+        Assert.Equal(pauseAt + 1, _game.Tick);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(1001)]
+    public void UnsupportedRatesAreRejectedBeforeTheRoomIsAllocated(int ticksPerSecond)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TwoPlayerRoom.RealtimeFactory(() => _game,
+            ticksPerSecond, snapshotIntervalTicks: 2, _clock));
+    }
+
+    private TwoPlayerRoom CreateRoom(Action? onFrame = null)
+    {
+        var createRoom = TwoPlayerRoom.RealtimeFactory(() => _game, ticksPerSecond: 10, snapshotIntervalTicks: 2, _clock);
+        return createRoom(_fixture.Route, onFrame ?? (() => { }));
+    }
+
+    private RoomInput Request(string text = "defer", long sequence = 1)
+    {
+        var bytes = ByteString.CopyFromUtf8(text);
+        return RoomInput.FromPayload(_fixture.Relay(_fixture.A, sequence, 0, bytes), bytes);
+    }
+
+    private sealed class Clock : TimeProvider, ITimer
+    {
+        internal long Milliseconds;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => Milliseconds;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => this;
+        public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+        public void Dispose() { }
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class DeferredGame : IRealtimeRoomGame
+    {
+        private Action<string?, long?>? _pending;
+        internal bool FailStep, FailSubmit, FailCancellation, CompleteBeforeSubmitFailure, Disposed;
+        internal int PauseAt;
+        public long Tick { get; private set; }
+        public bool Paused { get; private set; }
+        public ByteString Capture() => ByteString.CopyFromUtf8(Paused ? "paused" : "running");
+
+        public void Step()
+        {
+            if (FailStep)
+            { throw new InvalidOperationException("step failed"); }
+            Tick++;
+            Paused = Tick == PauseAt;
+        }
+
+        public void Submit(RoomInput request, int seat, Action<string?, long?> complete)
+        {
+            if (request.Payload.ToStringUtf8() == "resume")
+            {
+                Paused = false;
+                complete(null, 1);
+                return;
+            }
+            _pending = complete;
+            if (CompleteBeforeSubmitFailure)
+            { complete(null, 1); }
+            if (FailSubmit)
+            { throw new InvalidOperationException("submit failed"); }
+        }
+
+        public void CancelPending(string reason)
+        {
+            if (FailCancellation)
+            { throw new InvalidOperationException("cleanup failed"); }
+            _pending?.Invoke(reason, null);
+            _pending = null;
+        }
+
+        public void Dispose() => Disposed = true;
+    }
+}

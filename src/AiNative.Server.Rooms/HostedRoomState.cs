@@ -26,8 +26,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         internal bool Bound;
         internal bool Online;
         internal long? Expires = expires;
-        internal RoomCommandReply? Last;
-        internal string? Digest;
+        internal readonly SeatCommandHistory Commands = new();
         internal ByteString? Observation;
         internal JsonElement Events = EmptyEvents;
     }
@@ -324,7 +323,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         });
         var roster = _seats.OrderBy(s => s.Index).Select(s => new RoomMember(s.Player, s.Index, s.Online)).ToArray();
         return new RoomFrame(_status, _reason, _revision, _game?.Tick, ByteString.CopyFrom(metadata),
-            seat?.Observation, seat?.Index, roster, seat?.Last?.RequestSequence ?? 0, seat?.Last);
+            seat?.Observation, seat?.Index, roster, seat?.Commands.Sequence ?? 0, seat?.Commands.Last);
     }
 
     private void Start()
@@ -379,18 +378,15 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         { return Deny("StaleConnection"); }
         if (!seat.Online)
         { return Deny("NotSynchronized"); }
-        long last = seat.Last?.RequestSequence ?? 0;
-        if (seat.Last != null && request.RequestSequence == last)
+        string? error = seat.Commands.Check(request, out var replay);
+        if (replay != null)
+        { return Task.FromResult(replay); }
+        if (error != null)
         {
-            if (seat.Digest == request.Digest)
-            { return Task.FromResult(seat.Last with { RequestId = request.RequestId }); }
-            Drop(seat);
-            return Deny("SequenceConflict");
+            if (error == "SequenceConflict")
+            { Drop(seat); }
+            return Deny(error);
         }
-        if (request.RequestSequence <= last)
-        { return Deny("SequenceTooOld"); }
-        if (request.RequestSequence - last != 1)
-        { return Deny("SequenceGap"); }
         var outstanding = _inputs.Find(i => i.Seat == seat);
         if (outstanding != null)
         {
@@ -404,9 +400,9 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
 
         Task<RoomCommandReply> Complete(string code)
         {
-            seat.Digest = request.Digest;
-            seat.Last = Reply(request, code, true);
-            return Task.FromResult(seat.Last);
+            var reply = Reply(request, code, true);
+            seat.Commands.Remember(request, reply);
+            return Task.FromResult(reply);
         }
 
         if (request.Payload.IsEmpty)
@@ -461,8 +457,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             bool accepted = result.GetProperty("accepted").GetBoolean();
             var response = new RoomCommandReply(input.Request.RequestId, input.Request.RequestSequence,
                 accepted ? "Ok" : "RuleRejected", true, sequence, game.Tick, accepted, result.GetProperty("error").GetString(), _revision);
-            input.Seat.Last = response;
-            input.Seat.Digest = input.Request.Digest;
+            input.Seat.Commands.Remember(input.Request, response);
             input.Reply.TrySetResult(response);
         }
         if (submitted.Count != 0)

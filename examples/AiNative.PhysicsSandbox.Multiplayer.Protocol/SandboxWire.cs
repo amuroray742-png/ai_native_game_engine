@@ -14,8 +14,10 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
     {
         // Bound work on the Unity main thread as well as the public frame size.
         public const int PredictionBodyLimit = 64;
+        // Client prediction lead and published pose budget are independent of the room's rewind window.
         public const int PushHistorySteps = 24;
-        public const int TrailSteps = PushHistorySteps + 4;
+        public const int TrailSteps = 28;
+        public const int MaximumPushRewindSteps = 60;
         public const float ObserverSpeed = 1.2f;
 
         public static Command ReadCommand(ByteString data)
@@ -175,6 +177,6 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
         }
 
         private static bool ValidStamp(long push, long settled, long last) =>
-            push == 0 && settled == 0 || push > 0 && push <= settled && settled <= last && settled - push <= PushHistorySteps;
+            push == 0 && settled == 0 || push > 0 && push <= settled && settled <= last && settled - push <= MaximumPushRewindSteps;
     }
 }

@@ -2,13 +2,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
-using AiNative.GridGame.Server;
+using AiNative.Hosting;
 using AiNative.Physics.Jolt;
 using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Hosting;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.PhysicsSandbox.Server;
+using AiNative.Server.Rooms;
 using Google.Protobuf;
 using Xunit;
 using Push = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action;
@@ -26,7 +27,8 @@ public sealed class SandboxRollbackTests
           {"id":"5","shape":"Box","dynamic":true,"size":[0.5,0.5,0.5],"position":[0,0.5,3],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
           {"id":"4","shape":"Box","dynamic":true,"size":[0.5,0.5,0.5],"position":[2.02,0.5,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0}]}
         """);
-    private SandboxRoomGame Room() => new(new PhysicsSandboxModule(new JoltWorldFactory()), _config, 0);
+    private SandboxRoomGame Room(SandboxRoomSettings? settings = null) =>
+        new(new PhysicsSandboxModule(new JoltWorldFactory()), _config, 0, settings);
 
     private static ByteString Physics(ByteString frame)
     {
@@ -82,7 +84,7 @@ public sealed class SandboxRollbackTests
         { command.PushTick = click.Value; }
         var payload = command.ToByteString();
         var sender = seat == 0 ? _fixture.A : _fixture.B;
-        room.Submit(GridRoomRequest.FromPayload(_fixture.Relay(sender, sequence, room.Tick, payload), payload), seat,
+        room.Submit(RoomInput.FromPayload(_fixture.Relay(sender, sequence, room.Tick, payload), payload), seat,
             (error, input) => receipts.Add((room.Tick, input, error)));
     }
 
@@ -107,6 +109,47 @@ public sealed class SandboxRollbackTests
             { Assert.Equal(Physics(reference.Capture()), Physics(delayed.Capture())); }
         }
         Assert.Equal([(arrival, (long?)1, (string?)null)], receipts);
+    }
+
+    [Theory]
+    [InlineData(0, 80)]
+    [InlineData(16, 80)]
+    [InlineData(17, 79)]
+    [InlineData(199, 69)]
+    [InlineData(400, 56)]
+    [InlineData(1000, 20)]
+    public void ConfiguredMillisecondsLimitTheActualRewindAndPublishedPushStamp(int milliseconds, int applied)
+    {
+        var settings = SandboxRoomSettings.Read(JsonSerializer.SerializeToElement(new { pushRewindMilliseconds = milliseconds }));
+        using var delayed = Room(settings);
+        using var reference = Room();
+        for (int step = 1; step <= 80; ++step)
+        {
+            if (step == applied)
+            { Submit(reference, Push.PushX, 0, 1, null, []); }
+            if (step == 80)
+            { Submit(delayed, Push.PushX, 0, 1, 1, []); }
+            reference.Step();
+            delayed.Step();
+        }
+        var frame = delayed.Capture();
+        Assert.Equal(Physics(reference.Capture()), Physics(frame));
+        var world = SandboxWire.ReadWorld(frame, out _);
+        var trail = Assert.Single(world.Trails, item => item.Id == 2);
+        Assert.Equal(applied, trail.PushedA);
+        Assert.Equal(80, trail.SettledA);
+        Assert.Equal(80 - SandboxWire.TrailSteps, world.TrailFirstTick);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("1001")]
+    [InlineData("1.5")]
+    [InlineData("\"200\"")]
+    public void InvalidRoomWindowIsRejectedAtConfigurationLoad(string value)
+    {
+        using var json = JsonDocument.Parse("{\"pushRewindMilliseconds\":" + value + "}");
+        Assert.Throws<ProtocolException>(() => SandboxRoomSettings.Read(json.RootElement));
     }
 
     [Fact]

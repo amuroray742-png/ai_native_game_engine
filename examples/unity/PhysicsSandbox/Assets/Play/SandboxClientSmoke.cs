@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using AiNative.Hosting;
+using AiNative.Unity.Multiplayer.Acceptance;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -18,6 +19,7 @@ namespace AiNative.Examples.PhysicsPlay
     internal sealed class SandboxClientSmoke : MonoBehaviour
     {
         private string _seat = "", _output = "";
+        private TwoClientRun _run = null!;
         private SandboxFrontView _view = null!;
         private SandboxFrontend _game = null!;
         private SandboxRemoteSession Session => _game.Session;
@@ -47,6 +49,7 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 _output = PhysicsPlayerSmoke.Argument("-sandboxOutput")!;
                 _seat = PhysicsPlayerSmoke.Argument("-sandboxSeat")!;
+                _run = new TwoClientRun(_output, _seat, Owner ? "B" : "A", Until);
                 string first = PhysicsPlayerSmoke.Argument("-sandboxPort1")!;
                 string second = PhysicsPlayerSmoke.Argument("-sandboxPort2")!;
                 await Click(_view.online);
@@ -71,21 +74,21 @@ namespace AiNative.Examples.PhysicsPlay
                 string original = Session.RoomId!;
                 if (Owner) { await Click(_view.sphere); }
                 await Until(() => Session.Bodies.Any(b => b.Id == 8), "shared sphere");
-                await Barrier("spawn");
+                await _run.BarrierAsync("spawn");
                 if (!Owner)
                 {
                     _view.target.text = "8";
                     await Click(_view.pushX);
                     await Until(() => !Session.Busy && Session.LastError == null, "confirmed push");
                 }
-                await Barrier("push");
+                await _run.BarrierAsync("push");
                 await Until(() => Session.Bodies.Single(b => b.Id == 8).Position.X > -1.99f, "physical motion");
                 if (Owner) { await Click(_view.pause); }
                 await Until(() => Session.Paused && !Session.Busy, "paused world");
                 Record("paused");
                 // Window screenshots need a visible player; batch runs still exercise both clients' UI.
                 if (Owner && !Application.isBatchMode) { await Capture(Path.Combine(_output, "shared-world.png")); }
-                await Barrier("paused");
+                await _run.BarrierAsync("paused");
                 if (!Owner)
                 {
                     if (_view.restart.gameObject.activeInHierarchy || _view.sphere.IsInteractable())
@@ -93,7 +96,7 @@ namespace AiNative.Examples.PhysicsPlay
                     await Session.SubmitAsync(SandboxAction.Restart);
                     await Until(() => !Session.Busy && Session.LastError == "HostOnly", "guest restart rejected");
                 }
-                await Barrier("denied");
+                await _run.BarrierAsync("denied");
                 await Reconnect("paused-recovery", second, true);
                 if (Owner) { await Click(_view.pause); }
                 await Until(() => !Session.Paused && Session.CanAct, "resumed");
@@ -103,7 +106,7 @@ namespace AiNative.Examples.PhysicsPlay
                     await Click(_view.remove);
                 }
                 await Until(() => Session.Bodies.Count == 7, "shared deletion");
-                await Barrier("deleted");
+                await _run.BarrierAsync("deleted");
                 await Reconnect("running-recovery", first, false);
                 if (Owner)
                 {
@@ -114,7 +117,7 @@ namespace AiNative.Examples.PhysicsPlay
                     await Click(_view.confirm);
                 }
                 await Until(() => Session.Generation == 2 && Session.Bodies.Count == 7, "fresh world");
-                await Barrier("restarted");
+                await _run.BarrierAsync("restarted");
                 if (testPrediction)
                 {
                     await CheckRandomPushWithDownlink();
@@ -123,11 +126,11 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 if (Owner) { await Click(_view.leave); await Click(_view.confirm); }
                 await Until(() => Session.RoomId == null && Session.Welcomed && !Session.Busy, "return to lobby");
-                await Barrier("lobby");
+                await _run.BarrierAsync("lobby");
                 await Room("second", !Owner);
                 if (Session.RoomId == original || Session.Generation != 1 || Session.Bodies.Count != 7)
                 { throw new InvalidDataException("Second room retained the first world."); }
-                await Barrier("second-ready");
+                await _run.BarrierAsync("second-ready");
                 if (testPrediction)
                 {
                     _view.playDelay.value = 35;
@@ -163,7 +166,7 @@ namespace AiNative.Examples.PhysicsPlay
             await Until(() => Session.Bodies.All(body => !body.Active), "settled ball before scene click");
             var ball = _game.transform.Find("Physics bodies/Body 2");
             Vector3 start = ball.position;
-            await Barrier("downlink-ready");
+            await _run.BarrierAsync("downlink-ready");
             if (Owner)
             {
                 long before = Session.LastRequestSequence;
@@ -208,7 +211,7 @@ namespace AiNative.Examples.PhysicsPlay
             if (Vector3.Distance(start, SandboxDisplay.Vector(Session.Bodies[1].Position)) < .01f)
             { throw new InvalidDataException("Random push did not move the shared ball"); }
             Record("downlink");
-            await Barrier("downlink-confirmed");
+            await _run.BarrierAsync("downlink-confirmed");
             if (Owner) { _view.playDownlink.value = 0; }
         }
 
@@ -217,7 +220,7 @@ namespace AiNative.Examples.PhysicsPlay
             int previousRate = Application.targetFrameRate;
             Application.targetFrameRate = 60;
             ulong previous = Session.Generation;
-            await Barrier("rapid-before-restart");
+            await _run.BarrierAsync("rapid-before-restart");
             if (Owner)
             {
                 await Click(_view.restart);
@@ -226,7 +229,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             await Until(() => Session.Generation > previous && Session.CanAct && Session.Bodies.All(b => !b.Active),
                 "fresh settled world before rapid pushes");
-            await Barrier("rapid-ready");
+            await _run.BarrierAsync("rapid-ready");
             if (Owner)
             {
                 var ball = _game.transform.Find("Physics bodies/Body 2");
@@ -260,7 +263,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             await Until(() => Session.Paused && !Session.Busy, "freeze rapid pushes");
             Record("rapid");
-            await Barrier("rapid-confirmed");
+            await _run.BarrierAsync("rapid-confirmed");
             Application.targetFrameRate = previousRate;
             if (Owner) { _view.playDownlink.value = 0; }
         }
@@ -270,20 +273,20 @@ namespace AiNative.Examples.PhysicsPlay
             if (Owner) { _view.playDownlink.value = 35; await Click(_view.pause); }
             await Until(() => !Session.Paused && Session.CanPush, "resume for automatic pushes");
             _view.target.text = "2";
-            await Barrier("auto-ready");
+            await _run.BarrierAsync("auto-ready");
             long before = Session.LastRequestSequence;
             await Click(_view.autoPush);
             await Until(() => Session.LastRequestSequence >= before + 3, "three automatic pushes confirmed");
-            await Barrier("auto-both-pushing");
+            await _run.BarrierAsync("auto-both-pushing");
             await Click(_view.autoPush);
             await Until(() => Session.CanAct && !Session.Busy, "all automatic pushes confirmed");
             if (Session.LastError != null) { throw new InvalidDataException(Session.LastError); }
             Debug.Log($"Automatic pushes confirmed for body 2: {Session.LastRequestSequence - before}");
-            await Barrier("auto-stopped");
+            await _run.BarrierAsync("auto-stopped");
             if (Owner) { await Click(_view.pause); }
             await Until(() => Session.Paused && !Session.Busy, "freeze after automatic pushes");
             Record("auto");
-            await Barrier("auto-confirmed");
+            await _run.BarrierAsync("auto-confirmed");
             if (Owner) { _view.playDownlink.value = 0; }
         }
 
@@ -310,7 +313,7 @@ namespace AiNative.Examples.PhysicsPlay
             var ball = _game.transform.Find("Physics bodies/Body 2");
             var box = _game.transform.Find("Physics bodies/Body 8");
             float startBall = ball.position.y, startBox = box.position.x;
-            await Barrier("prediction-ready");
+            await _run.BarrierAsync("prediction-ready");
             _view.target.text = "2";
             long before = Session.LastRequestSequence;
             long issued = DateTime.UtcNow.Ticks;
@@ -322,7 +325,7 @@ namespace AiNative.Examples.PhysicsPlay
             await Until(() => !Session.Busy && Session.LastRequestSequence == before + 1 && Session.LastError == null, "authoritative push");
             long ack = DateTime.UtcNow.Ticks;
             long applied = Session.LastAppliedTick!.Value;
-            await Barrier("both-confirmed");
+            await _run.BarrierAsync("both-confirmed");
             if (!Owner) { await Click(_view.pause); }
             await Until(() => Session.Paused && !Session.Busy, "freeze corrected collision");
             string digest = JsonData.Hash(SandboxWire.EncodeWorld(Session.Bodies, Session.Generation, true, prediction: true).ToByteArray());
@@ -343,7 +346,7 @@ namespace AiNative.Examples.PhysicsPlay
                 writer.WriteNumber("tick", Session.Tick!.Value); writer.WriteString("authority", digest);
                 writer.WriteNumber("positionError", error); writer.WriteEndObject();
             }));
-            await Barrier("prediction-complete");
+            await _run.BarrierAsync("prediction-complete");
         }
 
         private async UniTask CheckObserver()
@@ -354,7 +357,7 @@ namespace AiNative.Examples.PhysicsPlay
             var ball = _game.transform.Find("Physics bodies/Body 2");
             var box = _game.transform.Find("Physics bodies/Body 8");
             float initialX = ball.position.x, initialBox = box.position.x;
-            await Barrier("observer-ready");
+            await _run.BarrierAsync("observer-ready");
             if (Owner)
             {
                 _view.target.text = "2";
@@ -393,24 +396,22 @@ namespace AiNative.Examples.PhysicsPlay
                     writer.WriteNumber("boxMotionAfterSeconds", boxTime); writer.WriteEndObject();
                 }));
             }
-            await Barrier("observer-complete");
+            await _run.BarrierAsync("observer-complete");
         }
 
         private async UniTask Room(string name, bool create)
         {
-            string path = Path.Combine(_output, name + "-invite");
+            string invitation = name + "-invite";
             if (create)
             {
                 await Click(_view.create);
                 await Until(() => Session.RoomId != null && !Session.Busy, "created " + name);
                 await Click(_view.copy);
-                File.WriteAllText(path + ".tmp", GUIUtility.systemCopyBuffer);
-                File.Move(path + ".tmp", path);
+                _run.Publish(invitation, GUIUtility.systemCopyBuffer);
             }
             else
             {
-                await Until(() => File.Exists(path) && new FileInfo(path).Length == 89, "invitation " + name);
-                _view.code.text = File.ReadAllText(path);
+                _view.code.text = await _run.ReadAsync(invitation);
                 await Click(_view.join);
             }
             await Until(() => Session.CanAct && Session.Bodies.Count >= 7, "both players " + name);
@@ -436,7 +437,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             await Until(() => Session.CanAct && Session.Paused == paused && (!Owner || Session.ConnectionGeneration > generation), stage);
             if (paused) { Record("restored"); }
-            await Barrier(stage);
+            await _run.BarrierAsync(stage);
         }
 
         private void Record(string stage)
@@ -456,12 +457,6 @@ namespace AiNative.Examples.PhysicsPlay
         }
         private string Marker(string stage, string seat) => Path.Combine(_output, stage + "-" + seat);
         private void Signal(string stage) => File.WriteAllText(Marker(stage, _seat), "ok");
-        private async UniTask Barrier(string stage)
-        {
-            Signal(stage);
-            await Until(() => File.Exists(Marker(stage, Owner ? "B" : "A")), stage);
-        }
-
         private static async UniTask Capture(string path)
         {
             await Until(() => SplashScreen.isFinished, "splash screen");
@@ -490,13 +485,9 @@ namespace AiNative.Examples.PhysicsPlay
 
         private static async UniTask Until(Func<bool> predicate, string stage)
         {
-            double deadline = Time.realtimeSinceStartupAsDouble + 35;
-            do
-            {
-                await UniTask.NextFrame();
-                if (predicate()) { return; }
-            } while (Time.realtimeSinceStartupAsDouble < deadline);
-            throw new TimeoutException(stage);
+            // Allow UI and network callbacks to run before sampling the next action.
+            await UniTask.NextFrame();
+            await TwoClientRun.WaitUntilAsync(predicate, stage, 35);
         }
     }
 }

@@ -1,0 +1,5 @@
+{
+  "name": "AiNative.Unity.Multiplayer.Acceptance",
+  "references": ["UniTask"],
+  "autoReferenced": false
+}

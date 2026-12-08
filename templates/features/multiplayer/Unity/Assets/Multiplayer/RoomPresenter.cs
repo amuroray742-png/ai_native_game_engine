@@ -93,22 +93,20 @@ namespace GameRooms
             unbind.Clear();
         }
 
-        private string RoomCode => app.Game.Module.Id + "/" + session.ControlEpoch + "/" + session.RoomId;
+        private string RoomCode => RoomInvitation.Format(app.Game.Module.Id, session.ControlEpoch, session.RoomId);
 
         private void Connect()
         {
-            string host = view.host.text.Trim();
-            if (host.Length == 0 || !int.TryParse(view.port.text, out int port) || port < 1 || port > 65535)
+            if (!RoomEndpoint.TryParse(view.host.text, view.port.text, out string host, out int port))
             { error = "请填写服务器地址和有效端口。"; Refresh(); return; }
             Run(() => session.ConnectAsync(host, port)).Forget();
         }
 
         private void Join()
         {
-            string[] parts = view.code.text.Trim().Split('/');
-            if (parts.Length != 3 || parts[0] != app.Game.Module.Id)
+            if (!RoomInvitation.TryParse(view.code.text, app.Game.Module.Id, out string epoch, out string roomId))
             { error = "请粘贴这个游戏的完整房间码。"; Refresh(); return; }
-            Run(() => session.JoinRoomAsync(parts[1], parts[2])).Forget();
+            Run(() => session.JoinRoomAsync(epoch, roomId)).Forget();
         }
 
         private async UniTask Back()

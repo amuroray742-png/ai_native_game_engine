@@ -99,9 +99,9 @@
       "ainative.physicssandbox.server": {
         "type": "Project",
         "dependencies": {
-          "AiNative.GridGame.Server": "[1.0.0, )",
           "AiNative.Physics.Jolt": "[1.0.0, )",
-          "AiNative.PhysicsSandbox.Multiplayer.Protocol": "[1.0.0, )"
+          "AiNative.PhysicsSandbox.Multiplayer.Protocol": "[1.0.0, )",
+          "AiNative.Server.Rooms": "[1.0.0, )"
         }
       },
       "ainative.server": {

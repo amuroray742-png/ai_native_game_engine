@@ -23,6 +23,16 @@ UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求�
 
 提交命令的外层错误由 Gateway 处理。Worker 在投递房间前读取游戏正文，未知字段、冲突分支或缺少必填参数返回 InvalidMessage，不消费序号。结构正确的无效意图仍由房间返回 InvalidCommand 并缓存；规则拒绝消耗输入并完成 Tick。Worker 根据 match、expectedTick 和类型化命令映射出原有规范摘要，同义字段重排或换 Gateway 重发仍命中缓存。
 
+### 两人实时房间
+
+两席共享同一份可见世界的固定步游戏可以通过 [RoomWorkerService.CreateRealtime](../src/AiNative.Server.Rooms/RoomWorkerService.cs) 创建 Worker。传入游戏创建函数、命令解码函数、每秒步数及每隔几步发送一次快照。游戏实现 [IRealtimeRoomGame](../src/AiNative.Server.Rooms/IRealtimeRoomGame.cs)，在房间线程推进，按可信席位解释 [RoomInput](../src/AiNative.Server.Rooms/RoomInput.cs)。沙盒每秒 60 步，每 3 步发布一份世界。棋盘沿用按回合发送事件的方式。需要按席隐藏状态的游戏可以使用下面的模板房间。
+
+从示例迁移自定义 Worker 时，把 `AiNative.GridGame.Server.IRealtimeRoomGame` 改为 `AiNative.Server.Rooms.IRealtimeRoomGame`，将 `Submit` 的请求参数改为 `RoomInput`，并用 `RoomWorkerService.CreateRealtime` 取代 `RealtimeWorkerOptions` 装配。此次调整只涉及 C# 接口，线上仍使用 Protobuf v2。
+
+固定步频率支持每秒 1 到 1000 步。玩法可以在执行一步后暂停，房间会停在该步并发布暂停快照。停房时房间先让玩法结清等待中的输入，再释放世界。执行故障导致结果无法确定时返回 `OutcomeUnknown`，重连后以服务端记录为准。
+
+示例房间和模板都按席位保存最近一笔已处理命令的序号、正文摘要和回执。重试可以更换请求 ID，同序号且相同摘要时返回原结算结果。同序号换正文会断开该玩家连接，旧序号和跳号各自返回对应错误。模板还会将尚在等待结算的同一请求连到原结果上。游戏自己的正文规范化和命令合法性检查仍由适配器负责。
+
 ### 新游戏模板的房间
 
 GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的 `IGameModule`。每间房持有自己的规则实例、种子、席位和时钟。手动玩法收到有效操作后调用一次 `Advance()`，实时玩法按模块的 `Timing.TicksPerSecond` 推进。处于同一步的操作按房间线程的接收顺序结算。
@@ -61,7 +71,7 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 PhysicsSandbox 的 `PushHorizontal` 用于对选中的球或箱子施加一次随机平推，必须携带目标编号及两个 binary32 分量 `horizontal_x`、`horizontal_z`。两者必须组成水平单位向量（长度平方误差最多 0.00001），其他操作不能携带这两个字段。客户端在每次手动或自动推力触发时选定方向，并沿用到重发、预测和回滚。点击选择编号只更新本机界面。
 
-`PushX`、`PushY` 和 `PushHorizontal` 可以在游戏载荷里带正整数 `push_tick`，表示点击时估算的服务器物理步。Worker 接受缺少该字段的旧推球并在下一步执行。升级应先部署 Worker，再使用发送该字段的新客户端。带该字段的推球最多向前补算 24 步。通用 `expected_tick` 仍指发请求时客户端持有的服务器快照。回执的 `tick` 指结算时的服务器当前步，`input_sequence` 保留原有接收顺序。同一步的推球按服务器收到的顺序进入模拟。[补偿窗口与世界边界](realtime-prediction.md#晚到的推球怎样补算)
+`PushX`、`PushY` 和 `PushHorizontal` 可以在游戏载荷里带正整数 `push_tick`，表示点击时估算的服务器物理步。Worker 接受缺少该字段的旧推球并在下一步执行。Worker 启动参数 `--room-settings <路径>` 读取沙盒房间配置，本机启动器使用 [room.json](../examples/server/PhysicsSandbox/room.json)。省略启动参数时按 400 毫秒执行。`pushRewindMilliseconds` 允许 0–1000 整数毫秒，默认补算 24 步，最大 60 步。旧客户端最多接受相差 24 步的推球标记，启用更长的窗口前须先更新客户端。通用 `expected_tick` 仍指发请求时客户端持有的服务器快照。回执的 `tick` 指结算时的服务器当前步，`input_sequence` 保留原有接收顺序。同一步的推球按服务器收到的顺序进入模拟。回执只确认推力是否执行；其后的碰撞结果可由回算修订，双方用新的权威快照替换旧结果。[补偿窗口与世界边界](realtime-prediction.md#晚到的推球怎样补算)
 
 新版沙盒 Worker 与客户端配套部署。1 至 64 个可见刚体的 `World` 可带 `trail_first_tick` 和按物体编号排序的 `trails`。每条轨迹记录两席各自最近的相关推球步、结算步，以及从起始步到本帧的逐步位置和四元数。所有轨迹结束于外层快照的当前步，最多 29 个样本。客户端依据自己的席位选择对方造成的轨迹。大于 64 个刚体时沿用原紧凑快照。64 个动态物体同时包含两席标记和全部样本的公开消息测试含 TCP 长度共 61088 字节。[显示与测试](realtime-prediction.md#对方怎样看到推球)
 

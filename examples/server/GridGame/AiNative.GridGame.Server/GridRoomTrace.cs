@@ -46,7 +46,7 @@ internal sealed class GridRoomTrace(RoomRoute route, GridRoomTraceOptions option
 
     public void Advanced(JsonElement encoded) => _recorder!.Advanced(encoded);
 
-    public bool RecordRejection(GridRoomRequest request, RoomCommandReply reply, long? tick, long revision)
+    public bool RecordRejection(RoomInput request, RoomCommandReply reply, long? tick, long revision)
     {
         if (_rejections.Count == RejectionLimit)
         {
