@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-08",
+  "base": "88ed8b10a1f7c77da0837fe557634ffc1dab05e0",
+  "serverAndPlayerVerificationSource": "dabc64a0a578098477ec76ccbc1764ef50b525d3",
+  "engineSourceAfterFormatting": "111f2370dc208cdb32610f150338278345ea6977",
+  "environment": {
+    "os": "Windows x64",
+    "unity": "6000.3.23f1",
+    "dotnetSdk": "10.0.202",
+    "player": "IL2CPP / Direct3D 11",
+    "network": "localhost"
+  },
+  "dotnet": {
+    "engine": 279,
+    "server": 387
+  },
+  "grid": {
+    "run": "shared-grid-verified-20261208",
+    "orderingPlayMode": 3,
+    "observationsComparedWithCli": 16,
+    "workerCheckpointsCompared": 13,
+    "reconnectedSeats": [
+      "A",
+      "B"
+    ],
+    "playerSha256": {
+      "GridGame.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "3eb01a5b27d1b8c8244d023810af196c65ccf7e9d89662e9375ecafbd89a2416"
+    }
+  },
+  "physics": {
+    "run": "shared-physics-final-20261208",
+    "editor": {
+      "on": {
+        "playMode": 55,
+        "editMode": 26
+      },
+      "off": {
+        "playMode": 55,
+        "editMode": 26
+      }
+    },
+    "cliComparisons": 10,
+    "singlePlayer": true,
+    "secondRoom": true,
+    "simulatedDelayMs": 350,
+    "predictionFinalTick": 358,
+    "authorityHash": "80cb3a33dafe054cb90bd3d6b4261b2a36bde96be5779374cb219c95eebc23d7",
+    "positionErrors": {
+      "A": 0,
+      "B": 0
+    },
+    "playerSha256": {
+      "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "699708887dddbd6c01b9350686ea564e1222b0fec7ab2d01ec60616a25dba16d",
+      "ainative_jolt.dll": "8b22f87bd1d776dd33fa1f4915914dd991aabe34520e2769ddd48559860910a4"
+    }
+  },
+  "generatedGame": {
+    "framework": "6d2526d65d152557e38714fe2ea623221e997135",
+    "playMode": 3
+  },
+  "reproduce": [
+    "dotnet test tests/AiNative.Tests -c Release -p:RestoreLockedMode=true",
+    "dotnet test tests/AiNative.Server.Tests -c Release -p:RestoreLockedMode=true",
+    "python scripts/server/verify_remote_clients.py --clients il2cpp",
+    "python scripts/unity_physics.py verify --output <new-directory>",
+    "python scripts/server/verify_physics_clients.py --prediction",
+    "python scripts/verify_game_editor.py <new-directory-outside-checkout>"
+  ]
+}

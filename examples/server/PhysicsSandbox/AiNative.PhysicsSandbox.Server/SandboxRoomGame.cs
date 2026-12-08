@@ -10,10 +10,11 @@ using SandboxAction = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action;
 
 namespace AiNative.PhysicsSandbox.Server;
 
-public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement configuration, ulong seed) : IRealtimeRoomGame
+public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement configuration, ulong seed,
+    SandboxRoomSettings? settings = null) : IRealtimeRoomGame
 {
     private SandboxHost _host = module.CreatePlay(configuration, seed);
-    private readonly SandboxPushHistory _history = new(module);
+    private readonly SandboxPushHistory _history = new(module, (settings ?? SandboxRoomSettings.Default).PushRewindSteps);
     private ulong _generation = 1;
     // Delivery serializes submissions until the previous command has a definitive receipt.
     private Action<string?, long?>? _onApplied;

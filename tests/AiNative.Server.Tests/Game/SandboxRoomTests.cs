@@ -79,6 +79,79 @@ public sealed class SandboxRoomTests
     }
 
     [Fact]
+    public async Task LateDodgeCorrectsThePublishedHitForBothSeatsAndPreservesTheirReceipts()
+    {
+        var fixture = new GridRoomFixture();
+        var clock = new Clock();
+        var physics = new PhysicsSandboxModule(new JoltWorldFactory());
+        var scene = JsonSerializer.Deserialize<JsonElement>("""
+            {"workerThreads":0,"bodies":[
+              {"id":"2","shape":"Sphere","dynamic":true,"size":[0.5,0.5,0.5],"position":[0,3,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0},
+              {"id":"3","shape":"Box","dynamic":true,"size":[0.5,0.5,0.5],"position":[1.12,3,0],"rotation":[0,0,0,1],"mass":1,"friction":0,"restitution":0}]}
+            """);
+        var create = TwoPlayerRoom.RealtimeFactory(() => new SandboxRoomGame(physics, scene, 0),
+            ticksPerSecond: 60, snapshotIntervalTicks: 3, clock);
+        await using var room = create(fixture.Route, () => { });
+        await fixture.Start(room);
+        using var onTime = physics.CreatePlay(scene, 0);
+
+        async Task AdvanceTo(int target)
+        {
+            // Fence queued inputs before moving the room clock.
+            await room.CheckTimeoutsAsync();
+            while (clock.Now < target)
+            {
+                long step = Interlocked.Increment(ref clock.Now);
+                if (step == 2)
+                { onTime.Submit(new PhysicsSandbox.ApplyImpulse(3, Vector3.UnitX)); }
+                if (step == 12)
+                { onTime.Submit(new PhysicsSandbox.ApplyImpulse(2, Vector3.UnitX)); }
+                onTime.AdvanceTick();
+                await room.CheckTimeoutsAsync();
+            }
+        }
+
+        await AdvanceTo(11);
+        var ball = new Command { Generation = 1, Action = SandboxAction.PushX, Target = 2 }.ToByteString();
+        var first = RoomInput.FromPayload(fixture.Relay(fixture.A, 1, 9, ball), ball);
+        var firstReply = room.SubmitAsync(first);
+        await AdvanceTo(21);
+        var accepted = await firstReply.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(12, accepted.Tick);
+        Assert.True(accepted.Accepted);
+        foreach (var player in new[] { fixture.A, fixture.B })
+        {
+            var snapshot = await room.SnapshotAsync(player.PlayerId, player.Connection);
+            Assert.Equal(21, snapshot.Tick);
+            var hit = SandboxWire.ReadWorld(snapshot.Observation!, out _);
+            Assert.Contains(hit.Trails, trail => trail.Id == 3 && trail.SettledA == 12);
+        }
+
+        await AdvanceTo(23);
+        var box = new Command { Generation = 1, Action = SandboxAction.PushX, Target = 3, PushTick = 2 }.ToByteString();
+        var lateReply = room.SubmitAsync(RoomInput.FromPayload(fixture.Relay(fixture.B, 1, 0, box), box));
+        await AdvanceTo(24);
+        var dodge = await lateReply.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(24, dodge.Tick);
+        Assert.True(dodge.Accepted);
+        foreach (var player in new[] { fixture.A, fixture.B })
+        {
+            var snapshot = await room.SnapshotAsync(player.PlayerId, player.Connection);
+            Assert.Equal(24, snapshot.Tick);
+            Assert.Equal(player == fixture.A ? accepted : dodge, snapshot.LastCommandResult);
+            var missed = SandboxWire.ReadWorld(snapshot.Observation!, out _);
+            var target = Assert.Single(missed.Trails, trail => trail.Id == 3);
+            Assert.Equal(0, target.SettledA);
+            Assert.Equal(2, target.PushedB);
+            Assert.Equal(24, target.SettledB);
+            missed.Trails.Clear();
+            missed.ClearTrailFirstTick();
+            Assert.Equal(SandboxWire.EncodeWorld(onTime.CaptureObservation().State, 1, false, prediction: true), missed.ToByteString());
+        }
+        Assert.Equal(accepted, await room.SubmitAsync(first));
+    }
+
+    [Fact]
     public async Task ControlLossBeforeNextStepSettlesInputAndReconnectDoesNotApplyIt()
     {
         var fixture = new GridRoomFixture();

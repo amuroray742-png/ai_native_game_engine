@@ -18,6 +18,8 @@ unity run examples/unity/PhysicsSandbox -- -executeMethod AiNative.Examples.Phys
 
 在仓库根目录启动本地服务器。记下命令打印的 manifest 路径，退出时用它停服。
 
+推球回看时间在 [room.json](../../server/PhysicsSandbox/room.json) 的 `pushRewindMilliseconds` 设置。默认 400 毫秒，可填 0 到 1000 的整数。比如填 200 最多回看 12 步，填 0 关闭回算。改完重启沙盒服务器生效。要调高到超过原来的 24 步，请先更新双方客户端，再启动使用新配置的服务器。
+
 ```sh
 python3 scripts/server/start_local.py --game physics-sandbox --run-id sandbox-manual
 ```

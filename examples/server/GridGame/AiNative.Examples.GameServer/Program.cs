@@ -46,6 +46,13 @@ namespace AiNative.Examples.GameServer
                     JsonData.Hash(configuration) != service.ConfigurationDigest)
                 { throw new ArgumentException("服务器场景与部署游戏身份、版本或配置摘要不匹配。"); }
 
+                var sandboxSettings = SandboxRoomSettings.Default;
+                if (options.TryGetValue("--room-settings", out string? settingsPath))
+                {
+                    if (module != physics)
+                    { throw new ArgumentException("--room-settings 只用于物理沙盒。"); }
+                    sandboxSettings = SandboxRoomSettings.Read(JsonData.Parse(await ReadFileAsync(settingsPath)));
+                }
                 if (module == physics)
                 {
                     // Surface a missing native bridge at startup, before Lobby allocates a player to this Worker.
@@ -63,7 +70,7 @@ namespace AiNative.Examples.GameServer
                         if (module == physics)
                         {
                             return RoomWorkerService.CreateRealtime(local, epoch, lobby, send, service,
-                                () => new SandboxRoomGame(physics, configuration, seed),
+                                () => new SandboxRoomGame(physics, configuration, seed, sandboxSettings),
                                 message => RoomInput.FromPayload(message, SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command).ToByteString()),
                                 physics.Timing.TicksPerSecond, snapshotIntervalTicks: 3, log);
                         }
@@ -142,7 +149,7 @@ namespace AiNative.Examples.GameServer
                 string value = "true";
                 if (key != "--control-stdin")
                 {
-                    if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--certificate" or "--password-env" or "--evidence-dir" or "--log-dir" or "--log-level"))
+                    if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--room-settings" or "--certificate" or "--password-env" or "--evidence-dir" or "--log-dir" or "--log-level"))
                     { throw new ArgumentException("未知参数。"); }
                     index++;
                     if (index == args.Length)

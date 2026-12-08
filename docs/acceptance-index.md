@@ -8,6 +8,16 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-08 沙盒推球回看与命中改判
+
+基于 `88ed8b1` 的本次工作区在 Windows x64 通过全部 398 项服务端测试。窗口用例覆盖 0、16、17、199、400、1000 毫秒及无效配置。两席房间在第 21 步向双方发布碰撞，第 24 步补入 B 在第 2 步推开箱子的操作。两席随后都读到落空，最终位姿和速度与按时执行一致，A 重发原请求仍取得第 12 步的回执。[窗口与按时执行对照](../tests/AiNative.Server.Tests/Game/SandboxRollbackTests.cs) · [两席命中改判用例](../tests/AiNative.Server.Tests/Game/SandboxRoomTests.cs)
+
+另用默认 400 毫秒配置执行 `python scripts/server/verify_physics_clients.py --prediction --run-id sandbox-rewind-20261208`。Unity 6000.3.23f1 重新构建 Windows x64 IL2CPP Player，两端在模拟延迟下推球，最终同在第 365 步，位置误差为零。单机存读档、联机重连与第二局通过。该次 Player 的 `GameAssembly.dll` SHA-256 为 `065558ce47260a0bcb65198a59964581e459af3c9eda899576c5c6fc83ef548f`。[双客户端复现步骤](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
+
+### 2026-12-08 公共联机能力复验
+
+在 Windows x64 和 Unity 6000.3.23f1 上验证本轮提取。279 项引擎测试、387 项服务器测试全部通过，包含新玩法在一步中自行暂停，以及房间带着未结输入关闭的场景。棋盘的两个 IL2CPP Player 断线恢复后，16 份客户端观察和 13 个 Worker 检查点与 CLI 一致。沙盒在 350 毫秒模拟延迟下双人推球，最终两端都停在第 358 步，位置误差为零。沙盒开启与关闭域重载各通过 55 项 PlayMode 和 26 项 EditMode，10 组 CLI 对照通过。独立生成的游戏通过 3 项 PlayMode 测试。[被测版本、Player 指纹与复现入口](evidence/shared-multiplayer/20261208/summary.json)
+
 ### 2026-12-07 Windows 新版复验
 
 主线 `30e1e80` 的 Windows、Linux CI 各通过 278 项引擎测试、376 项服务器测试和 108 次独立 CLI 调用。已核对两平台 TRX 及比较制品，五组回放均为 `HostTracesMatched`。[主线 CI](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/47300778498)
