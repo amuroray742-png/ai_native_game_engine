@@ -27,6 +27,10 @@ UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求�
 
 两席共享同一份可见世界的固定步游戏可以通过 [RoomWorkerService.CreateRealtime](../src/AiNative.Server.Rooms/RoomWorkerService.cs) 创建 Worker。传入游戏创建函数、命令解码函数、每秒步数及每隔几步发送一次快照。游戏实现 [IRealtimeRoomGame](../src/AiNative.Server.Rooms/IRealtimeRoomGame.cs)，在房间线程推进，按可信席位解释 [RoomInput](../src/AiNative.Server.Rooms/RoomInput.cs)。沙盒每秒 60 步，每 3 步发布一份世界。棋盘沿用按回合发送事件的方式。需要按席隐藏状态的游戏可以使用下面的模板房间。
 
+从示例迁移自定义 Worker 时，把 `AiNative.GridGame.Server.IRealtimeRoomGame` 改为 `AiNative.Server.Rooms.IRealtimeRoomGame`，将 `Submit` 的请求参数改为 `RoomInput`，并用 `RoomWorkerService.CreateRealtime` 取代 `RealtimeWorkerOptions` 装配。此次调整只涉及 C# 接口，线上仍使用 Protobuf v2。
+
+固定步频率支持每秒 1 到 1000 步。玩法可以在执行一步后暂停，房间会停在该步并发布暂停快照。停房时房间先让玩法结清等待中的输入，再释放世界。执行故障导致结果无法确定时返回 `OutcomeUnknown`，重连后以服务端记录为准。
+
 示例房间和模板都按席位保存最近一笔已处理命令的序号、正文摘要和回执。重试可以更换请求 ID，同序号且相同摘要时返回原结算结果。同序号换正文会断开该玩家连接，旧序号和跳号各自返回对应错误。模板还会将尚在等待结算的同一请求连到原结果上。游戏自己的正文规范化和命令合法性检查仍由适配器负责。
 
 ### 新游戏模板的房间
