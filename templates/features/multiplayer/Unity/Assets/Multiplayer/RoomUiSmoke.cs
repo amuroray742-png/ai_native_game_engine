@@ -1,7 +1,7 @@
 #if ROOM_UI_SMOKE && UNITY_STANDALONE_OSX
 using System;
 using System.Globalization;
-using System.IO;
+using AiNative.Unity.Multiplayer.Acceptance;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -12,7 +12,8 @@ namespace GameRooms
     // Only compiled into players explicitly built for the two-process acceptance check.
     internal static class RoomUiSmoke
     {
-        private static string directory, role;
+        private static string role;
+        private static TwoClientRun clients;
         private static int initial, step;
         private static bool Host => role == "host";
 
@@ -27,7 +28,7 @@ namespace GameRooms
             }
             role = Option("-roomSmokeRole");
             if (role == null) { return; }
-            directory = Option("-roomSmokeDirectory");
+            clients = new TwoClientRun(Option("-roomSmokeDirectory"), role, Host ? "guest" : "host", Wait);
             initial = int.Parse(Option("-roomInitialScore"), CultureInfo.InvariantCulture);
             step = int.Parse(Option("-roomScoreStep"), CultureInfo.InvariantCulture);
             Run(Option("-roomPort")).Forget();
@@ -58,15 +59,14 @@ namespace GameRooms
                         await Wait(() => !string.IsNullOrEmpty(Field<Text>("RoomCode")?.text), "room code");
                         await Press("Copy");
                         code = GUIUtility.systemCopyBuffer;
-                        Publish(key + "-room", code);
+                        clients.Publish(key + "-room", code);
                         // Host-start rooms enable this button once the minimum player count is reached.
                         await Wait(() => Field<Button>("Add point") != null || Ready("StartRoom"), "start condition");
                         if (Ready("StartRoom")) { await Press("StartRoom"); }
                     }
                     else
                     {
-                        await Wait(() => File.Exists(PathFor(key + "-room")), "host room code");
-                        code = File.ReadAllText(PathFor(key + "-room"));
+                        code = await clients.ReadAsync(key + "-room");
                         await Wait(() => Ready("Join"), "join button");
                         Field<InputField>("Code").text = code;
                         await Press("Join");
@@ -74,25 +74,25 @@ namespace GameRooms
                     if (code == previous) { throw new InvalidOperationException("The second room reused the first room code."); }
                     previous = code;
                     await Score(initial);
-                    await Barrier(key + "-ready");
+                    await clients.BarrierAsync(key + "-ready");
                     if (Host) { await Press("Add point"); }
                     await Score(initial + step);
-                    await Barrier(key + "-first-input");
+                    await clients.BarrierAsync(key + "-first-input");
                     if (!Host) { await Press("Add point"); }
                     await Score(initial + 2 * step);
-                    await Barrier(key + "-second-input");
+                    await clients.BarrierAsync(key + "-second-input");
                     if (creator) { await Press("ExitGame"); }
                     await Wait(() => Ready("Create") && !Ready("Copy"), "return to lobby");
-                    await Barrier(key + "-lobby");
+                    await clients.BarrierAsync(key + "-lobby");
                     Debug.Log($"Room UI smoke {role} round {round} ({(creator ? "created" : "joined")}): {initial} -> {initial + step} -> {initial + 2 * step}");
                 }
-                Publish(role + "-passed", "ok");
+                clients.Publish(role + "-passed", "ok");
                 Application.Quit(0);
             }
             catch (Exception error)
             {
                 Debug.LogException(error);
-                Publish(role + "-failed", error.ToString());
+                clients.Publish(role + "-failed", error.ToString());
                 Application.Quit(1);
             }
         }
@@ -123,26 +123,9 @@ namespace GameRooms
 
         private static UniTask Score(int expected) =>
             Wait(() => Field<Text>("Score")?.text == expected.ToString(CultureInfo.InvariantCulture), "score " + expected);
-        private static string PathFor(string name) => Path.Combine(directory, name);
-        private static void Publish(string key, string value)
-        {
-            File.WriteAllText(PathFor(key + ".tmp"), value);
-            File.Move(PathFor(key + ".tmp"), PathFor(key));
-        }
-        private static async UniTask Barrier(string key)
-        {
-            Publish(key + "-" + role, "ready");
-            await Wait(() => File.Exists(PathFor(key + "-" + (Host ? "guest" : "host"))), key);
-        }
         private static async UniTask Wait(Func<bool> condition, string waitingFor)
         {
-            float deadline = Time.realtimeSinceStartup + 40;
-            while (!condition())
-            {
-                if (Time.realtimeSinceStartup > deadline)
-                { throw new TimeoutException("Waiting for " + waitingFor + ". Room status: " + Field<Text>("Status")?.text); }
-                await UniTask.Yield();
-            }
+            await TwoClientRun.WaitUntilAsync(condition, waitingFor, 40, () => "Room status: " + Field<Text>("Status")?.text);
             Canvas.ForceUpdateCanvases();
         }
     }

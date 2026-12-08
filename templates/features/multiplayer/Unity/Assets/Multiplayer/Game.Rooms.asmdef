@@ -3,6 +3,7 @@
   "references": [
     "Game.Rules",
     "AiNative.Unity",
+    "AiNative.Unity.Multiplayer.Acceptance",
     "AiNative.Unity.Multiplayer",
     "AiNative.UnityCore",
     "AiNative.UnityCore.Assets",

@@ -12,6 +12,7 @@ using AiNative.Examples.GridGame.Play;
 using AiNative.GridGame;
 using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
+using AiNative.Unity.Multiplayer;
 using AiNative.UnityCore.Network;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
@@ -27,6 +28,25 @@ namespace AiNative.Examples.GridGame.PlayTests
         private const string Opponent = "12345678-1234-1234-1234-123456784444";
         private static ByteString Uuid(string value) => WireUuid.Encode(Guid.Parse(value));
         private static MatchRef Match => new MatchRef { ControlEpoch = Uuid(Epoch), RoomId = Uuid(Room) };
+
+        [Test]
+        public void RoomCodePreservesBothClientFormatsAndRejectsOtherGames()
+        {
+            string legacy = RoomInvitation.Format(null, Epoch, Room);
+            string qualified = RoomInvitation.Format("physics-sandbox", Epoch, Room);
+            Assert.AreEqual(Epoch + "/" + Room, legacy);
+            Assert.AreEqual("physics-sandbox/" + legacy, qualified);
+            Assert.IsTrue(RoomInvitation.TryParse("  " + legacy + "  ", null, out string epoch, out string room));
+            Assert.AreEqual(Epoch, epoch);
+            Assert.AreEqual(Room, room);
+            Assert.IsTrue(RoomInvitation.TryParse(qualified, "physics-sandbox", out epoch, out room));
+            Assert.AreEqual(Epoch, epoch);
+            Assert.AreEqual(Room, room);
+            Assert.IsFalse(RoomInvitation.TryParse(legacy, "physics-sandbox", out _, out _));
+            Assert.IsFalse(RoomInvitation.TryParse(qualified, null, out _, out _));
+            Assert.IsFalse(RoomInvitation.TryParse(qualified, "another-game", out _, out _));
+            Assert.IsFalse(RoomInvitation.TryParse("physics-sandbox/" + Epoch + "/broken", "physics-sandbox", out _, out _));
+        }
 
         [UnityTest]
         public IEnumerator DuplicateGapAndOldConnectionNeverReplayAnimations()

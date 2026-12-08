@@ -8,6 +8,7 @@
     "AiNative.UnityCore.Network",
     "AiNative.UnityCore.UI",
     "UniTask",
+    "AiNative.Unity.Multiplayer.Acceptance",
     "AiNative.Unity.Multiplayer"
   ]
 }

@@ -7,6 +7,7 @@ using System.IO;
 using System.Text.Json;
 using AiNative.GridGame;
 using AiNative.Hosting;
+using AiNative.Unity.Multiplayer.Acceptance;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
@@ -16,7 +17,7 @@ namespace AiNative.Examples.GridGame.Play
     public sealed class GridRemoteSmoke : MonoBehaviour
     {
         private string _seat = "";
-        private string _peer = "";
+        private TwoClientRun _run = null!;
         private string _output = "";
         private readonly List<JsonElement> _frames = new();
         private GridRemoteView _panel = null!;
@@ -47,8 +48,8 @@ namespace AiNative.Examples.GridGame.Play
             {
                 _seat = Argument("-remoteSmokeSeat")!;
                 if (_seat != "A" && _seat != "B") { throw new ArgumentException("Invalid validation seat"); }
-                _peer = _seat == "A" ? "B" : "A";
                 _output = Argument("-remoteSmokeOutput")!;
+                _run = new TwoClientRun(_output, _seat, _seat == "A" ? "B" : "A", Until);
                 var menu = await GridSmokeInput.Window<GridMenu>();
                 await GridSmokeInput.PressAsync(menu.online);
                 _panel = await GridSmokeInput.Window<GridRemoteView>();
@@ -88,13 +89,11 @@ namespace AiNative.Examples.GridGame.Play
                 string code = GUIUtility.systemCopyBuffer;
                 if (code != session.ControlEpoch + "/" + session.RoomId) { throw new InvalidDataException("Clipboard room code differs."); }
                 File.WriteAllText(roomFile, session.RoomId);
-                PublishInvite(Path.Combine(_output, "invite.txt"), code);
+                _run.Publish("invite.txt", code);
             }
             else
             {
-                string invite = Path.Combine(_output, "invite.txt");
-                await Until(() => File.Exists(invite) && new FileInfo(invite).Length == 73, "copied invitation");
-                _panel.code.text = File.ReadAllText(invite);
+                _panel.code.text = await _run.ReadAsync("invite.txt");
                 await GridSmokeInput.PressAsync(_panel.join);
             }
             await Until(() => session.Status == "Running" && _controller.DisplayedTick == 0, "initial board");
@@ -102,7 +101,7 @@ namespace AiNative.Examples.GridGame.Play
             string match = session.RoomId!;
             long generation = session.ConnectionGeneration;
             Record("initial", 0);
-            await Barrier("initial");
+            await _run.BarrierAsync("initial");
 
             for (int tick = 1; tick <= 6; tick++)
             {
@@ -113,7 +112,7 @@ namespace AiNative.Examples.GridGame.Play
                         await GridSmokeInput.PressAsync(_panel.back);
                         if (!_panel.confirmation.activeInHierarchy) { throw new InvalidDataException("Leave confirmation did not open."); }
                     }
-                    await Barrier("before-final-attack");
+                    await _run.BarrierAsync("before-final-attack");
                 }
                 if (owner == (tick <= 3 || tick == 6))
                 {
@@ -129,7 +128,7 @@ namespace AiNative.Examples.GridGame.Play
                 }
                 await Until(() => _controller.DisplayedTick == tick, "render Tick " + tick);
                 Record("tick", tick);
-                if (tick < 6) { await Barrier("tick-" + tick); }
+                if (tick < 6) { await _run.BarrierAsync("tick-" + tick); }
                 if (tick != 1) { continue; }
 
                 if (owner)
@@ -160,7 +159,7 @@ namespace AiNative.Examples.GridGame.Play
                     await Until(() => session.Status == "Running" && _controller.DisplayedTick == 1, "owner returned");
                 }
                 Record("resumed", 1);
-                await Barrier("resumed");
+                await _run.BarrierAsync("resumed");
             }
 
             if (session.View!.Winner != Side.A || session.Status != "Finished" || _frames.Count != 8)
@@ -178,24 +177,23 @@ namespace AiNative.Examples.GridGame.Play
             if (Time.realtimeSinceStartup - resultShown < GridUiApplication.ResultDisplaySeconds - 0.2f ||
                 session.PlayerId != player || !session.Welcomed)
             { throw new InvalidDataException("The result closed too soon or the lobby lost its player."); }
-            await Barrier("finished-room-left");
+            await _run.BarrierAsync("finished-room-left");
             // A second room verifies that a confirmed exit terminates a running game for the peer.
-            string next = Path.Combine(_output, "second-invite.txt");
+            const string next = "second-invite.txt";
             if (owner)
             {
                 await GridSmokeInput.PressAsync(_panel.create);
                 await Until(() => session.RoomId != null, "second room");
                 await GridSmokeInput.PressAsync(_panel.copy);
-                PublishInvite(next, GUIUtility.systemCopyBuffer);
+                _run.Publish(next, GUIUtility.systemCopyBuffer);
             }
             else
             {
-                await Until(() => File.Exists(next) && new FileInfo(next).Length == 73, "second invitation");
-                _panel.code.text = File.ReadAllText(next);
+                _panel.code.text = await _run.ReadAsync(next);
                 await GridSmokeInput.PressAsync(_panel.join);
             }
             await Until(() => session.Status == "Running", "second match");
-            await Barrier("second-running");
+            await _run.BarrierAsync("second-running");
             if (owner)
             {
                 await GridSmokeInput.PressAsync(_panel.back);
@@ -208,28 +206,8 @@ namespace AiNative.Examples.GridGame.Play
             }
         }
 
-        private static void PublishInvite(string path, string code)
-        {
-            File.WriteAllText(path + ".tmp", code);
-            File.Move(path + ".tmp", path);
-        }
-
-        private async UniTask Barrier(string phase)
-        {
-            File.WriteAllText(Path.Combine(_output, phase + "-" + _seat), "");
-            await Until(() => File.Exists(Path.Combine(_output, phase + "-" + _peer)), phase);
-        }
-
-        private async UniTask Until(Func<bool> ready, string step)
-        {
-            float deadline = Time.realtimeSinceStartup + 45;
-            while (!ready())
-            {
-                if (Time.realtimeSinceStartup > deadline)
-                { throw new TimeoutException(step + ": " + _controller?.Session?.LastError + " " + _controller?.DisplayError); }
-                await UniTask.NextFrame();
-            }
-        }
+        private UniTask Until(Func<bool> ready, string step) =>
+            TwoClientRun.WaitUntilAsync(ready, step, 45, () => _controller?.Session?.LastError + " " + _controller?.DisplayError);
 
         private void Record(string phase, int tick)
         {
