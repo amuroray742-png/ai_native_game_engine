@@ -68,14 +68,33 @@ namespace AiNative.Examples.PhysicsPlay
             _core = core;
         }
 
+        private readonly SandboxArenaCamera _arenaCamera = new();
         private readonly System.Collections.Generic.List<RaycastResult> _pointerHits = new();
+
+        private void LateUpdate()
+        {
+            Bounds? floor = _owner switch
+            {
+                SandboxScene scene when scene.Ready => scene.Display.ArenaFloor,
+                SandboxFrontend front => front.ArenaFloor,
+                _ => null
+            };
+            if (floor is Bounds arena && MatchTarget() is InputField target && Camera.main is Camera camera)
+            { _arenaCamera.Fit(camera, (RectTransform)target.transform.parent, arena); }
+            else { _arenaCamera.Restore(); }
+        }
+
+        private InputField? MatchTarget()
+        {
+            if (_ui.TryGet<SandboxHud>(out var hud, out _) && hud.isActiveAndEnabled) { return hud.Target; }
+            if (_ui.TryGet<SandboxFrontView>(out var front, out _)) { return front.target; }
+            return null;
+        }
+
         internal void SelectBodyAt(SandboxDisplay display, Vector2 screen)
         {
-            InputField target;
-            if (_ui.TryGet<SandboxHud>(out var hud, out _) && hud.isActiveAndEnabled) { target = hud.Target; }
-            else if (_ui.TryGet<SandboxFrontView>(out var front, out _) && front.play.activeInHierarchy) { target = front.target; }
-            else { return; }
-
+            var target = MatchTarget();
+            if (target == null || !target.isActiveAndEnabled) { return; }
             var events = EventSystem.current;
             _pointerHits.Clear();
             events.RaycastAll(new PointerEventData(events) { position = screen }, _pointerHits);
@@ -134,6 +153,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal void Detach(MonoBehaviour scene)
         {
             if (!ReferenceEquals(scene, _owner)) { return; }
+            _arenaCamera.Restore();
             _owner = null;
             var lifetime = _lifetime!;
             _lifetime = null;
@@ -164,6 +184,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         private void OnDestroy()
         {
+            _arenaCamera.Restore();
             if (_core != null) { _core.CloseAsync().Forget(Debug.LogException); }
         }
     }
