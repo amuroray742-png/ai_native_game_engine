@@ -88,8 +88,15 @@ public sealed class RealtimeRoomLifecycleTests
         await using var room = CreateRoom(() => publications++);
         await _fixture.Start(room);
         int before = publications;
+        var pending = room.SubmitAsync(Request());
+        await room.SnapshotAsync(_fixture.A.PlayerId);
+        Assert.False(pending.IsCompleted);
         _clock.Milliseconds = 1000;
-        var paused = await room.CheckTimeoutsAsync();
+        var paused = await room.SnapshotAsync(_fixture.A.PlayerId);
+        var cancelled = await pending.WaitAsync(Timeout);
+        Assert.Equal("RoomNotRunning", cancelled.Code);
+        Assert.Equal(1, paused.LastRequestSequence);
+        Assert.Equal(cancelled, paused.LastCommandResult);
         Assert.Equal(pauseAt, _game.Tick);
         Assert.Equal(pauseAt, paused.Tick);
         Assert.Equal("paused", paused.Observation!.ToStringUtf8());
@@ -97,7 +104,7 @@ public sealed class RealtimeRoomLifecycleTests
 
         _clock.Milliseconds += 5000;
         Assert.Equal(pauseAt, (await room.CheckTimeoutsAsync()).Tick);
-        Assert.Equal("Ok", (await room.SubmitAsync(Request("resume"))).Code);
+        Assert.Equal("Ok", (await room.SubmitAsync(Request("resume", sequence: 2))).Code);
         Assert.Equal("running", (await room.CheckTimeoutsAsync()).Observation!.ToStringUtf8());
         Assert.Equal(pauseAt, _game.Tick);
         _clock.Milliseconds += 100;
@@ -121,10 +128,10 @@ public sealed class RealtimeRoomLifecycleTests
         return createRoom(_fixture.Route, onFrame ?? (() => { }));
     }
 
-    private RoomInput Request(string text = "defer")
+    private RoomInput Request(string text = "defer", long sequence = 1)
     {
         var bytes = ByteString.CopyFromUtf8(text);
-        return RoomInput.FromPayload(_fixture.Relay(_fixture.A, 1, 0, bytes), bytes);
+        return RoomInput.FromPayload(_fixture.Relay(_fixture.A, sequence, 0, bytes), bytes);
     }
 
     private sealed class Clock : TimeProvider, ITimer

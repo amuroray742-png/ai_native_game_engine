@@ -51,14 +51,16 @@ internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Fun
         {
             _stepProgress -= Clock.TimestampFrequency;
             _game!.Step();
-            bool paused = _game.Paused;
-            if (paused || _game.Tick % snapshotIntervalTicks == 0)
-            { Publish(); }
-            if (paused)
+            if (_game.Paused)
             {
+                // A deferred command waiting for another step would also block the next resume request.
+                _game.CancelPending("RoomNotRunning");
                 ResetClock();
+                Publish();
                 break;
             }
+            if (_game.Tick % snapshotIntervalTicks == 0)
+            { Publish(); }
         }
     }
 
