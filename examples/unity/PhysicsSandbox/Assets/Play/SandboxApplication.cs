@@ -79,7 +79,12 @@ namespace AiNative.Examples.PhysicsPlay
                 SandboxFrontend front => front.ArenaFloor,
                 _ => null
             };
-            if (floor is Bounds arena && MatchTarget() is InputField target && Camera.main is Camera camera)
+            if (floor is not Bounds arena || Camera.main is not Camera camera)
+            { _arenaCamera.Restore(); return; }
+            if (_owner is SandboxFrontend match && match.OnlineMode && match.Session.ArenaMatch &&
+                _ui.TryGet<SandboxFrontView>(out var page, out _))
+            { _arenaCamera.Fit(camera, (RectTransform)page.arenaStatus.transform.parent, arena, topDown: true); }
+            else if (MatchTarget() is InputField target)
             { _arenaCamera.Fit(camera, (RectTransform)target.transform.parent, arena); }
             else { _arenaCamera.Restore(); }
         }

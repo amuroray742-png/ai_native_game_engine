@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using AiNative.Physics;
 using AiNative.Physics.Jolt;
+using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 
@@ -15,15 +16,40 @@ namespace AiNative.Examples.PhysicsPlay
         internal readonly HashSet<ulong> Affected = new HashSet<ulong>();
         internal readonly Dictionary<ulong, ObservedBody> BeforeImpact = new Dictionary<ulong, ObservedBody>();
         internal readonly IPhysicsWorld World;
+        private readonly IReadOnlyList<ArenaSeat>? _players;
+        private readonly ulong _localBody;
+        private int _stickX, _stickZ;
 
-        public SandboxPredictedBodies(JoltWorldFactory factory, IReadOnlyList<ObservedBody> bodies)
+        public SandboxPredictedBodies(JoltWorldFactory factory, IReadOnlyList<ObservedBody> bodies,
+            IReadOnlyList<ArenaSeat>? players = null, int? seat = null)
         {
             foreach (var body in bodies) { if (body.Dynamic) { _dynamic.Add(body.Id); } }
             World = factory.CreatePredictionWorld(bodies);
+            _players = players;
+            if (players == null) { return; }
+            foreach (var player in players)
+            {
+                if (player.Seat != seat || player.BodyId == 0) { continue; }
+                _localBody = player.BodyId;
+                _stickX = player.StickX;
+                _stickZ = player.StickZ;
+                if (_stickX != 0 || _stickZ != 0) { MarkAffected(_localBody); }
+                break;
+            }
         }
 
         internal void Push(Command command)
         {
+            if (_players != null)
+            {
+                if (_localBody != 0)
+                {
+                    _stickX = command.StickX;
+                    _stickZ = command.StickZ;
+                    MarkAffected(_localBody);
+                }
+                return;
+            }
             foreach (var action in SandboxInputFrame.Actions(command))
             {
                 if (SandboxWire.IsPush(action.Action)) { PushBody(action); }
@@ -33,12 +59,17 @@ namespace AiNative.Examples.PhysicsPlay
         private void PushBody(Command command)
         {
             if (!_dynamic.Contains(command.Target)) { return; }
-            if (Affected.Add(command.Target))
+            MarkAffected(command.Target);
+            World.ApplyImpulse(command.Target, SandboxWire.PushImpulse(command));
+        }
+
+        private void MarkAffected(ulong id)
+        {
+            if (Affected.Add(id))
             {
                 foreach (var body in World.GetBodies())
-                { if (body.Id == command.Target) { BeforeImpact.Add(body.Id, body); break; } }
+                { if (body.Id == id) { BeforeImpact.Add(id, body); break; } }
             }
-            World.ApplyImpulse(command.Target, SandboxWire.PushImpulse(command));
         }
 
         internal IReadOnlyCollection<(ulong, ulong)> StepContacts()
@@ -68,6 +99,16 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Step()
         {
+            if (_players != null)
+            {
+                foreach (var player in _players)
+                {
+                    if (player.BodyId == 0) { continue; }
+                    bool local = player.BodyId == _localBody;
+                    int x = local ? _stickX : player.StickX, z = local ? _stickZ : player.StickZ;
+                    if (x != 0 || z != 0) { World.ApplyImpulse(player.BodyId, ArenaRules.StickImpulse(x, z)); }
+                }
+            }
             var before = Affected.Count < _dynamic.Count ? World.GetBodies() : null;
             IncludeContacts(Affected, StepContacts());
             if (before != null && BeforeImpact.Count != Affected.Count)

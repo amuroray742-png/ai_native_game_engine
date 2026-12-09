@@ -13,6 +13,32 @@ namespace AiNative.Examples.PhysicsPlayTests
     public sealed class SandboxMenuTests
     {
         [UnityTest]
+        public IEnumerator MatchStickSamplesKeyboardAndTouchAndReleasesOnlyItsOwnPointer()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var page = Object.FindFirstObjectByType<SandboxFrontView>();
+            page.arena.SetActive(true);
+            Canvas.ForceUpdateCanvases();
+            var stick = page.stick;
+            Assert.AreEqual(new Vector2Int(70, 70), stick.Poll(Vector2.one));
+            var rect = (RectTransform)stick.transform;
+            var half = rect.rect.center + Vector2.up * (rect.rect.width - stick.knob.rect.width) * .25f;
+            var touch = new PointerEventData(EventSystem.current)
+                { pointerId = 4, position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(half)) };
+            stick.OnPointerDown(touch);
+            var sample = stick.Poll(Vector2.right);
+            Assert.AreEqual(0, sample.x);
+            Assert.That(sample.y, Is.InRange(49, 50));
+            stick.OnPointerUp(new PointerEventData(EventSystem.current) { pointerId = 5 });
+            Assert.AreEqual(sample, stick.Poll(Vector2.zero));
+            stick.OnPointerUp(touch);
+            Assert.AreEqual(Vector2Int.zero, stick.Poll(Vector2.zero));
+            Assert.AreEqual(Vector2.zero, stick.knob.anchoredPosition);
+            page.arena.SetActive(false);
+        }
+
+        [UnityTest]
         public IEnumerator MenuAndLobbyAllocateNoLocalWorldAndSinglePlayerReleasesItOnReturn()
         {
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
