@@ -32,7 +32,8 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
     {
         _window = settings.PushRewindSteps;
         _world = ArenaSimulation.Create(physics, seats, seed, settings.Arena);
-        foreach (int seat in seats) { _seats.Add(seat, new SeatInput()); }
+        foreach (int seat in seats)
+        { _seats.Add(seat, new SeatInput()); }
         _rollback = new(_window, 6, world => world.Capture(), state => ArenaSimulation.Restore(physics, state), Advance);
     }
 
@@ -47,10 +48,17 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         var frame = SandboxWire.CreateWorld(_world.Bodies, 1, false, prediction: true, arena: true);
         foreach (var player in _world.Players)
         {
-            frame.Players.Add(new ArenaSeat { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Lives,
-                StickX = player.StickX, StickZ = player.StickZ });
+            frame.Players.Add(new ArenaSeat
+            {
+                Seat = player.Seat,
+                BodyId = player.BodyId,
+                Lives = player.Lives,
+                StickX = player.StickX,
+                StickZ = player.StickZ
+            });
         }
-        if (FinishReason != null) { frame.WinnerSeat = _world.WinnerSeat; }
+        if (FinishReason != null)
+        { frame.WinnerSeat = _world.WinnerSeat; }
         return frame.ToByteString();
     }
 
@@ -88,8 +96,10 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         var result = _rollback.AdvanceBatch(ref _world, Tick, changes);
         ReplayedSteps += next - result.FirstTick;
         changes.Clear();
-        foreach (var seat in _seats.Values) { seat.History.PruneBefore(next - _window); }
-        foreach (var item in due) { item.Complete(null, item.Sequence); }
+        foreach (var seat in _seats.Values)
+        { seat.History.PruneBefore(next - _window); }
+        foreach (var item in due)
+        { item.Complete(null, item.Sequence); }
     }
 
     private static long Advance(ArenaSimulation world, IReadOnlyList<RollbackInput<Stick>> changes)
@@ -97,8 +107,10 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         foreach (var change in changes)
         {
             var stick = change.Command;
-            if (stick.Forfeit) { world.Forfeit(stick.Seat); }
-            else { world.SetStick(stick.Seat, stick.X, stick.Z); }
+            if (stick.Forfeit)
+            { world.Forfeit(stick.Seat); }
+            else
+            { world.SetStick(stick.Seat, stick.X, stick.Z); }
         }
         world.Step();
         return world.Tick;
@@ -111,7 +123,8 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
     {
         var cancelled = _pending.FindAll(item => item.Stick.Seat == seat);
         _pending.RemoveAll(item => item.Stick.Seat == seat);
-        foreach (var item in cancelled) { item.Complete(reason, null); }
+        foreach (var item in cancelled)
+        { item.Complete(reason, null); }
         var state = _seats[seat];
         long next = Tick + 1;
         var released = new Stick(seat, 0, 0, forfeit);
@@ -123,7 +136,8 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
 
     public void CancelPending(string reason)
     {
-        foreach (int seat in _seats.Keys) { StopInput(seat, false, reason); }
+        foreach (int seat in _seats.Keys)
+        { StopInput(seat, false, reason); }
     }
 
     public void Dispose() => _world.Dispose();

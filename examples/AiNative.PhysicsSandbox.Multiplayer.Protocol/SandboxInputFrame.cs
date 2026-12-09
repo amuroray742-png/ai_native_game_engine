@@ -24,7 +24,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
 
         public static void SetStick(Command frame, int x, int z)
         {
-            if (!ValidStick(x, z)) { throw new ArgumentOutOfRangeException(nameof(x)); }
+            if (!ValidStick(x, z))
+            { throw new ArgumentOutOfRangeException(nameof(x)); }
             frame.Buttons = x == 0 && z == 0 ? frame.Buttons & ~MoveMask : frame.Buttons | MoveMask;
             frame.StickX = x;
             frame.StickZ = z;

@@ -34,7 +34,8 @@ public sealed class SandboxRoomSettings
             int limit = ProtocolJson.Int32(drops.GetProperty("maxOnField"), "$.drops.maxOnField");
             arena = new ArenaRules(seconds * PhysicsSandboxModule.TicksPerSecond, batch, limit);
         }
-        else { ProtocolJson.Object(settings, "$", field); }
+        else
+        { ProtocolJson.Object(settings, "$", field); }
         return new SandboxRoomSettings(ProtocolJson.Int32(settings.GetProperty(field), "$." + field), arena);
     }
 }

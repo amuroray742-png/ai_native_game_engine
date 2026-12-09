@@ -25,8 +25,11 @@ public sealed class ArenaRoomGameTests
 
     private static Command Stick(long tick, int x, int z) => new()
     {
-        Generation = 1, TargetTick = tick, Buttons = x == 0 && z == 0 ? 0 : SandboxInputFrame.MoveMask,
-        StickX = x, StickZ = z
+        Generation = 1,
+        TargetTick = tick,
+        Buttons = x == 0 && z == 0 ? 0 : SandboxInputFrame.MoveMask,
+        StickX = x,
+        StickZ = z
     };
 
     private void Send(ArenaRoomGame room, int seat, long tick, int x, int z, Action<string?, long?>? reply = null)
@@ -50,7 +53,8 @@ public sealed class ArenaRoomGameTests
                 Send(early, 3, 285, 50, 60);
                 Send(late, 3, 285, 50, 60);
             }
-            if (tick == 297) { Send(early, 3, 299, -70, 40); }
+            if (tick == 297)
+            { Send(early, 3, 299, -70, 40); }
             if (tick == 302)
             {
                 Send(late, 3, 295, 50, 60);
@@ -78,7 +82,8 @@ public sealed class ArenaRoomGameTests
         Send(late, 0, 1, 0, 22);
         for (int tick = 1; tick <= 221; tick++)
         {
-            if (tick == 116) { Send(early, 0, 116, 0, -100); }
+            if (tick == 116)
+            { Send(early, 0, 116, 0, -100); }
             if (tick == 162)
             {
                 Assert.Equal(4, Frame(late).Players[0].Lives);
@@ -100,7 +105,8 @@ public sealed class ArenaRoomGameTests
         Send(late, 0, 1, 0, 22);
         for (int tick = 1; tick <= 866; tick++)
         {
-            if (tick == 756) { Send(early, 0, 756, 0, -100); }
+            if (tick == 756)
+            { Send(early, 0, 756, 0, -100); }
             if (tick == 801)
             {
                 Assert.Equal(0, Frame(late).Players[0].Lives);
@@ -125,7 +131,8 @@ public sealed class ArenaRoomGameTests
         Send(room, 1, 9, -100, 0, (error, _) => cancelled = error);
         room.Step();
         room.DisconnectSeat(1);
-        for (int i = 0; i < 10; i++) { room.Step(); }
+        for (int i = 0; i < 10; i++)
+        { room.Step(); }
         Assert.Equal("RoomNotRunning", cancelled);
         Assert.Equal(0, Frame(room).Players[1].StickX);
         Assert.Equal(100, Frame(room).Players[2].StickZ);
@@ -142,7 +149,8 @@ public sealed class ArenaRoomGameTests
         using var room = Room();
         foreach (var player in Frame(room).Players)
         { if (draw || player.Seat != 2) { room.ForfeitSeat(player.Seat); } }
-        for (int i = 0; i < 24; i++) { room.Step(); }
+        for (int i = 0; i < 24; i++)
+        { room.Step(); }
         Assert.False(Frame(room).HasWinnerSeat);
         Assert.Null(room.FinishReason);
         room.Step();

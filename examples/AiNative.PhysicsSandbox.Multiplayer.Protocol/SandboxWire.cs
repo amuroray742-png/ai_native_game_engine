@@ -172,7 +172,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
 
         private static void ValidateArena(World world, ObservedBody[] bodies)
         {
-            if (world.Players.Count == 0 && !world.HasWinnerSeat) { return; }
+            if (world.Players.Count == 0 && !world.HasWinnerSeat)
+            { return; }
             if (world.Players.Count < 2 || world.Players.Count > 4 || world.HasTrailFirstTick || world.Trails.Count != 0)
             { throw new ProtocolException("InvalidMessage", "Invalid arena roster."); }
             int previous = -1, survivors = 0, survivor = -1;
@@ -182,7 +183,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                     (player.Lives > 0) != (player.BodyId != 0) || !SandboxInputFrame.ValidStick(player.StickX, player.StickZ))
                 { throw new ProtocolException("InvalidMessage", "Invalid arena player."); }
                 previous = player.Seat;
-                if (player.Lives == 0) { continue; }
+                if (player.Lives == 0)
+                { continue; }
                 var body = Array.Find(bodies, item => item.Id == player.BodyId);
                 if (body == null || !body.Dynamic || body.Shape != ShapeKind.Sphere)
                 { throw new ProtocolException("InvalidMessage", "Missing player ball."); }

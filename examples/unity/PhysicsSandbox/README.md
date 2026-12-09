@@ -38,10 +38,10 @@ python3 scripts/server/stop_local.py artifacts/server/sandbox-manual/manifest.js
 
 ## Android 球赛
 
-完成上方的 `prepare` 后，在已安装 Android 构建模块、SDK 和 NDK 的 Unity 环境生成联机 APK。USB 调试时可使用上方的端口转发。客户端从 APK 读取场景资源，通过服务器快照显示物理世界。
+在已安装 Android 构建模块、SDK 和 NDK 的 Unity 环境执行下方命令。脚本复制一个临时工程，在副本内生成 Android 资源和联机 APK。USB 调试时可使用上方的端口转发。客户端从 APK 读取场景资源，通过服务器快照显示物理世界。
 
 ```powershell
-unity run examples/unity/PhysicsSandbox -- -buildTarget Android -executeMethod AiNative.Examples.PhysicsPlay.Editor.PhysicsPlayerBuild.AndroidArena -playerOutput PhysicsSandbox.apk
+python scripts/unity_physics.py android --output TestResults/arena-apk
 ```
 
 ## Windows 四客户端球赛验证
