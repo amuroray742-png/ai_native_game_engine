@@ -22,9 +22,10 @@ public sealed class RealtimeMatchRoomTests
 
     private PlayerRoom CreateRoom()
     {
-        var factory = PlayerRoom.MatchFactory(() => 0, (_, seats) =>
+        var factory = PlayerRoom.MatchFactory(() => 0, (_, seats, roomId) =>
         {
             Assert.Null(_roster);
+            Assert.Equal(_fixture.Route.RoomId, roomId);
             _roster = seats;
             return _game;
         }, ticksPerSecond: 10, snapshotIntervalTicks: 1, _clock);

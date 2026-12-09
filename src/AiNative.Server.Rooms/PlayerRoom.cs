@@ -27,7 +27,7 @@ namespace AiNative.Server.Rooms
         }
 
         internal static Func<RoomRoute, Action, PlayerRoom> MatchFactory<TSettings>(Func<TSettings> readSettings,
-            Func<TSettings, IReadOnlyList<int>, IRealtimeMatchGame> create, int ticksPerSecond, int snapshotIntervalTicks, TimeProvider clock)
+            Func<TSettings, IReadOnlyList<int>, Guid, IRealtimeMatchGame> create, int ticksPerSecond, int snapshotIntervalTicks, TimeProvider clock)
         {
             ArgumentNullException.ThrowIfNull(readSettings);
             ArgumentNullException.ThrowIfNull(create);
@@ -38,7 +38,7 @@ namespace AiNative.Server.Rooms
             return (route, frameReady) =>
             {
                 var settings = readSettings();
-                return new PlayerRoom(route, room => new RealtimeRoomState(room, route, seats => create(settings, seats),
+                return new PlayerRoom(route, room => new RealtimeRoomState(room, route, seats => create(settings, seats, route.RoomId),
                     frameReady, clock, timing.TicksPerSecond, snapshotIntervalTicks, options), trackExpiry: true);
             };
         }
