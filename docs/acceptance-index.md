@@ -8,6 +8,21 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-08 物理沙盒按目标步推箱子
+
+Windows x64 Release、Jolt、60 Hz，同一个动态箱子，每组按 X 推 8 次。旧版运行主线 `8a02981`，在回算返回处增加计数。新版运行该提交上的本次工作区。两组使用同样的点击步和到包步，每 3 步发布快照，下行 2 步，客户端根据 5 步估计往返时间预约执行，额外留 2 步。点击时刻取样到服务器实际施力并结算为止，不含回执下行。
+
+| 模拟上行 | 旧版共回算 | 新版共回算 | 旧版平均点击到生效（物理步换算） | 新版平均点击到生效（物理步换算） |
+| --- | ---: | ---: | ---: | ---: |
+| 稳定 50 ms | 44 步 | 0 步 | 50.0 ms | 83.3 ms |
+| 波动 50–133 ms | 55 步 | 9 步 | 72.9 ms | 95.8 ms |
+
+同进程用单调时钟从点击采样量到结算回调，稳定组平均 54.12 → 83.98 ms，波动组平均 74.03 → 96.30 ms。该对照在新版代码上同时运行旧格式和目标步格式。另从原主线独立跑旧格式，稳定组和波动组分别回算 44、55 步，每次施力所在的步都与同进程旧格式一致。毫秒实测会随 Windows 调度有所波动。
+
+波动组 8 次上行耗时依次为 3、3、8、3、4、8、3、3 步。新版两次最慢的输入都在点击后第 8 步生效，与旧版相同。回算数只统计以前已经算过、这次重新执行的物理步，包含从检查点恢复后必须重跑的步。两席同时输入、迟到但与预测相同、同一帧多个按键、持续键松开及目标无效均有单独用例。[可复现的对照测试](../tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs) · [输入时钟与按键约定](realtime-prediction.md)
+
+Windows 上 `dotnet test AiNative.sln -c Release --no-restore` 通过 279 项引擎测试和 423 项服务端测试，零失败、零跳过。Unity 6000.3.23f1 通过沙盒 43 项 PlayMode 测试，含同一次采样按两键只发一个目标步命令。Windows x64 IL2CPP、Direct3D 11 双客户端运行 `sandbox-input-frames-release`，两端在第 254 步的权威状态一致，位置误差均为零。另一段测试把模拟上行从 350 ms 突增到 500 ms，输入比目标步晚到 9 步，另一端收到修订并显示后续箱子运动。单机、重连、第二局及服务停机通过。`GameAssembly.dll` 的 SHA-256 为 `6062360123ae07432140dade256e8d67cd2c4d0f994b0655315ffcf4887b6fbe`。[Unity 测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs) · [双客户端复验](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
+
 ### 2026-12-08 客户端预测与房间回算独立开关
 
 基于 `487f8ce` 的 Windows x64 工作区，用同一笔第 1 步点击、第 8 步到达的推球测试四种组合。预测开启时球在回执前移动。窗口为零时推力在第 8 步执行，窗口为 400 毫秒时补到第 1 步。四组各收到一次回执，最终物理状态分别与对应的按时执行对照一致。另用两个先后分配的房间核对设置在分配时固定。[四组合对照](../tests/AiNative.Server.Tests/Game/SandboxRollbackTests.cs) · [房间配置隔离](../tests/AiNative.Server.Tests/Game/RealtimeRoomLifecycleTests.cs)

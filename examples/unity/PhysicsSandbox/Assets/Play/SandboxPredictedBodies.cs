@@ -24,6 +24,14 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Push(Command command)
         {
+            foreach (var action in SandboxInputFrame.Actions(command))
+            {
+                if (SandboxWire.IsPush(action.Action)) { PushBody(action); }
+            }
+        }
+
+        private void PushBody(Command command)
+        {
             if (!_dynamic.Contains(command.Target)) { return; }
             if (Affected.Add(command.Target))
             {

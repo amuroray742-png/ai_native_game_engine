@@ -55,6 +55,8 @@ message SubmitCommand {
   optional bytes command = 4;
   // Allow this command to queue behind another opted-in command on this connection.
   bool pipelined = 5;
+  // Bounded concurrent admission for target-tick input frames. Results still mean settled.
+  bool scheduled_input = 6;
 }
 message CommandResult {
   MatchRef match = 1;

@@ -29,6 +29,12 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly RealtimePrediction<SandboxPredictedBodies, Command> _prediction =
             new RealtimePrediction<SandboxPredictedBodies, Command>((world, command) => world.Push(command), world => world.Step(),
                 SandboxWire.PushHistorySteps + MaxSimulatedDelayMs * PhysicsSandboxModule.TicksPerSecond / 1000);
+        private readonly InputTargetClock _inputClock = new InputTargetClock(PhysicsSandboxModule.TicksPerSecond, SandboxInputFrame.MaximumLead);
+        private long _lastTarget;
+        private Command? _collected;
+        private SandboxAction _queuedControl;
+        private long _collectedLocalStep, _collectedSequence;
+        private bool _delayedView;
         private long _next, _processed, _frameProcessed, _localToServerSteps;
         internal readonly SandboxConfirmedPlayback ConfirmedPlayback = new SandboxConfirmedPlayback();
         private double _frameQueueSeconds, _snapshotQueueSeconds;
@@ -39,7 +45,7 @@ namespace AiNative.Examples.PhysicsPlay
         protected override string PayloadError => "InvalidSandboxPayload";
         protected override bool UsesContinuousSnapshots => true;
         internal bool CanAct => CanSendCommand && Generation != 0;
-        internal bool CanPush => Generation != 0 && !Paused && CanPipelineCommand &&
+        internal bool CanPush => Generation != 0 && !Paused && CanPipelineCommand && _lastTarget - Clock.Tick < SandboxInputFrame.MaximumLead &&
             (!_prediction.HasPending || _next - _processed < MultiplayerCodec.MaximumPipelinedCommands);
         internal ulong Generation { get; private set; }
         internal bool Paused { get; private set; }
@@ -99,11 +105,19 @@ namespace AiNative.Examples.PhysicsPlay
                 _frameQueueSeconds = now - frame.Arrival;
                 DeliverFrame(frame.Generation, frame.Bytes);
             }
+            FlushButtons();
+            if (_queuedControl != SandboxAction.None && CanAct)
+            {
+                var key = _queuedControl;
+                _queuedControl = SandboxAction.None;
+                SubmitAsync(key).Forget();
+            }
             PollUplinkLatency();
         }
 
         protected override void OnDisconnected()
         {
+            _queuedControl = SandboxAction.None;
             _inbound.Clear();
             while (_outbound.Count > 0) { _outbound.Dequeue().Ready.TrySetCanceled(); }
         }
@@ -119,34 +133,102 @@ namespace AiNative.Examples.PhysicsPlay
             if (Tick.HasValue) { ConfirmedPlayback.Sample(_factory, from, previous, Tick.Value, Bodies, ordinaryTick, now); }
         }
 
-        internal UniTask SubmitAsync(SandboxAction action, ulong? target = null)
+        private long LocalStep => checked(Clock.EstimateTick(UnityEngine.Time.unscaledTimeAsDouble, SandboxWire.PushHistorySteps - 1) + 1);
+
+        private Command NewFrame(long localStep)
         {
-            var command = new Command { Action = action, Generation = Generation };
-            if (target.HasValue) { command.Target = target.Value; }
-            return SandboxWire.IsPush(action) ? SubmitPushAsync(command) : SendCommandAsync(command.ToByteString());
+            long click = localStep + (long)Math.Round(_snapshotQueueSeconds * Clock.TicksPerSecond);
+            return new Command { Buttons = 0, Generation = Generation, PushTick = click,
+                TargetTick = Math.Max(_lastTarget + 1, _inputClock.Target(UnityEngine.Time.unscaledTimeAsDouble)) };
         }
 
-        internal UniTask PushHorizontalAsync(ulong target, System.Numerics.Vector3 impulse) =>
-            SubmitPushAsync(new Command { Action = SandboxAction.PushHorizontal, Generation = Generation,
-                Target = target, HorizontalX = impulse.X, HorizontalZ = impulse.Z });
-
-        private UniTask SubmitPushAsync(Command command)
+        // Collect UI clicks in the same input sample; pressing the same pulse twice requires two distinct steps.
+        internal void PressButton(SandboxAction key, ulong target = 0, float x = 0, float z = 0)
         {
-            if (!CanPush) { throw new InvalidOperationException("Cannot queue a push in this room."); }
+            if (SandboxInputFrame.IsControl(key))
+            {
+                FlushButtons();
+                if (CanAct) { SubmitAsync(key).Forget(); }
+                else { _queuedControl = key; }
+                return;
+            }
+            if (_collected == null && !CanPush) { return; }
+            long local = LocalStep;
+            if (_collected != null && (_collectedLocalStep != local || SandboxInputFrame.Has(_collected, key))) { FlushButtons(); }
+            if (_collected == null && !CanPush) { return; }
+            bool first = _collected == null;
+            _collected ??= NewFrame(local);
+            _collectedLocalStep = local;
+            SandboxInputFrame.Press(_collected, key, target, x, z);
+            if (first)
+            {
+                _collectedSequence = NextCommandSequence;
+                Preview(_collected, local, _collectedSequence);
+            }
+            else if (_hasMotion) { _prediction.ReplacePending(_collectedSequence, _collected.Clone()); }
+        }
 
-            long localStep = checked(Clock.EstimateTick(UnityEngine.Time.unscaledTimeAsDouble, SandboxWire.PushHistorySteps - 1) + 1);
-            // Start at the visible world on the first click. Keep the wire step for replay
-            // after a snapshot incorporates an earlier local impulse.
-            _localToServerSteps = (long)Math.Round(Math.Min(MaxSimulatedDelayMs / 1000d, _snapshotQueueSeconds) * Clock.TicksPerSecond);
-            command.PushTick = checked(localStep + _localToServerSteps);
+        private void FlushButtons()
+        {
+            var frame = _collected;
+            _collected = null;
+            if (frame == null) { return; }
+            if (CanPipelineCommand && NextCommandSequence == _collectedSequence)
+            {
+                _lastTarget = frame.TargetTick;
+                SendPipelinedCommandAsync(_collectedSequence, frame.ToByteString(), scheduledInput: true).Forget();
+            }
+            else { _prediction.Confirm(_collectedSequence, false, null); }
+        }
+
+        internal UniTask SubmitAsync(SandboxAction action, ulong? target = null)
+        {
+            FlushButtons();
+            long local = LocalStep;
+            if (SandboxInputFrame.IsControl(action))
+            {
+                var control = new Command { Buttons = 0, Generation = Generation, TargetTick = Math.Max(1, Clock.Tick + 1) };
+                SandboxInputFrame.Press(control, action);
+                return SendCommandAsync(control.ToByteString());
+            }
+            var frame = NewFrame(local);
+            SandboxInputFrame.Press(frame, action, target ?? 0);
+            return SubmitFrameAsync(frame, local);
+        }
+
+        internal UniTask PushHorizontalAsync(ulong target, System.Numerics.Vector3 impulse)
+        {
+            FlushButtons();
+            long local = LocalStep;
+            var frame = NewFrame(local);
+            SandboxInputFrame.Press(frame, SandboxAction.PushHorizontal, target, impulse.X, impulse.Z);
+            return SubmitFrameAsync(frame, local);
+        }
+
+        private UniTask SubmitFrameAsync(Command frame, long localStep)
+        {
+            if (!CanPush) { throw new InvalidOperationException("Cannot queue an input frame in this room."); }
+            _lastTarget = frame.TargetTick;
             long sequence = NextCommandSequence;
+            Preview(frame, localStep, sequence);
+            return SendPipelinedCommandAsync(sequence, frame.ToByteString(), scheduledInput: true);
+        }
+
+        private void Preview(Command frame, long localStep, long sequence)
+        {
             if (_hasMotion)
             {
-                if (!_prediction.HasPending) { _replayingServerSteps = false; }
-                _prediction.Predict(sequence, command, _replayingServerSteps ? command.PushTick : localStep);
+                if (!_prediction.HasPending)
+                {
+                    _replayingServerSteps = false;
+                    _localToServerSteps = frame.TargetTick - localStep;
+                    _delayedView = _snapshotQueueSeconds * Clock.TicksPerSecond >= 1;
+                }
+                // Keep the same offset for this prediction chain, including across partial acknowledgements.
+                long step = _replayingServerSteps ? frame.TargetTick : frame.TargetTick - _localToServerSteps;
+                _prediction.Predict(sequence, frame.Clone(), step);
             }
             _next = sequence;
-            return SendPipelinedCommandAsync(sequence, command.ToByteString());
         }
 
         private void ResetUnavailablePrediction()
@@ -169,12 +251,16 @@ namespace AiNative.Examples.PhysicsPlay
             _replayingServerSteps = false;
             _localToServerSteps = 0;
             _hasMotion = false;
+            _inputClock.Reset();
+            _lastTarget = 0;
+            _collected = null;
             _next = _processed = _frameProcessed = 0;
         }
 
         protected override void ResetView()
         {
             ClearPrediction();
+            _queuedControl = SandboxAction.None;
             Generation = 0;
             MotionFrame = null;
             Paused = false;
@@ -189,6 +275,7 @@ namespace AiNative.Examples.PhysicsPlay
             { throw new ProtocolException("InvalidMessage", "Physics trail does not end at the current snapshot."); }
             if (world.Generation < Generation || (world.Generation == Generation && snapshot.Tick < Tick))
             { throw new ProtocolException("InvalidMessage", "Sandbox snapshot moved backwards."); }
+            if (world.Generation != Generation || snapshot.Status != "Running") { _queuedControl = SandboxAction.None; }
             if (world.Generation != Generation || world.Paused || snapshot.Status != "Running") { ClearPrediction(); }
             Generation = world.Generation;
             MotionFrame = world;
@@ -202,6 +289,8 @@ namespace AiNative.Examples.PhysicsPlay
             Clock = new SnapshotClock(snapshot.Tick, UnityEngine.Time.unscaledTimeAsDouble, PhysicsSandboxModule.TicksPerSecond);
             _snapshotQueueSeconds = _frameQueueSeconds;
             if (Paused || snapshot.Status != "Running") { return; }
+            double roundTrip = (RoundTripMilliseconds ?? (SimulatedUplinkMs + _snapshotQueueSeconds * 1000)) / 1000d;
+            _inputClock.Observe(snapshot.Tick, Clock.ReceivedAt, roundTrip);
             if (world.PredictionMotion.Count == 0 || !JoltWorldFactory.SupportsPrediction)
             {
                 _hasMotion = false;
@@ -219,13 +308,13 @@ namespace AiNative.Examples.PhysicsPlay
             if (_prediction.Enabled && _prediction.HasPending && processed < _next && !bodiesChanged)
             {
                 bool withinOverlap = _prediction.HoldUnrevisedFrame(snapshot.Tick);
-                if (processed == _processed || (_localToServerSteps == 0 && withinOverlap && _next - _processed < MultiplayerCodec.MaximumPipelinedCommands)) { return; }
+                if (processed == _processed || (!_delayedView && withinOverlap && _next - _processed < MultiplayerCodec.MaximumPipelinedCommands)) { return; }
             }
             var previous = _prediction.World;
             long visibleTick = checked(_prediction.Tick + (_replayingServerSteps ? 0 : _localToServerSteps));
             CorrectPrediction(snapshot.Tick, bodies, processed);
             if (_replayingServerSteps) { _prediction.AdvanceTo(visibleTick); }
-            if (previous != null && !bodiesChanged && _localToServerSteps > 0 && visibleTick > snapshot.Tick)
+            if (previous != null && !bodiesChanged && _delayedView && visibleTick > snapshot.Tick)
             {
                 // A newer local impulse may still own part of the previous collision group.
                 var released = new HashSet<ulong>(previous.Affected);
@@ -237,7 +326,7 @@ namespace AiNative.Examples.PhysicsPlay
         private void CorrectPrediction(long tick, IReadOnlyList<ObservedBody> bodies, long processed)
         {
             _processed = processed;
-            _prediction.Correct(tick, processed, () => new SandboxPredictedBodies(_factory, bodies), cmd => cmd.PushTick);
+            _prediction.Correct(tick, processed, () => new SandboxPredictedBodies(_factory, bodies), cmd => cmd.TargetTick);
             _replayingServerSteps = _prediction.HasPending;
         }
 

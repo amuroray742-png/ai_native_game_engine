@@ -12,6 +12,13 @@ namespace AiNative.Server.Rooms
     /// <summary>只在 DedicatedThreadActor 的线程访问，包括创建、编码公开观察与释放。</summary>
     internal abstract class TwoPlayerRoomState : IRoomBehavior<TwoPlayerRoomState>
     {
+        private sealed class Outstanding(RoomInput input, TaskCompletionSource<RoomCommandReply> completion)
+        {
+            public RoomInput Input { get; } = input;
+            public TaskCompletionSource<RoomCommandReply> Completion { get; } = completion;
+            public RoomCommandReply? Result;
+        }
+
         private sealed class Seat(Guid player, int index)
         {
             public Guid Player { get; } = player;
@@ -23,6 +30,7 @@ namespace AiNative.Server.Rooms
             public LeaveReceipt? LeaveReceipt;
             public long? RecoveryStarted;
             public readonly SeatCommandHistory Commands = new();
+            public readonly Queue<Outstanding> Frames = new();
         }
 
         private readonly List<Seat> _seats = new(2);
@@ -397,6 +405,23 @@ namespace AiNative.Server.Rooms
             { return DenyAccess("StaleConnection"); }
             if (!seat.Synchronized)
             { return DenyAccess("RoomNotRunning"); }
+            if (seat.Frames.Count != 0 && request.RequestSequence > seat.Commands.Sequence)
+            {
+                foreach (var frame in seat.Frames)
+                {
+                    if (frame.Input.RequestSequence != request.RequestSequence)
+                    { continue; }
+                    if (frame.Input.Digest != request.Digest)
+                    { Disconnect(seat); return Reject(request, "SequenceConflict"); }
+                    _ = ReplayPendingAsync(frame.Completion.Task, pending, request.RequestId);
+                    return null;
+                }
+                if (!request.SupportsScheduledInput || seat.Frames.Count >= AiNative.Multiplayer.Protocol.Serialization.MultiplayerCodec.MaximumPipelinedCommands)
+                { return Reject(request, "Busy"); }
+                if (request.RequestSequence - seat.Commands.Sequence != seat.Frames.Count + 1)
+                { return Reject(request, "SequenceGap"); }
+                return SubmitFrame();
+            }
             string? error = seat.Commands.Check(request, out var replay);
             if (replay != null)
             { return replay; }
@@ -407,17 +432,52 @@ namespace AiNative.Server.Rooms
                 return Reject(request, error);
             }
 
+            if (request.SupportsScheduledInput && _status == "Running")
+            { return SubmitFrame(); }
             RoomCommandReply? result = _status == "Running" ? Apply(request, seat.Index, Complete)
                 : Reject(request, "RoomNotRunning", consumed: true);
             if (result?.Consumed == true)
             { seat.Commands.Remember(request, result); }
             return result;
 
+            RoomCommandReply? SubmitFrame()
+            {
+                var entry = new Outstanding(request, pending);
+                seat.Frames.Enqueue(entry);
+                RoomCommandReply? immediate = Apply(request, seat.Index, Settle);
+                if (immediate != null)
+                { Settle(immediate); }
+                return null;
+
+                void Settle(RoomCommandReply value)
+                {
+                    entry.Result = value;
+                    long? settledThrough = null;
+                    while (seat.Frames.TryPeek(out var first) && first.Result != null)
+                    {
+                        seat.Frames.Dequeue();
+                        // A rejection behind a queued frame cannot advertise an older snapshot watermark.
+                        if (settledThrough.HasValue && first.Result.Tick < settledThrough)
+                        { first.Result = first.Result with { Tick = settledThrough }; }
+                        settledThrough = first.Result.Tick;
+                        seat.Commands.Remember(first.Input, first.Result);
+                        first.Completion.TrySetResult(first.Result);
+                    }
+                }
+            }
+
             void Complete(RoomCommandReply reply)
             {
                 seat.Commands.Remember(request, reply);
                 pending.TrySetResult(reply);
             }
+        }
+
+        private static async Task ReplayPendingAsync(Task<RoomCommandReply> original, TaskCompletionSource<RoomCommandReply> retry, string id)
+        {
+            try
+            { retry.TrySetResult((await original) with { RequestId = id }); }
+            catch (Exception error) { retry.TrySetException(error); }
         }
 
         protected RoomCommandReply Reject(RoomInput request, string code, bool consumed = false) =>

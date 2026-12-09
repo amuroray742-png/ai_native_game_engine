@@ -28,6 +28,7 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
     private sealed record Pending(Guid Id, string Stage, string RequestId, ServerPeer Peer, long Since, bool Pipelined);
     private readonly Queue<ClientEnvelope> _queued = new();
     private Pending? _pending;
+    private readonly Dictionary<Guid, Pending> _scheduled = new();
     private ConnectionRoute _connection = new(service.Local.ServiceId, service.Local.BootId, client.Id, 0);
     private Guid _player;
     private Guid? _admission;
@@ -41,9 +42,12 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         if (_closing)
         { return; }
         string id = message.RequestId!;
+        if (_scheduled.Count != 0 && (message.SubmitCommand is not { ScheduledInput: true } ||
+            _scheduled.Count >= MultiplayerCodec.MaximumPipelinedCommands))
+        { Error(id, "Busy"); return; }
         if (_pending != null)
         {
-            if (_pending.Pipelined && message.SubmitCommand is { Pipelined: true } queued &&
+            if (_pending.Pipelined && message.SubmitCommand?.ScheduledInput != true && message.SubmitCommand is { Pipelined: true } queued &&
                 Matches(_room, queued.Match) && _queued.Count < MultiplayerCodec.MaximumPipelinedCommands - 1)
             { _queued.Enqueue(message); }
             else
@@ -103,9 +107,10 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
                     RequestId = id,
                     RequestSequence = command.RequestSequence,
                     ExpectedTick = command.ExpectedTick,
+                    ScheduledInput = command.ScheduledInput,
                     Command = command.Command
                 }
-            }, pipelined: command.Pipelined);
+            }, pipelined: command.Pipelined, scheduled: command.ScheduledInput);
             return;
         }
         if (type is ClientBody.GetRoom or ClientBody.LeaveRoom or ClientBody.ResumeRoom)
@@ -122,17 +127,24 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
     private void RoomRequest(RoomRoute route, string id, string type) =>
         Forward(type, id, Worker(route), new ServerEnvelope { RoomRequest = new() { Route = route.ToWire(), PlayerId = WireUuid.Encode(_player), Connection = _connection.ToWire(), RequestId = id, RequestType = type } });
 
-    private void Forward(string stage, string id, ServerPeer? target, ServerEnvelope payload, Guid? identity = null, bool pipelined = false)
+    private void Forward(string stage, string id, ServerPeer? target, ServerEnvelope payload, Guid? identity = null, bool pipelined = false, bool scheduled = false)
     {
         if (target == null)
         { Error(id, "ServiceUnavailable"); return; }
         Guid op = identity ?? Guid.NewGuid();
         if (!service.Track(op, client.Id))
         { Error(id, "Busy"); return; }
-        _pending = new(op, stage, id, target, service.Clock.GetTimestamp(), pipelined);
+        var pending = new Pending(op, stage, id, target, service.Clock.GetTimestamp(), pipelined);
+        if (scheduled)
+        { _scheduled.Add(op, pending); }
+        else
+        { _pending = pending; }
         if (!service.Send(target, op, payload))
         {
-            ClearPending();
+            if (_scheduled.Remove(op))
+            { service.Forget(op); }
+            else
+            { ClearPending(); }
             Error(id, "ServiceUnavailable");
             if (stage is "PrepareBinding" or "ResumeRoom")
             { EndConnection("upstream-send-rejected"); }
@@ -226,7 +238,8 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         var envelope = message.ClientMessage!;
         var type = envelope.BodyCase;
         string? id = envelope.HasRequestId ? envelope.RequestId : null;
-        var request = _pending;
+        bool scheduled = _scheduled.TryGetValue(message.OperationId, out var request);
+        request ??= _pending;
         if (id == null)
         {
             if (route != _room || !_synchronized)
@@ -237,7 +250,10 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
             if (request == null || request.Id != message.OperationId || request.RequestId != id || request.Peer != message.Source ||
                 !Expected(request.Stage, type))
             { return; }
-            ClearPending();
+            if (scheduled)
+            { _scheduled.Remove(request.Id); service.Forget(request.Id); }
+            else
+            { ClearPending(); }
             if (request.Stage == "ResumeRoom" && type == ClientBody.RoomSnapshot)
             { _synchronized = true; _admission = null; }
         }
@@ -282,7 +298,17 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
 
     internal void CheckTimeout()
     {
-        if (!_closing && _pending is { } pending && service.Clock.GetElapsedTime(pending.Since) >= TimeSpan.FromSeconds(5))
+        if (_closing)
+        { return; }
+        foreach (var input in _scheduled.Values)
+        {
+            if (service.Clock.GetElapsedTime(input.Since) < TimeSpan.FromSeconds(5))
+            { continue; }
+            Error(input.RequestId, "OutcomeUnknown");
+            EndConnection("request-timeout");
+            return;
+        }
+        if (_pending is { } pending && service.Clock.GetElapsedTime(pending.Since) >= TimeSpan.FromSeconds(5))
         {
             Error(pending.RequestId, "OutcomeUnknown");
             EndConnection("request-timeout");
@@ -300,6 +326,9 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
         Log("player-disconnected", LogLevel.Info, client.CloseReason);
         _closing = true;
         ClearPending();
+        foreach (var id in _scheduled.Keys)
+        { service.Forget(id); }
+        _scheduled.Clear();
         if (_admission.HasValue)
         {
             service.Send(service.Lobby, Guid.NewGuid(), new ServerEnvelope { AbandonMembership = new() { MembershipOperationId = WireUuid.Encode(_admission.Value), PlayerId = WireUuid.Encode(_player), Connection = _connection.ToWire() } });

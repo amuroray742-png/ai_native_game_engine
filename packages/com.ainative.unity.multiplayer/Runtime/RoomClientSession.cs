@@ -57,6 +57,7 @@ namespace AiNative.Unity.Multiplayer
         public bool Welcomed { get; private set; }
         /// <summary>Estimated time from this client to its Gateway, assuming synchronized UTC clocks.</summary>
         public long? UplinkMilliseconds { get; private set; }
+        public double? RoundTripMilliseconds { get; private set; }
         public bool HasBaseline { get; private set; }
         public bool Busy => _connecting != null || _requestId != null || _inFlight.Count != 0;
         protected bool CanPipelineCommand => UsesContinuousSnapshots && Welcomed && HasBaseline && _controlAvailable &&
@@ -134,6 +135,7 @@ namespace AiNative.Unity.Multiplayer
             FinishRequest();
             Welcomed = false;
             _probeSentUnixMs = UplinkMilliseconds = null;
+            RoundTripMilliseconds = null;
             _nextProbeAt = 0;
             HasBaseline = false;
             _controlAvailable = true;
@@ -200,14 +202,14 @@ namespace AiNative.Unity.Multiplayer
             } });
         }
 
-        protected UniTask SendPipelinedCommandAsync(long sequence, ByteString command)
+        protected UniTask SendPipelinedCommandAsync(long sequence, ByteString command, bool scheduledInput = false)
         {
             if (!CanPipelineCommand || sequence != NextCommandSequence)
             { throw new InvalidOperationException("Cannot send another pipelined command."); }
             string id = Guid.NewGuid().ToString("N");
             var message = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version, RequestId = id,
                 SubmitCommand = new SubmitCommand { Match = CurrentMatch(), RequestSequence = sequence,
-                    ExpectedTick = Tick ?? 0, Command = command, Pipelined = true } };
+                    ExpectedTick = Tick ?? 0, Command = command, Pipelined = true, ScheduledInput = scheduledInput } };
             byte[] bytes = MultiplayerCodec.Encode(message, MessageDirection.ClientToServer);
             _sentSequence = sequence;
             var deadline = new CancellationTokenSource();
@@ -419,6 +421,7 @@ namespace AiNative.Unity.Multiplayer
             double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
             if (pong.HasGatewayReceivedUnixMs && now < _nextProbeAt)
             {
+                RoundTripMilliseconds = (now - _probeStartedAt) * 1000;
                 long upstream = pong.GatewayReceivedUnixMs - pong.Nonce;
                 // A one-way duration outside the measured round trip indicates incompatible clocks.
                 if (upstream >= 0 && upstream <= Math.Ceiling((now - _probeStartedAt) * 1000))

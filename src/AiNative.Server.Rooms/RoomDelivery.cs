@@ -27,6 +27,7 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
     private readonly Dictionary<Guid, Recipient> _recipients = new(2);
 
     private Task _publishing = Task.CompletedTask;
+    private readonly Dictionary<Guid, Task> _scheduledReplies = new();
     private ChannelWriter<bool>? _frames;
 
     internal void StartPublishing(Channel<bool> frames)
@@ -108,6 +109,24 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
 
     internal async Task DispatchAsync(ServerMessage message, Guid player, ConnectionRoute connection, CancellationToken token)
     {
+        if (message.Envelope.RelayCommand is { ScheduledInput: true })
+        {
+            RoomInput input;
+            try
+            { input = readCommand(message); }
+            catch (ProtocolException) { WorkerWire.SendError(send, message, route, connection, "InvalidMessage"); return; }
+            if (!input.SupportsScheduledInput)
+            { WorkerWire.SendError(send, message, route, connection, "InvalidMessage"); return; }
+            await _order.WaitAsync(token);
+            try
+            {
+                // Post to the room FIFO before releasing this link's receive queue. Only the definitive reply waits.
+                Task previous = _scheduledReplies.GetValueOrDefault(player, Task.CompletedTask);
+                _scheduledReplies[player] = DeliverScheduledAsync(previous, room.SubmitAsync(input), message, input);
+            }
+            finally { _order.Release(); }
+            return;
+        }
         // A fixed-step room must admit both peers' inputs before waiting for the next simulation step.
         if (room is HostedRoom && message.Envelope.RelayCommand != null)
         {
@@ -266,6 +285,21 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
         { await DropIfCurrentAsync(recipient.Player, recipient.Connection); }
     }
 
+    private async Task DeliverScheduledAsync(Task previous, Task<RoomCommandReply> settlement, ServerMessage message, RoomInput input)
+    {
+        try
+        {
+            await previous;
+            var result = await settlement;
+            await _order.WaitAsync();
+            try
+            { await DeliverResultAsync(message, input, result); }
+            finally { _order.Release(); }
+        }
+        catch (RoomAdmissionException error)
+        { WorkerWire.SendError(send, message, route, input.Connection, error.Code); }
+    }
+
     private async Task RelayAsync(ServerMessage message, RoomInput request)
     {
         RoomCommandReply result = await room.SubmitAsync(request);
@@ -391,6 +425,12 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
     {
         _frames?.TryComplete();
         await _publishing;
+        await _order.WaitAsync();
+        Task replies;
+        try
+        { replies = Task.WhenAll(_scheduledReplies.Values); }
+        finally { _order.Release(); }
+        await replies;
         await _order.WaitAsync();
         try
         {
