@@ -389,6 +389,98 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
+        public IEnumerator ArenaStickChangesDirectionImmediatelyAndConfirmedHoldPredictsUntilRelease()
+        {
+            var link = new Link();
+            var held = new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command
+                { Buttons = SandboxInputFrame.MoveMask, StickX = 100 };
+            using var client = new SandboxRemoteSession(link, readHeldInput: () => held);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            using var server = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
+                new[] { 0, 1, 2, 3 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
+            var world = SandboxWire.CreateWorld(server.Bodies, 1, false, prediction: true, arena: true);
+            foreach (var seat in server.Players)
+            {
+                world.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                    { Seat = seat.Seat, BodyId = seat.BodyId, Lives = 5 });
+            }
+            link.Snapshot(world.ToByteString(), ByteString.Empty, 100, 0, true);
+            Assert.True(client.ArenaMatch && client.CanSteer);
+            client.UpdateNetwork();
+            held.StickX = 0;
+            held.StickZ = 50;
+            client.UpdateNetwork();
+            var sent = link.Requests.Where(r => r.SubmitCommand != null)
+                .Select(r => SandboxWire.ReadCommand(r.SubmitCommand.Command)).ToArray();
+            Assert.AreEqual(2, sent.Length, "Turning is a new complete input, even before the periodic resend.");
+            Assert.AreEqual(100, sent[0].StickX);
+            Assert.AreEqual(50, sent[1].StickZ);
+            Assert.Greater(sent[1].TargetTick, sent[0].TargetTick);
+            Assert.False(sent[1].HasTarget || sent[1].HasPushTick);
+            var id = world.Players[0].BodyId;
+            long tick = sent[1].TargetTick;
+            world.Players[0].StickZ = 50;
+            link.Ack(1, true, tick);
+            link.Ack(2, true, tick);
+            link.Snapshot(world.ToByteString(), ByteString.Empty, tick, 2, false);
+            var moving = client.PredictThrough(tick + 4)!.Single(body => body.Id == id);
+            Assert.Greater(moving.Velocity.Z, .1f, "The acknowledged stick still applies force on each predicted step.");
+
+            held.StickZ = 0;
+            held.Buttons = 0;
+            client.UpdateNetwork();
+            var release = SandboxWire.ReadCommand(link.Requests.Last(r => r.SubmitCommand != null).SubmitCommand.Command);
+            Assert.AreEqual(0UL, release.Buttons);
+            Assert.AreEqual(0, release.StickZ);
+            world.Players[0].StickZ = 0;
+            link.Ack(3, true, release.TargetTick);
+            link.Snapshot(world.ToByteString(), ByteString.Empty, release.TargetTick + 10, 3, false);
+            client.UpdateNetwork();
+            Assert.AreEqual(3, link.Requests.Count(r => r.SubmitCommand != null));
+            Assert.IsNull(client.PredictThrough(release.TargetTick + 12));
+        }
+
+        [UnityTest]
+        public IEnumerator ProvisionalVictoryFreezesPredictionAndARevisionReplaysUnconfirmedSteering()
+        {
+            var link = new Link();
+            var held = new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command
+                { Buttons = SandboxInputFrame.MoveMask, StickX = 100 };
+            using var client = new SandboxRemoteSession(link, readHeldInput: () => held);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            using var arena = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
+                new[] { 0, 1 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
+            var live = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true, arena: true);
+            foreach (var player in arena.Players)
+            {
+                live.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                    { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Seat == 0 ? 5 : 1 });
+            }
+            link.Snapshot(live.ToByteString(), ByteString.Empty, 0, 0, true);
+            client.UpdateNetwork();
+            Assert.NotNull(client.PredictThrough(3));
+
+            var deciding = live.Clone();
+            deciding.Players[0].StickX = 50;
+            deciding.Players[1].Lives = 0;
+            deciding.Players[1].BodyId = 0;
+            link.Snapshot(deciding.ToByteString(), ByteString.Empty, 4, 0, false);
+            Assert.True(client.PredictionEnabled, "The player's preference survives the temporary freeze.");
+            Assert.True(client.ArenaStopped);
+            Assert.False(client.CanSteer);
+            Assert.IsNull(client.PredictThrough(10));
+            link.Snapshot(live.ToByteString(), ByteString.Empty, 5, 0, false);
+            Assert.False(client.ArenaStopped);
+            Assert.True(client.CanSteer);
+            Assert.Greater(client.PredictThrough(10)!.Single(b => b.Id == live.Players[0].BodyId).Velocity.X, .1f);
+            Assert.AreEqual(1, link.Requests.Count(r => r.SubmitCommand != null), "The pending input is replayed locally.");
+        }
+
+        [UnityTest]
         public IEnumerator ButtonRefreshReadsLiveStateAndStopsOnlyAfterTheReleaseReceipt()
         {
             var link = new Link();

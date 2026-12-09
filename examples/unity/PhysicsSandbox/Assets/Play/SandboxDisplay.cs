@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AiNative.Core;
 using AiNative.Physics;
+using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using UnityEngine;
 using Object = UnityEngine.Object;
 using NVector = System.Numerics.Vector3;
@@ -16,6 +17,7 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly Dictionary<ulong, GameObject> _objects = new Dictionary<ulong, GameObject>();
         private readonly List<ulong> _removed = new List<ulong>();
         private readonly HashSet<ulong> _visible = new HashSet<ulong>();
+        private readonly Dictionary<ulong, (ShapeKind Shape, NVector Size, int Seat)> _appearance = new();
         private IReadOnlyList<ObservedBody> _drawn = Array.Empty<ObservedBody>();
         internal GameObject Body(ulong id) => _objects[id];
         internal Bounds? ArenaFloor { get; private set; }
@@ -40,16 +42,26 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Draw(long fromTick, IReadOnlyList<ObservedBody> previous,
             long toTick, IReadOnlyList<ObservedBody> current, float fraction, float correctionBlend = 1f,
-            SandboxObserverPlayback playback = null)
+            SandboxObserverPlayback playback = null, IReadOnlyList<ArenaSeat> players = null)
         {
             _visible.Clear();
             // Both observations are sorted by stable ID. Skip bodies removed between the two ticks.
-            ArenaFloor = MeasureArenaFloor(current);
+            ArenaFloor = players == null ? MeasureArenaFloor(current) : MatchBounds(current);
             int prior = 0;
             for (int index = 0; index < current.Count; ++index)
             {
                 var body = current[index];
                 _visible.Add(body.Id);
+                int seat = -1;
+                if (players != null && body.Dynamic)
+                {
+                    foreach (var player in players)
+                    { if (player.BodyId == body.Id) { seat = player.Seat; break; } }
+                }
+                var appearance = (body.Shape, body.Size, seat);
+                // A rollback may reuse an allocated ID for a different spawn.
+                if (_appearance.TryGetValue(body.Id, out var shown) && shown != appearance)
+                { Remove(body.Id, playback); }
                 bool created = !_objects.TryGetValue(body.Id, out var item);
                 if (created)
                 {
@@ -58,17 +70,20 @@ namespace AiNative.Examples.PhysicsPlay
                     var size = Vector(body.Size);
                     item.transform.localScale = body.Shape == ShapeKind.Box ? 2 * size : Vector3.one * (2 * size.x);
                     var tint = new MaterialPropertyBlock();
-                    bool edge = ArenaFloor.HasValue && IsArenaWall(body.Id);
-                    tint.SetColor("_BaseColor", edge ? new Color(.55f, .72f, .80f) : !body.Dynamic ? new Color(.20f,.29f,.36f) :
-                        body.Shape == ShapeKind.Sphere ? new Color(.23f,.82f,.74f) : new Color(.98f,.57f,.32f));
+                    bool edge = players == null && ArenaFloor.HasValue && IsArenaWall(body.Id);
+                    Color color = edge ? new Color(.55f, .72f, .80f) : !body.Dynamic ? new Color(.20f,.29f,.36f) :
+                        players != null ? (seat >= 0 ? PlayerColor(seat) : new Color(.65f,.68f,.70f)) :
+                        body.Shape == ShapeKind.Sphere ? new Color(.23f,.82f,.74f) : new Color(.98f,.57f,.32f);
+                    tint.SetColor("_BaseColor", color);
                     item.GetComponent<Renderer>().SetPropertyBlock(tint);
                     _objects.Add(body.Id, item);
+                    _appearance.Add(body.Id, appearance);
                 }
                 while (prior < previous.Count && previous[prior].Id < body.Id) { prior++; }
-                var from = prior < previous.Count && previous[prior].Id == body.Id ? previous[prior] : body;
+                var from = (!created || players == null) && prior < previous.Count && previous[prior].Id == body.Id ? previous[prior] : body;
                 var position = Vector3.Lerp(Vector(from.Position), Vector(body.Position), fraction);
                 var rotation = Quaternion.Slerp(Rotation(from.Rotation), Rotation(body.Rotation), fraction);
-                if (ArenaFloor is Bounds floor && (body.Id == 1 || IsArenaWall(body.Id) || body.Id == 7))
+                if (players == null && ArenaFloor is Bounds floor && (body.Id == 1 || IsArenaWall(body.Id) || body.Id == 7))
                 {
                     if (body.Id == 7) { item.GetComponent<Renderer>().enabled = false; }
                     else
@@ -94,16 +109,42 @@ namespace AiNative.Examples.PhysicsPlay
                 if (!_visible.Contains(id)) { _removed.Add(id); }
             }
             foreach (ulong id in _removed)
-            {
-                _objects[id].SetActive(false);
-                Object.Destroy(_objects[id]);
-                _objects.Remove(id);
-                playback?.Remove(id);
-            }
+            { Remove(id, playback); }
             _drawn = current;
             FromTick = fromTick;
             ToTick = toTick;
             Fraction = fraction;
+        }
+
+        private void Remove(ulong id, SandboxObserverPlayback playback)
+        {
+            _objects[id].SetActive(false);
+            Object.Destroy(_objects[id]);
+            _objects.Remove(id);
+            _appearance.Remove(id);
+            playback?.Remove(id);
+        }
+
+        internal static Color PlayerColor(int seat) => seat switch
+        {
+            0 => new Color(1f, .42f, .29f),
+            1 => new Color(.30f, .76f, 1f),
+            2 => new Color(1f, .83f, .25f),
+            3 => new Color(.72f, .54f, 1f),
+            _ => throw new ArgumentOutOfRangeException(nameof(seat))
+        };
+
+        private static Bounds? MatchBounds(IReadOnlyList<ObservedBody> bodies)
+        {
+            Bounds? result = null;
+            foreach (var body in bodies)
+            {
+                if (body.Dynamic) { continue; }
+                var block = new Bounds(Vector(body.Position), Vector(body.Size) * 2);
+                if (result is Bounds bounds) { bounds.Encapsulate(block); result = bounds; }
+                else { result = block; }
+            }
+            return result;
         }
 
         // Pick the rendered pose, including prediction and interpolation. Floor markings are scenery.

@@ -1,0 +1,142 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using AiNative.Hosting;
+using AiNative.Unity.Multiplayer.Acceptance;
+using Cysharp.Threading.Tasks;
+using Google.Protobuf;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace AiNative.Examples.PhysicsPlay
+{
+    internal sealed class ArenaClientSmoke : MonoBehaviour
+    {
+        private int _client;
+        private string _output = "";
+        private readonly List<string> _frames = new List<string>();
+        private SandboxRemoteSession _session = null!;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void StartDriver()
+        {
+            string? number = PhysicsPlayerSmoke.Argument("-arenaClient");
+            if (number == null) { return; }
+            new GameObject("Arena acceptance").AddComponent<ArenaClientSmoke>().Run(int.Parse(number)).Forget(Debug.LogException);
+        }
+
+        private static UniTask Until(Func<bool> predicate, string stage) =>
+            TwoClientRun.WaitUntilAsync(predicate, stage, 60);
+        private string FileFor(string stage) => Path.Combine(_output, stage);
+        private void Publish(string name, string value)
+        {
+            File.WriteAllText(FileFor(name + ".tmp"), value);
+            File.Move(FileFor(name + ".tmp"), FileFor(name));
+        }
+
+        private async UniTask Barrier(string name)
+        {
+            Publish(name + _client, "ok");
+            await Until(() => Enumerable.Range(0, 4).All(i => File.Exists(FileFor(name + i))), name);
+        }
+
+        private void Record()
+        {
+            var world = _session.MotionFrame;
+            if (world == null || world.Players.Count != 4 || _session.Tick < 300 || _session.Tick > 420) { return; }
+            int neutral = _session.Bodies.Count(b => b.Dynamic) - world.Players.Count(p => p.Lives > 0);
+            _frames.Add(_session.Tick + " " + neutral + " " + JsonData.Hash(world.ToByteArray()));
+        }
+
+        private async UniTask Run(int client)
+        {
+            _client = client;
+            _output = PhysicsPlayerSmoke.Argument("-sandboxOutput")!;
+            try
+            {
+                await Until(() => FindFirstObjectByType<SandboxFrontView>() != null, "menu");
+                var view = FindFirstObjectByType<SandboxFrontView>();
+                var game = FindFirstObjectByType<SandboxFrontend>();
+                await SandboxClientSmoke.Click(view.online);
+                _session = game.Session;
+                view.port.text = PhysicsPlayerSmoke.Argument("-arenaPort")!;
+                await SandboxClientSmoke.Click(view.connect);
+                await Until(() => _session.Welcomed && !_session.Busy, "connected");
+                if (client == 0)
+                {
+                    await SandboxClientSmoke.Click(view.create);
+                    await Until(() => _session.RoomId != null && !_session.Busy, "room created");
+                    await SandboxClientSmoke.Click(view.copy);
+                    Publish("invitation", GUIUtility.systemCopyBuffer);
+                }
+                else
+                {
+                    await Until(() => File.Exists(FileFor("invitation")), "invitation");
+                    view.code.text = File.ReadAllText(FileFor("invitation"));
+                    await SandboxClientSmoke.Click(view.join);
+                }
+                await Until(() => _session.HasBaseline && _session.RoomId != null && !_session.Busy, "joined");
+                _session.Frame += Record;
+                await Barrier("joined");
+                if (client == 0) { await SandboxClientSmoke.Click(view.startMatch); }
+                await Until(() => _session.CanSteer && _session.MotionFrame?.Players.Count == 4 && view.stick.isActiveAndEnabled, "four players");
+                int seat = _session.Seat!.Value;
+                ulong ball = _session.MotionFrame!.Players.Single(p => p.Seat == seat).BodyId;
+                var rect = (RectTransform)view.stick.transform;
+                var point = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center + Vector2.right * 27));
+                var input = new PointerEventData(EventSystem.current) { position = point, pointerId = 1 };
+                ExecuteEvents.Execute(view.stick.gameObject, input, ExecuteEvents.pointerDownHandler);
+                await Until(() => _session.MotionFrame!.Players.Single(p => p.Seat == seat).StickX > 0, "applied stick");
+                ExecuteEvents.Execute(view.stick.gameObject, input, ExecuteEvents.pointerUpHandler);
+                await Until(() => _session.MotionFrame!.Players.Single(p => p.Seat == seat).StickX == 0, "released");
+                await Barrier("released");
+                if (client == 3)
+                {
+                    long tick = _session.Tick!.Value;
+                    await _session.DisconnectAsync();
+                    Publish("disconnected", tick.ToString());
+                    await Until(() => File.Exists(FileFor("continued")), "other clients continued");
+                    await _session.ConnectAsync("127.0.0.1", int.Parse(view.port.text));
+                    await Until(() => _session.CanSteer && _session.MotionFrame?.Players.Count == 4, "reconnected");
+                    if (_session.Seat != seat || _session.MotionFrame!.Players.Single(p => p.Seat == seat).BodyId != ball)
+                    { throw new InvalidDataException("Reconnect changed player ownership."); }
+                }
+                else if (client == 0)
+                {
+                    await Until(() => File.Exists(FileFor("disconnected")), "peer disconnected");
+                    long tick = long.Parse(File.ReadAllText(FileFor("disconnected")));
+                    await Until(() => _session.Tick >= tick + 15, "physics advanced without peer");
+                    Publish("continued", "ok");
+                }
+                await Until(() => _session.Tick >= 423, "first neutral drop");
+                File.WriteAllLines(FileFor("frames-" + client + ".txt"), _frames.ToArray());
+                if (client == 0 && !Application.isBatchMode)
+                {
+                    ScreenCapture.CaptureScreenshot(FileFor("arena.png"));
+                    await Until(() => File.Exists(FileFor("arena.png")) && new FileInfo(FileFor("arena.png")).Length > 100, "arena screenshot");
+                }
+                await Barrier("observed");
+                if (client != 0)
+                {
+                    await _session.LeaveRoomAsync();
+                    await Until(() => _session.RoomId == null, "left");
+                }
+                else
+                {
+                    await Until(() => _session.Status == "Finished" && _session.MotionFrame?.HasWinnerSeat == true, "winner confirmed");
+                    if (_session.MotionFrame!.WinnerSeat != seat) { throw new InvalidDataException("Wrong winner."); }
+                }
+                Publish("passed" + client, seat.ToString());
+                Application.Quit(0);
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                File.WriteAllText(FileFor("failure-" + client + ".txt"), error.ToString());
+                Application.Quit(1);
+            }
+        }
+    }
+}

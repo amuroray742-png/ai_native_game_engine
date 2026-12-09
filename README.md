@@ -1,13 +1,13 @@
 # AI Native 游戏框架
 
-GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 模拟内核、快照、回放和无头 CLI。两个 Unity 示例都可以在主菜单选择单机或双人联机，掉线后可以换网关重连。公开 TCP 与服务间双向 TLS 使用 Protobuf v2，部署配置、CLI 文本、场景、快照与回放使用 JSON。[框架契约](docs/framework-v2.md) · [联机协议](docs/server-protocol.md)
+GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 模拟内核、快照、回放和无头 CLI。GridGame 支持双人联机，PhysicsSandbox 支持 2～4 人联机球赛和桌面单机自由沙盒。掉线后可以换网关重连。公开 TCP 与服务间双向 TLS 使用 Protobuf v2，部署配置、CLI 文本、场景、快照与回放使用 JSON。[框架契约](docs/framework-v2.md) · [联机协议](docs/server-protocol.md)
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
 | 在自己的仓库开发游戏 | 运行 `python scripts/game.py create ../MyGame`，按提示选择单人／多人和 Jolt 物理。打开 `MyGame/Unity` 并按 Play 即可试玩计分小游戏。需要 Git、Python 3.9+、本仓库指定的 .NET SDK 和 Unity 6000.3.23f1。[改规则、添加功能与升级](templates/singleplayer/README.md) |
 | 在命令行完成并回放一局 | [运行单机示例](#运行)；Unity 操作见 [GridGame](examples/unity/GridGame/README.md) 和 [PhysicsSandbox](examples/unity/PhysicsSandbox/README.md) |
 | 在本机玩双人 GridGame | [启动六进程服务器](examples/server/GridGame/README.md)，再按[双人联机步骤](examples/unity/GridGame/README.md#双人联机)连接两个客户端 |
-| 在本机玩双人 PhysicsSandbox | [开服、建房和加入步骤](examples/unity/PhysicsSandbox/README.md#双人联机)，也可以在 [Apple Silicon Mac 打包和测试](examples/unity/PhysicsSandbox/README.md#mac-打包和双客户端测试) |
+| 玩 2～4 人 PhysicsSandbox 球赛 | [开服、建房和加入步骤](examples/unity/PhysicsSandbox/README.md#联机球赛) · [Android 摇杆试玩](examples/unity/PhysicsSandbox/README.md#android-球赛) |
 | 查某项能力在哪个版本和平台验过 | [验收总索引](docs/acceptance-index.md)按模块列出环境、证据和缺口。主线 `af47aed` 的 Windows、Linux 无头作业及平台比较已通过。[CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
 | 决定下一项工程工作 | [工程路线图](docs/roadmap.md)记录六进程[性能对照结果](docs/server-protocol-load-comparison.md)、优化决定和下一款多人游戏的验证目标 |
 
@@ -114,7 +114,7 @@ unity run examples/unity/PhysicsSandbox -- -executeMethod AiNative.Examples.Phys
 unity open examples/unity/PhysicsSandbox
 ```
 
-打开 [PhysicsSandbox 场景](examples/unity/PhysicsSandbox/Assets/Scenes/PhysicsSandbox.unity)。从主菜单选择「单机游戏」可以生成球或方块、按编号推动或删除物体，也可以存档、读档。选择「联机游戏」可以创建或加入双人房间。双方到齐后开始模拟，任一方确认离开后两人回到大厅。[开服与操作说明](examples/unity/PhysicsSandbox/README.md#双人联机)
+打开 [PhysicsSandbox 场景](examples/unity/PhysicsSandbox/Assets/Scenes/PhysicsSandbox.unity)。从桌面主菜单选择「单机游戏」可以生成球或方块、按编号推动或删除物体，也可以存档、读档。选择「联机游戏」可以创建或加入最多四人的球赛，房主在至少两人就绪后点开始。用摇杆或 WASD 控制自己的小球，避开四个洞，最后存活的玩家获胜。[开服与操作说明](examples/unity/PhysicsSandbox/README.md#联机球赛)
 
 运行 `python scripts/unity_physics.py verify --output TestResults/physics-play` 可在临时工程中复现两种 Domain Reload 设置的 PlayMode、退出 Play 和独立 CLI 验收。使用新的输出目录。[通过条件与原始证据](docs/phase-3-physics-sandbox-unity-plan.md)
 

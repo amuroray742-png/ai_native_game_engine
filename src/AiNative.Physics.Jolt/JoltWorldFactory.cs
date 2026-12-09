@@ -14,6 +14,7 @@ namespace AiNative.Physics.Jolt
         {
             try
             { return JoltNative.aj_prediction_api() == 1; }
+            catch (DllNotFoundException) { return false; } // Network-only clients can display server snapshots.
             catch (EntryPointNotFoundException) { return false; } // Earlier ABI 4 bridge.
         });
         public static bool SupportsPrediction => PredictionAvailable.Value;

@@ -20,5 +20,10 @@ namespace AiNative.Examples.PhysicsPlay
         [SerializeField] internal Slider lobbyDownlink = null!, playDownlink = null!;
         [SerializeField] internal Text lobbyDownlinkLabel = null!, playDownlinkLabel = null!;
         [SerializeField] internal Text lobbyDelayLabel = null!, playDelayLabel = null!;
+        [SerializeField] internal GameObject arena = null!;
+        [SerializeField] internal Button startMatch = null!, arenaLeave = null!, arenaPrediction = null!;
+        [SerializeField] internal Text arenaStatus = null!;
+        [SerializeField] internal Text[] lives = null!;
+        [SerializeField] internal SandboxStick stick = null!;
     }
 }

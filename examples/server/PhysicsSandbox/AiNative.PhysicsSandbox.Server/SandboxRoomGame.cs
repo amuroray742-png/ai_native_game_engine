@@ -107,6 +107,8 @@ public sealed class SandboxRoomGame(PhysicsSandboxModule module, JsonElement con
     public void Submit(RoomInput request, int seat, Action<string?, long?> complete)
     {
         var command = SandboxWire.ReadCommand(request.Payload);
+        if (command.Action == SandboxAction.StartMatch || SandboxInputFrame.Has(command, SandboxAction.Move))
+        { complete("InvalidMessage", null); return; }
         if (command.Generation != _generation || request.ExpectedTick > Tick)
         { complete("StaleWorld", null); return; }
         SandboxAction control = command.Action;

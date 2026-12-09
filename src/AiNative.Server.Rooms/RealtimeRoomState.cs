@@ -1,12 +1,13 @@
 using System;
+using System.Collections.Generic;
 using AiNative.Server.Protocol.Messages;
 using Google.Protobuf;
 
 namespace AiNative.Server.Rooms;
 
-internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Func<IRealtimeRoomGame> create,
-    Action frameReady, TimeProvider clock, int ticksPerSecond, int snapshotIntervalTicks)
-    : TwoPlayerRoomState(room, route, ByteString.Empty, clock)
+internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<IReadOnlyList<int>, IRealtimeRoomGame> create,
+    Action frameReady, TimeProvider clock, int ticksPerSecond, int snapshotIntervalTicks, RoomOptions? matchOptions = null)
+    : PlayerRoomState(room, route, ByteString.Empty, clock, matchOptions)
 {
     private IRealtimeRoomGame? _game;
     private long _previousTime;
@@ -18,9 +19,13 @@ internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Fun
 
     protected override ByteString StartGame()
     {
-        _game = create();
+        _game = create(ActiveSeats());
         return _game.Capture();
     }
+
+    protected override void SeatDisconnected(int seat) => (_game as IRealtimeMatchGame)?.DisconnectSeat(seat);
+    protected override void SeatForfeited(int seat) => (_game as IRealtimeMatchGame)?.ForfeitSeat(seat);
+    protected override void MembershipChanged() => frameReady();
 
     protected override void DisposeGame()
     {
@@ -31,8 +36,8 @@ internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Fun
     }
 
     protected override TimeSpan NextWake(TimeSpan deadline) =>
-        ShouldStep ? TimeSpan.FromSeconds(Math.Max(0.001,
-            (double)(Clock.TimestampFrequency - _stepProgress) / Clock.TimestampFrequency / ticksPerSecond)) : deadline;
+        ShouldStep ? TimeSpan.FromSeconds(Math.Min(deadline.TotalSeconds, Math.Max(0.001,
+            (double)(Clock.TimestampFrequency - _stepProgress) / Clock.TimestampFrequency / ticksPerSecond))) : deadline;
 
     private void ResetClock()
     {
@@ -51,6 +56,13 @@ internal sealed class RealtimeRoomState(TwoPlayerRoom room, RoomRoute route, Fun
         {
             _stepProgress -= Clock.TimestampFrequency;
             _game!.Step();
+            if (_game is IRealtimeMatchGame { FinishReason: string reason })
+            {
+                FinishGame(reason);
+                _game.CancelPending("RoomNotRunning");
+                Publish();
+                break;
+            }
             if (_game.Paused)
             {
                 // A deferred command waiting for another step would also block the next resume request.

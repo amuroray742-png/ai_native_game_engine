@@ -21,7 +21,7 @@ namespace AiNative.GridGame.Server
         public GridGameRoom(RoomRoute route, JsonElement configuration, Func<JsonElement, GridHost> createHost, TimeProvider? clock = null, GridRoomTraceOptions? trace = null)
             : base(route, Prepare(route, configuration, createHost, clock ?? TimeProvider.System, trace)) { }
 
-        private static Func<TwoPlayerRoom, TwoPlayerRoomState> Prepare(RoomRoute route, JsonElement configuration,
+        private static Func<PlayerRoom, PlayerRoomState> Prepare(RoomRoute route, JsonElement configuration,
             Func<JsonElement, GridHost> createHost, TimeProvider clock, GridRoomTraceOptions? trace)
         {
             ArgumentNullException.ThrowIfNull(createHost);

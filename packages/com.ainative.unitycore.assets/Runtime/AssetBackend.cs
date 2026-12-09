@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Text;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -20,9 +22,50 @@ namespace AiNative.UnityCore.Assets
     internal sealed class BundleBackend : IAssetBackend
     {
         private readonly string _root;
-        internal BundleBackend(string root) { _root = Path.GetFullPath(root); }
+        private readonly string _apkPath;
+        internal BundleBackend(string root)
+        {
+            // Android exposes StreamingAssets as jar:file:///.../base.apk!/assets.
+            if (root.StartsWith("jar:file:", StringComparison.Ordinal))
+            {
+                int separator = root.IndexOf("!/", StringComparison.Ordinal);
+                if (separator < 0) { throw new IOException("Invalid APK asset location."); }
+                _apkPath = new Uri(root.Substring(4, separator - 4)).LocalPath;
+                _root = root.Substring(separator + 2).TrimEnd('/');
+            }
+            else { _root = Path.GetFullPath(root); }
+        }
+
+        internal string ReadCatalog() => _apkPath == null ? File.ReadAllText(Path.Combine(_root, "catalog.json"))
+            : Encoding.UTF8.GetString(ReadPackaged("catalog.json", null)).TrimStart('\uFEFF');
+
+        private byte[] ReadPackaged(string name, long? expectedSize)
+        {
+            using var file = File.OpenRead(_apkPath);
+            using var apk = new ZipArchive(file, ZipArchiveMode.Read);
+            var entry = apk.GetEntry(_root + "/" + name);
+            if (entry == null || (expectedSize.HasValue && entry.Length != expectedSize.Value))
+            { throw new AssetException("BundleFileInvalid", "Packaged asset missing or size differs.", bundle: name, stage: "bundle"); }
+            using var input = entry.Open();
+            using var buffer = new MemoryStream(checked((int)entry.Length));
+            input.CopyTo(buffer);
+            return buffer.GetBuffer();
+        }
+
         public async UniTask<AssetBundle> LoadBundleAsync(BundleEntry entry)
         {
+            if (_apkPath != null)
+            {
+                var bytes = ReadPackaged(entry.Name, entry.Size);
+                if (entry.Crc == 0)
+                {
+                    using var stream = new MemoryStream(bytes, false);
+                    VerifyHash(stream, entry);
+                }
+                var packaged = await AssetBundle.LoadFromMemoryAsync(bytes, entry.Crc);
+                if (packaged == null) { throw new AssetException("BundleLoadFailed", "Unity rejected bundle.", bundle: entry.Name, stage: "bundle"); }
+                return packaged;
+            }
             string path = Path.Combine(_root, entry.Name);
             if (!File.Exists(path) || new FileInfo(path).Length != entry.Size)
             {
@@ -33,14 +76,18 @@ namespace AiNative.UnityCore.Assets
             if (entry.Crc == 0)
             {
                 using var stream = File.OpenRead(path);
-                using var sha = SHA256.Create();
-                string digest = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "");
-                if (!string.Equals(digest, entry.Sha256, StringComparison.OrdinalIgnoreCase))
-                { throw new AssetException("BundleHashMismatch", "Zero-CRC bundle digest differs.", bundle: entry.Name, stage: "bundle"); }
+                VerifyHash(stream, entry);
             }
             var bundle = await AssetBundle.LoadFromFileAsync(path, entry.Crc);
             if (bundle == null) { throw new AssetException("BundleLoadFailed", "Unity rejected bundle.", bundle: entry.Name, stage: "bundle"); }
             return bundle;
+        }
+        private static void VerifyHash(Stream stream, BundleEntry entry)
+        {
+            using var sha = SHA256.Create();
+            string digest = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "");
+            if (!string.Equals(digest, entry.Sha256, StringComparison.OrdinalIgnoreCase))
+            { throw new AssetException("BundleHashMismatch", "Zero-CRC bundle digest differs.", bundle: entry.Name, stage: "bundle"); }
         }
         public void Unload(AssetBundle bundle) { if (bundle != null) { bundle.Unload(true); } }
         public async UniTask<UnityEngine.Object> LoadAsync(AssetBundle bundle, AssetEntry entry, Type type, string subAsset)

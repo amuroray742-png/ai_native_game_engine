@@ -1,5 +1,6 @@
 #nullable enable
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
+using AiNative.Physics.Jolt;
 using System;
 using AiNative.Unity.Multiplayer;
 using AiNative.UnityCore.UI;
@@ -23,6 +24,7 @@ namespace AiNative.Examples.PhysicsPlay
         private ulong _world;
         private Text _pauseLabel = null!;
         private Text _predictionLabel = null!;
+        private Text _arenaPredictionLabel = null!;
         private enum Confirmation { None, Leave, Restart }
         private Confirmation _confirmation;
         private SandboxRemoteSession Session => _game.Session;
@@ -40,9 +42,13 @@ namespace AiNative.Examples.PhysicsPlay
         public override void Bind()
         {
             _bound = true;
+            _game.Stick = _view.stick;
+            _view.single.gameObject.SetActive(!Application.isMobilePlatform);
+            _view.stick.InputInterrupted += _game.ReleaseStick;
             _app.ApplyFont(_view);
             _pauseLabel = _view.pause.GetComponentInChildren<Text>(true);
             _predictionLabel = _view.prediction.GetComponentInChildren<Text>(true);
+            _arenaPredictionLabel = _view.arenaPrediction.GetComponentInChildren<Text>(true);
             Listen(_view.single, _game.Single);
             Listen(_view.online, () => { _error = ""; _game.Online(); });
             Listen(_view.back, _game.Menu);
@@ -54,6 +60,9 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.copy, () => GUIUtility.systemCopyBuffer = RoomCode);
             Listen(_view.leaveLobby, () => Ask(Confirmation.Leave));
             Listen(_view.leave, () => Ask(Confirmation.Leave));
+            Listen(_view.arenaLeave, () => Ask(Confirmation.Leave));
+            Listen(_view.startMatch, () => Run(Session.StartMatchAsync).Forget());
+            Listen(_view.arenaPrediction, () => { Session.SetPredictionEnabled(!Session.PredictionEnabled); Refresh(); });
             Listen(_view.sphere, () => Send(SandboxAction.SpawnSphere));
             Listen(_view.box, () => Send(SandboxAction.SpawnBox));
             Listen(_view.pushX, () => Target(SandboxAction.PushX));
@@ -104,6 +113,8 @@ namespace AiNative.Examples.PhysicsPlay
         public override void Unbind()
         {
             _bound = false;
+            _game.Stick = null;
+            if (_view != null) { _view.stick.InputInterrupted -= _game.ReleaseStick; }
             Suspend();
             if (_view != null) { foreach (var remove in _unbind) { remove(); } }
             _unbind.Clear();
@@ -168,6 +179,8 @@ namespace AiNative.Examples.PhysicsPlay
             _view.menu.SetActive(!online);
             bool room = online && Session.RoomId != null;
             bool live = room && Session.Welcomed && Session.HasBaseline && Session.Status == "Running";
+            bool arena = room && Session.Welcomed && Session.HasBaseline && Session.ArenaMatch &&
+                (live || Session.Status == "Finished");
             string? roomId = online ? Session.RoomId : null;
             ulong world = room ? Session.Generation : 0;
             if (_room != roomId || (world != 0 && _world != world))
@@ -179,8 +192,9 @@ namespace AiNative.Examples.PhysicsPlay
             }
             if (!room || !Session.Welcomed) { _confirmation = Confirmation.None; }
             bool dialog = online && _confirmation != Confirmation.None;
-            _view.lobby.SetActive(online && !live && !dialog);
-            _view.play.SetActive(live && !dialog);
+            _view.lobby.SetActive(online && !live && !arena && !dialog);
+            _view.play.SetActive(live && !arena && !dialog);
+            _view.arena.SetActive(arena && !dialog);
             _view.dialog.SetActive(dialog);
             if (!online) { return; }
             bool ready = !Session.Busy && !_writing;
@@ -192,6 +206,10 @@ namespace AiNative.Examples.PhysicsPlay
             _view.back.interactable = ready && !room;
             _view.code.interactable = _view.create.interactable = _view.join.interactable = ready && connected && !room;
             _view.copy.interactable = room;
+            bool hostWaiting = connected && room && Session.Seat == 0 && Session.Status == "WaitingForPlayers";
+            _view.startMatch.gameObject.SetActive(hostWaiting);
+            _view.startMatch.interactable = Session.CanStartMatch && !_writing;
+            _view.join.gameObject.SetActive(!hostWaiting);
             _view.leaveLobby.interactable = _view.leave.interactable = ready && connected && room;
             _view.sphere.interactable = _view.box.interactable = _view.remove.interactable = edit;
             _view.pushX.interactable = _view.pushY.interactable = live && Session.CanPush && !Session.Paused;
@@ -211,11 +229,39 @@ namespace AiNative.Examples.PhysicsPlay
             _view.lobbyDownlinkLabel.text = _view.playDownlinkLabel.text = $"模拟下行 +{Session.SimulatedDownlinkMs} ms";
             _view.lobbyDelayLabel.text = _view.playDelayLabel.text = $"模拟上行 +{Session.SimulatedUplinkMs} ms";
             _view.status.text = problem.Length > 0 ? problem : !connected ? (room ? "已掉线，请重连" : "连接服务器后可建房或加入") :
-                !room ? "已连接，可建房或加入" : Session.Status == "WaitingForReconnect" ? "物理已冻结，等待玩家重连" : "等待另一名玩家加入";
+                !room ? "已连接，可建房或加入" : Session.Status == "WaitingForReconnect" ? "等待玩家重连" :
+                $"已就绪 {Session.ReadyPlayerCount}/{Session.PlayerCount} · 2–4 人，由房主开始";
             _view.room.text = room ? RoomCode : "";
             _view.counters.text = $"{(Session.Seat == 0 ? "房主" : "玩家")} · {(Session.Paused ? "已暂停" : "运行中")} · 步数 {Session.Tick}";
             _view.feedback.text = problem.Length > 0 ? problem : $"物体数量 {Session.Bodies.Count}";
-            _view.question.text = _confirmation == Confirmation.Restart ? "重开会清除双方摆好的物体，确定重开？" : "离开后双方都会回到大厅，确定离开？";
+            _view.question.text = _confirmation == Confirmation.Restart ? "重开会清除双方摆好的物体，确定重开？" :
+                arena ? "确定退出这场球赛？" : "确定离开房间？";
+            if (arena) { RefreshArena(problem); }
+        }
+
+        private void RefreshArena(string problem)
+        {
+            var world = Session.MotionFrame!;
+            var seats = _view.lives;
+            int visible = 0;
+            int alive = 0;
+            foreach (var player in world.Players)
+            {
+                if (player.Lives > 0) { alive++; }
+                var label = seats[player.Seat];
+                visible |= 1 << player.Seat;
+                label.color = SandboxDisplay.PlayerColor(player.Seat);
+                string name = (player.Seat + 1) + "P" + (Session.Seat == player.Seat ? " (我)" : "");
+                label.text = player.Lives > 0 ? $"{name} · {player.Lives} 生命" : $"{name} · 淘汰";
+            }
+            for (int i = 0; i < seats.Length; i++) { seats[i].gameObject.SetActive((visible & (1 << i)) != 0); }
+            string status = world.HasWinnerSeat ? world.WinnerSeat < 0 ? "平局" : $"{world.WinnerSeat + 1}P 获胜" :
+                alive <= 1 ? "等待比赛结果" : Session.CanSteer ? "滚动球赛" : "观战中";
+            _view.arenaStatus.text = problem.Length != 0 ? problem : status;
+            _view.stick.gameObject.SetActive(Session.CanSteer && alive > 1);
+            _arenaPredictionLabel.text = JoltWorldFactory.SupportsPrediction ? _predictionLabel.text : "服务器同步";
+            _view.arenaPrediction.interactable = JoltWorldFactory.SupportsPrediction;
+            _view.arenaLeave.interactable = !_writing && !Session.Busy;
         }
 
         private static string Explain(string? code) => code switch

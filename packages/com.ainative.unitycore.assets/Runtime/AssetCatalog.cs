@@ -23,7 +23,8 @@ namespace AiNative.UnityCore.Assets
 
         public void Validate()
         {
-            if (FormatVersion != 1 || UnityVersion != Application.unityVersion || (Platform != "StandaloneWindows64" && Platform != "StandaloneOSX"))
+            if (FormatVersion != 1 || UnityVersion != Application.unityVersion ||
+                (Platform != "StandaloneWindows64" && Platform != "StandaloneOSX" && Platform != "Android"))
             {
                 throw new AssetException("CatalogIncompatible", "Catalog version, Unity version or platform differs.");
             }

@@ -14,9 +14,11 @@
 
 GridGame 和 PhysicsSandbox 都通过 Gateway、Auth、Lobby、GameWorker 分进程联机。两席房间共用准入、离房和跨网关恢复，PhysicsSandbox 的专用 Worker 在房间线程推进 Jolt，Unity 客户端按权威快照插值。Actor 各自拥有业务状态，Worker 的每个房间独占线程推进权威模拟。S1–S6 已验证角色基础、房间分配、故障隔离与跨网关恢复；迁移后的 Protobuf v2 双客户端在 Windows Editor 和 IL2CPP Player 中完成对局。[服务器架构](server-architecture.md) · [分阶段证据](acceptance-index.md#gridgame-联机服务器) · [迁移验收](server-protobuf-acceptance.md)
 
-固定步游戏可以分别接入两项能力。客户端的 `RealtimePrediction` 支持局中关闭和恢复本机预测。服务端的 `FixedStepRollback` 按房间保存检查点、补入迟到输入并重放，由玩法负责发布修订后的结果。客户端可以用公共的 `ButtonInputSender` 在持续键变化时提交，并按可配置的步数补发到松手获得确认。沙盒提前提交包含各键状态的目标步输入帧，房间缓存到期帧，只在迟到输入改变已模拟的按键时回算。沙盒创建房间时固定窗口，两名玩家可以分别选择是否预测。[本地预测](realtime-prediction.md) · [服务端回算](server-rollback.md)
+固定步游戏可以分别接入两项能力。客户端的 `RealtimePrediction` 支持局中关闭和恢复本机预测。服务端的 `FixedStepRollback` 按房间保存检查点、补入迟到输入并重放，由玩法负责发布修订后的结果。客户端可以用公共的 `ButtonInputSender` 在持续键变化时提交，并按可配置的步数补发到松手获得确认。沙盒提前提交包含各键状态的目标步输入帧，房间缓存到期帧，只在迟到输入改变已模拟的按键时回算。沙盒创建房间时固定窗口，各玩家可以分别选择是否预测。[本地预测](realtime-prediction.md) · [服务端回算](server-rollback.md)
 
 Unity 应用侧的 [Network 包](../packages/com.ainative.unitycore.network/README.md)管理 HTTP 请求与 TCP 消息连接。应用层按完整消息消费数据，游戏宿主拥有命令解释和推进权。
+
+PhysicsSandbox 的默认联机入口是 2～4 人球赛。`RoomWorkerService.CreateRealtimeMatch` 在房主开始后固定参赛席位，每人控制自己的球。玩家掉线时只撤销该席位的输入。服务器重演移动、随机掉落和生命变化，并在回算窗口结束时确认最终胜负。双人自由沙盒保留为独立的兼容和验收入口。[球赛协议](server-protocol.md#physicssandbox-实时房间)
 
 Unity 联机包的 [RoomInvitation](../packages/com.ainative.unity.multiplayer/Runtime/RoomInvitation.cs) 和 [RoomEndpoint](../packages/com.ainative.unity.multiplayer/Runtime/RoomEndpoint.cs) 供两个示例及新游戏模板解析房间码和地址。棋盘沿用两段码，沙盒与模板带游戏 ID。双客户端验收通过 [TwoClientRun](../packages/com.ainative.unity.multiplayer/Acceptance/TwoClientRun.cs) 原子发布邀请码并等待双方完成指定步骤。示例的 Editor 构建入口将场景与准备动作传给 [StandaloneAcceptanceBuild](../packages/com.ainative.unitycore.assets/Editor/StandaloneAcceptanceBuild.cs)，由它设置后端、图形 API、构建 Player 并恢复工程设置。
 

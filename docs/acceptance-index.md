@@ -8,6 +8,15 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-09 PhysicsSandbox 四人联机球赛
+
+工作区基于 `07c23d9`，本次验收源码为 `42038da`。Windows x64 Release 通过 290 项引擎测试和 440 项服务端测试，Unity 6000.3.23f1 通过 64 项 PlayMode 测试，均为零失败、零跳过。
+
+- **物理与掉落。** 真实 Jolt 场地验证了四席独立施力、松手后的惯性、五次落洞淘汰和同一步最后两球落洞平局。第 300 步首次掉落。四个玩家球在场时仍能容纳 60 个中立物，空位不足会截断当批数量，落洞销毁后下批能补位。恢复检查点后，掉落和碰撞结果可重现。[物理规则测试](../tests/AiNative.Tests/ArenaSimulationTests.cs)
+- **迟到转向。** 用例将回看窗口设为 1 秒。第 800 步已显示最后一条生命耗尽，第 801 步才收到目标为第 756 步的反向输入。回算后恢复一条生命，比赛继续，第 866 步整份快照与准时收到转向的房间完全相同。另一组用例跨过随机掉落步回算，并检查与服务器预测一致的迟到输入没有引发回算。默认窗口仍为 400 毫秒。[服务端回算测试](../tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs)
+- **四个 Windows 客户端。** 四个独立的 x64 IL2CPP Player 通过两个网关进入同一局。各自移动并松手，一端断线期间其余三端继续推进，重连后控制原球。第 300～420 步共 41 份共同快照逐份一致，末帧 SHA-256 为 `d65bc67e975a81759547131775441b946b57008e8417991f222494efb0c0d663`。最后由 1P 获胜，六个服务进程正常停止。本次运行名为 `arena-final-four`，Player 的 `GameAssembly.dll` SHA-256 为 `98a9dee6bd32376c6064e3abd616e17406b7833d3aaee341a42b88c321712a4d`。[四客户端复验方法](../examples/unity/PhysicsSandbox/README.md#windows-四客户端球赛验证)
+- **Android。** 已生成 ARM64 IL2CPP 联机 APK，确认联网权限、启动入口、Android 资源目录以及两个资源包的大小和 SHA-256。APK 的 SHA-256 为 `94d27aaf42bb8656991bfeaf171ce788510afcd8fe85e633f71160ae585982b2`。PlayMode 在模拟 APK 目录结构中加载了球场界面和刚体资源。本机没有连接真机，模拟器缺少硬件加速驱动，纯软件模式在启动中退出，Android 设备上的启动和触屏手感待实测。[构建与试玩](../examples/unity/PhysicsSandbox/README.md#android-球赛) · [打包资源测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaPackagedAssetsTests.cs)
+
 ### 2026-12-09 持续按键补发与松手确认
 
 本次工作区基于 `d4e675f`。60 Hz 的用例在第 1 步同时按住前进并推一次球，第 7 步只补发前进。第 9 步的松手帧被故意丢弃，第 15 步的全零帧让服务器停止前进。延迟到第 22 步才交付该帧的成功回执，期间第 21 步又发了一次全零，确认后直到第 40 步均无操作消息。全过程只执行了一次推球。[输入包、服务器位移与推力次数断言](../tests/AiNative.Tests/ButtonInputSenderTests.cs)

@@ -33,6 +33,12 @@ UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求�
 
 示例房间和模板都按席位保存最近一笔已处理命令的序号、正文摘要和回执。重试可以更换请求 ID，同序号且相同摘要时返回原结算结果。同序号换正文会断开该玩家连接，旧序号和跳号各自返回对应错误。模板还会将尚在等待结算的同一请求连到原结果上。游戏自己的正文规范化和命令合法性检查仍由适配器负责。
 
+### 房主手动开始的实时比赛
+
+PhysicsSandbox 球赛通过 `CreateRealtimeMatch` 使用手动开局。入席和同步后，房主在 `WaitingForPlayers` 发送普通命令，期望步为 0。2～4 名参赛者均已同步时创建权威世界，名单随开局锁定。开局前来不及同步的席位保留 30 秒。房主在等待期间离开或超过重连期限时关闭房间。
+
+比赛中断线时房间通知玩法清除该席的持续输入和排队操作，其他玩家继续比赛。30 秒内重连沿用原席位；超时或主动离开触发弃权。玩法确定最终结果后，房间发布有完整观察的 `Finished` 快照，胜出使用 `GameWon`，平局使用 `GameDraw`。[实时比赛接口](../src/AiNative.Server.Rooms/IRealtimeMatchGame.cs)
+
 ### 新游戏模板的房间
 
 GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的 `IGameModule`。每间房持有自己的规则实例、种子、席位和时钟。手动玩法收到有效操作后调用一次 `Advance()`，实时玩法按模块的 `Timing.TicksPerSecond` 推进。处于同一步的操作按房间线程的接收顺序结算。
@@ -58,6 +64,12 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 玩法需要认证身份时可实现 `IPlayerGameInput.SubmitFor(seat, command)`。实现 `IGameCompletion.IsFinished` 后，规则报告结束的那一步会发布 `Finished`、`GameWon` 和最后一帧可见结果。离房和断线超时关闭分别用 `PlayerLeft` 和 `ReconnectTimeout`。
 
 ### PhysicsSandbox 实时房间
+
+默认联机玩法为 2～4 人球赛。房主在等待时发送 `Command{generation=1, action=START_MATCH}`。每位玩家的摇杆输入使用 `buttons`、`target_tick`、`stick_x` 和 `stick_z`。两个方向分量均为整数，向量长度上限为 100。移动时设置 `MOVE` 位，松手发送全零。服务器按已认证的席位找球。每 3 步发布一次世界，`players` 包含席位、球编号、生命值和当前摇杆。复活后球编号更新，归属和颜色仍跟随同一席位。服务端允许窗口内的迟到转向修改落洞。窗口结束后才设置 `winner_seat`，值为 -1 表示平局。球赛最多对 128 个可见刚体附送预测所需的速度和材质，覆盖默认的 60 个中立物、4 个玩家球和整个场地。
+
+#### 双人自由沙盒兼容模式
+
+以下点击、暂停、重开和双席轨迹用于带 `--free-play` 启动的房间。
 
 游戏身份为 `physics-sandbox`、版本 `2`。两个席位同步后由房间线程以 60 Hz 推进 Jolt。每三步推送完整 `RoomSnapshot`，两席各自带有自己的命令序号。运行、暂停、重开和断线冻结时也发送完整快照。慢客户端可直接显示最近收到的完整状态。
 
@@ -142,7 +154,7 @@ RoomEnvelope 的 message 是完整公开信封的 bytes，须通过客户端 cod
 | ReserveMembershipResult | Lobby → Gateway | code、membershipOperationId、playerId、route（Ok 必有，其他码为 null） |
 | AbandonMembership | Gateway → Lobby | membershipOperationId、playerId、connection。预留期间断线，标记原连接 |
 | AbandonSeat / SeatAbandoned | Lobby → Game / Game → Lobby | membershipOperationId、playerId、connection、route。回复另含 code。Lobby 在入席确认后通知原 Worker，直至确认 |
-| MembershipLeft / MembershipLeftAck | Game → Lobby / Lobby → Game | membershipOperationId、playerId、route。终局单方离席由 Lobby 解除成员关联，Worker 收到确认后向客户端发送 RoomLeft |
+| MembershipLeft / MembershipLeftAck | Game → Lobby / Lobby → Game | membershipOperationId、playerId、route。主动离开时，Lobby 释放原席位并确认后，Worker 才向客户端发送 RoomLeft。导致整间房关闭的离开和该请求的重试同样遵守此顺序 |
 | AdmitPlayer / QueryMembership | Lobby → Game | membershipOperationId、playerId、route |
 | MembershipResult | Game → Lobby | membershipOperationId、playerId、route、code、seat（Ok 为 0～7，其他码 null） |
 | PrepareBinding | Gateway → Auth | playerId、route、connection |

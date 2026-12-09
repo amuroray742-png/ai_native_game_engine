@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -47,6 +48,17 @@ public class RoomWorkerService : IGameWorkerService
         ArgumentNullException.ThrowIfNull(readCommand);
         var factory = TwoPlayerRoom.RealtimeFactory(readSettings, createGame, ticksPerSecond, snapshotIntervalTicks, TimeProvider.System);
         return new RoomWorkerService(local, epoch, lobby, send, service, factory, readCommand, publishFrames: true, log);
+    }
+
+    /// <summary>房主在至少两名玩家同步后手动开局，最多四人。断线保留席位 30 秒，其他玩家继续模拟。</summary>
+    public static RoomWorkerService CreateRealtimeMatch<TSettings>(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
+        ServiceConfiguration service, Func<TSettings> readSettings, Func<TSettings, IReadOnlyList<int>, Guid, IRealtimeMatchGame> createGame,
+        Func<ServerMessage, RoomInput> readCommand, int ticksPerSecond, int snapshotIntervalTicks, ServerLog? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(readCommand);
+        var factory = PlayerRoom.MatchFactory(readSettings, createGame, ticksPerSecond, snapshotIntervalTicks, TimeProvider.System);
+        return new RoomWorkerService(local, epoch, lobby, send, service, factory, readCommand, publishFrames: true, log,
+            synchronizeOnSecondSeat: false);
     }
 
     internal RoomWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
@@ -212,6 +224,8 @@ public class RoomWorkerService : IGameWorkerService
                             envelope = WorkerWire.Envelope(route, connection, requestId, WorkerWire.Snapshot(route, snapshot));
                         }
                         await _directory.WaitForClosedDeliveryAsync(route, token);
+                        if (body.RoomRequest.RequestType == "LeaveRoom")
+                        { await _departures.WaitForClientReceiptsAsync(token, route, playerId); }
                         _send(message.Source, message.OperationId, envelope);
                         return;
                     }
@@ -252,7 +266,6 @@ public class RoomWorkerService : IGameWorkerService
                     _log?.Write("room-close-notification-failed", NLog.LogLevel.Error, error.GetType().Name, room: closed.Route);
                 }
             }
-            closed.Published.TrySetResult();
             _send(_lobby, Guid.NewGuid(), new ServerEnvelope
             {
                 RoomClosed = new RoomClosedBody
@@ -261,6 +274,7 @@ public class RoomWorkerService : IGameWorkerService
                     Reason = closed.Summary.EndReason!
                 }
             });
+            closed.Published.TrySetResult();
         }
     }
 
@@ -288,6 +302,9 @@ public class RoomWorkerService : IGameWorkerService
         }))
         { throw new System.IO.IOException("排空通知未能交付 Lobby。"); }
         await _directory.RoomsDrained.WaitAsync(token);
+        // Closing delivery runs after the final leave handler has registered its receipt.
+        await _directory.WaitForClosedDeliveryAsync(null, token);
+        await _departures.WaitForClientReceiptsAsync(token);
     }
 
     public virtual async Task StopAsync(CancellationToken token)

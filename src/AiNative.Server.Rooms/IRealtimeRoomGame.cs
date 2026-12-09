@@ -3,7 +3,7 @@ using Google.Protobuf;
 
 namespace AiNative.Server.Rooms;
 
-/// <summary>双席实时游戏由房间线程创建、推进和释放。Capture 返回两席均有权看到的完整快照。</summary>
+/// <summary>实时游戏由房间线程创建、推进和释放。Capture 返回所有席位均有权看到的完整快照。</summary>
 public interface IRealtimeRoomGame : IDisposable
 {
     long Tick { get; }

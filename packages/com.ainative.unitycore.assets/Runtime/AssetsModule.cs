@@ -26,12 +26,14 @@ namespace AiNative.UnityCore.Assets
             {
                 try
                 {
-                    var catalog = JsonUtility.FromJson<AssetCatalog>(File.ReadAllText(Path.Combine(root, "catalog.json")));
+                    var backend = new BundleBackend(root);
+                    var catalog = JsonUtility.FromJson<AssetCatalog>(backend.ReadCatalog());
                     if (catalog == null) { throw new AssetException("InvalidCatalog", "Catalog is empty.", stage: "initialize"); }
                     string platform = Application.platform switch
                     {
                         RuntimePlatform.WindowsEditor or RuntimePlatform.WindowsPlayer => "StandaloneWindows64",
                         RuntimePlatform.OSXEditor or RuntimePlatform.OSXPlayer => "StandaloneOSX",
+                        RuntimePlatform.Android => "Android",
                         _ => throw new AssetException("CatalogIncompatible", "Unsupported runtime platform: " + Application.platform)
                     };
                     catalog.ValidatePlatform(platform);
@@ -40,7 +42,7 @@ namespace AiNative.UnityCore.Assets
                         if (bundle.Sha256 == null || bundle.Sha256.Length != 64 || bundle.Sha256.Any(c => !Uri.IsHexDigit(c)))
                         { throw new AssetException("InvalidCatalog", "Missing or invalid content digest.", bundle: bundle.Name, stage: "initialize"); }
                     }
-                    return (catalog, new BundleBackend(root));
+                    return (catalog, backend);
                 }
                 catch (AssetException) { throw; }
                 catch (Exception error) { throw new AssetException("CatalogReadFailed", "Cannot read local catalog.", stage: "initialize", inner: error); }

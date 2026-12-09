@@ -427,14 +427,19 @@ public sealed class RoomDirectory : IAsyncDisposable
         }
     }
 
-    internal async Task WaitForClosedDeliveryAsync(RoomRoute route, CancellationToken token)
+    internal async Task WaitForClosedDeliveryAsync(RoomRoute? route, CancellationToken token)
     {
         Task publication;
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            publication = _closed.TryGetValue(route.RoomId, out var archive) && archive.Route == route
-                ? archive.Published : Task.CompletedTask;
+            if (route == null)
+            { publication = Task.WhenAll(_closed.Values.Select(room => room.Published)); }
+            else
+            {
+                publication = _closed.TryGetValue(route.RoomId, out var archive) && archive.Route == route
+                    ? archive.Published : Task.CompletedTask;
+            }
         }
         finally { _gate.Release(); }
         await publication.WaitAsync(token).ConfigureAwait(false);

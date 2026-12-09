@@ -243,10 +243,7 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
                 Guid membership = await directory.MemberOperationAsync(route, player);
                 RoomFrame left = await room.LeaveAsync(player, connection);
                 bool firstDeparture = _recipients.Remove(player);
-                if (left.Status is not ("Closed" or "Faulted"))
-                { departures.Publish(membership, player, route, connection, message); }
-                else
-                { await SendAsync(connection, id, WorkerWire.Left(route), message.OperationId); }
+                departures.Publish(membership, player, route, connection, message);
                 if (firstDeparture && left.Status != "Closed")
                 { await BroadcastMembershipAsync(left); }
                 break;

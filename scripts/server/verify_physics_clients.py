@@ -112,7 +112,43 @@ def play_pair(executable, report, ports, graphics, prediction=False):
     return checks[0]
 
 
-def verify(run_id, built_player, prediction=False):
+def play_arena(player, report, ports, graphics):
+    clients = []
+    try:
+        for number in range(4):
+            gateway = "gateway-1" if number % 2 == 0 else "gateway-2"
+            args = [str(player), graphics, "-screen-fullscreen", "0", "-screen-width", "900",
+                    "-screen-height", "600", "-arenaClient", str(number), "-sandboxOutput", str(report),
+                    "-arenaPort", str(ports[gateway]), "-logFile", str(report / f"arena-{number}.log")]
+            clients.append(subprocess.Popen(args, cwd=ROOT))
+        deadline = time.monotonic() + 240
+        while any(client.poll() is None for client in clients):
+            if any(client.poll() not in (0, None) for client in clients) or time.monotonic() >= deadline:
+                raise RuntimeError(f"Arena clients did not finish; see {report}")
+            time.sleep(.25)
+        seats = [int((report / f"passed{i}").read_text()) for i in range(4)]
+        if sorted(seats) != list(range(4)) or any(client.returncode for client in clients):
+            raise RuntimeError("Four distinct seats must finish the arena scenario")
+        frames = []
+        for i in range(4):
+            lines = (report / f"frames-{i}.txt").read_text().splitlines()
+            frames.append({int(tick): (int(count), digest) for tick, count, digest in (line.split() for line in lines)})
+        common = sorted(set.intersection(*(set(peer) for peer in frames)))
+        if not common or not any(frames[0][tick][0] > 0 for tick in common):
+            raise RuntimeError("No shared snapshot with neutral bodies after the first drop")
+        for tick in common:
+            if len({peer[tick] for peer in frames}) != 1:
+                raise RuntimeError(f"Clients disagree on the complete arena snapshot at tick {tick}")
+        return {"seats": seats, "commonFrames": len(common), "firstTick": common[0], "lastTick": common[-1],
+                "lastWorldSha256": frames[0][common[-1]][1], "winnerSeat": seats[0], "reconnectedClient": 3}
+    finally:
+        for client in clients:
+            if client.poll() is None:
+                client.kill()
+            client.wait()
+
+
+def verify(run_id, built_player, prediction=False, arena=False):
     system, machine = platform.system(), platform.machine().lower()
     mac = (system, machine) == ("Darwin", "arm64")
     if not mac and (system, machine) not in (("Windows", "amd64"), ("Windows", "x86_64")):
@@ -156,10 +192,13 @@ def verify(run_id, built_player, prediction=False):
                    cwd=ROOT, check=True, timeout=120)
     if not load(report / "single.json")["success"]:
         raise RuntimeError("Single-player check failed.")
-    manifest = start(run_id, dynamic_ports=True, game="physics-sandbox")
+    manifest = start(run_id, dynamic_ports=True, game="physics-sandbox", free_play=not arena)
     try:
         ports = {s["serviceId"]: s["clientPort"] for s in load(manifest.parent / "deployment.json")["services"] if s["role"] == "gateway"}
-        frozen = play_pair(player, report, ports, graphics, prediction=prediction)
+        if arena:
+            match = play_arena(player, report, ports, graphics)
+        else:
+            frozen = play_pair(player, report, ports, graphics, prediction=prediction)
         if prediction:
             a, b = [load(report / ("prediction-" + seat + ".json")) for seat in ("A", "B")]
             if a["authority"] != b["authority"] or a["tick"] != b["tick"]:
@@ -167,17 +206,19 @@ def verify(run_id, built_player, prediction=False):
     finally:
         stop(manifest)
     check_service_logs(manifest.parent, load(manifest)["services"])
-    for log in ("single.log", "A.log", "B.log"):
+    multiplayer_logs = [f"arena-{i}.log" for i in range(4)] if arena else ["A.log", "B.log"]
+    for log in ["single.log", *multiplayer_logs]:
         lines = (report / log).read_text(encoding="utf-8", errors="replace").splitlines()
         if any("Exception:" in line or "DllNotFoundException" in line for line in lines):
             raise RuntimeError(f"Runtime error in {log}")
-    for name in ("menu.png", "shared-world.png"):
+    for name in ("menu.png", "arena.png" if arena else "shared-world.png"):
         if (report / name).read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
             raise RuntimeError(f"Missing screenshot: {name}")
     save(report / "summary.json", {"app": str(app), "backend": "IL2CPP", "graphics": "Metal" if mac else "Direct3D11",
          "architecture": "arm64" if mac else "x64", "prediction": prediction,
          "sha256": {p.name: sha256(p) for p in binaries}, "single": load(report / "single.json"),
-         "pausedAndRecoveredWorld": frozen, "secondRoom": True, "services": load(manifest)["state"]})
+         **({"arena": match} if arena else {"pausedAndRecoveredWorld": frozen, "secondRoom": True}),
+         "services": load(manifest)["state"]})
     print(report / "summary.json")
 
 
@@ -185,6 +226,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", default=new_id())
     parser.add_argument("--built-player", type=Path, help="Verify an existing IL2CPP .exe or .app.")
-    parser.add_argument("--prediction", action="store_true", help="delay client requests and verify simultaneous predicted pushes and collision correction")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--prediction", action="store_true", help="delay client requests and verify simultaneous predicted pushes and collision correction")
+    modes.add_argument("--arena", action="store_true", help="verify four arena Players through two gateways")
     args = parser.parse_args()
-    verify(args.run_id, args.built_player, args.prediction)
+    verify(args.run_id, args.built_player, args.prediction, args.arena)

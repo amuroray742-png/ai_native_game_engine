@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 from unity_grid import ROOT
-from unity_packages import local_packages
+from unity_packages import copy_verification_project, local_packages, verification_workspace
 
 
 PROJECT = ROOT / "examples/unity/PhysicsSandbox"
@@ -32,16 +32,17 @@ def copy(source, destination):
         shutil.copyfile(source, destination)
 
 
-def prepare():
+def prepare(*, desktop=True):
     local_packages(PROJECT)
     mac = platform.system() == "Darwin"
     native = ROOT / "artifacts/native" / ("osx-arm64" if mac else "win-x64")
     library = native / ("libainative_jolt.dylib" if mac else "ainative_jolt.dll")
-    if not library.is_file():
-        raise RuntimeError("Build the native Jolt bridge with python scripts/build_native.py first.")
     manifest = native / "native-build.json"
-    if hashlib.sha256(library.read_bytes()).hexdigest() != json.loads(manifest.read_bytes())["binaryHash"]:
-        raise RuntimeError("Native library differs from its build manifest.")
+    if desktop:
+        if not library.is_file():
+            raise RuntimeError("Build the native Jolt bridge with python scripts/build_native.py first.")
+        if hashlib.sha256(library.read_bytes()).hexdigest() != json.loads(manifest.read_bytes())["binaryHash"]:
+            raise RuntimeError("Native library differs from its build manifest.")
 
     plugins = PROJECT / "Assets/Plugins"
     allowed = {name + ".dll" for name in (*MANAGED, *NETWORK)} | {"ainative_jolt.dll"}
@@ -56,6 +57,8 @@ def prepare():
                            cwd=ROOT, check=True)
         for name in (*MANAGED, *NETWORK):
             copy(published / (name + ".dll"), plugins / "AiNative" / (name + ".dll"))
+    if not desktop:
+        return
     copy(library, plugins / ("macOS" if mac else "x86_64") / library.name)
     assets = PROJECT / "Assets/StreamingAssets"
     copy(manifest, assets / manifest.name)
@@ -65,10 +68,22 @@ def prepare():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "verify"))
+    parser.add_argument("action", choices=("prepare", "verify", "android"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    prepare()
+    prepare(desktop=args.action != "android")
+    if args.action == "android":
+        if args.output is None:
+            parser.error("android requires a new --output directory")
+        report = args.output.resolve()
+        report.mkdir(parents=True, exist_ok=False)
+        project = copy_verification_project(PROJECT, verification_workspace(report))
+        apk = report / "PhysicsSandbox.apk"
+        subprocess.run(["unity", "run", str(project), "--timeout", "1800", "--format", "json",
+                        "--log-file", str(report / "build.log"), "--no-tail", "--", "-buildTarget", "Android",
+                        "-executeMethod", "AiNative.Examples.PhysicsPlay.Editor.PhysicsPlayerBuild.AndroidArena",
+                        "-playerOutput", str(apk)], cwd=ROOT, check=True)
+        print(apk)
     if args.action == "verify":
         if args.output is None:
             parser.error("verify requires a new --output directory")

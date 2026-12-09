@@ -23,6 +23,7 @@ namespace AiNative.Hosting
         private readonly int _maximumLead;
         private readonly List<Input> _pending = new List<Input>();
         private Func<TWorld>? _restore;
+        private bool _predictFromBaseline;
         private long _baseline, _observedTick, _processed, _lastIssued;
 
         public RealtimePrediction(Action<TWorld, TCommand> apply, Action<TWorld> step, int maximumLead = 24)
@@ -56,7 +57,13 @@ namespace AiNative.Hosting
 
         /// <summary>A local input may start from a delayed view. On an authoritative rebase,
         /// replay its recorded server step instead of the step on that older view.</summary>
-        public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState, Func<TCommand, long>? serverStep)
+        public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState, Func<TCommand, long>? serverStep) =>
+            Correct(tick, processedRequest, restoreVisibleState, serverStep, false);
+
+        /// <summary>When an acknowledged held input is still active, continue predicting from the
+        /// snapshot between input changes, even after its last pending request has been confirmed.</summary>
+        public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState, Func<TCommand, long>? serverStep,
+            bool predictFromBaseline)
         {
             if (tick < _baseline || processedRequest < _processed)
             { return; }
@@ -75,6 +82,7 @@ namespace AiNative.Hosting
                 { input.Step = checked(tick + 1); }
             }
             _restore = restoreVisibleState;
+            _predictFromBaseline = predictFromBaseline;
             Rebuild(Tick);
         }
 
@@ -140,13 +148,13 @@ namespace AiNative.Hosting
             World?.Dispose();
             World = null;
             Tick = _baseline;
-            if (HasPending)
+            if (HasPending || _predictFromBaseline)
             { AdvanceTo(Math.Max(target, checked(_baseline + 1))); }
         }
 
         public void AdvanceTo(long tick)
         {
-            if (_restore == null || !HasPending)
+            if (_restore == null || (!HasPending && !_predictFromBaseline))
             { return; }
             long end = Math.Min(tick, Horizon);
             if (Tick >= end)
@@ -174,6 +182,7 @@ namespace AiNative.Hosting
         {
             _pending.Clear();
             _restore = null;
+            _predictFromBaseline = false;
             _baseline = _observedTick = _lastIssued = _processed = 0;
             Rebuild(0);
         }

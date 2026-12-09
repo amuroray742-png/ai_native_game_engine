@@ -123,7 +123,7 @@ internal static class ServerPayloads
         or "Pending" or "OperationConflict" or "OperationExpired" or "RoomLost" or "StaleRoute" or "StaleConnection"
         or "InvalidResumeToken" or "SessionExpired" or "AlreadyInRoom" or "RoomFull" or "NotRoomMember" or "RoomNotFound"
         or "ControlUnavailable" or "ServiceUnavailable" or "OutcomeUnknown";
-    private static bool Reason(string reason) => reason is "GameWon" or "PlayerLeft" or "ReconnectTimeout" or "WaitingTimeout"
+    private static bool Reason(string reason) => reason is "GameWon" or "GameDraw" or "PlayerLeft" or "ReconnectTimeout" or "WaitingTimeout"
         or "IdleTimeout" or "ServerStopping" or "RoomLost" or "ControlUnavailable" or "SimulationFaulted" or "ResultEncodingFailed" or "RoomOverloaded";
 
     private static bool ValidAuthentication(AuthenticateResultBody p)

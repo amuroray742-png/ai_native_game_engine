@@ -11,14 +11,14 @@ using Google.Protobuf;
 namespace AiNative.GridGame.Server
 {
     /// <summary>只在 DedicatedThreadActor 的线程访问，包括创建、编码公开观察与释放。</summary>
-    internal sealed class GridGameRoomState : TwoPlayerRoomState
+    internal sealed class GridGameRoomState : PlayerRoomState
     {
         private readonly Func<GridHost> _createHost;
         private readonly GridRoomTrace? _trace;
         private readonly JsonElement _configuration;
         private GridHost? _host;
 
-        internal GridGameRoomState(TwoPlayerRoom room, RoomRoute route, ByteString board, Func<GridHost> createHost,
+        internal GridGameRoomState(PlayerRoom room, RoomRoute route, ByteString board, Func<GridHost> createHost,
             TimeProvider clock, GridRoomTrace? trace, JsonElement configuration)
             : base(room, route, board, clock)
         {

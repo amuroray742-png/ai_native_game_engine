@@ -21,7 +21,7 @@ namespace AiNative.UnityCore.Assets.Editor
             if (version != SupportedVersion) { throw new AssetException("SbpVersionMismatch", "Validated SBP version required: " + SupportedVersion + "; installed: " + version); }
             metadata.SbpVersion = version;
             metadata.PreservationFile = "link.xml";
-            var parameters = new BundleBuildParameters(plan.Target, BuildTargetGroup.Standalone, staging)
+            var parameters = new BundleBuildParameters(plan.Target, BuildPipeline.GetBuildTargetGroup(plan.Target), staging)
             {
                 BundleCompression = BuildCompression.LZ4, UseCache = options.UseCache, WriteLinkXML = true,
                 CacheServerHost = "", NonRecursiveDependencies = false

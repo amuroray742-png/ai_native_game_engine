@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -70,13 +71,26 @@ namespace AiNative.Examples.GameServer
                     {
                         if (module == physics)
                         {
-                            return RoomWorkerService.CreateRealtime(local, epoch, lobby, send, service,
-                                readSettings, settings => new SandboxRoomGame(physics, configuration, seed, settings),
-                                message =>
+                            RoomInput ReadCommand(ServerMessage message)
+                            {
+                                var command = SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command);
+                                return RoomInput.FromPayload(message, command.ToByteString(), command.HasButtons,
+                                    startsMatch: command.Generation == 1 && command.Action == AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action.StartMatch);
+                            }
+                            if (options.ContainsKey("--free-play"))
+                            {
+                                return RoomWorkerService.CreateRealtime(local, epoch, lobby, send, service,
+                                    readSettings, settings => new SandboxRoomGame(physics, configuration, seed, settings), ReadCommand,
+                                    physics.Timing.TicksPerSecond, snapshotIntervalTicks: 3, log);
+                            }
+                            return RoomWorkerService.CreateRealtimeMatch(local, epoch, lobby, send, service,
+                                readSettings, (settings, seats, roomId) =>
                                 {
-                                    var command = SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command);
-                                    return RoomInput.FromPayload(message, command.ToByteString(), command.HasButtons);
-                                },
+                                    byte[] id = roomId.ToByteArray();
+                                    ulong roomSeed = seed ^ BinaryPrimitives.ReadUInt64LittleEndian(id) ^
+                                        BinaryPrimitives.ReadUInt64LittleEndian(id.AsSpan(8));
+                                    return new ArenaRoomGame(new JoltWorldFactory(), seats, roomSeed, settings);
+                                }, ReadCommand,
                                 physics.Timing.TicksPerSecond, snapshotIntervalTicks: 3, log);
                         }
                         GridRoomTraceOptions? trace = options.TryGetValue("--evidence-dir", out string? path)
@@ -152,7 +166,7 @@ namespace AiNative.Examples.GameServer
             {
                 string key = args[index];
                 string value = "true";
-                if (key != "--control-stdin")
+                if (key is not ("--control-stdin" or "--free-play"))
                 {
                     if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--room-settings" or "--certificate" or "--password-env" or "--evidence-dir" or "--log-dir" or "--log-level"))
                     { throw new ArgumentException("未知参数。"); }

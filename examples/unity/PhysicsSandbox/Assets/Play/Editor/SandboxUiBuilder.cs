@@ -98,6 +98,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.question = Label(view.dialog, "Question", "", 20, 17, 350, 65, 21);
                 view.cancel = Button(view.dialog, "Cancel", "取消", 20, 99, 165);
                 view.confirm = Button(view.dialog, "Confirm", "确定", 204, 99, 165);
+                AddArenaView(view);
                 var fields = new SerializedObject(view);
                 fields.FindProperty("_canvasGroup").objectReferenceValue = root.GetComponent<CanvasGroup>();
                 fields.FindProperty("_safeArea").objectReferenceValue = safe;
@@ -117,6 +118,72 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             finally { UnityEngine.Object.DestroyImmediate(root); }
             UpdateHud();
             AssetDatabase.SaveAssets();
+        }
+
+        // Also used to update the existing serialized view without recreating the menu or single-player HUD.
+        [MenuItem("PhysicsSandbox/Add match controls to existing view")]
+        public static void UpgradeArenaView()
+        {
+            string path = Directory + "SandboxFrontView.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var view = root.GetComponent<SandboxFrontView>();
+                if (view.arena != null) { return; }
+                AddArenaView(view);
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+
+        private static void AddArenaView(SandboxFrontView view)
+        {
+            view.startMatch = Button(view.lobby, "StartMatch", "开始球赛", 326, 287, 125);
+            view.startMatch.gameObject.SetActive(false);
+            var root = Stretch("Arena", view.play.transform.parent);
+            view.arena = root.gameObject;
+            var header = Stretch("Scoreboard", root);
+            header.anchorMin = new Vector2(0, 1);
+            header.pivot = new Vector2(.5f, 1);
+            header.sizeDelta = new Vector2(0, 68);
+            header.gameObject.AddComponent<Image>().color = Surface;
+            view.arenaStatus = Label(header.gameObject, "MatchStatus", "", 15, 2, 375, 32, 20);
+            view.lives = new Text[4];
+            for (int i = 0; i < view.lives.Length; i++)
+            {
+                var label = Label(header.gameObject, "Player" + (i + 1), "", 0, 0, 0, 30, 16);
+                var rect = label.rectTransform;
+                rect.anchorMin = new Vector2(i / 4f, 0);
+                rect.anchorMax = new Vector2((i + 1) / 4f, 0);
+                rect.pivot = new Vector2(.5f, 0);
+                rect.anchoredPosition = new Vector2(0, 3);
+                label.alignment = TextAnchor.MiddleCenter;
+                view.lives[i] = label;
+            }
+            var controls = Rect("Controls", root);
+            controls.anchorMin = controls.anchorMax = controls.pivot = new Vector2(1, 0);
+            controls.anchoredPosition = new Vector2(-14, 14);
+            controls.sizeDelta = new Vector2(116, 88);
+            view.arenaPrediction = Button(controls.gameObject, "Prediction", "本地预测：开", 0, 0, 116);
+            view.arenaLeave = Button(controls.gameObject, "Leave", "离开球赛", 0, 49, 116);
+
+            var pad = Rect("Stick", root);
+            pad.anchorMin = pad.anchorMax = pad.pivot = Vector2.zero;
+            pad.anchoredPosition = new Vector2(20, 16);
+            pad.sizeDelta = new Vector2(122, 122);
+            var circle = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            var ring = pad.gameObject.AddComponent<Image>();
+            ring.sprite = circle;
+            ring.color = new Color(.10f, .21f, .26f, .72f);
+            view.stick = pad.gameObject.AddComponent<SandboxStick>();
+            var thumb = Rect("Handle", pad);
+            thumb.sizeDelta = new Vector2(48, 48);
+            var knob = thumb.gameObject.AddComponent<Image>();
+            knob.sprite = circle;
+            knob.color = new Color(.54f, .93f, .93f, .96f);
+            knob.raycastTarget = false;
+            view.stick.knob = thumb;
+            view.arena.SetActive(false);
         }
 
         private static void UpdateHud()

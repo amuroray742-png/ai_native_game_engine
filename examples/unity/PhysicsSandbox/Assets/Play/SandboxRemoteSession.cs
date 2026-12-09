@@ -33,6 +33,7 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly ButtonInputSender _inputSender;
         private readonly Func<Command?>? _readHeldInput;
         private Command? _lastHeldInput;
+        private int _frameSeat;
         private long _lastTarget;
         private Command? _collected;
         private SandboxAction _queuedControl;
@@ -47,13 +48,19 @@ namespace AiNative.Examples.PhysicsPlay
             Func<Command?>? readHeldInput = null) : base(client, "physics-sandbox", "2")
         {
             _inputSender = new ButtonInputSender(resendIntervalSteps);
-            // The current sandbox UI supplies only clicks. Level-based controls supply a fresh sample and its targets here.
             _readHeldInput = readHeldInput;
             Changed += ResetUnavailablePrediction;
         }
         protected override string PayloadError => "InvalidSandboxPayload";
         protected override bool UsesContinuousSnapshots => true;
         internal bool CanAct => CanSendCommand && Generation != 0;
+        internal bool CanStartMatch => CanSendRoomRequest && Status == "WaitingForPlayers" && Seat == 0 &&
+            ReadyPlayerCount >= 2 && ReadyPlayerCount == PlayerCount;
+        internal bool ArenaMatch => MotionFrame != null && MotionFrame.Players.Count != 0;
+        internal bool ArenaStopped { get; private set; }
+        internal bool CanSteer { get; private set; }
+        internal UniTask StartMatchAsync() => SendCommandAsync(new Command
+            { Generation = 1, Action = SandboxAction.StartMatch }.ToByteString(), waitingForStart: true);
         internal bool CanPush => Generation != 0 && !Paused && CanPipelineCommand && _lastTarget - Clock.Tick < SandboxInputFrame.MaximumLead &&
             (!_prediction.HasPending || _next - _processed < MultiplayerCodec.MaximumPipelinedCommands);
         internal ulong Generation { get; private set; }
@@ -63,12 +70,13 @@ namespace AiNative.Examples.PhysicsPlay
         internal long? LastAppliedTick { get; private set; }
         internal World? MotionFrame { get; private set; }
         internal SandboxPredictedBodies? LocalPrediction => _prediction.World;
-        internal bool PredictionEnabled => _prediction.Enabled;
+        internal bool PredictionEnabled { get; private set; } = true;
 
         internal void SetPredictionEnabled(bool enabled)
         {
-            if (_prediction.Enabled == enabled) { return; }
-            _prediction.SetEnabled(enabled);
+            if (PredictionEnabled == enabled) { return; }
+            PredictionEnabled = enabled;
+            _prediction.SetEnabled(enabled && !ArenaStopped);
             if (!enabled)
             {
                 ConfirmedPlayback.Reset();
@@ -193,6 +201,8 @@ namespace AiNative.Examples.PhysicsPlay
             else { _prediction.Confirm(_collectedSequence, false, null); }
         }
 
+        internal void PollHeldButtons() => FlushButtons(pollHeld: true);
+
         internal UniTask SubmitAsync(SandboxAction action, ulong? target = null)
         {
             FlushButtons();
@@ -227,12 +237,19 @@ namespace AiNative.Examples.PhysicsPlay
         {
             var held = _readHeldInput?.Invoke();
             bool targetsChanged = held != null && held.Buttons != 0 && _lastHeldInput != null &&
-                !held.Targets.Equals(_lastHeldInput.Targets);
+                (!held.Targets.Equals(_lastHeldInput.Targets) || held.StickX != _lastHeldInput.StickX ||
+                 held.StickZ != _lastHeldInput.StickZ);
             if (!_inputSender.TrySample(localStep, sequence, held?.Buttons ?? 0, frame?.Buttons ?? 0, out ulong buttons, targetsChanged))
             { return UniTask.CompletedTask; }
             _lastHeldInput = held?.Clone();
             frame ??= NewFrame(localStep);
             frame.Buttons = buttons;
+            if (ArenaMatch)
+            {
+                frame.ClearPushTick();
+                frame.StickX = held?.StickX ?? 0;
+                frame.StickZ = held?.StickZ ?? 0;
+            }
             if (held != null && held.Buttons != 0)
             {
                 // The live held sample owns the target if a click also reported the same key this step.
@@ -242,7 +259,7 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 frame.Targets.Add(held.Targets);
             }
-            if (!previewed && buttons != 0) { Preview(frame, localStep, sequence); }
+            if (!previewed && (buttons != 0 || ArenaMatch)) { Preview(frame, localStep, sequence); }
             else if (previewed && held != null && held.Buttons != 0 && _hasMotion)
             { _prediction.ReplacePending(sequence, frame.Clone()); }
             _lastTarget = frame.TargetTick;
@@ -301,8 +318,11 @@ namespace AiNative.Examples.PhysicsPlay
             _lastHeldInput = null;
             _inputSender.Reset();
             ClearPrediction();
+            ArenaStopped = false;
+            _prediction.SetEnabled(PredictionEnabled);
             _queuedControl = SandboxAction.None;
             Generation = 0;
+            CanSteer = false;
             MotionFrame = null;
             Paused = false;
             Bodies = Array.Empty<ObservedBody>();
@@ -326,7 +346,19 @@ namespace AiNative.Examples.PhysicsPlay
             else if (snapshot.LastCommandResult is Receipt confirmed && confirmed.Accepted && confirmed.Consumed)
             { _inputSender.Confirm(confirmed.RequestSequence, true); }
             Generation = world.Generation;
+            _frameSeat = snapshot.Seat;
             MotionFrame = world;
+            CanSteer = false;
+            int survivors = 0;
+            foreach (var player in world.Players)
+            {
+                if (player.Lives > 0) { survivors++; }
+                if (player.Seat == _frameSeat) { CanSteer = player.Lives > 0; }
+            }
+            ArenaStopped = ArenaMatch && survivors <= 1;
+            CanSteer &= !ArenaStopped;
+            // Keep pending inputs and their receipts while the authority freezes the deciding step.
+            if (ArenaStopped) { _prediction.SetEnabled(false); }
             Paused = world.Paused;
             bool bodiesChanged = Bodies.Count != bodies.Count;
             for (int i = 0; !bodiesChanged && i < bodies.Count; ++i)
@@ -353,7 +385,7 @@ namespace AiNative.Examples.PhysicsPlay
             { processed = Math.Max(processed, snapshot.LastRequestSequence); }
             _frameProcessed = processed;
             // A frame with no new input cannot supersede a local impulse it hasn't seen.
-            if (_prediction.Enabled && _prediction.HasPending && processed < _next && !bodiesChanged)
+            if (!ArenaMatch && _prediction.Enabled && _prediction.HasPending && processed < _next && !bodiesChanged)
             {
                 bool withinOverlap = _prediction.HoldUnrevisedFrame(snapshot.Tick);
                 if (processed == _processed || (!_delayedView && withinOverlap && _next - _processed < MultiplayerCodec.MaximumPipelinedCommands)) { return; }
@@ -361,8 +393,9 @@ namespace AiNative.Examples.PhysicsPlay
             var previous = _prediction.World;
             long visibleTick = checked(_prediction.Tick + (_replayingServerSteps ? 0 : _localToServerSteps));
             CorrectPrediction(snapshot.Tick, bodies, processed);
+            _prediction.SetEnabled(PredictionEnabled && !ArenaStopped);
             if (_replayingServerSteps) { _prediction.AdvanceTo(visibleTick); }
-            if (previous != null && !bodiesChanged && _delayedView && visibleTick > snapshot.Tick)
+            if (!ArenaMatch && previous != null && !bodiesChanged && _delayedView && visibleTick > snapshot.Tick)
             {
                 // A newer local impulse may still own part of the previous collision group.
                 var released = new HashSet<ulong>(previous.Affected);
@@ -374,7 +407,16 @@ namespace AiNative.Examples.PhysicsPlay
         private void CorrectPrediction(long tick, IReadOnlyList<ObservedBody> bodies, long processed)
         {
             _processed = processed;
-            _prediction.Correct(tick, processed, () => new SandboxPredictedBodies(_factory, bodies), cmd => cmd.TargetTick);
+            var players = ArenaMatch ? MotionFrame!.Players : null;
+            int seat = _frameSeat;
+            bool active = false;
+            if (players != null)
+            {
+                foreach (var player in players)
+                { if (player.Seat == seat) { active = player.BodyId != 0 && (player.StickX != 0 || player.StickZ != 0); break; } }
+            }
+            _prediction.Correct(tick, processed, () => new SandboxPredictedBodies(_factory, bodies, players, seat),
+                cmd => cmd.TargetTick, predictFromBaseline: active);
             _replayingServerSteps = _prediction.HasPending;
         }
 
