@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using AiNative.Physics;
 
@@ -26,7 +25,8 @@ namespace AiNative.PhysicsSandbox
     public sealed class ArenaCheckpoint
     {
         internal ArenaCheckpoint(ArenaRules rules, long tick, long? outcomeTick, ulong nextId, ulong randomState,
-            int forfeits, IReadOnlyList<ArenaPlayer> players, PhysicsSnapshot physics)
+            int forfeits, IReadOnlyList<ArenaPlayer> players, PhysicsSnapshot physics,
+            IReadOnlyList<ulong> removed, IReadOnlyList<BodyDefinition> added)
         {
             Rules = rules;
             Tick = tick;
@@ -36,6 +36,8 @@ namespace AiNative.PhysicsSandbox
             Forfeits = forfeits;
             Players = players;
             Physics = physics;
+            Removed = removed;
+            Added = added;
         }
 
         internal ArenaRules Rules { get; }
@@ -46,5 +48,7 @@ namespace AiNative.PhysicsSandbox
         internal int Forfeits { get; }
         internal IReadOnlyList<ArenaPlayer> Players { get; }
         internal PhysicsSnapshot Physics { get; }
+        internal IReadOnlyList<ulong> Removed { get; }
+        internal IReadOnlyList<BodyDefinition> Added { get; }
     }
 }

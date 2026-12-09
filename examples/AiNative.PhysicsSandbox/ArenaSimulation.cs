@@ -13,6 +13,10 @@ namespace AiNative.PhysicsSandbox
         private readonly IPhysicsWorld _world;
         private readonly DeterministicRandom _random;
         private readonly ArenaPlayer[] _players;
+        // Rules publish these changes at the end of the tick. Jolt consumes them immediately
+        // before its next update so every native checkpoint has a settled contact cache.
+        private readonly List<ulong> _removed = new List<ulong>();
+        private readonly List<BodyDefinition> _added = new List<BodyDefinition>();
         private ulong _nextId;
         private int _forfeits;
 
@@ -73,16 +77,27 @@ namespace AiNative.PhysicsSandbox
             id, ShapeKind.Sphere, true, new Vector3(ArenaRules.PlayerRadius), position, Quaternion.Identity);
 
         public ArenaCheckpoint Capture() => new ArenaCheckpoint(_rules, Tick, OutcomeTick, _nextId,
-            _random.State, _forfeits, Players, _world.Capture());
+            _random.State, _forfeits, Players, _world.Capture(), _removed.ToArray(), _added.ToArray());
 
         public static ArenaSimulation Restore(IPhysicsWorldFactory factory, ArenaCheckpoint checkpoint)
         {
             var world = factory.Restore(checkpoint.Physics);
             try
             {
-                return new ArenaSimulation(world, checkpoint.Rules, checkpoint.Players.ToArray(), checkpoint.RandomState,
+                var game = new ArenaSimulation(world, checkpoint.Rules, checkpoint.Players.ToArray(), checkpoint.RandomState,
                     checkpoint.NextId)
                 { Tick = checkpoint.Tick, OutcomeTick = checkpoint.OutcomeTick, _forfeits = checkpoint.Forfeits };
+                game._removed.AddRange(checkpoint.Removed);
+                game._added.AddRange(checkpoint.Added);
+                if (game._removed.Count != 0 || game._added.Count != 0)
+                {
+                    var visible = new List<ObservedBody>(game.Bodies);
+                    visible.RemoveAll(body => game._removed.Contains(body.Id));
+                    foreach (var definition in game._added)
+                    { visible.Add(NewBody(definition)); }
+                    game.Bodies = visible.AsReadOnly();
+                }
+                return game;
             }
             catch { world.Dispose(); throw; }
         }
@@ -117,28 +132,46 @@ namespace AiNative.PhysicsSandbox
             if (OutcomeTick.HasValue)
             { return; }
 
-            // Use the last completed poses. Remove before stepping so Jolt consumes its retired bodies'
-            // contacts within this tick and the resulting world can be checkpointed immediately.
-            SettleFallsAndForfeits();
-            int survivors = _players.Count(p => p.Lives > 0);
-            if (survivors <= 1)
-            { OutcomeTick = Tick; }
-            else
+            foreach (ulong id in _removed)
+            { _world.Remove(id); }
+            foreach (var definition in _added)
+            { _world.Add(definition); }
+            _removed.Clear();
+            _added.Clear();
+            foreach (var player in _players)
             {
-                if (Tick % _rules.DropIntervalSteps == 0)
-                { DropNeutralBodies(survivors); }
-                foreach (var player in _players)
-                {
-                    if (player.Lives > 0 && (player.StickX != 0 || player.StickZ != 0))
-                    { _world.ApplyImpulse(player.BodyId, ArenaRules.StickImpulse(player.StickX, player.StickZ)); }
-                }
+                if (player.Lives > 0 && (_forfeits & (1 << player.Seat)) == 0 &&
+                    (player.StickX != 0 || player.StickZ != 0))
+                { _world.ApplyImpulse(player.BodyId, ArenaRules.StickImpulse(player.StickX, player.StickZ)); }
             }
             _world.Step(1f / ArenaRules.TicksPerSecond);
             Bodies = _world.GetBodies();
+
+            var visible = SettleFallsAndForfeits();
+            int survivors = _players.Count(p => p.Lives > 0);
+            if (survivors <= 1)
+            { OutcomeTick = Tick; }
+            else if (Tick % _rules.DropIntervalSteps == 0)
+            {
+                visible ??= new List<ObservedBody>(Bodies);
+                DropNeutralBodies(visible, survivors);
+            }
+            if (visible != null)
+            { Bodies = visible.AsReadOnly(); }
         }
 
-        private void SettleFallsAndForfeits()
+        private static ObservedBody NewBody(BodyDefinition definition) => new ObservedBody(definition,
+            definition.Position, definition.Rotation, Vector3.Zero, Vector3.Zero, true);
+
+        private void Spawn(BodyDefinition definition, List<ObservedBody> visible)
         {
+            _added.Add(definition);
+            visible.Add(NewBody(definition));
+        }
+
+        private List<ObservedBody>? SettleFallsAndForfeits()
+        {
+            List<ObservedBody>? visible = null;
             foreach (var body in Bodies)
             {
                 if (!body.Dynamic)
@@ -150,7 +183,9 @@ namespace AiNative.PhysicsSandbox
                 bool forfeited = owner >= 0 && (_forfeits & (1 << _players[owner].Seat)) != 0;
                 if (!fell && !forfeited)
                 { continue; }
-                _world.Remove(body.Id);
+                _removed.Add(body.Id);
+                visible ??= new List<ObservedBody>(Bodies);
+                visible.Remove(body);
                 if (owner < 0)
                 { continue; }
                 var player = _players[owner];
@@ -159,42 +194,36 @@ namespace AiNative.PhysicsSandbox
                 if (lives > 0)
                 {
                     bodyId = checked(_nextId++);
-                    _world.Add(PlayerBall(bodyId, ArenaCourt.Spawn(player.Seat, _world.GetBodies())));
+                    Spawn(PlayerBall(bodyId, ArenaCourt.Spawn(player.Seat, visible)), visible);
                 }
                 _players[owner] = new ArenaPlayer(player.Seat, lives, bodyId,
                     lives == 0 ? 0 : player.StickX, lives == 0 ? 0 : player.StickZ);
             }
             _forfeits = 0;
+            return visible;
         }
 
-        private void DropNeutralBodies(int survivors)
+        private void DropNeutralBodies(List<ObservedBody> bodies, int survivors)
         {
-            var bodies = _world.GetBodies();
             int neutrals = bodies.Count - ArenaRules.SceneryBodies - survivors;
             int free = _rules.NeutralLimit - neutrals;
             if (free == 0)
             { return; }
             int drawn = 1 + (int)(_random.NextUInt64() % (uint)_rules.MaxDropBatch);
             int count = Math.Min(free, drawn);
-            // Keep even a large batch from spawning interpenetrating bodies in one column.
-            var heights = new Dictionary<(int X, int Z), float>();
             for (int i = 0; i < count; i++)
             {
                 ShapeKind shape = (_random.NextUInt64() & 1) == 0 ? ShapeKind.Sphere : ShapeKind.Box;
                 int x = 2 * ((int)(_random.NextUInt64() % 11) - 5);
                 int z = 2 * ((int)(_random.NextUInt64() % 11) - 5);
-                if (!heights.TryGetValue((x, z), out float y))
+                float y = 5;
+                foreach (var body in bodies)
                 {
-                    y = 5;
-                    foreach (var body in bodies)
-                    {
-                        if (body.Dynamic && Math.Abs(body.Position.X - x) < 1.7f && Math.Abs(body.Position.Z - z) < 1.7f)
-                        { y = Math.Max(y, body.Position.Y + 1.7f); }
-                    }
+                    if (body.Dynamic && Math.Abs(body.Position.X - x) < 1.7f && Math.Abs(body.Position.Z - z) < 1.7f)
+                    { y = Math.Max(y, body.Position.Y + 1.7f); }
                 }
-                heights[(x, z)] = y + 1.7f;
-                _world.Add(new BodyDefinition(checked(_nextId++), shape, true, new Vector3(.45f),
-                    new Vector3(x, y, z), Quaternion.Identity));
+                Spawn(new BodyDefinition(checked(_nextId++), shape, true, new Vector3(.45f),
+                    new Vector3(x, y, z), Quaternion.Identity), bodies);
             }
         }
 

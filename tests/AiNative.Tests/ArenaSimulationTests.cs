@@ -57,17 +57,21 @@ namespace AiNative.Tests
                 { continue; }
                 falls++;
                 Assert.Equal(previous.Lives - 1, current.Lives);
-                Assert.True(before.Position.Y <= -1);
+                Assert.InRange(before.Position.Y, -1, 0);
                 Assert.InRange(before.Position.X, -8, -4);
                 Assert.InRange(before.Position.Z, 4, 8);
                 Assert.DoesNotContain(match.Bodies, b => b.Id == previous.BodyId);
                 if (current.Lives > 0)
                 {
                     var respawn = Ball(match, 0);
-                    Assert.InRange(Vector3.Distance(spawn, respawn.Position), 0, .05f);
-                    Assert.True(respawn.Velocity.Length() < 1);
+                    Assert.Equal(spawn, respawn.Position);
+                    Assert.Equal(Vector3.Zero, respawn.Velocity);
                     using var restored = ArenaSimulation.Restore(Factory, match.Capture());
-                    Assert.Equal(match.Tick, restored.Tick);
+                    using var second = ArenaSimulation.Restore(Factory, restored.Capture());
+                    Assert.Equal(respawn.Position, Ball(second, 0).Position);
+                    restored.Step();
+                    second.Step();
+                    Assert.Equal(Ball(restored, 0).Position, Ball(second, 0).Position);
                 }
             }
             Assert.Equal(5, falls);
@@ -76,6 +80,34 @@ namespace AiNative.Tests
             long? decided = match.OutcomeTick;
             match.Step();
             Assert.Equal(decided, match.OutcomeTick);
+        }
+
+        [Fact]
+        public void LastFallAndForfeitDrawOnlyWhenTheyReallyOccurOnTheSameTick()
+        {
+            using var match = ArenaSimulation.Create(Factory, new[] { 0, 1 }, 18, new ArenaRules(neutralLimit: 0));
+            match.SetStick(0, 0, 22);
+            for (int i = 0; i < 799; i++)
+            {
+                match.Step();
+                Assert.DoesNotContain(match.Bodies, body => body.Dynamic && body.Position.Y <= -1);
+            }
+            Assert.Equal(1, match.Players[0].Lives);
+            using var together = ArenaSimulation.Restore(Factory, match.Capture());
+            together.Forfeit(1);
+            together.Step();
+            Assert.Equal(800, together.OutcomeTick);
+            Assert.Equal(-1, together.WinnerSeat);
+
+            match.Step();
+            Assert.Equal(800, match.OutcomeTick);
+            Assert.Equal(1, match.WinnerSeat);
+            match.Forfeit(1);
+            match.Step();
+            Assert.Equal(1, match.WinnerSeat);
+            using var frozen = ArenaSimulation.Restore(Factory, match.Capture());
+            Assert.Equal(1, frozen.WinnerSeat);
+            Assert.Single(frozen.Bodies, body => body.Dynamic);
         }
 
         [Fact]
@@ -137,7 +169,7 @@ namespace AiNative.Tests
                 int spawned = ids.Except(previous).Count();
                 foreach (ulong fallen in previous.Except(ids))
                 {
-                    Assert.True(before.Single(b => b.Id == fallen).Position.Y <= -1);
+                    Assert.InRange(before.Single(b => b.Id == fallen).Position.Y, -1, 0);
                     removed = true;
                 }
                 Assert.InRange(ids.Count, 0, 8);
@@ -169,7 +201,16 @@ namespace AiNative.Tests
                 match.Step();
                 replay.Step();
                 if (i == 0)
-                { Assert.InRange(NeutralBodies(match).Count(), 1, 12); }
+                {
+                    Assert.InRange(NeutralBodies(match).Count(), 1, 12);
+                    using var dropped = ArenaSimulation.Restore(Factory, match.Capture());
+                    using var repeated = ArenaSimulation.Restore(Factory, dropped.Capture());
+                    Assert.Equal(match.Bodies.Select(b => b.Position), repeated.Bodies.Select(b => b.Position));
+                    dropped.Step();
+                    repeated.Step();
+                    Assert.Equal(dropped.Bodies.Select(b => (b.Id, b.Position, b.Velocity)),
+                        repeated.Bodies.Select(b => (b.Id, b.Position, b.Velocity)));
+                }
                 Assert.Equal(match.Players, replay.Players);
                 Assert.Equal(match.Bodies.Select(b => (b.Id, b.Shape, b.Position, b.Rotation, b.Velocity)),
                     replay.Bodies.Select(b => (b.Id, b.Shape, b.Position, b.Rotation, b.Velocity)));
