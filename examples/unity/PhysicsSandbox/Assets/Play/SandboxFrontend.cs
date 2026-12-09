@@ -19,7 +19,7 @@ namespace AiNative.Examples.PhysicsPlay
         private IReadOnlyList<ObservedBody> _current = Array.Empty<ObservedBody>();
         private ulong _generation;
         private long _from, _to;
-        private bool _running;
+        private bool _running, _arenaStopped;
         internal SandboxStick? Stick { get; set; }
         private readonly Command _move = new Command();
         private readonly SandboxObserverPlayback _playback = new SandboxObserverPlayback();
@@ -94,6 +94,7 @@ namespace AiNative.Examples.PhysicsPlay
             _display = null;
             _generation = 0;
             _running = false;
+            _arenaStopped = false;
             _playback.Reset(0);
             _previous = _current = Array.Empty<ObservedBody>();
         }
@@ -101,7 +102,8 @@ namespace AiNative.Examples.PhysicsPlay
         private void Frame()
         {
             if (!Session.Tick.HasValue) { return; }
-            bool reset = _generation != Session.Generation || Session.Status != "Running" || Session.Paused;
+            bool reset = _generation != Session.Generation || Session.Status != "Running" || Session.Paused ||
+                Session.ArenaStopped || _arenaStopped;
             if (_generation != Session.Generation)
             {
                 ClearWorld();
@@ -112,6 +114,7 @@ namespace AiNative.Examples.PhysicsPlay
             _from = reset ? Session.Tick.Value : _to;
             _to = Session.Tick.Value;
             _generation = Session.Generation;
+            _arenaStopped = Session.ArenaStopped;
             _current = Session.Bodies;
             if (reset || !_running) { _playback.Reset(_to); }
             _running = Session.Status == "Running" && !Session.Paused;
@@ -140,6 +143,11 @@ namespace AiNative.Examples.PhysicsPlay
         private void Draw()
         {
             if (_display == null) { return; }
+            if (_arenaStopped)
+            {
+                _display.Draw(_to, _current, _to, _current, 1, players: Session.MotionFrame!.Players);
+                return;
+            }
             double now = Time.unscaledTimeAsDouble;
             var clock = Session.Clock;
             var prediction = Session.PredictThrough(clock.EstimateTick(now, 24));

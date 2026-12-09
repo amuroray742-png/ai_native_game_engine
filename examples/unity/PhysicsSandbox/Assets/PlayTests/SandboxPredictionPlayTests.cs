@@ -443,6 +443,44 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
+        public IEnumerator ProvisionalVictoryFreezesPredictionAndARevisionReplaysUnconfirmedSteering()
+        {
+            var link = new Link();
+            var held = new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command
+                { Buttons = SandboxInputFrame.MoveMask, StickX = 100 };
+            using var client = new SandboxRemoteSession(link, readHeldInput: () => held);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            using var arena = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
+                new[] { 0, 1 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
+            var live = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true, arena: true);
+            foreach (var player in arena.Players)
+            {
+                live.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                    { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Seat == 0 ? 5 : 1 });
+            }
+            link.Snapshot(live.ToByteString(), ByteString.Empty, 0, 0, true);
+            client.UpdateNetwork();
+            Assert.NotNull(client.PredictThrough(3));
+
+            var deciding = live.Clone();
+            deciding.Players[0].StickX = 50;
+            deciding.Players[1].Lives = 0;
+            deciding.Players[1].BodyId = 0;
+            link.Snapshot(deciding.ToByteString(), ByteString.Empty, 4, 0, false);
+            Assert.True(client.PredictionEnabled, "The player's preference survives the temporary freeze.");
+            Assert.True(client.ArenaStopped);
+            Assert.False(client.CanSteer);
+            Assert.IsNull(client.PredictThrough(10));
+            link.Snapshot(live.ToByteString(), ByteString.Empty, 5, 0, false);
+            Assert.False(client.ArenaStopped);
+            Assert.True(client.CanSteer);
+            Assert.Greater(client.PredictThrough(10)!.Single(b => b.Id == live.Players[0].BodyId).Velocity.X, .1f);
+            Assert.AreEqual(1, link.Requests.Count(r => r.SubmitCommand != null), "The pending input is replayed locally.");
+        }
+
+        [UnityTest]
         public IEnumerator ButtonRefreshReadsLiveStateAndStopsOnlyAfterTheReleaseReceipt()
         {
             var link = new Link();

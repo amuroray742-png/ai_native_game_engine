@@ -57,6 +57,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal bool CanStartMatch => CanSendRoomRequest && Status == "WaitingForPlayers" && Seat == 0 &&
             ReadyPlayerCount >= 2 && ReadyPlayerCount == PlayerCount;
         internal bool ArenaMatch => MotionFrame != null && MotionFrame.Players.Count != 0;
+        internal bool ArenaStopped { get; private set; }
         internal bool CanSteer { get; private set; }
         internal UniTask StartMatchAsync() => SendCommandAsync(new Command
             { Generation = 1, Action = SandboxAction.StartMatch }.ToByteString(), waitingForStart: true);
@@ -69,12 +70,13 @@ namespace AiNative.Examples.PhysicsPlay
         internal long? LastAppliedTick { get; private set; }
         internal World? MotionFrame { get; private set; }
         internal SandboxPredictedBodies? LocalPrediction => _prediction.World;
-        internal bool PredictionEnabled => _prediction.Enabled;
+        internal bool PredictionEnabled { get; private set; } = true;
 
         internal void SetPredictionEnabled(bool enabled)
         {
-            if (_prediction.Enabled == enabled) { return; }
-            _prediction.SetEnabled(enabled);
+            if (PredictionEnabled == enabled) { return; }
+            PredictionEnabled = enabled;
+            _prediction.SetEnabled(enabled && !ArenaStopped);
             if (!enabled)
             {
                 ConfirmedPlayback.Reset();
@@ -316,6 +318,8 @@ namespace AiNative.Examples.PhysicsPlay
             _lastHeldInput = null;
             _inputSender.Reset();
             ClearPrediction();
+            ArenaStopped = false;
+            _prediction.SetEnabled(PredictionEnabled);
             _queuedControl = SandboxAction.None;
             Generation = 0;
             CanSteer = false;
@@ -345,10 +349,16 @@ namespace AiNative.Examples.PhysicsPlay
             _frameSeat = snapshot.Seat;
             MotionFrame = world;
             CanSteer = false;
+            int survivors = 0;
             foreach (var player in world.Players)
             {
-                if (player.Seat == _frameSeat) { CanSteer = player.Lives > 0 && !world.HasWinnerSeat; break; }
+                if (player.Lives > 0) { survivors++; }
+                if (player.Seat == _frameSeat) { CanSteer = player.Lives > 0; }
             }
+            ArenaStopped = ArenaMatch && survivors <= 1;
+            CanSteer &= !ArenaStopped;
+            // Keep pending inputs and their receipts while the authority freezes the deciding step.
+            if (ArenaStopped) { _prediction.SetEnabled(false); }
             Paused = world.Paused;
             bool bodiesChanged = Bodies.Count != bodies.Count;
             for (int i = 0; !bodiesChanged && i < bodies.Count; ++i)
@@ -383,6 +393,7 @@ namespace AiNative.Examples.PhysicsPlay
             var previous = _prediction.World;
             long visibleTick = checked(_prediction.Tick + (_replayingServerSteps ? 0 : _localToServerSteps));
             CorrectPrediction(snapshot.Tick, bodies, processed);
+            _prediction.SetEnabled(PredictionEnabled && !ArenaStopped);
             if (_replayingServerSteps) { _prediction.AdvanceTo(visibleTick); }
             if (!ArenaMatch && previous != null && !bodiesChanged && _delayedView && visibleTick > snapshot.Tick)
             {
