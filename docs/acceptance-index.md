@@ -8,6 +8,14 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-09 持续按键补发与松手确认
+
+本次工作区基于 `d4e675f`。60 Hz 的用例在第 1 步同时按住前进并推一次球，第 7 步只补发前进。第 9 步的松手帧被故意丢弃，第 15 步的全零帧让服务器停止前进。延迟到第 22 步才交付该帧的成功回执，期间第 21 步又发了一次全零，确认后直到第 40 步均无操作消息。全过程只执行了一次推球。[输入包、服务器位移与推力次数断言](../tests/AiNative.Tests/ButtonInputSenderTests.cs)
+
+另有一组用真实 Jolt 沙盒房间丢弃第 3 步的松手输入，第 9 步收到补发后，箱子的最终位姿和速度与准时在第 9 步停止持续施力的对照逐项一致。Unity PlayMode 用 3 步间隔读取现场状态，覆盖漏掉松键通知、空帧遭拒后继续补发、稍早的空帧获确认后停发，以及同一个键的目标改变。[Jolt 房间用例](../tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs) · [Unity 实际发包用例](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
+
+Windows x64 Release 通过 282 项引擎测试和 424 项服务端测试，Unity 6000.3.23f1 通过 44 项沙盒 PlayMode 测试。Windows x64 IL2CPP 双客户端在 `sandbox-button-refresh-20261209` 运行中到达第 376 步，权威状态一致，两端位置误差为零。重连、第二局及服务停机通过。`GameAssembly.dll` 的 SHA-256 为 `beb470f7ffc348c10a7df1cfcb5deab11f07c012f1f3c74bd90a9b75510b0e70`。[双客户端复验方法](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
+
 ### 2026-12-08 物理沙盒按目标步推箱子
 
 Windows x64 Release、Jolt、60 Hz，同一个动态箱子，每组按 X 推 8 次。旧版运行主线 `8a02981`，在回算返回处增加计数。新版运行该提交上的本次工作区。两组使用同样的点击步和到包步，每 3 步发布快照，下行 2 步，客户端根据 5 步估计往返时间预约执行，额外留 2 步。点击时刻取样到服务器实际施力并结算为止，不含回执下行。

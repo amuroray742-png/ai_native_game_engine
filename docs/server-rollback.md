@@ -12,7 +12,7 @@
 
 每席一份 [ButtonInputHistory](../src/AiNative.Hosting/ButtonInputHistory.cs)。初始化时把需要延续的键位写入 `holdMask`，缺帧时这些位沿用上一份采样，其他位清零。例如移动键设为延续、推力键设为清零，那么第 99 步同时向前和推球，第 100 步只会继续向前。收到真实的第 100 步后，对比该步原本采用的按键和有关参数，相同就直接确认。正式的松开帧也要记录，因为它会影响后续预测。
 
-PhysicsSandbox 默认所有键都是单次操作，平时不用逐步发送空包。房间对迟到的全松开帧直接确认。新增连续玩法时，客户端需要采样完整的按住与松开状态，玩法的固定步和重放都消费这份状态。[按键与回算用例](../tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs)
+PhysicsSandbox 默认所有键都是单次操作，平时不用逐步发送空包。房间对迟到的全松开帧直接确认。连续玩法的客户端可以接入[完整按键补发](realtime-prediction.md#持续按键怎样补发)，玩法的固定步和重放都消费这份状态。[按键与回算用例](../tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs)
 
 ## 一次迟到的输入
 

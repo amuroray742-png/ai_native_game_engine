@@ -9,6 +9,7 @@ namespace AiNative.Examples.PhysicsPlay
 {
     public sealed class SandboxFrontend : MonoBehaviour
     {
+        [SerializeField, Min(1)] private int _inputResendIntervalSteps = AiNative.Hosting.ButtonInputSender.DefaultResendIntervalSteps;
         private SandboxApplication _app = null!;
         private GameObject _box = null!, _sphere = null!;
         private SandboxDisplay? _display;
@@ -43,7 +44,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal void Online(AiNative.UnityCore.Network.IMessageClient client)
         {
             if (OnlineMode) { return; }
-            Session = new SandboxRemoteSession(client);
+            Session = new SandboxRemoteSession(client, _inputResendIntervalSteps);
             Session.Frame += Frame;
             Session.Changed += Refresh;
             OnlineMode = true;

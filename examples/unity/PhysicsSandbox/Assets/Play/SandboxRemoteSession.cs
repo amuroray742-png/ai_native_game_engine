@@ -30,6 +30,9 @@ namespace AiNative.Examples.PhysicsPlay
             new RealtimePrediction<SandboxPredictedBodies, Command>((world, command) => world.Push(command), world => world.Step(),
                 SandboxWire.PushHistorySteps + MaxSimulatedDelayMs * PhysicsSandboxModule.TicksPerSecond / 1000);
         private readonly InputTargetClock _inputClock = new InputTargetClock(PhysicsSandboxModule.TicksPerSecond, SandboxInputFrame.MaximumLead);
+        private readonly ButtonInputSender _inputSender;
+        private readonly Func<Command?>? _readHeldInput;
+        private Command? _lastHeldInput;
         private long _lastTarget;
         private Command? _collected;
         private SandboxAction _queuedControl;
@@ -40,8 +43,14 @@ namespace AiNative.Examples.PhysicsPlay
         private double _frameQueueSeconds, _snapshotQueueSeconds;
         internal SnapshotClock Clock { get; private set; }
         private bool _hasMotion, _replayingServerSteps;
-        internal SandboxRemoteSession(IMessageClient client) : base(client, "physics-sandbox", "2")
-        { Changed += ResetUnavailablePrediction; }
+        internal SandboxRemoteSession(IMessageClient client, int resendIntervalSteps = ButtonInputSender.DefaultResendIntervalSteps,
+            Func<Command?>? readHeldInput = null) : base(client, "physics-sandbox", "2")
+        {
+            _inputSender = new ButtonInputSender(resendIntervalSteps);
+            // The current sandbox UI supplies only clicks. Level-based controls supply a fresh sample and its targets here.
+            _readHeldInput = readHeldInput;
+            Changed += ResetUnavailablePrediction;
+        }
         protected override string PayloadError => "InvalidSandboxPayload";
         protected override bool UsesContinuousSnapshots => true;
         internal bool CanAct => CanSendCommand && Generation != 0;
@@ -105,7 +114,7 @@ namespace AiNative.Examples.PhysicsPlay
                 _frameQueueSeconds = now - frame.Arrival;
                 DeliverFrame(frame.Generation, frame.Bytes);
             }
-            FlushButtons();
+            FlushButtons(pollHeld: _queuedControl == SandboxAction.None);
             if (_queuedControl != SandboxAction.None && CanAct)
             {
                 var key = _queuedControl;
@@ -118,6 +127,7 @@ namespace AiNative.Examples.PhysicsPlay
         protected override void OnDisconnected()
         {
             _queuedControl = SandboxAction.None;
+            _inputSender.Resynchronize();
             _inbound.Clear();
             while (_outbound.Count > 0) { _outbound.Dequeue().Ready.TrySetCanceled(); }
         }
@@ -168,16 +178,18 @@ namespace AiNative.Examples.PhysicsPlay
             else if (_hasMotion) { _prediction.ReplacePending(_collectedSequence, _collected.Clone()); }
         }
 
-        private void FlushButtons()
+        private void FlushButtons(bool pollHeld = false)
         {
             var frame = _collected;
             _collected = null;
-            if (frame == null) { return; }
-            if (CanPipelineCommand && NextCommandSequence == _collectedSequence)
+            if (frame == null)
             {
-                _lastTarget = frame.TargetTick;
-                SendPipelinedCommandAsync(_collectedSequence, frame.ToByteString(), scheduledInput: true).Forget();
+                if (pollHeld && CanPush)
+                { SendSampleAsync(null, LocalStep, NextCommandSequence).Forget(); }
+                return;
             }
+            if (CanPipelineCommand && NextCommandSequence == _collectedSequence)
+            { SendSampleAsync(frame, _collectedLocalStep, _collectedSequence, previewed: true).Forget(); }
             else { _prediction.Confirm(_collectedSequence, false, null); }
         }
 
@@ -208,9 +220,32 @@ namespace AiNative.Examples.PhysicsPlay
         private UniTask SubmitFrameAsync(Command frame, long localStep)
         {
             if (!CanPush) { throw new InvalidOperationException("Cannot queue an input frame in this room."); }
+            return SendSampleAsync(frame, localStep, NextCommandSequence);
+        }
+
+        private UniTask SendSampleAsync(Command? frame, long localStep, long sequence, bool previewed = false)
+        {
+            var held = _readHeldInput?.Invoke();
+            bool targetsChanged = held != null && held.Buttons != 0 && _lastHeldInput != null &&
+                !held.Targets.Equals(_lastHeldInput.Targets);
+            if (!_inputSender.TrySample(localStep, sequence, held?.Buttons ?? 0, frame?.Buttons ?? 0, out ulong buttons, targetsChanged))
+            { return UniTask.CompletedTask; }
+            _lastHeldInput = held?.Clone();
+            frame ??= NewFrame(localStep);
+            frame.Buttons = buttons;
+            if (held != null && held.Buttons != 0)
+            {
+                // The live held sample owns the target if a click also reported the same key this step.
+                for (int i = frame.Targets.Count - 1; i >= 0; i--)
+                {
+                    if (SandboxInputFrame.Has(held, frame.Targets[i].Button)) { frame.Targets.RemoveAt(i); }
+                }
+                frame.Targets.Add(held.Targets);
+            }
+            if (!previewed && buttons != 0) { Preview(frame, localStep, sequence); }
+            else if (previewed && held != null && held.Buttons != 0 && _hasMotion)
+            { _prediction.ReplacePending(sequence, frame.Clone()); }
             _lastTarget = frame.TargetTick;
-            long sequence = NextCommandSequence;
-            Preview(frame, localStep, sequence);
             return SendPipelinedCommandAsync(sequence, frame.ToByteString(), scheduledInput: true);
         }
 
@@ -233,11 +268,15 @@ namespace AiNative.Examples.PhysicsPlay
 
         private void ResetUnavailablePrediction()
         {
+            if (!ControlAvailable) { _inputSender.Resynchronize(); }
             if (!Welcomed || !HasBaseline || Status != "Running" || Paused) { ClearPrediction(); }
         }
 
+        protected override void OnPipelinedCommandError(long sequence) => _inputSender.Confirm(sequence, false);
+
         protected override void OnCommandResult(Receipt result)
         {
+            _inputSender.Confirm(result.RequestSequence, result.Accepted && result.Consumed);
             LastAppliedTick = result.TickNull ? null : (long?)result.Tick;
             // A successful receipt names the revised head, which can precede delivery of its positions.
             if (!result.Accepted) { _prediction.Confirm(result.RequestSequence, false, null); }
@@ -259,6 +298,8 @@ namespace AiNative.Examples.PhysicsPlay
 
         protected override void ResetView()
         {
+            _lastHeldInput = null;
+            _inputSender.Reset();
             ClearPrediction();
             _queuedControl = SandboxAction.None;
             Generation = 0;
@@ -276,7 +317,14 @@ namespace AiNative.Examples.PhysicsPlay
             if (world.Generation < Generation || (world.Generation == Generation && snapshot.Tick < Tick))
             { throw new ProtocolException("InvalidMessage", "Sandbox snapshot moved backwards."); }
             if (world.Generation != Generation || snapshot.Status != "Running") { _queuedControl = SandboxAction.None; }
-            if (world.Generation != Generation || world.Paused || snapshot.Status != "Running") { ClearPrediction(); }
+            if (world.Generation != Generation || world.Paused || snapshot.Status != "Running")
+            {
+                _lastHeldInput = null;
+                _inputSender.Reset();
+                ClearPrediction();
+            }
+            else if (snapshot.LastCommandResult is Receipt confirmed && confirmed.Accepted && confirmed.Consumed)
+            { _inputSender.Confirm(confirmed.RequestSequence, true); }
             Generation = world.Generation;
             MotionFrame = world;
             Paused = world.Paused;

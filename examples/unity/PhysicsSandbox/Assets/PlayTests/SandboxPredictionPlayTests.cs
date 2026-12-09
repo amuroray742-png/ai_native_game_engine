@@ -389,6 +389,50 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
+        public IEnumerator ButtonRefreshReadsLiveStateAndStopsOnlyAfterTheReleaseReceipt()
+        {
+            var link = new Link();
+            var held = new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command { Buttons = 0 };
+            SandboxInputFrame.Press(held, Action.PushX, 2);
+            using var client = new SandboxRemoteSession(link, resendIntervalSteps: 3, readHeldInput: () => held);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            using var world = new JoltWorldFactory().Create();
+            world.Add(new BodyDefinition(2, ShapeKind.Box, true, new V(.5f), V.Zero, Q.Identity));
+            var bodies = world.GetBodies();
+            link.Snapshot(bodies, 100, 0, true);
+            client.PressButton(Action.PushX, 99);
+            client.PressButton(Action.PushY, 2);
+            client.UpdateNetwork();
+
+            void Poll(long step)
+            {
+                link.Snapshot(bodies, step, 0, false);
+                client.UpdateNetwork();
+            }
+            Poll(102);
+            Poll(103);
+            held.Targets[0].Body = 3;
+            Poll(104);
+            // Only change the state returned by polling. No key-up event reaches the session.
+            held.Buttons = 0;
+            held.Targets.Clear();
+            Poll(105);
+            link.Ack(4, false, 105);
+            Poll(108);
+            Poll(111);
+            link.Ack(5, true, 108);
+            Poll(120);
+            var frames = link.Requests.Where(r => r.SubmitCommand != null)
+                .Select(r => SandboxWire.ReadCommand(r.SubmitCommand.Command)).ToArray();
+            ulong x = SandboxInputFrame.Bit(Action.PushX), y = SandboxInputFrame.Bit(Action.PushY);
+            CollectionAssert.AreEqual(new[] { x | y, x, x, 0UL, 0UL, 0UL }, frames.Select(frame => frame.Buttons));
+            Assert.AreEqual(2UL, frames[0].Targets.Single(target => target.Button == Action.PushX).Body);
+            Assert.AreEqual(3UL, frames[2].Targets.Single().Body);
+        }
+
+        [UnityTest]
         public IEnumerator SwitchingPredictionKeepsWireTicksAndUsesTheLatestPartiallyConfirmedFrame()
         {
             var link = new Link();
