@@ -36,6 +36,14 @@ python3 scripts/server/stop_local.py artifacts/server/sandbox-manual/manifest.js
 
 每次启动使用新的 run-id。双人自由沙盒可以在上述开服命令末尾加上 `--free-play`，用于复测两人共同点选同一物体、手动生成、推球、暂停和重开的旧场景。
 
+## Android 球赛
+
+完成上方的 `prepare` 后，在已安装 Android 构建模块、SDK 和 NDK 的 Unity 环境生成联机 APK。USB 调试时可使用上方的端口转发。客户端从 APK 读取场景资源，通过服务器快照显示物理世界。
+
+```powershell
+unity run examples/unity/PhysicsSandbox -- -buildTarget Android -executeMethod AiNative.Examples.PhysicsPlay.Editor.PhysicsPlayerBuild.AndroidArena -playerOutput PhysicsSandbox.apk
+```
+
 ## Windows 四客户端球赛验证
 
 ```powershell

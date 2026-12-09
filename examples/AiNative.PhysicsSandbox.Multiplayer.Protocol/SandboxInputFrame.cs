@@ -9,8 +9,26 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
     public static class SandboxInputFrame
     {
         public const int MaximumLead = 60;
-        // All current sandbox buttons are clicks; a held movement bit would be added to this mask.
+        // Free-play commands are pulses. The arena's analogue stick is a held button.
         public const ulong HoldMask = 0;
+        public const ulong MoveMask = 1UL << (int)Button.Move;
+        public static void QuantizeStick(float x, float z, out int stickX, out int stickZ)
+        {
+            double length = Math.Max(1, Math.Sqrt((double)x * x + (double)z * z));
+            stickX = (int)(x / length * 100);
+            stickZ = (int)(z / length * 100);
+        }
+
+        internal static bool ValidStick(int x, int z) =>
+            x >= -100 && x <= 100 && z >= -100 && z <= 100 && x * x + z * z <= 10000;
+
+        public static void SetStick(Command frame, int x, int z)
+        {
+            if (!ValidStick(x, z)) { throw new ArgumentOutOfRangeException(nameof(x)); }
+            frame.Buttons = x == 0 && z == 0 ? frame.Buttons & ~MoveMask : frame.Buttons | MoveMask;
+            frame.StickX = x;
+            frame.StickZ = z;
+        }
         public static ulong Bit(Button key) => 1UL << (int)key;
         public static bool IsControl(Button key) => key == Button.Pause || key == Button.Resume || key == Button.Restart;
         public static bool Has(Command frame, Button key) => (frame.Buttons & Bit(key)) != 0;
@@ -28,7 +46,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             frame.Targets.Add(target);
         }
 
-        // Enum order is the wire-defined order when multiple keys share a step.
+        // Enumerates free-play button events in wire order. The arena reads the continuous stick directly.
         public static IEnumerable<Command> Actions(Command frame)
         {
             if (!frame.HasButtons)
@@ -55,9 +73,12 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
 
         internal static void Validate(Command frame)
         {
-            const ulong known = (1UL << ((int)Button.PushHorizontal + 1)) - 2;
+            const ulong known = (1UL << ((int)Button.Move + 1)) - 2;
+            bool moving = Has(frame, Button.Move);
             if (frame.Generation == 0 || !frame.HasTargetTick || frame.TargetTick < 1 ||
                 frame.HasAction || frame.HasTarget || frame.HasHorizontalX || frame.HasHorizontalZ ||
+                !ValidStick(frame.StickX, frame.StickZ) || moving != (frame.StickX != 0 || frame.StickZ != 0) ||
+                (moving && frame.Buttons != MoveMask) ||
                 (frame.HasPushTick && frame.PushTick < 1) || (frame.Buttons & ~known) != 0)
             { throw Invalid(); }
             ulong targeted = 0;

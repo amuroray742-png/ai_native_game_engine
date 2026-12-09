@@ -45,7 +45,7 @@ namespace AiNative.UnityCore.Assets.Editor
             if (options == null) { throw new ArgumentNullException(nameof(options)); }
             destination = Path.GetFullPath(destination);
             if (Directory.Exists(destination) || File.Exists(destination)) { throw new IOException("Output already exists: " + destination); }
-            if (options.Target != BuildTarget.StandaloneWindows64 && options.Target != BuildTarget.StandaloneOSX)
+            if (options.Target != BuildTarget.StandaloneWindows64 && options.Target != BuildTarget.StandaloneOSX && options.Target != BuildTarget.Android)
             { throw new AssetException("UnsupportedPlatform", options.Target.ToString()); }
             var plan = AssetBuildPlan.Create(settings, options.Target);
             bool shaderProcessing = settings.Shaders != null && settings.Shaders.EnableProcessing;

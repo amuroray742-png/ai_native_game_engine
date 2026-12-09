@@ -18,6 +18,8 @@ GridGame 和 PhysicsSandbox 都通过 Gateway、Auth、Lobby、GameWorker 分进
 
 Unity 应用侧的 [Network 包](../packages/com.ainative.unitycore.network/README.md)管理 HTTP 请求与 TCP 消息连接。应用层按完整消息消费数据，游戏宿主拥有命令解释和推进权。
 
+PhysicsSandbox 的默认联机入口是 2～4 人球赛。`RoomWorkerService.CreateRealtimeMatch` 在房主开始后固定参赛席位，每人控制自己的球。玩家掉线时只撤销该席位的输入。服务器重演移动、随机掉落和生命变化，并在回算窗口结束时确认最终胜负。双人自由沙盒保留为独立的兼容和验收入口。[球赛协议](server-protocol.md#physicssandbox-实时房间)
+
 Unity 联机包的 [RoomInvitation](../packages/com.ainative.unity.multiplayer/Runtime/RoomInvitation.cs) 和 [RoomEndpoint](../packages/com.ainative.unity.multiplayer/Runtime/RoomEndpoint.cs) 供两个示例及新游戏模板解析房间码和地址。棋盘沿用两段码，沙盒与模板带游戏 ID。双客户端验收通过 [TwoClientRun](../packages/com.ainative.unity.multiplayer/Acceptance/TwoClientRun.cs) 原子发布邀请码并等待双方完成指定步骤。示例的 Editor 构建入口将场景与准备动作传给 [StandaloneAcceptanceBuild](../packages/com.ainative.unitycore.assets/Editor/StandaloneAcceptanceBuild.cs)，由它设置后端、图形 API、构建 Player 并恢复工程设置。
 
 Unity 应用层另有 `AiNative.UnityCore`，用于显式模块装配、日志和表现回调调度。仅其 `Core` 允许应用级单例，模块由该实例拥有，在明确的依赖绑定阶段按接口查询服务。该例外不扩展到纯 C# 内核与玩法，也不接管每局 PlayHost、物理世界或权威 Tick。[UnityCore 生命周期](unitycore-lifecycle.md)

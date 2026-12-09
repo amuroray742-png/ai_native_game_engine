@@ -21,7 +21,7 @@ namespace AiNative.Examples.PhysicsPlay
         private long _from, _to;
         private bool _running;
         internal SandboxStick? Stick { get; set; }
-        private readonly Command _move = new Command { Buttons = SandboxInputFrame.MoveMask };
+        private readonly Command _move = new Command();
         private readonly SandboxObserverPlayback _playback = new SandboxObserverPlayback();
         internal SandboxRemoteSession Session { get; private set; } = null!;
         internal Bounds? ArenaFloor => _display?.ArenaFloor;
@@ -60,8 +60,7 @@ namespace AiNative.Examples.PhysicsPlay
             if (!Session.CanSteer || Stick == null || !Stick.isActiveAndEnabled) { return null; }
             var direction = Stick.Sample;
             if (direction == Vector2Int.zero) { return null; }
-            _move.StickX = direction.x;
-            _move.StickZ = direction.y;
+            SandboxInputFrame.SetStick(_move, direction.x, direction.y);
             return _move;
         }
 

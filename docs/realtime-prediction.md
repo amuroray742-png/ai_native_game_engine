@@ -6,6 +6,8 @@
 
 ## 新游戏怎么接
 
+PhysicsSandbox 球赛把屏幕摇杆和 WASD 采样到同一水平向量，力度和方向改变时就发包，持续输入默认每 6 步补发一次。桌面客户端可从权威快照的摇杆状态继续预测，松手后停止施力。只剩一人时等待服务器结算，回算恢复其他玩家后继续比赛。缺少本地物理后端的客户端用服务器画面插值。[球赛试玩](../examples/unity/PhysicsSandbox/README.md#联机球赛)
+
 本地预测由每个客户端单独控制。接入预测的模板游戏可在局中调用 `RoomApplication.SetPredictionEnabled(false)` 关闭，再传 `true` 开启。使用 `PredictedRoom` 或直接使用 `RealtimePrediction` 时调用预测器的 `SetEnabled`。关闭会释放本地预测世界，网络照常发送，已发和排队的输入保留原序号。重新开启后，从最近的权威观察重建，只回放尚未体现在该观察里的输入。服务端的回算窗口可以独立开关。
 
 使用默认菜单的新工程，在 `Unity/Assets/Multiplayer/RoomApplication.Prediction.cs` 实现下面的可选方法。示例中的 `MyWorld` 是玩法自己的固定步世界。四个函数分别从当前玩家看到的结果恢复世界、提交已有的玩法命令、推进一步、读出可显示的结果。

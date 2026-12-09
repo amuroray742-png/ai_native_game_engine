@@ -65,6 +65,12 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 ### PhysicsSandbox 实时房间
 
+默认联机玩法为 2～4 人球赛。房主在等待时发送 `Command{generation=1, action=START_MATCH}`。每位玩家的摇杆输入使用 `buttons`、`target_tick`、`stick_x` 和 `stick_z`。两个方向分量均为整数，向量长度上限为 100。移动时设置 `MOVE` 位，松手发送全零。服务器按已认证的席位找球。每 3 步发布一次世界，`players` 包含席位、球编号、生命值和当前摇杆。复活后球编号更新，归属和颜色仍跟随同一席位。服务端允许窗口内的迟到转向修改落洞。窗口结束后才设置 `winner_seat`，值为 -1 表示平局。球赛最多对 128 个可见刚体附送预测所需的速度和材质，覆盖默认的 60 个中立物、4 个玩家球和整个场地。
+
+#### 双人自由沙盒兼容模式
+
+以下点击、暂停、重开和双席轨迹用于带 `--free-play` 启动的房间。
+
 游戏身份为 `physics-sandbox`、版本 `2`。两个席位同步后由房间线程以 60 Hz 推进 Jolt。每三步推送完整 `RoomSnapshot`，两席各自带有自己的命令序号。运行、暂停、重开和断线冻结时也发送完整快照。慢客户端可直接显示最近收到的完整状态。
 
 新版沙盒输入在公开 `SubmitCommand` 里同时设置 `pipelined=true` 和 `scheduled_input=true`。Gateway 最多同时转发同一连接的 16 份输入，Worker 按接收顺序向房间投递。房间到目标步才结算，每份输入获得一份最终回执，同席快照只公布连续已结算的序号。两席分别交付回执。只设置 `pipelined` 的旧客户端仍由网关逐笔转发。Gateway、Worker 和客户端需依次升级后启用新字段。

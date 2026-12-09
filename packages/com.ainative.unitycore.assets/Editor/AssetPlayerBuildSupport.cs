@@ -61,7 +61,7 @@ namespace AiNative.UnityCore.Assets.Editor
 
         private static void ValidateTarget(string root, BuildTarget target)
         {
-            if (target != BuildTarget.StandaloneWindows64 && target != BuildTarget.StandaloneOSX)
+            if (target != BuildTarget.StandaloneWindows64 && target != BuildTarget.StandaloneOSX && target != BuildTarget.Android)
             { throw new AssetException("UnsupportedPlatform", target.ToString()); }
             var catalog = JsonUtility.FromJson<AssetCatalog>(File.ReadAllText(Path.Combine(root, "catalog.json")));
             catalog.ValidatePlatform(target.ToString());

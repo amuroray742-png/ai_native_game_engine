@@ -10,6 +10,8 @@
 
 ## 缺少一帧输入时
 
+联机球赛的摇杆在缺帧时沿用上一份方向和力度。按住时重复收到相同采样，只结清回执。不同的迟到采样在窗口内重演世界，包括随房间种子生成的中立物、落洞、复活和淘汰。检查点同时保存 Jolt 状态、已向客户端公布且要在下一次积分前装入物理世界的刚体变更、玩家状态和随机数状态。从同一检查点恢复可以得到相同的下一批掉落。[球赛物理](../examples/AiNative.PhysicsSandbox/ArenaSimulation.cs) · [跨掉落重演和最后一命改判](../tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs)
+
 每席一份 [ButtonInputHistory](../src/AiNative.Hosting/ButtonInputHistory.cs)。初始化时把需要延续的键位写入 `holdMask`，缺帧时这些位沿用上一份采样，其他位清零。例如移动键设为延续、推力键设为清零，那么第 99 步同时向前和推球，第 100 步只会继续向前。收到真实的第 100 步后，对比该步原本采用的按键和有关参数，相同就直接确认。正式的松开帧也要记录，因为它会影响后续预测。
 
 PhysicsSandbox 默认所有键都是单次操作，平时不用逐步发送空包。房间对迟到的全松开帧直接确认。连续玩法的客户端可以接入[完整按键补发](realtime-prediction.md#持续按键怎样补发)，玩法的固定步和重放都消费这份状态。[按键与回算用例](../tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs)

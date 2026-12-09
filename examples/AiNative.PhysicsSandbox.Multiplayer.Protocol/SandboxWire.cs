@@ -14,6 +14,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
     {
         // Bound work on the Unity main thread as well as the public frame size.
         public const int PredictionBodyLimit = 64;
+        public const int ArenaPredictionBodyLimit = 128;
         // Client prediction lead and published pose budget are independent of the room's rewind window.
         public const int PushHistorySteps = 24;
         public const int TrailSteps = 28;
@@ -30,7 +31,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 SandboxInputFrame.Validate(command);
                 return command;
             }
-            if (command.HasTargetTick || command.Targets.Count != 0)
+            if (command.HasTargetTick || command.Targets.Count != 0 || command.StickX != 0 || command.StickZ != 0)
             { throw new ProtocolException("InvalidMessage", "Input frame is missing its button states."); }
             ValidateAction(command);
             return command;
@@ -41,7 +42,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             bool push = IsPush(command.Action);
             bool horizontal = command.Action == SandboxAction.PushHorizontal;
             bool needsTarget = command.Action == SandboxAction.Remove || push;
-            if (!command.HasGeneration || command.Generation == 0 || command.Action == SandboxAction.None ||
+            if (!command.HasGeneration || command.Generation == 0 || command.Action <= SandboxAction.None ||
+                command.Action > SandboxAction.StartMatch || command.Action == SandboxAction.Move ||
                 command.HasTarget != needsTarget || (needsTarget && command.Target == 0) ||
                 command.HasHorizontalX != horizontal || command.HasHorizontalZ != horizontal ||
                 (horizontal && !(Math.Abs(PushImpulse(command).LengthSquared() - 1f) <= 0.00001f)) ||
@@ -85,10 +87,11 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
         public static ByteString EncodeWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction = false) =>
             CreateWorld(bodies, generation, paused, prediction).ToByteString();
 
-        public static World CreateWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction)
+        public static World CreateWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction,
+            bool arena = false)
         {
             var world = new World { Generation = generation, Paused = paused };
-            bool includeMotion = prediction && bodies.Count <= PredictionBodyLimit;
+            bool includeMotion = prediction && bodies.Count <= (arena ? ArenaPredictionBodyLimit : PredictionBodyLimit);
             foreach (var body in bodies)
             {
                 world.Ids.Add(body.Id);
@@ -133,7 +136,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 world.Flags.Count != world.Ids.Count || world.Transforms.Count != world.Ids.Count * 10)
             { throw new ProtocolException("InvalidMessage", "Invalid sandbox world fields."); }
             bool predictive = world.PredictionMotion.Count != 0;
-            if (predictive && (world.Ids.Count > PredictionBodyLimit || world.PredictionMotion.Count != world.Ids.Count * 9))
+            int limit = world.Players.Count > 0 ? ArenaPredictionBodyLimit : PredictionBodyLimit;
+            if (predictive && (world.Ids.Count > limit || world.PredictionMotion.Count != world.Ids.Count * 9))
             { throw new ProtocolException("InvalidMessage", "Invalid prediction motion count."); }
             var result = new ObservedBody[world.Ids.Count];
             var values = world.Transforms;
@@ -160,9 +164,38 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 }
                 catch (ArgumentException error) { throw new ProtocolException("InvalidMessage", error.Message); }
             }
+            ValidateArena(world, result);
             ValidateTrails(world, result);
             bodies = result;
             return world;
+        }
+
+        private static void ValidateArena(World world, ObservedBody[] bodies)
+        {
+            if (world.Players.Count == 0 && !world.HasWinnerSeat) { return; }
+            if (world.Players.Count < 2 || world.Players.Count > 4 || world.HasTrailFirstTick || world.Trails.Count != 0)
+            { throw new ProtocolException("InvalidMessage", "Invalid arena roster."); }
+            int previous = -1, survivors = 0, survivor = -1;
+            foreach (var player in world.Players)
+            {
+                if (player.Seat <= previous || player.Seat > 3 || player.Lives < 0 || player.Lives > 5 ||
+                    (player.Lives > 0) != (player.BodyId != 0) || !SandboxInputFrame.ValidStick(player.StickX, player.StickZ))
+                { throw new ProtocolException("InvalidMessage", "Invalid arena player."); }
+                previous = player.Seat;
+                if (player.Lives == 0) { continue; }
+                var body = Array.Find(bodies, item => item.Id == player.BodyId);
+                if (body == null || !body.Dynamic || body.Shape != ShapeKind.Sphere)
+                { throw new ProtocolException("InvalidMessage", "Missing player ball."); }
+                foreach (var peer in world.Players)
+                {
+                    if (peer.Seat < player.Seat && peer.BodyId == player.BodyId)
+                    { throw new ProtocolException("InvalidMessage", "Duplicate player ball."); }
+                }
+                survivors++;
+                survivor = player.Seat;
+            }
+            if (world.HasWinnerSeat && (survivors > 1 || world.WinnerSeat != survivor))
+            { throw new ProtocolException("InvalidMessage", "Invalid arena result."); }
         }
 
         private static void ValidateTrails(World world, IReadOnlyList<ObservedBody> bodies)

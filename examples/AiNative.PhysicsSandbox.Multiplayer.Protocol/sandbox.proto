@@ -13,6 +13,8 @@ enum Action {
   RESUME = 7;
   RESTART = 8;
   PUSH_HORIZONTAL = 9;
+  MOVE = 10;
+  START_MATCH = 11;
 }
 message Command {
   optional uint64 generation = 1;
@@ -27,6 +29,9 @@ message Command {
   optional fixed64 buttons = 7;
   optional int64 target_tick = 8;
   repeated ButtonTarget targets = 9;
+  // Complete horizontal stick sample, quantized to the unit disk of radius 100.
+  sint32 stick_x = 10;
+  sint32 stick_z = 11;
 }
 message ButtonTarget {
   Action button = 1;
@@ -47,6 +52,17 @@ message World {
   repeated float prediction_motion = 6;
   optional int64 trail_first_tick = 7;
   repeated BodyTrail trails = 8;
+  repeated ArenaSeat players = 9;
+  // Present only after the deciding tick leaves the rollback window; -1 denotes a draw.
+  optional int32 winner_seat = 10;
+}
+
+message ArenaSeat {
+  int32 seat = 1;
+  fixed64 body_id = 2;
+  int32 lives = 3;
+  sint32 stick_x = 4;
+  sint32 stick_z = 5;
 }
 
 // Consecutive authoritative poses (xyz, quaternion xyzw) for one affected body.
