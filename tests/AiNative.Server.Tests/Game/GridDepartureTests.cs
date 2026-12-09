@@ -77,6 +77,9 @@ public sealed class GridDepartureTests
             }
         });
         outbox.Publish(member, player, route, socket, request);
+        var replay = outbox.WaitForClientReceiptsAsync(CancellationToken.None, route, player);
+        var drain = outbox.WaitForClientReceiptsAsync(CancellationToken.None);
+        Assert.True(outbox.WaitForClientReceiptsAsync(CancellationToken.None, route, Guid.NewGuid()).IsCompletedSuccessfully);
         outbox.RetryPending();
         Assert.Equal(2, f.Sent.Count(m => m.Peer == f.Lobby && m.Type == "MembershipLeft" && m.Id == member));
         var released = 0;
@@ -89,8 +92,11 @@ public sealed class GridDepartureTests
         }
         await outbox.ConfirmAsync(Ack(Guid.NewGuid()), Release);
         Assert.DoesNotContain(f.Sent, m => m.Type == "RoomEnvelope");
+        Assert.False(replay.IsCompleted);
+        Assert.False(drain.IsCompleted);
         var ack = Ack(player);
         await outbox.ConfirmAsync(ack, Release);
+        await Task.WhenAll(replay, drain).WaitAsync(TimeSpan.FromSeconds(5));
         await outbox.ConfirmAsync(ack, Release);
         outbox.RetryPending();
         Assert.Equal(1, released);

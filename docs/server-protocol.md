@@ -154,7 +154,7 @@ RoomEnvelope 的 message 是完整公开信封的 bytes，须通过客户端 cod
 | ReserveMembershipResult | Lobby → Gateway | code、membershipOperationId、playerId、route（Ok 必有，其他码为 null） |
 | AbandonMembership | Gateway → Lobby | membershipOperationId、playerId、connection。预留期间断线，标记原连接 |
 | AbandonSeat / SeatAbandoned | Lobby → Game / Game → Lobby | membershipOperationId、playerId、connection、route。回复另含 code。Lobby 在入席确认后通知原 Worker，直至确认 |
-| MembershipLeft / MembershipLeftAck | Game → Lobby / Lobby → Game | membershipOperationId、playerId、route。终局单方离席由 Lobby 解除成员关联，Worker 收到确认后向客户端发送 RoomLeft |
+| MembershipLeft / MembershipLeftAck | Game → Lobby / Lobby → Game | membershipOperationId、playerId、route。主动离开时，Lobby 释放原席位并确认后，Worker 才向客户端发送 RoomLeft。导致整间房关闭的离开和该请求的重试同样遵守此顺序 |
 | AdmitPlayer / QueryMembership | Lobby → Game | membershipOperationId、playerId、route |
 | MembershipResult | Game → Lobby | membershipOperationId、playerId、route、code、seat（Ok 为 0～7，其他码 null） |
 | PrepareBinding | Gateway → Auth | playerId、route、connection |

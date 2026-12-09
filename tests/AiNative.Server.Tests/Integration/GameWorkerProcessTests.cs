@@ -297,11 +297,22 @@ public sealed class GameWorkerProcessTests
         if (!leave)
         { return; }
         await RoomRequest(first, a, ca, "LeaveRoom", "leave");
-        var left = await first.ClientMessage("RoomLeft", ca, route);
-        Assert.Equal("leave", left.GetProperty("requestId").GetString());
-        var closed = await lobby.Receive("RoomClosed");
+        var notice = await lobby.Receive("MembershipLeft", "RoomClosed");
+        var otherNotice = await lobby.Receive(notice.Type == "RoomClosed" ? "MembershipLeft" : "RoomClosed");
+        var departure = notice.Type == "MembershipLeft" ? notice : otherNotice;
+        var closed = notice.Type == "RoomClosed" ? notice : otherNotice;
+        Assert.Equal(a, departure.Payload.GetProperty("playerId").GetGuid());
+        Assert.True(JsonElement.DeepEquals(route, departure.Payload.GetProperty("route")));
         Assert.True(JsonElement.DeepEquals(route, closed.Payload.GetProperty("route")));
         Assert.Equal("PlayerLeft", closed.Payload.GetProperty("reason").GetString());
+        // A query on the same connection completes while Lobby is withholding the leave receipt.
+        // An early RoomLeft would arrive before this snapshot and fail the check.
+        await RoomRequest(first, a, ca, "GetRoom", "before-release");
+        var stillQueryable = await first.ClientMessage("RoomSnapshot", ca, route);
+        Assert.Equal("before-release", stillQueryable.GetProperty("requestId").GetString());
+        await lobby.Send("MembershipLeftAck", departure.Payload, departure.OperationId);
+        var left = await first.ClientMessage("RoomLeft", ca, route);
+        Assert.Equal("leave", left.GetProperty("requestId").GetString());
         if (beginDrain != null)
         { return; } // 最后一个房间关闭即完成自然排空。
         await RoomRequest(first, a, ca, "GetRoom", "closed-board");

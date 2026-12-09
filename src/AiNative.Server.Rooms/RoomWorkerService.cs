@@ -224,6 +224,8 @@ public class RoomWorkerService : IGameWorkerService
                             envelope = WorkerWire.Envelope(route, connection, requestId, WorkerWire.Snapshot(route, snapshot));
                         }
                         await _directory.WaitForClosedDeliveryAsync(route, token);
+                        if (body.RoomRequest.RequestType == "LeaveRoom")
+                        { await _departures.WaitForClientReceiptsAsync(token, route, playerId); }
                         _send(message.Source, message.OperationId, envelope);
                         return;
                     }
@@ -264,7 +266,6 @@ public class RoomWorkerService : IGameWorkerService
                     _log?.Write("room-close-notification-failed", NLog.LogLevel.Error, error.GetType().Name, room: closed.Route);
                 }
             }
-            closed.Published.TrySetResult();
             _send(_lobby, Guid.NewGuid(), new ServerEnvelope
             {
                 RoomClosed = new RoomClosedBody
@@ -273,6 +274,7 @@ public class RoomWorkerService : IGameWorkerService
                     Reason = closed.Summary.EndReason!
                 }
             });
+            closed.Published.TrySetResult();
         }
     }
 
@@ -300,6 +302,9 @@ public class RoomWorkerService : IGameWorkerService
         }))
         { throw new System.IO.IOException("排空通知未能交付 Lobby。"); }
         await _directory.RoomsDrained.WaitAsync(token);
+        // Closing delivery runs after the final leave handler has registered its receipt.
+        await _directory.WaitForClosedDeliveryAsync(null, token);
+        await _departures.WaitForClientReceiptsAsync(token);
     }
 
     public virtual async Task StopAsync(CancellationToken token)
