@@ -58,6 +58,14 @@ else { DrawAuthoritativeView(session.Observation); }
 
 球可以在同一步撞动多个箱子。箱子还可以将力传给下一个箱子。只要接触发生在本次本地预测覆盖的物理步内，A 就能在收到包含这次碰撞的服务器快照之前看到相应箱子移动。
 
+### 持续按键怎样补发
+
+每个本地玩家用一份 [ButtonInputSender](../src/AiNative.Hosting/ButtonInputSender.cs)。宿主在可发送时直接读取设备上仍按住的键，把它们和本次采样新触发的点击分别传给 `TrySample`。按下和松开立即生成完整输入帧。持续按住时，从上一次发送起每隔 6 个模拟步再发一份当前状态，60 Hz 下间隔为 100 毫秒。构造参数 `resendIntervalSteps` 接受正整数。物理沙盒的 `SandboxFrontend` 也可在 Inspector 设置该间隔。掉帧或网络发送窗口满后，在恢复发送时采样当前状态。
+
+完全松开后，继续按上述间隔发全零帧，直到服务器接受本轮松手的任意一份全零帧。把每笔回执的请求序号和是否成功传给 `Confirm`，包括网关拒绝。旧一轮的确认不会停止新一轮补发。失去连接用 `Resynchronize()` 作废旧回执并安排恢复时重采。切换世界或房间已清空输入时用 `Reset()`。
+
+推球等单次点击只写入当次采样。按 W 时点了一次推球，下一份定期包只含 W。只有单次点击的玩法可以保持空闲静默。后续采样能纠正漏发的松手。原始松手帧没有送达时，服务器只能按后续样本的目标步停止移动输入。[公共组件回归](../tests/AiNative.Tests/ButtonInputSenderTests.cs) · [沙盒接入](../examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs)
+
 ### 晚到的推球怎样补算
 
 一次 Unity 输入采样把各个玩法键的状态装入一条命令。比如同时按推 X 和推 Y，命令包含两个按键位和各自的目标物体。点击时可以立即做本地预测，网络包携带估算的点击步 `push_tick` 和预约的执行步 `target_tick`。同一席位的目标步递增，重复点同一个推力键会形成两份输入。关掉本地预测也会照常填写目标步。

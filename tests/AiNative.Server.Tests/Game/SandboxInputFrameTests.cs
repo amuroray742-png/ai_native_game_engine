@@ -167,6 +167,50 @@ public sealed class SandboxInputFrameTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void RefreshedReleaseEndsTheHeldImpulseAndDoesNotApplyTheClickTwice()
+    {
+        ulong heldKey = SandboxInputFrame.Bit(Button.PushX), pulse = SandboxInputFrame.Bit(Button.PushY);
+        SandboxRoomGame HeldRoom() => new(new PhysicsSandboxModule(new JoltWorldFactory()), Config, 0, heldPushButtons: heldKey);
+        using var room = HeldRoom();
+        using var reference = HeldRoom();
+        var sender = new ButtonInputSender();
+        long sequence = 0;
+        for (long tick = 1; tick <= 30; tick++)
+        {
+            ulong held = tick < 3 ? heldKey : 0;
+            ulong clicked = tick == 1 ? pulse : 0;
+            if (sender.TrySample(tick, sequence + 1, held, clicked, out ulong buttons) && tick != 3)
+            {
+                long sent = ++sequence;
+                var command = Frame(tick);
+                if ((buttons & heldKey) != 0)
+                { SandboxInputFrame.Press(command, Button.PushX, 2); }
+                if ((buttons & pulse) != 0)
+                { SandboxInputFrame.Press(command, Button.PushY, 2); }
+                room.Submit(Request(command, 0, sent), 0, (error, _) =>
+                {
+                    Assert.Null(error);
+                    sender.Confirm(sent, true);
+                });
+            }
+            // The first release at 3 was never written. The refresh at 9 first tells physics to stop applying X.
+            if (tick == 1 || tick == 9)
+            {
+                var command = tick == 1 ? Frame(1, Button.PushX, Button.PushY) : Frame(9);
+                reference.Submit(Request(command, 0, tick == 1 ? 1 : 2), 0, (error, _) => Assert.Null(error));
+            }
+            room.Step();
+            reference.Step();
+        }
+        Assert.Equal(2, sequence);
+        Assert.Equal(0, room.ReplayedSteps);
+        var expected = SandboxWire.ReadWorld(reference.Capture(), out _);
+        var actual = SandboxWire.ReadWorld(room.Capture(), out _);
+        Assert.Equal(expected.Transforms, actual.Transforms);
+        Assert.Equal(expected.PredictionMotion, actual.PredictionMotion);
+    }
+
+    [Fact]
     public void MatchedHeldFrameReturnsThePredictedRuleErrorWithoutReplay()
     {
         using var room = new SandboxRoomGame(new PhysicsSandboxModule(new JoltWorldFactory()), Config, 0,

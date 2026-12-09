@@ -60,6 +60,7 @@ namespace AiNative.Unity.Multiplayer
         public double? RoundTripMilliseconds { get; private set; }
         public bool HasBaseline { get; private set; }
         public bool Busy => _connecting != null || _requestId != null || _inFlight.Count != 0;
+        protected bool ControlAvailable => _controlAvailable;
         protected bool CanPipelineCommand => UsesContinuousSnapshots && Welcomed && HasBaseline && _controlAvailable &&
             Status == "Running" && _connecting == null && _requestId == null && !_refreshAfterCommands &&
             _inFlight.Count < MultiplayerCodec.MaximumPipelinedCommands;
@@ -74,6 +75,7 @@ namespace AiNative.Unity.Multiplayer
         protected abstract void ReadUpdate(StateUpdate update);
         protected virtual void AfterUpdate() { }
         protected virtual void OnCommandResult(AiNative.Multiplayer.Protocol.Wire.CommandResult result) { }
+        protected virtual void OnPipelinedCommandError(long sequence) { }
 
         public async UniTask ConnectAsync(string host, int port)
         {
@@ -339,6 +341,7 @@ namespace AiNative.Unity.Multiplayer
                 else if (message.Error != null && (message.Error.MatchNull || Matches(message.Error.Match)))
                 {
                     _refreshAfterCommands = true;
+                    OnPipelinedCommandError(entry.Sequence);
                     ApplyError(message.Error.Code);
                 }
                 else { CloseAsync("InvalidMessage").Forget(); return; }
