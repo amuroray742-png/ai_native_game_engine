@@ -115,8 +115,10 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         Assert.Equal("StaleConnection", _client.Messages.Last().Error.Code);
     }
 
-    [Fact]
-    public void PipelinedCommandsWaitAtGatewayInOrderAndRespectTheWindow()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PipelineBoundsBothSerialAndScheduledCommands(bool scheduled)
     {
         Request("Hello", new { resumeToken = "original" });
         _session.Handle(LoginResult(_room));
@@ -135,7 +137,9 @@ public sealed class GatewaySessionTests : IAsyncLifetime
                 }
             };
             var codecContext = new ServerReceiveContext(_gateway, _worker, _epoch);
-            var bytes = AiNative.Server.Protocol.Serialization.ServerCodec.Encode(envelope, _sent.Last().Id, _worker, _gateway, _epoch, _epoch);
+            var operation = frame.CommandResult == null ? _sent.Last() :
+                _sent.Single(m => m.Type == "RelayCommand" && m.Payload.GetProperty("requestId").GetString() == frame.RequestId);
+            var bytes = AiNative.Server.Protocol.Serialization.ServerCodec.Encode(envelope, operation.Id, _worker, _gateway, _epoch, _epoch);
             Assert.True(AiNative.Server.Protocol.Serialization.ServerCodec.TryDecode(bytes, codecContext, out var message, out _));
             _session.Handle(message!);
         }
@@ -170,6 +174,7 @@ public sealed class GatewaySessionTests : IAsyncLifetime
                     ExpectedTick = 0,
                     RequestSequence = n,
                     Command = input,
+                    ScheduledInput = scheduled,
                     Pipelined = true
                 }
             });
@@ -180,8 +185,8 @@ public sealed class GatewaySessionTests : IAsyncLifetime
         Assert.Equal("Busy", _client.Messages.Last().Error.Code);
         for (int n = 1; n <= limit; n++)
         {
-            Assert.Equal(n, _sent.Count(m => m.Type == "RelayCommand"));
-            Assert.Equal($"push-{n}", _sent.Last().Payload.GetProperty("requestId").GetString());
+            Assert.Equal(scheduled ? limit : n, _sent.Count(m => m.Type == "RelayCommand"));
+            Assert.Equal($"push-{n}", _sent.Where(m => m.Type == "RelayCommand").ElementAt(n - 1).Payload.GetProperty("requestId").GetString());
             Reply(new ClientEnvelope
             {
                 RequestId = $"push-{n}",

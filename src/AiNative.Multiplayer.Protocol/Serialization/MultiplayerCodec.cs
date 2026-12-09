@@ -86,7 +86,7 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                 case Body.SubmitCommand:
                     SubmitCommand submit = value.SubmitCommand;
                     return Match(submit.Match) && submit.HasRequestSequence && submit.RequestSequence >= 0 &&
-                        submit.HasExpectedTick && submit.ExpectedTick >= 0 && submit.HasCommand;
+                        submit.HasExpectedTick && submit.ExpectedTick >= 0 && submit.HasCommand && (!submit.ScheduledInput || submit.Pipelined);
                 case Body.CommandResult:
                     return ValidResult(value.CommandResult);
                 case Body.RoomSnapshot:

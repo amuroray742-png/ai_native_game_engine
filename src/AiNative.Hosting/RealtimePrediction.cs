@@ -10,7 +10,7 @@ namespace AiNative.Hosting
         private sealed class Input
         {
             public readonly long Sequence;
-            public readonly TCommand Command;
+            public TCommand Command;
             public long Step;
             public long? AppliedAt;
 
@@ -122,6 +122,16 @@ namespace AiNative.Hosting
                 input.AppliedAt = appliedTick;
                 input.Step = appliedTick.Value;
             }
+            Rebuild(Tick);
+        }
+
+        /// <summary>Update a local sample before it is sealed for transport. Keep its sequence and application step.</summary>
+        public void ReplacePending(long sequence, TCommand command)
+        {
+            var input = _pending.Find(item => item.Sequence == sequence);
+            if (input == null)
+            { return; }
+            input.Command = command;
             Rebuild(Tick);
         }
 

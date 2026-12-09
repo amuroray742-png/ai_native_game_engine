@@ -402,6 +402,9 @@ namespace AiNative.Examples.PhysicsPlay
             await _run.BarrierAsync("observer-ready");
             if (Owner)
             {
+                // Inject a sudden extra 150 ms after the clock has adapted to 350 ms.
+                // The observer trial specifically needs a late revision, including with target-step scheduling.
+                _view.playDelay.value = 50;
                 _view.target.text = "2";
                 await Click(_view.pushX);
             }
@@ -414,6 +417,8 @@ namespace AiNative.Examples.PhysicsPlay
                 double start = Time.unscaledTimeAsDouble, lastTime = start;
                 float lastX = ball.position.x, first = lastX - initialX;
                 float gap = Session.Bodies[1].Position.X - initialX;
+                var trail = Session.MotionFrame!.Trails.Single(t => t.Id == 2);
+                long lateBy = trail.SettledB - trail.PushedB;
                 float peak = 0;
                 double ballTime = -1, boxTime = -1;
                 while (Time.unscaledTimeAsDouble < start + 2.8)
@@ -428,11 +433,12 @@ namespace AiNative.Examples.PhysicsPlay
                     lastTime = now;
                     lastX = x;
                 }
-                if (gap <= .02f || first > gap * .5f || peak > 1.6f || ballTime < 0 || boxTime <= ballTime)
+                if (lateBy <= 0 || gap <= .02f || first > gap * .5f || peak > 1.6f || ballTime < 0 || boxTime <= ballTime)
                 { throw new InvalidDataException($"Remote push: first={first}, authority={gap}, peak={peak}, ball={ballTime}, box={boxTime}"); }
                 File.WriteAllBytes(Path.Combine(_output, "observer-B.json"), JsonData.Bytes(writer =>
                 {
                     writer.WriteStartObject();
+                    writer.WriteNumber("lateBySteps", lateBy);
                     writer.WriteNumber("authorityTravelAtReceipt", gap); writer.WriteNumber("displayTravelAtReceipt", first);
                     writer.WriteNumber("peakBallMetersPerSecond", peak); writer.WriteNumber("ballMotionAfterSeconds", ballTime);
                     writer.WriteNumber("boxMotionAfterSeconds", boxTime); writer.WriteEndObject();

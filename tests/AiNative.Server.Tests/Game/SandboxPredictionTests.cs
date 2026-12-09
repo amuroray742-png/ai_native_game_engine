@@ -221,8 +221,10 @@ public sealed class SandboxPredictionTests(ITestOutputHelper output)
         using var expected = _factory.CreatePredictionWorld(baseline);
         for (int i = 1; i < 24; ++i)
         { expected.Step(1f / 60); }
-        SandboxWire.PredictPush(expected, Push(Action.PushX));
-        SandboxWire.PredictPush(expected, Push(Action.PushY));
+        var frame = new Command { Generation = 1, TargetTick = 24, Buttons = 0 };
+        SandboxInputFrame.Press(frame, Action.PushX, 2);
+        SandboxInputFrame.Press(frame, Action.PushY, 2);
+        SandboxWire.PredictPush(expected, frame);
         expected.Step(1f / 60);
         Assert.Equal(expected.GetBodies()[0].Position, preview.World.GetBodies()[0].Position);
         Assert.Equal(expected.GetBodies()[0].Velocity, preview.World.GetBodies()[0].Velocity);

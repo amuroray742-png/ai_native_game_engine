@@ -23,6 +23,16 @@ message Command {
   // Unit horizontal impulse chosen once by the clicking player.
   optional float horizontal_x = 5;
   optional float horizontal_z = 6;
+  // One bit per Action, indexed by its enum value. Zero is an explicit released frame.
+  optional fixed64 buttons = 7;
+  optional int64 target_tick = 8;
+  repeated ButtonTarget targets = 9;
+}
+message ButtonTarget {
+  Action button = 1;
+  uint64 body = 2;
+  optional float horizontal_x = 3;
+  optional float horizontal_z = 4;
 }
 // Packed columns keep the full 1024-body scene within the public 64 KiB envelope.
 // Per body: id, flags (box=1, dynamic=2), then size xyz, position xyz, rotation xyzw.

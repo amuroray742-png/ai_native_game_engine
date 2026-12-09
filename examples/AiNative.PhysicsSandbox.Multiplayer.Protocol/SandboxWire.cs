@@ -25,6 +25,19 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             if (!WireValidation.TryValidate(data.Span, Command.Descriptor, 2))
             { throw new ProtocolException("InvalidMessage", "Invalid sandbox command."); }
             var command = Command.Parser.ParseFrom(data);
+            if (command.HasButtons)
+            {
+                SandboxInputFrame.Validate(command);
+                return command;
+            }
+            if (command.HasTargetTick || command.Targets.Count != 0)
+            { throw new ProtocolException("InvalidMessage", "Input frame is missing its button states."); }
+            ValidateAction(command);
+            return command;
+        }
+
+        internal static void ValidateAction(Command command)
+        {
             bool push = IsPush(command.Action);
             bool horizontal = command.Action == SandboxAction.PushHorizontal;
             bool needsTarget = command.Action == SandboxAction.Remove || push;
@@ -34,7 +47,6 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 (horizontal && !(Math.Abs(PushImpulse(command).LengthSquared() - 1f) <= 0.00001f)) ||
                 (command.HasPushTick && (command.PushTick < 1 || !push)))
             { throw new ProtocolException("InvalidMessage", "Invalid sandbox command fields."); }
-            return command;
         }
 
         public static bool IsPush(SandboxAction action) =>
@@ -51,6 +63,15 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
         };
 
         public static void PredictPush(IPhysicsWorld world, Command command)
+        {
+            foreach (var action in SandboxInputFrame.Actions(command))
+            {
+                if (IsPush(action.Action))
+                { PredictButton(world, action); }
+            }
+        }
+
+        private static void PredictButton(IPhysicsWorld world, Command command)
         {
             foreach (var body in world.GetBodies())
             {

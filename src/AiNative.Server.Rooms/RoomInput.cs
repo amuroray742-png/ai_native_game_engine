@@ -21,12 +21,15 @@ public class RoomInput
 
     public ByteString Payload { get; protected init; } = ByteString.Empty;
 
-    public static RoomInput FromPayload(ServerMessage message, ByteString canonical)
+    public bool SupportsScheduledInput { get; private init; }
+
+    public static RoomInput FromPayload(ServerMessage message, ByteString canonical, bool supportsScheduledInput = false)
     {
         var relay = message.Envelope.RelayCommand;
         return new RoomInput(message, relay)
         {
             Payload = canonical,
+            SupportsScheduledInput = supportsScheduledInput,
             Digest = relay.ExpectedTick.ToString(CultureInfo.InvariantCulture) + "/" + canonical.ToBase64()
         };
     }

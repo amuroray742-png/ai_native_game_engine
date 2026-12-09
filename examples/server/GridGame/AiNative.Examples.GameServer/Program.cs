@@ -72,7 +72,11 @@ namespace AiNative.Examples.GameServer
                         {
                             return RoomWorkerService.CreateRealtime(local, epoch, lobby, send, service,
                                 readSettings, settings => new SandboxRoomGame(physics, configuration, seed, settings),
-                                message => RoomInput.FromPayload(message, SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command).ToByteString()),
+                                message =>
+                                {
+                                    var command = SandboxWire.ReadCommand(message.Envelope.RelayCommand.Command);
+                                    return RoomInput.FromPayload(message, command.ToByteString(), command.HasButtons);
+                                },
                                 physics.Timing.TicksPerSecond, snapshotIntervalTicks: 3, log);
                         }
                         GridRoomTraceOptions? trace = options.TryGetValue("--evidence-dir", out string? path)

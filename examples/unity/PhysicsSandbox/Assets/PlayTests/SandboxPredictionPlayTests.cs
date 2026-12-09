@@ -156,7 +156,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return client.PushHorizontalAsync(2, new V(-.6f, 0, .8f)).ToCoroutine();
             var command = SandboxWire.ReadCommand(link.Requests.Last().SubmitCommand.Command);
             Assert.GreaterOrEqual(command.PushTick, 130, "Synthetic downlink must not backdate the actual click");
-            Assert.AreEqual(new V(-.6f, 0, .8f), SandboxWire.PushImpulse(command));
+            Assert.AreEqual(new V(-.6f, 0, .8f), SandboxWire.PushImpulse(SandboxInputFrame.Actions(command).Single()));
             var predicted = client.PredictThrough(101)![0];
             Assert.Less(predicted.Position.X, 0);
             Assert.Greater(predicted.Position.Z, 0);
@@ -225,7 +225,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return new WaitForSecondsRealtime(.10f);
             yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
             long[] steps = link.Requests.Where(r => r.SubmitCommand != null)
-                .Select(r => SandboxWire.ReadCommand(r.SubmitCommand.Command).PushTick).ToArray();
+                .Select(r => SandboxWire.ReadCommand(r.SubmitCommand.Command).TargetTick).ToArray();
             Assert.AreEqual(2, steps.Length);
             Assert.Greater(steps[1], steps[0] + 1);
             var local = client.PredictThrough(steps[1] + 2)![0];
@@ -353,6 +353,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 view.prediction.onClick.Invoke();
                 Assert.AreEqual("本地预测：关", label.text);
                 view.pushX.onClick.Invoke();
+                frontend.Update();
                 Assert.IsNull(client.LocalPrediction);
                 view.prediction.onClick.Invoke();
                 Assert.AreEqual("本地预测：开", label.text);
@@ -363,6 +364,28 @@ namespace AiNative.Examples.PhysicsPlayTests
             var app = Object.FindFirstObjectByType<SandboxApplication>();
             while (!app.Idle && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
             Assert.True(app.Idle);
+        }
+
+        [UnityTest]
+        public IEnumerator TwoButtonsInOneSampleUseOneFutureServerStep()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            using var world = new JoltWorldFactory().Create();
+            world.Add(new BodyDefinition(2, ShapeKind.Box, true, new V(.5f), V.Zero, Q.Identity));
+            link.Snapshot(world.GetBodies(), 100, 0, true);
+            client.PressButton(Action.PushX, 2);
+            client.PressButton(Action.PushY, 2);
+            client.UpdateNetwork();
+            var request = link.Requests.Single(message => message.SubmitCommand != null).SubmitCommand;
+            var frame = SandboxWire.ReadCommand(request.Command);
+            Assert.True(request.ScheduledInput);
+            Assert.Greater(frame.TargetTick, 100);
+            CollectionAssert.AreEqual(new[] { Action.PushX, Action.PushY }, SandboxInputFrame.Actions(frame).Select(a => a.Action));
+            Assert.NotNull(client.LocalPrediction);
         }
 
         [UnityTest]
@@ -657,13 +680,15 @@ namespace AiNative.Examples.PhysicsPlayTests
                 link.Snapshot(old, 0, 0, true);
                 client.SubmitAsync(Action.PushX, 2).GetAwaiter().GetResult();
                 var sent = link.Requests.Last().SubmitCommand;
-                long click = SandboxWire.ReadCommand(sent.Command).PushTick;
-                Assert.AreEqual(1, click);
+                var firstFrame = SandboxWire.ReadCommand(sent.Command);
+                Assert.AreEqual(1, firstFrame.PushTick);
+                long lead = firstFrame.TargetTick - firstFrame.PushTick;
+                long secondTarget = long.MaxValue;
                 var ball = owner.transform.Find("Physics bodies/Body 2");
                 float previous = ball.position.x;
                 for (int tick = 1; tick <= 42; tick++)
                 {
-                    if (tick == click)
+                    if (tick == firstFrame.TargetTick)
                     {
                         revised.ApplyImpulse(2, V.UnitX);
                         firstOnly.ApplyImpulse(2, V.UnitX);
@@ -671,9 +696,10 @@ namespace AiNative.Examples.PhysicsPlayTests
                     if (twice && tick == 4)
                     {
                         client.SubmitAsync(Action.PushX, 2).GetAwaiter().GetResult();
-                        revised.ApplyImpulse(2, V.UnitX);
+                        secondTarget = SandboxWire.ReadCommand(link.Requests.Last().SubmitCommand.Command).TargetTick;
                         Assert.AreEqual(2, link.Requests.Count(r => r.SubmitCommand != null));
                     }
+                    if (tick == secondTarget) { revised.ApplyImpulse(2, V.UnitX); }
                     revised.Step(1f / 60);
                     firstOnly.Step(1f / 60);
                     if (tick == 22)
@@ -699,8 +725,10 @@ namespace AiNative.Examples.PhysicsPlayTests
                     {
                         var stillPredicted = client.PredictThrough(tick);
                         Assert.NotNull(stillPredicted);
-                        Assert.That(stillPredicted![0].Position.X,
-                            Is.EqualTo(revised.GetBodies()[0].Position.X).Within(.001f));
+                        using var expected = new JoltWorldFactory().CreatePredictionWorld(revised.GetBodies());
+                        for (long extra = 0; extra < lead; extra++) { expected.Step(1f / 60); }
+                        Assert.That(stillPredicted![0].Position.X, Is.EqualTo(expected.GetBodies()[0].Position.X).Within(.001f),
+                            "Compare both worlds at the same target tick on the leading input timeline.");
                     }
                     previous = ball.position.x;
                 }

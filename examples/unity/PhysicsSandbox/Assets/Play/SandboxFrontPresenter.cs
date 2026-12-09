@@ -34,7 +34,7 @@ namespace AiNative.Examples.PhysicsPlay
             _app = app;
             _random = new SandboxRandomPush(view.target, view.randomPush, view.autoPush, () => Session.Bodies,
                 () => _view.play.activeInHierarchy && Session.CanPush,
-                (id, impulse) => Session.PushHorizontalAsync(id, impulse).Forget(error => Fail(error.Message)));
+                (id, impulse) => Session.PressButton(SandboxAction.PushHorizontal, id, impulse.X, impulse.Z));
         }
 
         public override void Bind()
@@ -143,16 +143,12 @@ namespace AiNative.Examples.PhysicsPlay
             if (choice == Confirmation.Restart) { Send(SandboxAction.Restart); }
             if (choice == Confirmation.Leave) { Run(Session.LeaveRoomAsync).Forget(); }
         }
-        private void Send(SandboxAction action) => Run(() => Session.SubmitAsync(action)).Forget();
+        private void Send(SandboxAction action) => Session.PressButton(action);
         private void Target(SandboxAction action)
         {
             if (!ulong.TryParse(_view.target.text, out ulong id) || id == 0)
             { Fail("请输入有效的物体编号。"); return; }
-            if (SandboxWire.IsPush(action))
-            {
-                if (Session.CanPush) { Session.SubmitAsync(action, id).Forget(error => Fail(error.Message)); }
-            }
-            else { Run(() => Session.SubmitAsync(action, id)).Forget(); }
+            Session.PressButton(action, id);
         }
         private void Fail(string message) { _error = message; Refresh(); }
 

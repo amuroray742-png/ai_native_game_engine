@@ -386,6 +386,7 @@ message RelayCommandBody {
   optional int64 request_sequence = 5;
   optional int64 expected_tick = 6;
   optional bytes command = 7;
+  bool scheduled_input = 8;
 }
 
 message RoomRequestBody {
