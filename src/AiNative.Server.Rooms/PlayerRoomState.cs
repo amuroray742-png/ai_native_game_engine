@@ -10,7 +10,7 @@ using Google.Protobuf;
 namespace AiNative.Server.Rooms
 {
     /// <summary>只在 DedicatedThreadActor 的线程访问，包括创建、编码公开观察与释放。</summary>
-    internal abstract class TwoPlayerRoomState : IRoomBehavior<TwoPlayerRoomState>
+    internal abstract class PlayerRoomState : IRoomBehavior<PlayerRoomState>
     {
         private sealed class Outstanding(RoomInput input, TaskCompletionSource<RoomCommandReply> completion)
         {
@@ -34,9 +34,12 @@ namespace AiNative.Server.Rooms
         }
 
         private readonly List<Seat> _seats = new(2);
+        private readonly Dictionary<Guid, Seat> _former = new();
+        private readonly List<Guid> _expired = new();
+        private readonly RoomOptions? _match;
         private readonly RoomRoute _route;
         private readonly ByteString _configuration;
-        private readonly TwoPlayerRoom _room;
+        private readonly PlayerRoom _room;
         protected readonly TimeProvider Clock;
         private ITimer? _timer;
 
@@ -51,12 +54,14 @@ namespace AiNative.Server.Rooms
         private bool _controlAvailable = true;
         private bool Terminal => _status is "Closed" or "Faulted";
 
-        protected TwoPlayerRoomState(TwoPlayerRoom room, RoomRoute route, ByteString configuration, TimeProvider clock)
+        protected PlayerRoomState(PlayerRoom room, RoomRoute route, ByteString configuration, TimeProvider clock,
+            RoomOptions? match = null)
         {
             _room = room;
             _route = route;
             _configuration = configuration;
             Clock = clock;
+            _match = match;
         }
 
         protected long? Tick => _tick;
@@ -83,6 +88,10 @@ namespace AiNative.Server.Rooms
         protected abstract ByteString? StartGame();
         protected abstract void DisposeGame();
         protected abstract RoomCommandReply? Apply(RoomInput request, int seat, Action<RoomCommandReply> complete);
+        protected IReadOnlyList<int> ActiveSeats() => Array.AsReadOnly(_seats.Select(s => s.Index).ToArray());
+        protected virtual void SeatDisconnected(int seat) { }
+        protected virtual void SeatForfeited(int seat) { }
+        protected virtual void MembershipChanged() { }
 
         protected virtual TimeSpan NextWake(TimeSpan deadline) => deadline;
         protected virtual void Pump() { }
@@ -107,7 +116,7 @@ namespace AiNative.Server.Rooms
             }
         }
 
-        public void OnMessage(Action<TwoPlayerRoomState> operation)
+        public void OnMessage(Action<PlayerRoomState> operation)
         {
             try
             {
@@ -150,7 +159,7 @@ namespace AiNative.Server.Rooms
                 PublishTrace(_status == "Faulted" || _room.Overloaded ? _endReason : null);
                 if (_status != "Closed")
                 { _status = "Closed"; _revision++; }
-                foreach (Seat seat in _seats)
+                foreach (Seat seat in _seats.Concat(_former.Values))
                 {
                     _room.CloseMember(seat.Player, new ClosedMember(seat.Binding, seat.Connected && !seat.Left,
                         Snapshot(seat), seat.LeaveReceipt));
@@ -175,17 +184,18 @@ namespace AiNative.Server.Rooms
             {
                 return (TimeSpan.FromSeconds(120) - Clock.GetElapsedTime(_finished.Value), _endReason!);
             }
-            if (_status == "Running")
-            {
-                return (TimeSpan.FromSeconds(1800) - Clock.GetElapsedTime(_lastActivity!.Value), "IdleTimeout");
-            }
             TimeSpan? remaining = _waitingSince.HasValue ? TimeSpan.FromSeconds(300) - Clock.GetElapsedTime(_waitingSince.Value) : null;
             string reason = "WaitingTimeout";
+            if (_status == "Running")
+            {
+                remaining = TimeSpan.FromSeconds(1800) - Clock.GetElapsedTime(_lastActivity!.Value);
+                reason = "IdleTimeout";
+            }
             foreach (Seat seat in _seats)
             {
                 if (!seat.RecoveryStarted.HasValue)
                 { continue; }
-                TimeSpan recovery = TimeSpan.FromSeconds(120) - Clock.GetElapsedTime(seat.RecoveryStarted.Value);
+                TimeSpan recovery = TimeSpan.FromSeconds(_match?.ReconnectSeconds ?? 120) - Clock.GetElapsedTime(seat.RecoveryStarted.Value);
                 if (!remaining.HasValue || recovery < remaining.Value)
                 {
                     remaining = recovery;
@@ -203,6 +213,20 @@ namespace AiNative.Server.Rooms
             if (_room.Overloaded)
             { Terminate("RoomOverloaded", faulted: true); return; }
             Pump();
+            if (_match != null && !_finished.HasValue)
+            {
+                for (int index = _seats.Count - 1; index >= 0; index--)
+                {
+                    var seat = _seats[index];
+                    if (seat.RecoveryStarted is long since && Clock.GetElapsedTime(since).TotalSeconds >= _match.ReconnectSeconds)
+                    {
+                        _expired.Add(seat.Player);
+                        DepartMatch(seat, "ReconnectTimeout");
+                        if (Terminal)
+                        { return; }
+                    }
+                }
+            }
             var (remaining, reason) = Deadline();
             if (remaining <= TimeSpan.Zero)
             { Terminate(reason, faulted: false); }
@@ -224,13 +248,23 @@ namespace AiNative.Server.Rooms
             Seat? existing = _seats.Find(seat => seat.Player == player);
             if (existing != null && !existing.Left)
             { return Snapshot(existing); }
-            if (_seats.Count == 2)
+            int capacity = _match?.MaxPlayers ?? 2;
+            if (_seats.Count >= capacity || (_match != null && _tick.HasValue))
             { throw new RoomAdmissionException("RoomFull"); }
             if (player == Guid.Empty)
             { throw new RoomAdmissionException("InvalidMessage"); }
-            var admitted = new Seat(player, _seats.Count);
+            int index = Enumerable.Range(0, capacity).First(i => !_seats.Exists(s => s.Index == i));
+            var admitted = new Seat(player, index);
+            if (_match != null)
+            {
+                admitted.RecoveryStarted = Clock.GetTimestamp();
+                _former.Remove(player);
+                foreach (var expired in _former.Where(p => p.Value.LeaveReceipt is not { IsCurrent: true }).ToArray())
+                { _former.Remove(expired.Key); }
+            }
             _seats.Add(admitted);
-            if (_seats.Count == 2)
+            _seats.Sort((a, b) => a.Index.CompareTo(b.Index));
+            if (_match == null && _seats.Count == 2)
             {
                 _waitingSince = Clock.GetTimestamp();
                 _observation = StartGame();
@@ -241,6 +275,13 @@ namespace AiNative.Server.Rooms
             }
             _revision++;
             return Snapshot(admitted);
+        }
+
+        internal Guid[] TakeExpiredMembers()
+        {
+            var expired = _expired.ToArray();
+            _expired.Clear();
+            return expired;
         }
 
         private Seat Member(Guid player) =>
@@ -279,6 +320,8 @@ namespace AiNative.Server.Rooms
                 { return Snapshot(seat); }
                 if (connection.ConnectionGeneration <= seat.Binding.ConnectionGeneration)
                 { throw new RoomAdmissionException("StaleConnection"); }
+                if (_match != null && seat.Synchronized && !_finished.HasValue)
+                { SeatDisconnected(seat.Index); }
                 seat.RecoveryStarted ??= Clock.GetTimestamp();
             }
             seat.Binding = connection;
@@ -328,6 +371,8 @@ namespace AiNative.Server.Rooms
 
         private void Disconnect(Seat seat)
         {
+            if (_match != null && seat.Synchronized && !_finished.HasValue)
+            { SeatDisconnected(seat.Index); }
             seat.Connected = false;
             seat.Synchronized = false;
             seat.RecoveryStarted ??= Clock.GetTimestamp();
@@ -340,9 +385,9 @@ namespace AiNative.Server.Rooms
             if (_finished.HasValue)
             { return; }
             bool wasRunning = _status == "Running";
-            if (_seats.Exists(seat => seat.RecoveryStarted.HasValue))
+            if (_match == null && _seats.Exists(seat => seat.RecoveryStarted.HasValue))
             { _status = "WaitingForReconnect"; }
-            else if (_tick.HasValue && _seats.TrueForAll(seat => seat.Synchronized))
+            else if (_tick.HasValue && (_match != null || _seats.TrueForAll(seat => seat.Synchronized)))
             {
                 _status = "Running";
                 _waitingSince = null;
@@ -357,6 +402,7 @@ namespace AiNative.Server.Rooms
         internal RoomFrame Leave(Guid player, ConnectionRoute connection)
         {
             Seat? previous = _seats.Find(item => item.Player == player && item.Left);
+            previous ??= _former.GetValueOrDefault(player);
             if (previous != null)
             {
                 if (previous.Binding != connection)
@@ -367,7 +413,12 @@ namespace AiNative.Server.Rooms
             }
             Seat seat = Bound(player, connection);
             seat.Left = true;
-            if (!_finished.HasValue)
+            if (_match != null)
+            {
+                DepartMatch(seat, "PlayerLeft");
+                _former.Add(player, seat);
+            }
+            else if (!_finished.HasValue)
             { Terminate("PlayerLeft", faulted: false); }
             else if (_seats.TrueForAll(item => item.Left))
             { Terminate(_endReason!, faulted: false); }
@@ -375,6 +426,36 @@ namespace AiNative.Server.Rooms
             { _revision++; }
             seat.LeaveReceipt = new LeaveReceipt(Clock, Clock.GetTimestamp(), Snapshot(seat));
             return seat.LeaveReceipt.Reply;
+        }
+
+        private void DepartMatch(Seat seat, string reason)
+        {
+            _seats.Remove(seat);
+            if (_tick.HasValue && !_finished.HasValue)
+            { SeatForfeited(seat.Index); }
+            if (_seats.Count == 0 || (!_tick.HasValue && seat.Index == 0))
+            { Terminate(_endReason ?? reason, faulted: false); }
+            else
+            {
+                _revision++;
+                MembershipChanged();
+            }
+        }
+
+        private RoomCommandReply StartMatch(RoomInput request, int seat)
+        {
+            if (_tick.HasValue)
+            { return Reject(request, "AlreadyStarted", consumed: true); }
+            if (seat != 0)
+            { return Reject(request, "HostOnly", consumed: true); }
+            if (request.ExpectedTick != 0)
+            { return Reject(request, "StaleTick", consumed: true); }
+            if (_seats.Count < _match!.MinPlayers || !_seats.All(s => s.Synchronized))
+            { return Reject(request, "PlayersNotReady", consumed: true); }
+            _observation = StartGame();
+            _tick = 0;
+            RefreshStatus();
+            return new RoomCommandReply(request.RequestId, request.RequestSequence, "Ok", true, null, _tick, true, null, _revision);
         }
 
         internal Task<RoomCommandReply> Submit(RoomInput request)
@@ -434,8 +515,14 @@ namespace AiNative.Server.Rooms
 
             if (request.SupportsScheduledInput && _status == "Running")
             { return SubmitFrame(); }
-            RoomCommandReply? result = _status == "Running" ? Apply(request, seat.Index, Complete)
-                : Reject(request, "RoomNotRunning", consumed: true);
+            RoomCommandReply? result;
+            if (_match != null && request.StartsMatch)
+            { result = StartMatch(request, seat.Index); }
+            else
+            {
+                result = _status == "Running" ? Apply(request, seat.Index, Complete)
+                    : Reject(request, "RoomNotRunning", consumed: true);
+            }
             if (result?.Consumed == true)
             { seat.Commands.Remember(request, result); }
             return result;

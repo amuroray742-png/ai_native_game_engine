@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -47,6 +48,17 @@ public class RoomWorkerService : IGameWorkerService
         ArgumentNullException.ThrowIfNull(readCommand);
         var factory = TwoPlayerRoom.RealtimeFactory(readSettings, createGame, ticksPerSecond, snapshotIntervalTicks, TimeProvider.System);
         return new RoomWorkerService(local, epoch, lobby, send, service, factory, readCommand, publishFrames: true, log);
+    }
+
+    /// <summary>房主在至少两名玩家同步后手动开局，最多四人。断线保留席位 30 秒，其他玩家继续模拟。</summary>
+    public static RoomWorkerService CreateRealtimeMatch<TSettings>(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
+        ServiceConfiguration service, Func<TSettings> readSettings, Func<TSettings, IReadOnlyList<int>, IRealtimeMatchGame> createGame,
+        Func<ServerMessage, RoomInput> readCommand, int ticksPerSecond, int snapshotIntervalTicks, ServerLog? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(readCommand);
+        var factory = PlayerRoom.MatchFactory(readSettings, createGame, ticksPerSecond, snapshotIntervalTicks, TimeProvider.System);
+        return new RoomWorkerService(local, epoch, lobby, send, service, factory, readCommand, publishFrames: true, log,
+            synchronizeOnSecondSeat: false);
     }
 
     internal RoomWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,

@@ -185,7 +185,7 @@ namespace AiNative.Multiplayer.Protocol.Serialization
         private static bool Seat(int value) => value is >= 0 and < 8;
         private static bool Status(string value) => value is "WaitingForPlayers" or "WaitingForReconnect" or
             "Running" or "Finished" or "Closed" or "Faulted";
-        private static bool Reason(string value) => value is "GameWon" or "PlayerLeft" or "ReconnectTimeout" or
+        private static bool Reason(string value) => value is "GameWon" or "GameDraw" or "PlayerLeft" or "ReconnectTimeout" or
             "WaitingTimeout" or "IdleTimeout" or "ServerStopping" or "RoomLost" or "ControlUnavailable" or
             "SimulationFaulted" or "ResultEncodingFailed" or "RoomOverloaded";
     }

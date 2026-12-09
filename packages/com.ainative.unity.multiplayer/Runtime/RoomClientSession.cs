@@ -47,6 +47,8 @@ namespace AiNative.Unity.Multiplayer
         public string? EndReason { get; private set; }
         public string? PlayerId { get; private set; }
         public long ConnectionGeneration { get; private set; }
+        public int PlayerCount { get; private set; }
+        public int ReadyPlayerCount { get; private set; }
         public int? Seat { get; private set; }
         public long? Tick { get; private set; }
         public long Revision { get; private set; }
@@ -388,6 +390,7 @@ namespace AiNative.Unity.Multiplayer
                     break;
                 case Body.RoomStatus when Matches(message.RoomStatus.Match) && HasBaseline && message.RoomStatus.Revision >= Revision:
                     var status = message.RoomStatus;
+                    ReadPlayers(status.Players);
                     Status = status.Status;
                     EndReason = status.EndReasonNull ? null : status.EndReason;
                     Revision = status.Revision;
@@ -442,6 +445,7 @@ namespace AiNative.Unity.Multiplayer
             ClearPipelinedCommands();
             RoomId = Status = EndReason = null;
             Seat = null;
+            PlayerCount = ReadyPlayerCount = 0;
             Revision = LastRequestSequence = SnapshotRequestSequence = 0;
             _snapshotRevision = -1;
             Tick = null;
@@ -487,6 +491,7 @@ namespace AiNative.Unity.Multiplayer
             Revision = snapshot.Revision;
             RoomId = room;
             Seat = snapshot.Seat;
+            ReadPlayers(snapshot.Players);
             Status = snapshot.Status;
             EndReason = snapshot.EndReasonNull ? null : snapshot.EndReason;
             SnapshotRequestSequence = snapshot.LastRequestSequence;
@@ -497,6 +502,16 @@ namespace AiNative.Unity.Multiplayer
             }
             HasBaseline = true;
             AfterSnapshot();
+        }
+
+        private void ReadPlayers(RoomPlayers players)
+        {
+            PlayerCount = players.Items.Count;
+            ReadyPlayerCount = 0;
+            foreach (var player in players.Items)
+            {
+                if (player.Online) { ReadyPlayerCount++; }
+            }
         }
 
         private void ApplyUpdate(StateUpdate update)

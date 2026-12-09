@@ -23,13 +23,16 @@ public class RoomInput
 
     public bool SupportsScheduledInput { get; private init; }
 
-    public static RoomInput FromPayload(ServerMessage message, ByteString canonical, bool supportsScheduledInput = false)
+    public bool StartsMatch { get; private init; }
+
+    public static RoomInput FromPayload(ServerMessage message, ByteString canonical, bool supportsScheduledInput = false, bool startsMatch = false)
     {
         var relay = message.Envelope.RelayCommand;
         return new RoomInput(message, relay)
         {
             Payload = canonical,
             SupportsScheduledInput = supportsScheduledInput,
+            StartsMatch = startsMatch,
             Digest = relay.ExpectedTick.ToString(CultureInfo.InvariantCulture) + "/" + canonical.ToBase64()
         };
     }
