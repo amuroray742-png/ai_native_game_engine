@@ -65,6 +65,11 @@ namespace AiNative.Examples.PhysicsPlay
             return _move;
         }
 
+        internal void ReleaseStick()
+        {
+            if (OnlineMode && Session.ArenaMatch) { Session.PollHeldButtons(); }
+        }
+
         internal void Menu()
         {
             if (OnlineMode)

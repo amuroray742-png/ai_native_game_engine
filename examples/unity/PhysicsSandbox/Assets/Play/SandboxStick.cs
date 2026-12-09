@@ -12,13 +12,21 @@ namespace AiNative.Examples.PhysicsPlay
         private Vector2 _touch;
         private Vector2Int _sample;
         private bool _focused = true;
+        private bool _paused;
+        internal event System.Action? InputInterrupted;
         internal Vector2Int Sample => _sample;
 
         private float Radius => (((RectTransform)transform).rect.width - knob.rect.width) * .5f;
 
         internal Vector2Int Poll(Vector2 keys)
         {
-            var value = !_focused || !isActiveAndEnabled ? Vector2.zero : _pointer.HasValue ? _touch : keys;
+            Vector2 value = Vector2.zero;
+            if (isActiveAndEnabled)
+            {
+                // Focus/pause clears an old finger. A fresh down may precede the resume callback.
+                if (_pointer.HasValue) { value = _touch; }
+                else if (_focused && !_paused) { value = keys; }
+            }
             SandboxInputFrame.QuantizeStick(value.x, value.y, out int x, out int z);
             _sample = new Vector2Int(x, z);
             knob.anchoredPosition = new Vector2(x, z) * (Radius / 100f);
@@ -64,11 +72,19 @@ namespace AiNative.Examples.PhysicsPlay
         private void OnApplicationFocus(bool focused)
         {
             _focused = focused;
-            if (!focused) { ResetStick(); }
+            if (!focused) { InterruptInput(); }
         }
         private void OnApplicationPause(bool paused)
         {
-            if (paused) { ResetStick(); }
+            _paused = paused;
+            if (paused) { InterruptInput(); }
+        }
+
+        private void InterruptInput()
+        {
+            ResetStick();
+            // The OS may suspend Update immediately after this callback.
+            InputInterrupted?.Invoke();
         }
     }
 }

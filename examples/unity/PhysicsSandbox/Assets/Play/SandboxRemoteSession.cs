@@ -199,6 +199,8 @@ namespace AiNative.Examples.PhysicsPlay
             else { _prediction.Confirm(_collectedSequence, false, null); }
         }
 
+        internal void PollHeldButtons() => FlushButtons(pollHeld: true);
+
         internal UniTask SubmitAsync(SandboxAction action, ulong? target = null)
         {
             FlushButtons();

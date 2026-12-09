@@ -43,6 +43,8 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _bound = true;
             _game.Stick = _view.stick;
+            _view.single.gameObject.SetActive(!Application.isMobilePlatform);
+            _view.stick.InputInterrupted += _game.ReleaseStick;
             _app.ApplyFont(_view);
             _pauseLabel = _view.pause.GetComponentInChildren<Text>(true);
             _predictionLabel = _view.prediction.GetComponentInChildren<Text>(true);
@@ -112,6 +114,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _bound = false;
             _game.Stick = null;
+            if (_view != null) { _view.stick.InputInterrupted -= _game.ReleaseStick; }
             Suspend();
             if (_view != null) { foreach (var remove in _unbind) { remove(); } }
             _unbind.Clear();

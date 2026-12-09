@@ -32,6 +32,10 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.That(sample.y, Is.InRange(49, 50));
             stick.OnPointerUp(new PointerEventData(EventSystem.current) { pointerId = 5 });
             Assert.AreEqual(sample, stick.Poll(Vector2.zero));
+            stick.SendMessage("OnApplicationFocus", false);
+            Assert.AreEqual(Vector2Int.zero, stick.Poll(Vector2.up));
+            stick.OnPointerDown(touch);
+            Assert.AreEqual(sample, stick.Poll(Vector2.zero));
             stick.OnPointerUp(touch);
             Assert.AreEqual(Vector2Int.zero, stick.Poll(Vector2.zero));
             Assert.AreEqual(Vector2.zero, stick.knob.anchoredPosition);
