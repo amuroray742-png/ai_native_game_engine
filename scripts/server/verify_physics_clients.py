@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import plistlib
 import select
+import shutil
 import socket
 import socketserver
 import threading
@@ -112,7 +113,7 @@ def play_pair(executable, report, ports, graphics, prediction=False):
     return checks[0]
 
 
-def play_arena(player, report, ports, graphics):
+def play_arena(player, report, ports, graphics, benchmark=False):
     clients = []
     try:
         for number in range(4):
@@ -120,8 +121,10 @@ def play_arena(player, report, ports, graphics):
             args = [str(player), graphics, "-screen-fullscreen", "0", "-screen-width", "900",
                     "-screen-height", "600", "-arenaClient", str(number), "-sandboxOutput", str(report),
                     "-arenaPort", str(ports[gateway]), "-logFile", str(report / f"arena-{number}.log")]
+            if benchmark:
+                args.extend(["-arenaBenchmark", "yes"])
             clients.append(subprocess.Popen(args, cwd=ROOT))
-        deadline = time.monotonic() + 240
+        deadline = time.monotonic() + (360 if benchmark else 240)
         while any(client.poll() is None for client in clients):
             if any(client.poll() not in (0, None) for client in clients) or time.monotonic() >= deadline:
                 raise RuntimeError(f"Arena clients did not finish; see {report}")
@@ -148,7 +151,7 @@ def play_arena(player, report, ports, graphics):
             client.wait()
 
 
-def verify(run_id, built_player, prediction=False, arena=False):
+def verify(run_id, built_player, prediction=False, arena=False, benchmark=False):
     system, machine = platform.system(), platform.machine().lower()
     mac = (system, machine) == ("Darwin", "arm64")
     if not mac and (system, machine) not in (("Windows", "amd64"), ("Windows", "x86_64")):
@@ -192,11 +195,11 @@ def verify(run_id, built_player, prediction=False, arena=False):
                    cwd=ROOT, check=True, timeout=120)
     if not load(report / "single.json")["success"]:
         raise RuntimeError("Single-player check failed.")
-    manifest = start(run_id, dynamic_ports=True, game="physics-sandbox", free_play=not arena)
+    manifest = start(run_id, dynamic_ports=True, game="physics-sandbox", free_play=not arena, arena_benchmark=benchmark)
     try:
         ports = {s["serviceId"]: s["clientPort"] for s in load(manifest.parent / "deployment.json")["services"] if s["role"] == "gateway"}
         if arena:
-            match = play_arena(player, report, ports, graphics)
+            match = play_arena(player, report, ports, graphics, benchmark)
         else:
             frozen = play_pair(player, report, ports, graphics, prediction=prediction)
         if prediction:
@@ -206,6 +209,9 @@ def verify(run_id, built_player, prediction=False, arena=False):
     finally:
         stop(manifest)
     check_service_logs(manifest.parent, load(manifest)["services"])
+    if benchmark:
+        for trace in manifest.parent.glob("authority-*.csv"):
+            shutil.copyfile(trace, report / trace.name)
     multiplayer_logs = [f"arena-{i}.log" for i in range(4)] if arena else ["A.log", "B.log"]
     for log in ["single.log", *multiplayer_logs]:
         lines = (report / log).read_text(encoding="utf-8", errors="replace").splitlines()
@@ -217,7 +223,7 @@ def verify(run_id, built_player, prediction=False, arena=False):
     save(report / "summary.json", {"app": str(app), "backend": "IL2CPP", "graphics": "Metal" if mac else "Direct3D11",
          "architecture": "arm64" if mac else "x64", "prediction": prediction,
          "sha256": {p.name: sha256(p) for p in binaries}, "single": load(report / "single.json"),
-         **({"arena": match} if arena else {"pausedAndRecoveredWorld": frozen, "secondRoom": True}),
+         **({"arena": match, "arenaBenchmark": benchmark} if arena else {"pausedAndRecoveredWorld": frozen, "secondRoom": True}),
          "services": load(manifest)["state"]})
     print(report / "summary.json")
 
@@ -229,5 +235,6 @@ if __name__ == "__main__":
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--prediction", action="store_true", help="delay client requests and verify simultaneous predicted pushes and collision correction")
     modes.add_argument("--arena", action="store_true", help="verify four arena Players through two gateways")
+    modes.add_argument("--arena-benchmark", action="store_true", help="measure 20 jumps on each of four arena Players")
     args = parser.parse_args()
-    verify(args.run_id, args.built_player, args.prediction, args.arena)
+    verify(args.run_id, args.built_player, args.prediction, args.arena or args.arena_benchmark, args.arena_benchmark)

@@ -11,7 +11,7 @@ namespace AiNative.PhysicsSandbox.Server;
 
 public sealed class ArenaRoomGame : IRealtimeMatchGame
 {
-    private sealed record Stick(int Seat, int X, int Z, bool Forfeit = false);
+    private sealed record Stick(int Seat, int X, int Z, bool Jump = false, bool Forfeit = false);
     private sealed record Pending(Stick Stick, long Target, long Sequence, Action<string?, long?> Complete);
     private sealed class SeatInput
     {
@@ -28,13 +28,24 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
     private readonly int _window;
     private long _sequence;
 
-    public ArenaRoomGame(IPhysicsWorldFactory physics, IReadOnlyList<int> seats, ulong seed, SandboxRoomSettings settings)
+    public ArenaRoomGame(IPhysicsWorldFactory physics, IReadOnlyList<int> seats, ulong seed, SandboxRoomSettings settings,
+        Action<ArenaSimulation, long>? observeStep = null)
     {
         _window = settings.PushRewindSteps;
         _world = ArenaSimulation.Create(physics, seats, seed, settings.Arena);
         foreach (int seat in seats)
         { _seats.Add(seat, new SeatInput()); }
-        _rollback = new(_window, 6, world => world.Capture(), state => ArenaSimulation.Restore(physics, state), Advance);
+        long head = 0, repeated = 0;
+        long AdvanceObserved(ArenaSimulation world, IReadOnlyList<RollbackInput<Stick>> inputs)
+        {
+            long tick = Advance(world, inputs);
+            if (tick <= head) { repeated++; }
+            head = Math.Max(head, tick);
+            observeStep!(world, repeated);
+            return tick;
+        }
+        _rollback = new(_window, 6, world => world.Capture(), state => ArenaSimulation.Restore(physics, state),
+            observeStep == null ? Advance : AdvanceObserved);
     }
 
     public long Tick => _world.Tick;
@@ -54,7 +65,8 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
                 BodyId = player.BodyId,
                 Lives = player.Lives,
                 StickX = player.StickX,
-                StickZ = player.StickZ
+                StickZ = player.StickZ,
+                NextJumpTick = player.NextJumpTick
             });
         }
         if (FinishReason != null)
@@ -68,12 +80,12 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         if (command.Generation != 1 || request.ExpectedTick > Tick)
         { complete("StaleWorld", null); return; }
         if (!_seats.TryGetValue(seat, out var input) || !command.HasButtons ||
-            (command.Buttons & ~SandboxInputFrame.MoveMask) != 0)
+            (command.Buttons & ~SandboxInputFrame.ArenaMask) != 0)
         { complete("InvalidMessage", null); return; }
         if (command.TargetTick <= input.LastTarget || command.TargetTick - Tick > SandboxInputFrame.MaximumLead)
         { complete("InvalidInputTick", null); return; }
         input.LastTarget = command.TargetTick;
-        var stick = new Stick(seat, command.StickX, command.StickZ);
+        var stick = new Stick(seat, command.StickX, command.StickZ, (command.Buttons & SandboxInputFrame.JumpMask) != 0);
         _pending.Add(new(stick, Math.Max(input.FirstAfterDisconnect, command.TargetTick), ++_sequence, complete));
     }
 
@@ -89,7 +101,7 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
             var history = _seats[item.Stick.Seat].History;
             long target = Math.Max(item.Target, _rollback.EarliestInputTick(Tick));
             history.At(target, out var previous);
-            if ((previous?.X ?? 0) != item.Stick.X || (previous?.Z ?? 0) != item.Stick.Z)
+            if (item.Stick.Jump || (previous?.X ?? 0) != item.Stick.X || (previous?.Z ?? 0) != item.Stick.Z)
             { changes.Add(new(item.Stick, target)); }
             history.Record(target, SandboxInputFrame.MoveMask, item.Stick);
         }
@@ -104,15 +116,20 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
 
     private static long Advance(ArenaSimulation world, IReadOnlyList<RollbackInput<Stick>> changes)
     {
+        int jumpingSeats = 0;
         foreach (var change in changes)
         {
             var stick = change.Command;
             if (stick.Forfeit)
             { world.Forfeit(stick.Seat); }
             else
-            { world.SetStick(stick.Seat, stick.X, stick.Z); }
+            {
+                world.SetStick(stick.Seat, stick.X, stick.Z);
+                if (stick.Jump)
+                { jumpingSeats |= 1 << stick.Seat; }
+            }
         }
-        world.Step();
+        world.Step(jumpingSeats);
         return world.Tick;
     }
 
@@ -127,7 +144,7 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         { item.Complete(reason, null); }
         var state = _seats[seat];
         long next = Tick + 1;
-        var released = new Stick(seat, 0, 0, forfeit);
+        var released = new Stick(seat, 0, 0, Forfeit: forfeit);
         state.History.Record(next, 0, released);
         state.FirstAfterDisconnect = next;
         state.LastTarget = 0;

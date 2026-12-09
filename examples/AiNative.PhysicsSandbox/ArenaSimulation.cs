@@ -116,7 +116,7 @@ namespace AiNative.PhysicsSandbox
             int index = PlayerIndex(seat);
             var player = _players[index];
             if (player.Lives > 0)
-            { _players[index] = new ArenaPlayer(seat, player.Lives, player.BodyId, x, z); }
+            { _players[index] = new ArenaPlayer(seat, player.Lives, player.BodyId, x, z, player.NextJumpTick); }
         }
 
         /// <summary>下一步统一处理本步的离场和落洞，保证同一步同时出局可以形成平局。</summary>
@@ -126,7 +126,9 @@ namespace AiNative.PhysicsSandbox
             _forfeits |= 1 << seat;
         }
 
-        public void Step()
+        public void Step() => Step(0);
+
+        public void Step(int jumpingSeats)
         {
             Tick = checked(Tick + 1);
             if (OutcomeTick.HasValue)
@@ -138,10 +140,19 @@ namespace AiNative.PhysicsSandbox
             { _world.Add(definition); }
             _removed.Clear();
             _added.Clear();
-            foreach (var player in _players)
+            for (int i = 0; i < _players.Length; i++)
             {
-                if (player.Lives > 0 && (_forfeits & (1 << player.Seat)) == 0 &&
-                    (player.StickX != 0 || player.StickZ != 0))
+                var player = _players[i];
+                int bit = 1 << player.Seat;
+                if (player.Lives == 0 || (_forfeits & bit) != 0)
+                { continue; }
+                if ((jumpingSeats & bit) != 0 && Tick >= player.NextJumpTick)
+                {
+                    _world.ApplyImpulse(player.BodyId, ArenaRules.JumpImpulse);
+                    _players[i] = new ArenaPlayer(player.Seat, player.Lives, player.BodyId, player.StickX,
+                        player.StickZ, Tick + ArenaRules.JumpCooldownSteps);
+                }
+                if (player.StickX != 0 || player.StickZ != 0)
                 { _world.ApplyImpulse(player.BodyId, ArenaRules.StickImpulse(player.StickX, player.StickZ)); }
             }
             _world.Step(1f / ArenaRules.TicksPerSecond);
@@ -197,7 +208,7 @@ namespace AiNative.PhysicsSandbox
                     Spawn(PlayerBall(bodyId, ArenaCourt.Spawn(player.Seat, visible)), visible);
                 }
                 _players[owner] = new ArenaPlayer(player.Seat, lives, bodyId,
-                    lives == 0 ? 0 : player.StickX, lives == 0 ? 0 : player.StickZ);
+                    lives == 0 ? 0 : player.StickX, lives == 0 ? 0 : player.StickZ, player.NextJumpTick);
             }
             _forfeits = 0;
             return visible;

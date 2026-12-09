@@ -83,7 +83,7 @@ namespace AiNative.Examples.PhysicsPlay
             { _arenaCamera.Restore(); return; }
             if (_owner is SandboxFrontend match && match.OnlineMode && match.Session.ArenaMatch &&
                 _ui.TryGet<SandboxFrontView>(out var page, out _))
-            { _arenaCamera.Fit(camera, (RectTransform)page.arenaStatus.transform.parent, arena, topDown: true); }
+            { _arenaCamera.Fit(camera, (RectTransform)page.arenaStatus.transform.parent, arena, matchView: true); }
             else if (MatchTarget() is InputField target)
             { _arenaCamera.Fit(camera, (RectTransform)target.transform.parent, arena); }
             else { _arenaCamera.Restore(); }

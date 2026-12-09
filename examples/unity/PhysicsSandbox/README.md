@@ -24,9 +24,16 @@ python3 scripts/server/start_local.py --game physics-sandbox --run-id sandbox-ma
 
 1. 客户端选择「联机游戏」，填网关地址并连接。同一台电脑上的客户端可用 `127.0.0.1`，默认端口为 `19082` 或 `19083`。默认服务仅监听本机。Android 真机通过 USB 测试时可执行 `adb reverse tcp:19082 tcp:19082`，在手机上填 `127.0.0.1` 和 `19082`。使用 Wi-Fi 时需预先部署手机可访问的网关。
 2. 房主点「创建房间」并复制房间码。其他玩家粘贴完整房间码，点「加入房间」。两到四人都已就绪后，房主点「开始球赛」。开局后锁定席位。
-3. 拖动左下角摇杆或按 WASD，给自己颜色的小球施力。摇杆越远，力越大。松手后球继续靠惯性滚动。四个洞都是场地上的缺口，球落入洞口下方会扣一点生命，剩余生命显示在顶端。还有生命会回到安全出生点，生命耗尽后可继续观战。
+3. 拖动左下角摇杆或按 WASD，给自己颜色的小球施力。摇杆越远，力越大。松手后球继续靠惯性滚动。点击右下角「跳跃」或按一次空格，小球会向上弹起。每个玩家单独冷却 5 秒，按钮显示剩余时间。球场使用 52° 斜视，四个洞都是 3×3 的地面缺口，球落入洞口下方会扣一点生命，剩余生命显示在顶端。还有生命会回到安全出生点，生命耗尽后可继续观战。
 4. 每 5 秒掉一批灰色中立球或箱子，随机 1～12 个，总计最多 60 个。空位不足时只补到上限。中立物落洞后销毁。剩余一位玩家时，等决定胜负的物理步移出服务端回算窗口，再显示冠军。最后的玩家同一步出局会显示平局。
-5. 对局中掉线会松开自己的摇杆，其他玩家继续比赛。30 秒内重新连接可回到原席位，超时则淘汰。主动确认离场也会淘汰。大厅里的模拟上行和下行滑杆可以分别设置 0–500 ms 的延迟，进房后沿用设置。支持本地 Jolt 的客户端可在比赛中切换本地预测。
+5. 对局中掉线会松开自己的摇杆，其他玩家继续比赛。30 秒内重新连接可回到原席位，超时则淘汰。主动确认离场也会淘汰。大厅可分别设置 0–500 ms 的模拟上行和下行延迟。对局中点右上角「网络延迟」可随时调整这两个值，设置只影响当前客户端。支持本地 Jolt 的客户端可在比赛中切换本地预测。
+
+6. 一个人测试双人局时，在 B 窗口点「随机操作」，再切回 A 手动玩。B 会在后台换方向并偶尔跳跃。点「停止随机」可接回手动控制。离开对局或被淘汰会自动停用。
+7. 顶部的「客户端帧」是本机小球当前显示的物理步。有本地预测时取预测步，其他时候取快照插值的物理步。「服务端帧（已收）」是这台客户端最近收到的服务器快照帧号。两者都以每秒 60 步计。「帧差」用客户端帧减去已收服务端帧。例如 `+2` 表示本机领先已收快照 2 帧，`-2` 表示落后 2 帧，`0` 表示两者相同。调高下行延迟后，服务器的最新进度会更晚显示。
+
+8. 「输入目标帧」是现在操作时，命令会指定的服务端物理步。空闲时也会更新，查看数字不会发送操作。「输入帧差」用输入目标帧减去已收服务端帧。例如目标 431、已收 429 时显示 `+2`。观战、比赛结束或暂时无法提交输入时，两项都显示 `—`。
+
+Windows 开启本地预测时，自己的球在空闲时也向前模拟。比如已收第 471 步，空格键预约到第 475 步，本机先算完 472～474，再在 475 起跳。未与自己发生碰撞的球和箱子继续用快照插值显示。可在场景组件 `SandboxFrontend` 的 `Input Slack Steps` 调整输入余量，默认 2 步。Android 本阶段仍播放服务器快照。
 
 服务器每秒推进 60 个物理步，默认允许回看 400 毫秒。修改 `pushRewindMilliseconds` 或 `drops` 后，新建房间使用新的设置。[房间配置](../../server/PhysicsSandbox/room.json)
 
@@ -50,6 +57,16 @@ python scripts/unity_physics.py android --output TestResults/arena-apk
 python scripts/build_native.py
 python scripts/server/verify_physics_clients.py --arena --run-id arena-win-01
 ```
+
+要测本地预测性能，用 `--arena-benchmark` 替换 `--arena`。四个客户端在同一局中各跳 20 次，分别记录直连、上行 60 ms / 下行 80 ms、下行 350 ms 带抖动时的画面和预测耗时。用同一份服务端和驱动顺序跑两个版本，再汇总原始样本。每次运行都要使用新的运行名。
+
+```powershell
+python scripts/server/verify_physics_clients.py --arena-benchmark --built-player C:/build/before/PhysicsSandbox.exe --run-id arena-before
+python scripts/server/verify_physics_clients.py --arena-benchmark --built-player C:/build/after/PhysicsSandbox.exe --run-id arena-after
+python scripts/server/compare_arena_prediction.py TestResults/server/arena-before TestResults/server/arena-after --output TestResults/arena-comparison.json
+```
+
+[Windows 四客户端起跳实测与原始样本](../../../docs/evidence/windows-clients/20261209-target-prediction/README.md)
 
 ## Windows 双客户端验证
 
@@ -80,7 +97,7 @@ open -n TestResults/server/sandbox-mac-01/workspace/player/PhysicsSandbox.app
 
 `Assets/Presentation/ResourceGroups.asset` 收集主菜单、联机窗口、单机 HUD、Box 和 Sphere。两个刚体预制体共用 `Assets/Rendering/Body.mat`。SandboxDisplay 根据 Jolt 观察结果设置位置、缩放和每个实例的颜色。HUD 由 UnityCore UI 打开，Presenter 负责命令绑定。
 
-SandboxApplication 在场景连接时创建资源作用域，加载两种预制体，进入单机后创建本地 Jolt 世界。联机客户端接收每秒 20 次的权威快照，在两帧之间插值；启用本地预测时，按摇杆状态逐步预测本机小球和受其碰撞影响的物体。房间服务器每秒推进 60 个物理步。场景停用时同步撤销按钮绑定和释放物理世界，随后清理窗口及资源作用域。重进须等待前一次清理结束。重开或读档可复用已加载的预制体，准备新世界期间保留当前对局。
+SandboxApplication 在场景连接时创建资源作用域，加载两种预制体，进入单机后创建本地 Jolt 世界。联机客户端接收每秒 20 次的权威快照，在两帧之间插值。启用本地预测时，按摇杆状态逐步预测本机小球和受其碰撞影响的物体。房间服务器每秒推进 60 个物理步。场景停用时同步撤销按钮绑定和释放物理世界，随后清理窗口及资源作用域。重进须等待前一次清理结束。重开或读档可复用已加载的预制体，准备新世界期间保留当前对局。
 
 ## 验证
 

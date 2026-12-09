@@ -9,7 +9,7 @@ namespace AiNative.PhysicsSandbox
     {
         private static readonly float[] SpawnOffsets = { 0, 1.5f, -1.5f };
 
-        // The four 4 x 4 openings are centred at (±6, ±6). Boxes use half extents.
+        // The four 3 x 3 openings are centred at (±6, ±6). Boxes use half extents.
         internal static void Build(IPhysicsWorld world)
         {
             ulong id = 0;
@@ -17,17 +17,21 @@ namespace AiNative.PhysicsSandbox
             {
                 world.Add(new BodyDefinition(++id, ShapeKind.Box, false, halfSize, position, Quaternion.Identity));
             }
-            void Floor(float x, float z, float halfX, float halfZ) =>
-                Box(new Vector3(x, -.5f, z), new Vector3(halfX, .5f, halfZ));
+            void Floor(float left, float right, float near, float far) =>
+                Box(new Vector3((left + right) / 2, -.5f, (near + far) / 2),
+                    new Vector3((right - left) / 2, .5f, (far - near) / 2));
 
-            Floor(0, -10, 12, 2);
-            Floor(0, 0, 12, 4);
-            Floor(0, 10, 12, 2);
-            for (int z = -6; z <= 6; z += 12)
+            const float holeCenter = 6, holeHalfWidth = 1.5f;
+            const float inner = holeCenter - holeHalfWidth, outer = holeCenter + holeHalfWidth;
+            Floor(-12, 12, -12, -outer);
+            Floor(-12, 12, -inner, inner);
+            Floor(-12, 12, outer, 12);
+            for (int side = -1; side <= 1; side += 2)
             {
-                Floor(-10, z, 2, 2);
-                Floor(0, z, 4, 2);
-                Floor(10, z, 2, 2);
+                float z = side * holeCenter;
+                Floor(-12, -outer, z - holeHalfWidth, z + holeHalfWidth);
+                Floor(-inner, inner, z - holeHalfWidth, z + holeHalfWidth);
+                Floor(outer, 12, z - holeHalfWidth, z + holeHalfWidth);
             }
             // High rails contain airborne bodies as well as rolling balls.
             Box(new Vector3(-12.25f, 4, 0), new Vector3(.25f, 5, 12.5f));

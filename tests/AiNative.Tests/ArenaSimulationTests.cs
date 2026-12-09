@@ -45,7 +45,7 @@ namespace AiNative.Tests
         {
             using var match = ArenaSimulation.Create(Factory, new[] { 0, 1 }, 18, new ArenaRules(neutralLimit: 0));
             var spawn = Ball(match, 0).Position;
-            match.SetStick(0, 0, 100);
+            match.SetStick(0, 0, 22);
             int falls = 0;
             for (int i = 0; i < 1500 && !match.OutcomeTick.HasValue; i++)
             {
@@ -87,7 +87,12 @@ namespace AiNative.Tests
         {
             using var match = ArenaSimulation.Create(Factory, new[] { 0, 1 }, 18, new ArenaRules(neutralLimit: 0));
             match.SetStick(0, 0, 22);
-            for (int i = 0; i < 799; i++)
+            using var reference = ArenaSimulation.Restore(Factory, match.Capture());
+            while (reference.Tick < 1500 && !reference.OutcomeTick.HasValue)
+            { reference.Step(); }
+            Assert.NotNull(reference.OutcomeTick);
+            long lastFall = reference.Tick;
+            for (int i = 0; i < lastFall - 1; i++)
             {
                 match.Step();
                 Assert.DoesNotContain(match.Bodies, body => body.Dynamic && body.Position.Y <= -1);
@@ -96,11 +101,11 @@ namespace AiNative.Tests
             using var together = ArenaSimulation.Restore(Factory, match.Capture());
             together.Forfeit(1);
             together.Step();
-            Assert.Equal(800, together.OutcomeTick);
+            Assert.Equal(lastFall, together.OutcomeTick);
             Assert.Equal(-1, together.WinnerSeat);
 
             match.Step();
-            Assert.Equal(800, match.OutcomeTick);
+            Assert.Equal(lastFall, match.OutcomeTick);
             Assert.Equal(1, match.WinnerSeat);
             match.Forfeit(1);
             match.Step();
@@ -114,8 +119,8 @@ namespace AiNative.Tests
         public void TwoLastBallsFallingTogetherLoseTheirFifthLifeInTheSameStep()
         {
             using var match = ArenaSimulation.Create(Factory, new[] { 0, 1 }, 18, new ArenaRules(neutralLimit: 0));
-            match.SetStick(0, 0, 100);
-            match.SetStick(1, 0, 100);
+            match.SetStick(0, 0, 22);
+            match.SetStick(1, 0, 22);
             for (int i = 0; i < 1500 && !match.OutcomeTick.HasValue; i++)
             { match.Step(); }
             Assert.NotNull(match.OutcomeTick);

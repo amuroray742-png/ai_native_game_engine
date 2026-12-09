@@ -27,6 +27,11 @@ namespace AiNative.Examples.PhysicsPlay
                 if (_pointer.HasValue) { value = _touch; }
                 else if (_focused && !_paused) { value = keys; }
             }
+            return ShowDirection(value);
+        }
+
+        internal Vector2Int ShowDirection(Vector2 value)
+        {
             SandboxInputFrame.QuantizeStick(value.x, value.y, out int x, out int z);
             _sample = new Vector2Int(x, z);
             knob.anchoredPosition = new Vector2(x, z) * (Radius / 100f);

@@ -179,7 +179,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             int previous = -1, survivors = 0, survivor = -1;
             foreach (var player in world.Players)
             {
-                if (player.Seat <= previous || player.Seat > 3 || player.Lives < 0 || player.Lives > 5 ||
+                if (player.Seat <= previous || player.Seat > 3 || player.Lives < 0 || player.Lives > 5 || player.NextJumpTick < 0 ||
                     (player.Lives > 0) != (player.BodyId != 0) || !SandboxInputFrame.ValidStick(player.StickX, player.StickZ))
                 { throw new ProtocolException("InvalidMessage", "Invalid arena player."); }
                 previous = player.Seat;

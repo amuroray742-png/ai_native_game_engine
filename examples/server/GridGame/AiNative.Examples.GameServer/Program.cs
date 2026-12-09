@@ -65,6 +65,9 @@ namespace AiNative.Examples.GameServer
                     Environment.GetEnvironmentVariable(variable) ?? throw new ArgumentException("证书密码环境变量未设置。") : null;
                 using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12FromFile(options["--certificate"], password);
                 RoomEvidenceWriter? evidence = null;
+                using var arenaTrace = options.TryGetValue("--arena-benchmark-file", out string? arenaPath)
+                    ? TextWriter.Synchronized(new StreamWriter(File.Open(arenaPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read))) : null;
+                arenaTrace?.WriteLine("room,tick,seat,x,y,z,replayed");
                 using var log = ServerLog.Open(service.ServiceId, options);
                 var host = new RoleHost(deployment, service, certificate, status => Console.WriteLine(JsonSerializer.Serialize(status)),
                     (local, epoch, lobby, send) =>
@@ -86,6 +89,20 @@ namespace AiNative.Examples.GameServer
                             return RoomWorkerService.CreateRealtimeMatch(local, epoch, lobby, send, service,
                                 readSettings, (settings, seats, roomId) =>
                                 {
+                                    if (arenaTrace != null)
+                                    {
+                                        return new ArenaRoomGame(new JoltWorldFactory(), seats, seed, settings, (world, replayed) =>
+                                        {
+                                            var bodies = world.Bodies;
+                                            foreach (var player in world.Players)
+                                            {
+                                                if (player.BodyId == 0) { continue; }
+                                                var p = bodies.First(b => b.Id == player.BodyId).Position;
+                                                arenaTrace.WriteLine(FormattableString.Invariant(
+                                                    $"{roomId},{world.Tick},{player.Seat},{p.X:R},{p.Y:R},{p.Z:R},{replayed}"));
+                                            }
+                                        });
+                                    }
                                     byte[] id = roomId.ToByteArray();
                                     ulong roomSeed = seed ^ BinaryPrimitives.ReadUInt64LittleEndian(id) ^
                                         BinaryPrimitives.ReadUInt64LittleEndian(id.AsSpan(8));
@@ -168,7 +185,7 @@ namespace AiNative.Examples.GameServer
                 string value = "true";
                 if (key is not ("--control-stdin" or "--free-play"))
                 {
-                    if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--room-settings" or "--certificate" or "--password-env" or "--evidence-dir" or "--log-dir" or "--log-level"))
+                    if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--room-settings" or "--certificate" or "--password-env" or "--evidence-dir" or "--arena-benchmark-file" or "--log-dir" or "--log-level"))
                     { throw new ArgumentException("未知参数。"); }
                     index++;
                     if (index == args.Length)

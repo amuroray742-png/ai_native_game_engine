@@ -21,18 +21,25 @@ namespace AiNative.Hosting
         private readonly Action<TWorld, TCommand> _apply;
         private readonly Action<TWorld> _step;
         private readonly int _maximumLead;
+        private readonly bool _useTargetSteps;
         private readonly List<Input> _pending = new List<Input>();
         private Func<TWorld>? _restore;
         private bool _predictFromBaseline;
         private long _baseline, _observedTick, _processed, _lastIssued;
 
         public RealtimePrediction(Action<TWorld, TCommand> apply, Action<TWorld> step, int maximumLead = 24)
+            : this(apply, step, maximumLead, false) { }
+
+        /// <summary>In target-step mode, queue inputs at immutable ticks. Only AdvanceTo runs physics,
+        /// allowing the host to sample controls before advancing and to budget work per render.</summary>
+        public RealtimePrediction(Action<TWorld, TCommand> apply, Action<TWorld> step, int maximumLead, bool useTargetSteps)
         {
             _apply = apply ?? throw new ArgumentNullException(nameof(apply));
             _step = step ?? throw new ArgumentNullException(nameof(step));
             if (maximumLead < 1)
             { throw new ArgumentOutOfRangeException(nameof(maximumLead)); }
             _maximumLead = maximumLead;
+            _useTargetSteps = useTargetSteps;
         }
 
         public TWorld? World { get; private set; }
@@ -78,7 +85,7 @@ namespace AiNative.Hosting
             {
                 if (serverStep != null)
                 { input.Step = input.AppliedAt ?? serverStep(input.Command); }
-                if (input.Step <= tick)
+                if (!_useTargetSteps && input.Step <= tick)
                 { input.Step = checked(tick + 1); }
             }
             _restore = restoreVisibleState;
@@ -90,7 +97,8 @@ namespace AiNative.Hosting
             QueueInput(requestSequence, command, checked(Tick + 1));
 
         public void Predict(long requestSequence, TCommand command, long requestedStep) =>
-            QueueInput(requestSequence, command, Math.Max(checked(_baseline + 1), Math.Min(requestedStep, Horizon)));
+            QueueInput(requestSequence, command, _useTargetSteps ? requestedStep :
+                Math.Max(checked(_baseline + 1), Math.Min(requestedStep, Horizon)));
 
         private void QueueInput(long requestSequence, TCommand command, long step)
         {
@@ -98,6 +106,11 @@ namespace AiNative.Hosting
             { throw new InvalidOperationException("Local inputs require a baseline and an increasing request sequence."); }
             _lastIssued = requestSequence;
             _pending.Add(new Input(requestSequence, command, step));
+            if (_useTargetSteps)
+            {
+                if (step > _baseline && step <= Tick) { Rebuild(Tick); }
+                return;
+            }
             if (step <= Tick)
             { Rebuild(Tick); }
             else
@@ -148,7 +161,7 @@ namespace AiNative.Hosting
             World?.Dispose();
             World = null;
             Tick = _baseline;
-            if (HasPending || _predictFromBaseline)
+            if (!_useTargetSteps && (HasPending || _predictFromBaseline))
             { AdvanceTo(Math.Max(target, checked(_baseline + 1))); }
         }
 

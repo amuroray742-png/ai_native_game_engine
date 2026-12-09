@@ -12,6 +12,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
         // Free-play commands are pulses. The arena's analogue stick is a held button.
         public const ulong HoldMask = 0;
         public const ulong MoveMask = 1UL << (int)Button.Move;
+        public const ulong JumpMask = 1UL << (int)Button.Jump;
+        public const ulong ArenaMask = MoveMask | JumpMask;
         public static void QuantizeStick(float x, float z, out int stickX, out int stickZ)
         {
             double length = Math.Max(1, Math.Sqrt((double)x * x + (double)z * z));
@@ -36,7 +38,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
 
         public static void Press(Command frame, Button key, ulong body = 0, float x = 0, float z = 0)
         {
-            if (key <= Button.None || key > Button.PushHorizontal || Has(frame, key))
+            if (key <= Button.None || (key > Button.PushHorizontal && key != Button.Jump) || Has(frame, key))
             { throw new ArgumentOutOfRangeException(nameof(key)); }
             frame.Buttons |= Bit(key);
             if (body == 0)
@@ -74,12 +76,12 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
 
         internal static void Validate(Command frame)
         {
-            const ulong known = (1UL << ((int)Button.Move + 1)) - 2;
+            const ulong known = (1UL << ((int)Button.Move + 1)) - 2 | JumpMask;
             bool moving = Has(frame, Button.Move);
             if (frame.Generation == 0 || !frame.HasTargetTick || frame.TargetTick < 1 ||
                 frame.HasAction || frame.HasTarget || frame.HasHorizontalX || frame.HasHorizontalZ ||
                 !ValidStick(frame.StickX, frame.StickZ) || moving != (frame.StickX != 0 || frame.StickZ != 0) ||
-                (moving && frame.Buttons != MoveMask) ||
+                ((frame.Buttons & ArenaMask) != 0 && (frame.Buttons & ~ArenaMask) != 0) ||
                 (frame.HasPushTick && frame.PushTick < 1) || (frame.Buttons & ~known) != 0)
             { throw Invalid(); }
             ulong targeted = 0;

@@ -408,14 +408,24 @@ namespace AiNative.Examples.PhysicsPlayTests
             }
             link.Snapshot(world.ToByteString(), ByteString.Empty, 100, 0, true);
             Assert.True(client.ArenaMatch && client.CanSteer);
+            long? jumpTarget = client.ArenaInputTarget;
+            Assert.Greater(jumpTarget, client.Tick);
+            client.PressButton(Action.Jump);
+            Assert.AreEqual(jumpTarget, client.ArenaInputTarget);
+            Assert.False(link.Requests.Any(r => r.SubmitCommand != null));
             client.UpdateNetwork();
             held.StickX = 0;
             held.StickZ = 50;
+            long? turnTarget = client.ArenaInputTarget;
             client.UpdateNetwork();
             var sent = link.Requests.Where(r => r.SubmitCommand != null)
                 .Select(r => SandboxWire.ReadCommand(r.SubmitCommand.Command)).ToArray();
             Assert.AreEqual(2, sent.Length, "Turning is a new complete input, even before the periodic resend.");
+            Assert.AreEqual(jumpTarget, sent[0].TargetTick);
+            Assert.AreEqual(turnTarget, sent[1].TargetTick);
             Assert.AreEqual(100, sent[0].StickX);
+            Assert.AreEqual(SandboxInputFrame.MoveMask | SandboxInputFrame.JumpMask, sent[0].Buttons);
+            Assert.AreEqual(SandboxInputFrame.MoveMask, sent[1].Buttons);
             Assert.AreEqual(50, sent[1].StickZ);
             Assert.Greater(sent[1].TargetTick, sent[0].TargetTick);
             Assert.False(sent[1].HasTarget || sent[1].HasPushTick);
@@ -439,11 +449,12 @@ namespace AiNative.Examples.PhysicsPlayTests
             link.Snapshot(world.ToByteString(), ByteString.Empty, release.TargetTick + 10, 3, false);
             client.UpdateNetwork();
             Assert.AreEqual(3, link.Requests.Count(r => r.SubmitCommand != null));
-            Assert.IsNull(client.PredictThrough(release.TargetTick + 12));
+            Assert.NotNull(client.PredictThrough(release.TargetTick + 12), "An idle arena ball continues predicting inertia.");
+            Assert.AreEqual(release.TargetTick + 12, client.PredictedBallTick);
         }
 
         [UnityTest]
-        public IEnumerator ProvisionalVictoryFreezesPredictionAndARevisionReplaysUnconfirmedSteering()
+        public IEnumerator ProvisionalVictoryFreezesPredictionAndARevisionKeepsPastInputAtItsTarget()
         {
             var link = new Link();
             var held = new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command
@@ -464,6 +475,9 @@ namespace AiNative.Examples.PhysicsPlayTests
             client.UpdateNetwork();
             Assert.NotNull(client.PredictThrough(3));
 
+            Assert.AreEqual(3L, client.PredictedBallTick);
+            Assert.AreEqual(0L, client.Tick);
+
             var deciding = live.Clone();
             deciding.Players[0].StickX = 50;
             deciding.Players[1].Lives = 0;
@@ -472,12 +486,51 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.True(client.PredictionEnabled, "The player's preference survives the temporary freeze.");
             Assert.True(client.ArenaStopped);
             Assert.False(client.CanSteer);
+            Assert.IsNull(client.ArenaInputTarget);
             Assert.IsNull(client.PredictThrough(10));
+            Assert.IsNull(client.PredictedBallTick);
             link.Snapshot(live.ToByteString(), ByteString.Empty, 5, 0, false);
             Assert.False(client.ArenaStopped);
             Assert.True(client.CanSteer);
-            Assert.Greater(client.PredictThrough(10)!.Single(b => b.Id == live.Players[0].BodyId).Velocity.X, .1f);
-            Assert.AreEqual(1, link.Requests.Count(r => r.SubmitCommand != null), "The pending input is replayed locally.");
+            Assert.Less(Math.Abs(client.PredictThrough(10)!.Single(b => b.Id == live.Players[0].BodyId).Velocity.X), .1f,
+                "An older unacknowledged input must not be moved beyond a newer authoritative state.");
+            Assert.AreEqual(1, link.Requests.Count(r => r.SubmitCommand != null));
+        }
+
+        [UnityTest]
+        public IEnumerator ArenaJumpAtTheEdgeOfTheWindowUsesItsExactServerStep()
+        {
+            foreach (int lead in new[] { 55, 60 })
+            {
+                var link = new Link();
+                using var client = new SandboxRemoteSession(link, inputSlackSteps: lead);
+                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+                link.Hello();
+                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+                using var arena = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
+                    new[] { 0, 1 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
+                var world = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true, arena: true);
+                foreach (var seat in arena.Players)
+                {
+                    world.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                        { Seat = seat.Seat, BodyId = seat.BodyId, Lives = 5 });
+                }
+                link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
+                client.PressButton(Action.Jump);
+                client.UpdateNetwork();
+                var command = SandboxWire.ReadCommand(link.Requests.Single(r => r.SubmitCommand != null).SubmitCommand.Command);
+                Assert.AreEqual(lead, command.TargetTick);
+                ulong id = arena.Players[0].BodyId;
+                Assert.Less(client.PredictThrough(lead - 1)!.Single(b => b.Id == id).Velocity.Y, .2f);
+                var jumped = client.PredictThrough(lead)!.Single(b => b.Id == id);
+                for (int tick = 1; tick <= lead; tick++) { arena.Step(tick == lead ? 1 : 0); }
+                Assert.Less(V.Distance(jumped.Position, arena.Bodies.Single(b => b.Id == id).Position), .001f);
+                Assert.Greater(jumped.Velocity.Y, 1f);
+                // A newer snapshot can precede the late command. It must not apply that jump a second time.
+                link.Snapshot(world.ToByteString(), ByteString.Empty, lead + 1, 0, false);
+                yield return null;
+                Assert.Less(client.PredictThrough(lead + 2)!.Single(b => b.Id == id).Velocity.Y, .2f);
+            }
         }
 
         [UnityTest]

@@ -129,8 +129,12 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             try
             {
                 var view = root.GetComponent<SandboxFrontView>();
-                if (view.arena != null) { return; }
-                AddArenaView(view);
+                if (view.arena == null) { AddArenaView(view); }
+                else
+                {
+                    if (view.arenaJump == null) { AddMatchActions(view); }
+                    ConfigureMatchFrames(view);
+                }
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
@@ -145,7 +149,6 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             var header = Stretch("Scoreboard", root);
             header.anchorMin = new Vector2(0, 1);
             header.pivot = new Vector2(.5f, 1);
-            header.sizeDelta = new Vector2(0, 68);
             header.gameObject.AddComponent<Image>().color = Surface;
             view.arenaStatus = Label(header.gameObject, "MatchStatus", "", 15, 2, 375, 32, 20);
             view.lives = new Text[4];
@@ -183,7 +186,45 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             knob.color = new Color(.54f, .93f, .93f, .96f);
             knob.raycastTarget = false;
             view.stick.knob = thumb;
+            AddMatchActions(view);
+            ConfigureMatchFrames(view);
             view.arena.SetActive(false);
+        }
+
+        private static void ConfigureMatchFrames(SandboxFrontView view)
+        {
+            var header = (RectTransform)view.arenaStatus.transform.parent;
+            header.sizeDelta = new Vector2(0, 118);
+            if (view.arenaFrames == null)
+            { view.arenaFrames = Label(header.gameObject, "MatchFrames", "", 15, 38, 0, 47, 16); }
+            view.arenaFrames.rectTransform.anchorMax = Vector2.one;
+            view.arenaFrames.rectTransform.sizeDelta = new Vector2(-30, 47);
+            ((RectTransform)view.arenaNetworkPanel.transform).anchoredPosition = new Vector2(-8, -120);
+        }
+
+        private static void AddMatchActions(SandboxFrontView view)
+        {
+            var controls = (RectTransform)view.arenaLeave.transform.parent;
+            controls.sizeDelta = new Vector2(116, 139);
+            view.arenaJump = Button(controls.gameObject, "Jump", "跳跃", 0, 99, 116);
+
+            var tools = Rect("MatchTools", view.arena.transform);
+            tools.anchorMin = tools.anchorMax = tools.pivot = Vector2.one;
+            tools.anchoredPosition = new Vector2(-8, -2);
+            tools.sizeDelta = new Vector2(225, 38);
+            view.arenaAuto = Button(tools.gameObject, "Auto", "随机操作", 0, 0, 108);
+            view.arenaNetwork = Button(tools.gameObject, "Network", "网络延迟", 117, 0, 108);
+
+            var panel = Rect("DelaySettings", view.arena.transform);
+            panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one;
+            panel.sizeDelta = new Vector2(240, 118);
+            view.arenaNetworkPanel = panel.gameObject;
+            panel.gameObject.AddComponent<Image>().color = Surface;
+            view.arenaDelayLabel = Label(panel.gameObject, "UplinkLabel", "", 12, 2, 215, 26, 15);
+            view.arenaDelay = DelaySlider(panel.gameObject, "Uplink", 12, 27, 216);
+            view.arenaDownlinkLabel = Label(panel.gameObject, "DownlinkLabel", "", 12, 59, 215, 26, 15);
+            view.arenaDownlink = DelaySlider(panel.gameObject, "Downlink", 12, 84, 216);
+            panel.gameObject.SetActive(false);
         }
 
         private static void UpdateHud()
