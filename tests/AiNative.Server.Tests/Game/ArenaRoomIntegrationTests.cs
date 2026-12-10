@@ -69,7 +69,7 @@ public sealed class ArenaRoomIntegrationTests
         await _fixture.Start(room);
         var receipt = room.SubmitAsync(Request(Frame(1), 0, 1));
 
-        // This clock has 60 units per second. At 10 Hz the first step is due at 6 units.
+        // 此时钟每秒有 60 个单位。运行频率为 10 Hz 时，第 6 个单位触发第一步。
         await room.SnapshotAsync(_fixture.A.PlayerId);
         clock.Now = 5;
         Assert.Equal(0, (await room.CheckTimeoutsAsync()).Tick);

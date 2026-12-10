@@ -39,7 +39,7 @@ def verify(output):
         check_native_leaks(log)
 
     def method(label, name):
-        # Unity run forwards everything after -- to the Editor.
+        # Unity run 将 -- 之后的所有参数转交 Editor。
         log = output / (label + ".log")
         command = [cli, "run", str(project), "--timeout", "900", "--no-tail", "--format", "json",
                    "--", "-executeMethod", name, "-logFile", str(log)]

@@ -76,8 +76,8 @@ public static class AssetsDemoSetup
     public static void BuildContent() => BuildContent(null);
     public static void ConfigureBuildSettings()
     {
-        // Match ExampleUrpSetup: avoid 6000.3.23f1's native Shader vertex-channel
-        // analysis leak. Preserve all mesh channels in this verification project.
+        // 与 ExampleUrpSetup 一致，保留全部网格通道以绕过
+        // Unity 6000.3.23f1 的原生着色器顶点通道分析泄漏。
         PlayerSettings.stripUnusedMeshComponents = false;
         AssetDatabase.SaveAssets();
     }

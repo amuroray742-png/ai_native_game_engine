@@ -12,11 +12,11 @@ namespace AiNative.Examples.GridGame.Play
         private static readonly Color Mint = new Color32(103, 227, 194, 255);
         private static readonly Color Coral = new Color32(255, 145, 112, 255);
         private readonly Dictionary<int, SpriteRenderer> _pieces = new Dictionary<int, SpriteRenderer>();
-        // Build and validate a hidden candidate under the scene's board root. The live board and camera
-        // are untouched until Bootstrap publishes this display with its new session.
+        // 在场景棋盘根节点下构建和校验隐藏的候选棋盘。
+        // Bootstrap 将候选棋盘与新对局一同发布后，才会切换当前棋盘和相机。
         internal GridBoard Stage(GridGameView view, Camera camera, GridBoardArt art)
         {
-            // Each tile is a scene object. Keep the sample's display budget separate from rule validation.
+            // 每格都是一个场景对象，因此显示预算在示例表现层独立校验。
             if ((long)view.Width * view.Height > 4096)
             {
                 throw new System.InvalidOperationException("GridGame Play can display up to 4096 tiles.");

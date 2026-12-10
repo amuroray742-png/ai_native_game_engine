@@ -85,7 +85,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             var second = transport.Current;
             Assert.AreNotSame(first, second);
             second.Welcome(2);
-            second.Push(Update(5, 17)); // arrives before the new connection's baseline
+            second.Push(Update(5, 17)); // 在新连接的基线之前到达
             Assert.AreEqual(3, presented.Count);
             Assert.IsFalse(session.HasBaseline);
             second.Reply("ResumeRoom", Snapshot(4, 16));
@@ -101,7 +101,7 @@ namespace AiNative.Examples.GridGame.PlayTests
         [UnityTest]
         public IEnumerator ChangedPieceIdentityClosesBeforePublishingTick()
         {
-            // Replace A's ID, then exchange the two existing IDs between sides.
+            // 先替换 A 的 ID，再在双方之间互换现有的两个 ID。
             foreach (var identities in new[] { (a: 3, b: 2), (a: 2, b: 1) })
             {
                 var transport = new ScriptedClient();

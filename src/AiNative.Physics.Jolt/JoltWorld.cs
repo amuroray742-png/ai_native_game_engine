@@ -51,7 +51,7 @@ namespace AiNative.Physics.Jolt
                 Friction = definition.Friction,
                 Restitution = definition.Restitution
             };
-            // Reserve managed storage first; native add rolls back its own resources on failure.
+            // 先预留托管存储，原生新增失败时由原生层回收其资源。
             BodyEntry entry = _bodies.Reserve(definition, restoredId);
             try
             {
@@ -131,7 +131,7 @@ namespace AiNative.Physics.Jolt
             }
             catch
             {
-                // Update or event consumption may already have changed native state.
+                // 物理更新或事件消费失败前，原生状态可能已经改变。
                 _faulted = true;
                 throw;
             }
@@ -139,6 +139,7 @@ namespace AiNative.Physics.Jolt
 
         private IReadOnlyList<PhysicsContact> ConvertContacts(JoltNative.Contact[] contacts, int count)
         {
+            // 原生工作线程的回调顺序可变。按稳定实体和形状标识归一并排序，再交给玩法结算。
             var ordered = new SortedSet<(ulong First, ulong Second, uint FirstShape, uint SecondShape, int Kind)>();
             for (int index = 0; index < count; index++)
             {

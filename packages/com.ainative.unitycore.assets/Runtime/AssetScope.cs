@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.Assets
 {
-    /// <summary>Explicit owner. CloseAsync cancels pending consumers and drains its instances, scenes and pools.</summary>
+    /// <summary>资源的显式所有者。CloseAsync 取消待处理消费者，并等待实例、场景及池清理完成。</summary>
     public sealed class AssetScope : IAssets
     {
         internal readonly AssetRuntime Runtime;
@@ -261,7 +261,7 @@ namespace AiNative.UnityCore.Assets
             if (errors.Count == 0) { completion.TrySetResult(); }
             else { completion.TrySetException(new AggregateException(errors)); }
         }
-        // A failed close remains owned and visible until the remaining resources actually leave.
+        // 关闭失败后继续保留所有权和诊断记录，直到剩余资源实际释放。
         private void TryUnregister()
         {
             if ((_closed == null && !_forced) || _pending != 0 || _nativePending != 0

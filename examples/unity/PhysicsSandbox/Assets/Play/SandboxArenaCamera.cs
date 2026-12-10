@@ -35,7 +35,7 @@ namespace AiNative.Examples.PhysicsPlay
             _lastPlayArea = area;
             _lastFloor = floor;
 
-            // Include the spawn height and keep a five-percent margin on each side.
+            // 将出生高度计入取景范围，各边预留百分之五边距。
             var bounds = floor;
             bounds.Encapsulate(floor.max + Vector3.up * 4.5f);
             Transform rig = camera.transform;

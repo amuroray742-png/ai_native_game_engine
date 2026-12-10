@@ -40,6 +40,7 @@ namespace AiNative.Hosting
             writer.WriteEndObject();
         });
 
+        /// <summary>将规范配置、运行计数和完整玩法状态写为 v2 快照。队列中仍有输入时拒绝保存。</summary>
         public static JsonElement Encode(IGameModule module, JsonElement configuration, IHostedGame game, HostEnvironment environment)
         {
             JsonData.Require(game.Pending == 0, "PendingCommands", "$.runtime.pending");
@@ -65,6 +66,7 @@ namespace AiNative.Hosting
             });
         }
 
+        /// <summary>校验快照版本、配置和摘要，返回独立的恢复材料。本步骤不创建模拟。</summary>
         public static SnapshotData Read(JsonElement root, GameRegistry registry)
         {
             JsonData.Version(root);
@@ -94,6 +96,7 @@ namespace AiNative.Hosting
             return new SnapshotData(module, configuration.Clone(), saved, state.Clone(), environment, root.Clone());
         }
 
+        /// <summary>环境匹配后创建候选会话，并重新导出状态核对。成功后将所有权交给调用方，失败时释放候选。</summary>
         public static IHostedGame Restore(SnapshotData snapshot, HostEnvironment environment)
         {
             snapshot.Environment.RequireMatch(environment);
@@ -110,6 +113,7 @@ namespace AiNative.Hosting
             catch { candidate?.Dispose(); throw; }
         }
 
+        /// <summary>摘要比较可复现的运行状态。环境兼容性在实际恢复时单独校验。</summary>
         public static string Digest(IGameModule module, string configHash, JsonElement runtime, JsonElement state) =>
             JsonData.Hash(JsonData.Write(writer =>
             {

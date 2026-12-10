@@ -20,7 +20,7 @@ def validate_journal(path, backend, unity):
     if any(item.get("backend") != backend or item.get("unity") != unity for item in records):
         raise RuntimeError("Runtime identity mismatch")
     states = [item for item in records if item["kind"] == "state" and not item["busy"] and item["uiPending"] == 0]
-    # Ordered observations, not merely a set of states seen somewhere in the run.
+    # 按实际发生顺序验证观察结果，集合中包含各状态仍不足以通过验证。
     expected = [(1, 1, 0, "Bootstrap"), (1, 2, 0, "Bootstrap"), (1, 3, 0, "Bootstrap"),
                 (1, 3, 1, "Bootstrap"), (1, 3, 2, "Bootstrap"), (1, 3, 1, "Bootstrap"),
                 (1, 3, 0, "Bootstrap"), (2, 1, 0, "Bootstrap"), (2, 1, 0, "Other"), (2, 2, 0, "Other")]
@@ -131,7 +131,7 @@ def run(output, backend, screenshots=False):
         write_json(session / "summary.json", result)
         print(json.dumps(result), flush=True)
     except Exception as error:
-        # A timeout is a failure, never a substitute for clicking the window close button.
+        # 超时视为失败，关闭必须由实际窗口操作触发。
         if process.poll() is None:
             process.kill()
             process.wait()

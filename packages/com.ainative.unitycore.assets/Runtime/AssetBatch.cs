@@ -93,8 +93,8 @@ namespace AiNative.UnityCore.Assets
                 Report(failure is OperationCanceledException ? AssetLoadStage.Cancelled : AssetLoadStage.Failed);
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             }
-            // Results commit before the terminal notification. A consumer may dispose its owner
-            // from that notification, just as it may dispose any successfully returned lease.
+            // 最终通知前先提交结果。消费者可在通知中释放结果的所有者，
+            // 就像它可以释放任何已成功返回的租约。
             Report(AssetLoadStage.Succeeded);
             return new AssetBatch(scope, leases);
         }

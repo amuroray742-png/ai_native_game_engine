@@ -53,12 +53,12 @@ namespace AiNative.Unity.Multiplayer
         public int? Seat { get; private set; }
         public long? Tick { get; private set; }
         public long Revision { get; private set; }
-        /// <summary>Highest request this room has confirmed for this player, across receipts and snapshots.</summary>
+        /// <summary>此房间已为该玩家确认的最大请求序号，综合回执和快照。</summary>
         public long LastRequestSequence { get; private set; }
-        /// <summary>Requests included in the snapshot currently being presented.</summary>
+        /// <summary>当前正在呈现的快照所包含的请求进度。</summary>
         protected long SnapshotRequestSequence { get; private set; }
         public bool Welcomed { get; private set; }
-        /// <summary>Estimated time from this client to its Gateway, assuming synchronized UTC clocks.</summary>
+        /// <summary>在双方 UTC 时钟同步的前提下，估算客户端到 Gateway 的单程耗时。</summary>
         public long? UplinkMilliseconds { get; private set; }
         public double? RoundTripMilliseconds { get; private set; }
         /// <summary>可选的双向延迟模拟。设置延迟后，宿主需每帧调用 ProcessDueFrames。</summary>
@@ -161,7 +161,7 @@ namespace AiNative.Unity.Multiplayer
             return RequestAsync(new ClientEnvelope { CreateRoom = new CreateRoom { GameId = _gameId, GameVersion = _version } });
         }
 
-        /// <summary>Call from the main loop to sample this connection without occupying a room request.</summary>
+        /// <summary>从主循环调用以采样连接，复用连接且不占用房间请求。</summary>
         public void PollUplinkLatency()
         {
             if (!Welcomed) { return; }
@@ -294,12 +294,12 @@ namespace AiNative.Unity.Multiplayer
             }
             catch (Exception)
             {
-                // An interrupted write has an unknown outcome. Resume from the server's high-water mark.
+                // 写入中断后执行结果未知。以服务端记录的最大序号恢复。
                 if (_generation == generation) { await CloseAsync("SendFailed"); }
             }
         }
 
-        /// <summary>Writes one outbound frame. A host that delays writes must preserve their order and cancel pending frames on disconnect.</summary>
+        /// <summary>写出一条帧。宿主延迟写入时须保持顺序，并在断开时取消待发送帧。</summary>
         protected virtual UniTask WriteFrameAsync(IMessageConnection connection, byte[] bytes) => connection.SendAsync(bytes);
 
         private void FinishRequest()
@@ -313,7 +313,7 @@ namespace AiNative.Unity.Multiplayer
             _deadline = null;
         }
 
-        // A host may defer delivery. The transport only lends the span for this callback.
+        // 宿主可能延迟交付，传输层借出的 span 仅在当前回调中有效。
         protected virtual void ReceiveFrame(long generation, ReadOnlySpan<byte> bytes) => DeliverFrame(generation, bytes);
 
         protected void DeliverFrame(long generation, ReadOnlySpan<byte> bytes)
@@ -441,7 +441,7 @@ namespace AiNative.Unity.Multiplayer
             {
                 RoundTripMilliseconds = (now - _probeStartedAt) * 1000;
                 long upstream = pong.GatewayReceivedUnixMs - pong.Nonce;
-                // A one-way duration outside the measured round trip indicates incompatible clocks.
+                // 单程耗时超出实测往返时长，说明两端时钟无法用于此次估计。
                 if (upstream >= 0 && upstream <= Math.Ceiling((now - _probeStartedAt) * 1000))
                 { sample = upstream; }
             }
@@ -475,8 +475,7 @@ namespace AiNative.Unity.Multiplayer
         {
             if (!hasRequestId)
             {
-                // Full frames queued before an in-room refresh still carry live events. A new
-                // connection must wait for its own ResumeRoom baseline before accepting pushes.
+                // 房内刷新前已排队的完整帧仍携带实时事件。新连接必须先收到自己的 ResumeRoom 基线，再接收推送。
                 bool refreshing = UsesContinuousSnapshots && _requestType == Body.GetRoom && _snapshotRevision >= 0;
                 if ((!HasBaseline && !refreshing) || !Matches(snapshot.Match)) { return; }
             }
@@ -487,7 +486,7 @@ namespace AiNative.Unity.Multiplayer
             if (_joiningRoom != null && room != _joiningRoom) { return; }
             if (snapshot.Revision < Revision)
             {
-                // A pushed complete frame may already have satisfied the refresh.
+                // 已推送的完整帧可能已经满足此次刷新。
                 if (hasRequestId && _requestType == Body.GetRoom && HasBaseline) { FinishRequest(); }
                 return;
             }
@@ -564,7 +563,7 @@ namespace AiNative.Unity.Multiplayer
         private void Resync()
         {
             HasBaseline = false;
-            // If a command is awaiting confirmation the Gateway is busy. Its result releases the query.
+            // 仍有命令待确认时，网关暂时忙碌。命令结果到达后再恢复查询。
             if (_confirmedTick.HasValue) { FinishRequest(); }
             if (_inFlight.Count != 0) { _refreshAfterCommands = true; }
             else if (_requestId == null) { RoomRequestAsync(Body.GetRoom).Forget(); }
@@ -575,8 +574,7 @@ namespace AiNative.Unity.Multiplayer
             Body request = _requestType;
             if (request == Body.GetRoom && _refreshAfterCommands && code == "RateLimited")
             {
-                // The Gateway did not admit this read. Keep the original timeout and request
-                // lock while its budget refills. Disconnect or a completed refresh cancels it.
+                // 此次读取未被 Gateway 接纳。等待额度恢复时保持原超时和请求锁，断线或刷新完成会取消查询。
                 RetryBaselineAsync(_requestId!, _deadline!.Token).Forget();
                 return;
             }

@@ -305,8 +305,8 @@ public sealed class GameWorkerProcessTests
         Assert.True(JsonElement.DeepEquals(route, departure.Payload.GetProperty("route")));
         Assert.True(JsonElement.DeepEquals(route, closed.Payload.GetProperty("route")));
         Assert.Equal("PlayerLeft", closed.Payload.GetProperty("reason").GetString());
-        // A query on the same connection completes while Lobby is withholding the leave receipt.
-        // An early RoomLeft would arrive before this snapshot and fail the check.
+        // Lobby 扣留离场回执时，同一连接上的查询仍可完成。
+        // 若 RoomLeft 过早抵达，它会先于此快照并导致检查失败。
         await RoomRequest(first, a, ca, "GetRoom", "before-release");
         var stillQueryable = await first.ClientMessage("RoomSnapshot", ca, route);
         Assert.Equal("before-release", stillQueryable.GetProperty("requestId").GetString());

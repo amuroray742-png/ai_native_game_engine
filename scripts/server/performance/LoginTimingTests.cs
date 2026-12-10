@@ -21,7 +21,7 @@ public sealed class LoginTimingTests
         var rows = new List<object>();
         try
         {
-            // Warm the service path and the driver's pipe/JSON operations before measuring new clients.
+            // 测量新客户端之前，先预热服务流程和驱动器的管道与 JSON 操作。
             for (int clientIndex = -1; clientIndex < 6; clientIndex++)
             {
                 await using var client = new GatewayTestClientProcess(cluster.Root, limit.Token);

@@ -32,7 +32,7 @@ namespace AiNative.UnityCore
             }
         }
 
-        // Exit diagnostics must not reopen application services after retirement.
+        // 退出诊断使用独立日志器，避免重新创建已退役的应用服务。
         public static Logger.Logger Log => _exiting ? new Logger.Logger() : Inst.Logger;
         public Logger.Logger Logger { get; } = new Logger.Logger();
         public ITimeMachine TimeMachine { get; } = new TimeMachine.TimeMachine();
@@ -131,7 +131,7 @@ namespace AiNative.UnityCore
                     tasks[i] = InitializeAsync(run, run.Modules[i]);
                 }
 
-                // Each task captures its failure, so WhenAll settles every module before cleanup.
+                // 各任务都记录自己的失败，让 WhenAll 等到所有模块结算后再清理。
                 Exception?[] results = await UniTask.WhenAll(tasks);
                 var failures = new List<Exception>();
                 for (int i = 0; i < results.Length; i++)
@@ -333,6 +333,7 @@ namespace AiNative.UnityCore
 
         internal static void RetireCurrent()
         {
+            // 先封住全局入口，再清理旧实例。退出回调期间也不能创建新 Core。
             _exiting = true;
             Core? previous = _instance;
             _instance = null;

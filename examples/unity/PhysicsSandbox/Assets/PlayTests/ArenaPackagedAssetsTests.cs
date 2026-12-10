@@ -15,7 +15,7 @@ namespace AiNative.Examples.PhysicsPlayTests
         [UnityTest]
         public IEnumerator MenuAndBallLoadFromPackagedStreamingAssets() => UniTask.ToCoroutine(async () =>
         {
-            // Use this Editor's bundles inside the same ZIP layout as a phone's APK.
+            // 将当前 Editor 构建的 Bundle 放到与手机 APK 相同的 ZIP 路径布局中。
             string root = Path.Combine(Application.streamingAssetsPath, "AiNativeAssets");
             string apk = Path.Combine(Application.temporaryCachePath, $"arena assets {Guid.NewGuid():N}.apk");
             var assets = new AssetsModule("jar:" + new Uri(apk).AbsoluteUri + "!/assets/AiNativeAssets");

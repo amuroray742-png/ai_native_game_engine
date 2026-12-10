@@ -87,7 +87,7 @@ public sealed class FixedStepRollbackTests
         using var reference = new World();
         for (int tick = 1; tick <= 10; ++tick)
         {
-            // The two inputs for step 2 keep the order in which they reached the room.
+            // 两条第 2 步的输入按它们抵达房间的顺序执行。
             if (tick == 2)
             { reference.Speed = 3; }
             if (tick == 5)

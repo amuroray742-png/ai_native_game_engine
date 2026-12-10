@@ -31,7 +31,7 @@ EXPECTED_EXCEPTIONS = {
         "Rethrow as UIOperationException: Window cleanup failed.",
         "Rethrow as AggregateException: One or more errors occurred. (Window cleanup failed.)",
         "Rethrow as UIOperationException: UI clear failed; retry before replacing model dependencies.",
-        # Automatic toast close also injects a real eviction cleanup fault.
+        # Toast 自动关闭时还会注入一次真实的淘汰清理故障。
         "InvalidOperationException: Demo requested one cleanup failure; retry Clear.",
         "Rethrow as AggregateException: One or more errors occurred. (Demo requested one cleanup failure; retry Clear.)",
         "Rethrow as UIOperationException: Window cleanup failed.",
@@ -72,7 +72,7 @@ def verify(output):
         write_json(output / "sources.json", before)
         write_json(output / "scripts.json", {name: digest(ROOT / "scripts" / name) for name in
                    ("verify_unity_ui.py", "test_verify_unity_ui.py", "unity_packages.py", "unity_verification.py")})
-        # Never let an existing development deployment satisfy the Bundle tests.
+        # Bundle 测试必须使用本次构建的内容，避免误用开发环境已有的部署。
         content = project / "Assets/StreamingAssets/AiNativeAssets"
         if content.exists():
             shutil.move(str(content), str(output / "copied-development-content"))
@@ -100,7 +100,7 @@ def verify(output):
             (output / "content").mkdir(exist_ok=True)
             shutil.copy2(content / name, output / "content" / name)
         summary["content"] = deployed
-        # Record generated fixture/settings separately: never present them as byte-identical source.
+        # 单独记录生成的夹具和设置，使证据能区分生成内容与原始源码。
         write_json(output / "generated-sources.json", fingerprint(workspace, project))
         for reload in ("On", "Off"):
             method("reload-" + reload.lower(), "Reload" + reload)
@@ -119,8 +119,8 @@ def verify(output):
         for index in range(3):
             if summary["tests"][index]["tests"] != summary["tests"][index + 3]["tests"]:
                 raise RuntimeError("Domain Reload matrices executed different test sets")
-        # A source edit while Unity runs must invalidate the evidence rather than silently
-        # attributing the previous snapshot's test results to the changed working tree.
+        # Unity 运行期间发生源码编辑时，当前证据作废，
+        # 避免把旧快照的测试结果归到已变更的工作区。
         if before != fingerprint(ROOT, PROJECT):
             raise RuntimeError("Working source changed during verification; rerun a fresh snapshot")
         summary["totalExecutions"] = sum(test["total"] for test in summary["tests"])

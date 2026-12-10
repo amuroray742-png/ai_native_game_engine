@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace AiNative.UnityCore.UI
 {
-    // Entries remain charged to capacity until cleanup really succeeds.
+    // 关闭缓存项在实际清理成功前继续占用缓存容量。
     internal sealed class UIWindowCache
     {
         private readonly LinkedList<UIWindowRecord> _entries = new LinkedList<UIWindowRecord>();

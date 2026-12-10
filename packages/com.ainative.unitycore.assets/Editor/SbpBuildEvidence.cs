@@ -25,8 +25,8 @@ namespace AiNative.UnityCore.Assets.Editor
                 { throw new AssetException("UnexpectedBundles", bundle.Name); }
                 string path = Path.Combine(output, bundle.Name);
                 if (!File.Exists(path)) { throw new AssetException("BundleEvidenceMismatch", "Missing SBP output: " + bundle.Name); }
-                // GetCRCForAssetBundle depends on the native manifest, which SBP does not emit.
-                // Validate SBP's archive CRC by opening the actual bundle with Unity's CRC check.
+                // GetCRCForAssetBundle 依赖原生构建清单，而 SBP 不生成该清单。
+                // 直接用 Unity 的 CRC 校验打开实际 Bundle，验证 SBP 归档。
                 var loaded = AssetBundle.LoadFromFile(path, bundle.Crc);
                 if (loaded == null) { throw new AssetException("BundleEvidenceMismatch", "SBP archive CRC failed: " + bundle.Name); }
                 loaded.Unload(true);

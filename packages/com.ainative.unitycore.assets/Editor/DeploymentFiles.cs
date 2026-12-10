@@ -15,7 +15,7 @@ namespace AiNative.UnityCore.Assets.Editor
         internal static string IoPath(string path)
         {
             string full = Path.GetFullPath(path);
-            // Unity's Mono FileStream does not automatically prefix long Windows paths (File.Copy does).
+            // Unity 的 Mono FileStream 不会像 File.Copy 一样自动为 Windows 长路径加前缀。
             if (Application.platform != RuntimePlatform.WindowsEditor || full.Length < 260 || full.StartsWith(@"\\?\")) { return full; }
             return full.StartsWith(@"\\") ? @"\\?\UNC\" + full.Substring(2) : @"\\?\" + full;
         }
@@ -88,7 +88,7 @@ namespace AiNative.UnityCore.Assets.Editor
         internal static void ReplaceDirectory(string staged, string destination, string backup)
         {
             RejectTreeLinks(staged); RejectTreeLinks(destination); RejectLinks(backup);
-            // The caller owns these exact directories; never merge with the old content.
+            // 调用方拥有这些目录，发布时整体替换，避免混入旧内容。
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
             bool previous = Directory.Exists(destination);
             if (previous) { Directory.Move(destination, backup); }

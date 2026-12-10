@@ -108,7 +108,7 @@ public sealed class ShaderVariantDemo : MonoBehaviour
     private async UniTask Verify(string expectation, CancellationToken token)
     {
         if (expectation != "present" && expectation != "missing") { throw new ArgumentException("Expected present or missing."); }
-        // Do not render the startup green request outside the acceptance window.
+        // 将启动时的绿色绘制请求限制在验收窗口内。
         _controls.ClickForVerification(0);
         await UniTask.NextFrame(cancellationToken: token);
         Capture("red", false);
@@ -116,7 +116,7 @@ public sealed class ShaderVariantDemo : MonoBehaviour
         _controls.ClickForVerification(1);
         await UniTask.NextFrame(cancellationToken: token);
         Capture(expectation == "missing" ? "missing" : "green", expectation == "missing");
-        // Stop further automatic camera draws before closing the expected-error window.
+        // 关闭预期错误观察窗口前，先停止摄像机的自动绘制。
         _camera.enabled = false;
         _checkingGreen = false;
         if (expectation == "missing" && _missingErrors == 0) { throw new Exception("No matching missing-variant error was observed."); }

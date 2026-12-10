@@ -219,7 +219,7 @@ namespace AiNative.NetworkDemo.Tests
                 Assert.IsTrue((await connecting.SuppressCancellationThrow()).IsCanceled);
                 try
                 {
-                    // The DNS task remains incomplete throughout restart.
+                    // 让 DNS 任务在整个重启过程中保持未完成。
                     for (int frame = 0; frame < 10 && restart.Status == UniTaskStatus.Pending; frame++) { await UniTask.Yield(); }
                     Assert.AreEqual(UniTaskStatus.Succeeded, restart.Status);
                     Assert.IsFalse(lookup.Task.IsCompleted);
@@ -323,7 +323,7 @@ namespace AiNative.NetworkDemo.Tests
                 {
                     var send = connection.SendAsync(new byte[] { 42 });
                     completionThread = ThreadAfterSend(send);
-                    // Hold this Update until the peer sees the frame. A write deferred to the next Update fails.
+                    // 让本次 Update 等到对端收到帧，以便发现发送被推迟到下一次 Update 的错误。
                     try
                     {
                         while (received < reply.Length)
@@ -464,7 +464,7 @@ namespace AiNative.NetworkDemo.Tests
                 var stream = peer.GetStream();
                 peer.SendTimeout = 3000;
                 stream.Write(first, 0, first.Length);
-                // Freeze dispatch after the writes; observe the limit with both frames ready.
+                // 写入后暂停消息派发，在两帧均就绪时观察额度限制。
                 stream.Write(new byte[] { 0, 0, 0, 1, 42 }, 0, 5);
                 var socket = ConnectionField<Socket>(connection, "_socket");
                 WaitForBuffered(connection, 1);
@@ -667,8 +667,8 @@ namespace AiNative.NetworkDemo.Tests
             finally { listener.Stop(); }
         });
 
-        // Oversized, poisoned rentals make accidental exposure of capacity and early or
-        // duplicate returns observable even when Unity's GC does not run.
+        // 租出超大且预填了哨兵数据的数组，以便在 Unity 未触发 GC 时也能发现
+        // 数组容量意外暴露，或数组被提前、重复归还。
         private sealed class CountingPool : ArrayPool<byte>
         {
             private readonly HashSet<byte[]> _live = new HashSet<byte[]>();
@@ -867,8 +867,8 @@ namespace AiNative.NetworkDemo.Tests
                     DisconnectReason? reason = null;
                     connection.MessageReceived += _ =>
                     {
-                        // One frame can fit entirely in the Windows loopback buffers even
-                        // with a small receive window. Fill the send queue for stalled peers.
+                        // 即使接收窗口很小，Windows 回环缓冲区也可能容纳完整的一帧。
+                        // 填满发送队列，制造对端停止读取时的积压。
                         int count = readReply ? 1 : 16;
                         for (int i = 0; i < count; i++) { sends.Add(Wrote(connection, body)); }
                         callbackReturned = true;
@@ -916,7 +916,7 @@ namespace AiNative.NetworkDemo.Tests
         {
             var payload = new byte[8 * 1024 * 1024];
             new Random(42).NextBytes(payload);
-            // Force partial writes independent of kernel buffer size, then exercise the real wire path.
+            // 独立于内核缓冲区大小强制触发短写，再验证实际传输路径。
             var codec = typeof(NetworkModule).Assembly.GetType("AiNative.UnityCore.Network.TcpFrames");
             var write = (Action<ArraySegment<byte>, Func<byte[], int, int, int>>)Delegate.CreateDelegate(
                 typeof(Action<ArraySegment<byte>, Func<byte[], int, int, int>>), codec.GetMethod("Write", BindingFlags.NonPublic | BindingFlags.Static));
@@ -1103,7 +1103,7 @@ namespace AiNative.NetworkDemo.Tests
             internal UniTask HoldAfterFirstWrite(IMessageConnection connection)
             {
                 _connection = connection;
-                // Encoded length 257 takes the direct-write path. Return runs after PublishWrites.
+                // 编码后长度为 257 的帧走直接写入路径，缓冲区在 PublishWrites 之后归还。
                 var result = connection.SendAsync(new byte[253]);
                 Assert.IsTrue(SpinWait.SpinUntil(() => _holding, 3000));
                 return result;

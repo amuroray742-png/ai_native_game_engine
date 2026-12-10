@@ -62,6 +62,7 @@ namespace AiNative.Core
             return new SimulationRuntime<TCommand, TObservation, TState>(factory(snapshot.Game), snapshot.Runtime);
         }
 
+        /// <summary>按提交顺序分配输入序号并入队。调用方须保持命令不变，直到它被下一次推进消费。</summary>
         public long Submit(TCommand command)
         {
             EnsureAvailable();
@@ -75,6 +76,7 @@ namespace AiNative.Core
             return sequence;
         }
 
+        /// <summary>按序结算待处理输入，然后推进一个 Tick，即使本次没有输入。业务拒绝计为已处理，意外故障终止本局推进。</summary>
         public TickResult<TObservation> Advance()
         {
             EnsureAvailable();
@@ -101,6 +103,7 @@ namespace AiNative.Core
                 }
                 IReadOnlyList<GameEvent> tickEvents = _game.Advance(new StepContext(nextTick, Timing, _random))
                     ?? throw new InvalidOperationException("规则返回空事件列表。");
+                // 将步进事件排在命令事件之后，再捕获属于新 Tick 的观察。
                 events.AddRange(tickEvents);
                 Tick = nextTick;
                 return new TickResult<TObservation>(Observe(), inputs, events.ToArray());
@@ -116,6 +119,7 @@ namespace AiNative.Core
         public Observation<TObservation> Capture() => Read(Observe);
         public TObservation GetState() => Capture().State;
 
+        /// <summary>在健康且队列为空的边界导出恢复状态、计数和随机源。仍有待处理命令时抛异常。</summary>
         public SimulationSnapshot<TState> ExportState()
         {
             EnsureAvailable();

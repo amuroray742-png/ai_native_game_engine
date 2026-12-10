@@ -12,14 +12,14 @@ namespace AiNative.UnityCore.Assets.Editor
 
     public static class EditorAssets
     {
-        /// <summary>Captures the configuration's Editor mode when creating a module; changing it does not switch a running module.</summary>
+        /// <summary>创建模块时读取配置的 Editor 模式，后续改动配置只影响新建模块。</summary>
         public static AssetsModule CreateConfigured(AssetGroups groups, string contentRoot = null, AssetRuntimeOptions options = null)
         {
             if (groups == null) { throw new ArgumentNullException(nameof(groups)); }
             return Create(groups, groups.EditorLoadMode, contentRoot, options);
         }
 
-        /// <summary>Explicit Editor mode selection. Bundle mode does not need groups; direct mode requires them and ignores contentRoot.</summary>
+        /// <summary>显式选择 Editor 模式。Bundle 模式可省略分组，直读模式要求分组且忽略 contentRoot。</summary>
         public static AssetsModule Create(AssetGroups groups, EditorAssetLoadMode mode, string contentRoot = null, AssetRuntimeOptions options = null)
         {
             switch (mode)
@@ -32,7 +32,7 @@ namespace AiNative.UnityCore.Assets.Editor
             }
         }
 
-        /// <summary>Legacy direct-loading entry point; always uses AssetDatabase regardless of the configuration mode.</summary>
+        /// <summary>旧版直读入口，始终走 AssetDatabase，独立于配置的加载模式。</summary>
         public static AssetsModule Create(AssetGroups groups) => CreateWithOptions(groups, null);
         public static AssetsModule CreateWithOptions(AssetGroups groups, AssetRuntimeOptions options)
         {

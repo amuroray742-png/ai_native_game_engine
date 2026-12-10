@@ -32,8 +32,8 @@ namespace AiNative.UnityCore.Assets.Editor
             var addresses = new List<AssetEntry>();
             var usedAddresses = new Dictionary<string, string>(StringComparer.Ordinal);
             var sceneGroups = new HashSet<string>();
-            // Imported Shader Graph shaders can reference generated fallbacks which the
-            // source-file dependency API does not report. Query actual player objects too.
+            // Shader Graph 导入生成的着色器可能引用源文件依赖接口漏报的后备着色器，
+            // 因此还需查询实际的 Player 对象。
             var shaderDependencies = new Dictionary<string, string[]>(StringComparer.Ordinal);
             string[] DirectDependencies(string path)
             {
@@ -97,14 +97,14 @@ namespace AiNative.UnityCore.Assets.Editor
                 string[] sortedIds = ids.OrderBy(x => x, StringComparer.Ordinal).ToArray();
                 string identity = prefix + string.Join("", sortedIds.Select(x => x.Length + ":" + x));
                 using var sha = SHA256.Create();
-                // Preserve the existing hash input for previously published configurations.
+                // 已发布配置沿用原有哈希输入，保持其哈希稳定。
                 string hashInput = string.Join("", sortedIds.Select(x => x.Length + ":" + x));
                 string name = prefix + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(hashInput))).Replace("-", "").ToLowerInvariant() + ".bundle";
                 if (settings.BundleNaming == BundleNamingMode.GroupName)
                 {
                     string[] labels = sortedIds.Select(x => groups[x].EffectiveName).OrderBy(x => x, StringComparer.Ordinal).ToArray();
                     foreach (string label in labels) { ResourceCollection.ValidateBundleLabel(label); }
-                    // Unity normalizes physical AssetBundle names to lowercase.
+                    // Unity 会将磁盘上的 AssetBundle 文件名统一转为小写。
                     name = ((prefix == "shared_" ? "share_" : prefix) + string.Join("_", labels) + ".bundle").ToLowerInvariant();
                 }
                 if (names.TryGetValue(name, out string previous) && previous != identity)

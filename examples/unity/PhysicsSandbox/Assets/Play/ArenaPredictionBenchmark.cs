@@ -11,7 +11,7 @@ using V = System.Numerics.Vector3;
 
 namespace AiNative.Examples.PhysicsPlay
 {
-    // Opt-in four-Player probe. Each seat receives the same 20 scripted jump edges.
+    // 按需启用的四 Player 探针。每个席位收到相同的 20 次脚本起跳输入。
     internal sealed class ArenaPredictionBenchmark : IDisposable
     {
         private const int First = 180, Period = 360, Trials = 20;

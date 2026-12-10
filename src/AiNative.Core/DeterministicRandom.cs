@@ -16,6 +16,7 @@ namespace AiNative.Core
 
         public ulong NextUInt64()
         {
+            // SplitMix64 按 2 的 64 次幂取模。显式保留溢出回绕，确保启用溢出检查时序列也一致。
             unchecked
             {
                 State += 0x9E3779B97F4A7C15UL;

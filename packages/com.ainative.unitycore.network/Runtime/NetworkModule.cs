@@ -82,8 +82,8 @@ namespace AiNative.UnityCore.Network
             cancellationToken.ThrowIfCancellationRequested();
             _core = core;
             _lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            // Core stops its frame dispatcher before reverse-order async shutdown. A dependent
-            // module can already be waiting on a queued send at that point.
+            // Core 在逆序异步关闭前已停止帧派发。
+            // 此时依赖网络的模块可能仍在等待排队发送。
             _stopConnections = _lifetime.Token.Register(StopConnections);
             return UniTask.FromResult<UniCoreException?>(null);
         }
@@ -164,7 +164,7 @@ namespace AiNative.UnityCore.Network
                     var connection = new TcpMessageConnection(socket, _maxMessageBytes, _warnPendingSends, _warnPendingSendBytes,
                         _core!.TimeMachine, RunToken(), OnRetired, OnReleased, _bufferPool, _startThread);
                     _connections.Add(connection);
-                    socket = null; // The connection now owns it.
+                    socket = null; // 该资源的所有权已经转交连接。
                     return connection;
                 }
                 catch (SocketException error) { lastError = error; }
@@ -183,8 +183,8 @@ namespace AiNative.UnityCore.Network
             }
             catch (OperationCanceledException)
             {
-                // DNS owns no module resources. Observe late faults without delaying restart
-                // or retaining a reference to this module or its next run.
+                // DNS 查询不持有模块资源。观察迟到的故障，
+                // 同时允许模块重启并避免保留对任一轮模块的引用。
                 _ = TcpFrames.DrainAsync(lookup);
                 throw;
             }

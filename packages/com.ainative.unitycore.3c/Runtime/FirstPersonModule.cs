@@ -7,10 +7,12 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.ThreeC
 {
+    /// <summary>第一人称移动与环顾的计算接口。游戏提供碰撞查询，并应用返回的候选位置。</summary>
     public interface IFirstPersonControls
     {
         Vector2 Motion(Vector2 axes, float yawDegrees, float seconds, float metresPerSecond);
         Vector2 Look(Vector2 angles, Vector2 drag, float horizontalSensitivity, float pitchMin, float pitchMax, float yawLimit = 180);
+        /// <summary>在水平面上按短距离子步检查可站立位置，返回沿障碍物滑动后的候选位置。</summary>
         Vector2 Slide(Vector2 origin, Vector2 displacement, Func<float, float, bool> canStand);
     }
 
@@ -35,7 +37,7 @@ namespace AiNative.UnityCore.ThreeC
             return new Vector2(v.x, v.z) * (metresPerSecond * Mathf.Clamp(seconds, 0, .1f));
         }
 
-        // Angles are Unity yaw/pitch in degrees. Drag is measured in logical pixels, Y up.
+        // 环顾角度使用 Unity 的偏航角和俯仰角，单位为度。拖动使用逻辑像素，Y 轴向上。
         public Vector2 Look(Vector2 angles, Vector2 drag, float horizontalSensitivity, float pitchMin, float pitchMax, float yawLimit = 180)
         {
             float yaw = angles.x + drag.x * horizontalSensitivity * Mathf.Rad2Deg;
@@ -45,6 +47,7 @@ namespace AiNative.UnityCore.ThreeC
 
         public Vector2 Slide(Vector2 origin, Vector2 displacement, Func<float, float, bool> canStand)
         {
+            // 分段降低跨过窄障碍的可能。逐轴尝试，使碰到一轴的墙时还能沿另一轴移动。
             int count = Mathf.Max(1, Mathf.CeilToInt(displacement.magnitude / .08f));
             var step = displacement / count;
             for (int i = 0; i < count; i++)

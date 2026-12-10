@@ -111,7 +111,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     {
         if (Terminal)
         { return; }
-        // A reserved seat gets its whole reconnect window, even close to the idle deadline.
+        // 预留席位享有完整的重连窗口，即使房间接近空闲期限。
         long due = _seats.Any(s => s.Expires.HasValue) ? long.MaxValue : _activityDeadline;
         foreach (var seat in _seats)
         { if (seat.Expires is long expires) { due = Math.Min(due, expires); } }
@@ -464,7 +464,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         { throw new InvalidOperationException("游戏未结算本步操作。"); }
         bool hasInput = _inputs.Count > 0;
         _inputs.Clear();
-        // Keep each visible event until the delivery task drains it. Empty fixed-step frames may be coalesced.
+        // 每条可见事件都保留到投递任务取走，固定步的空画面帧可以合并。
         foreach (var seat in _seats.Where(s => s.Online && s.Events.GetArrayLength() > 0))
         {
             var snapshot = Snapshot(seat, includeEvents: true);

@@ -3,7 +3,7 @@ using Google.Protobuf;
 
 namespace AiNative.Multiplayer.Protocol.Serialization
 {
-    /// <summary>16 UUID octets in network order, independent of the runtime's Guid memory layout.</summary>
+    /// <summary>UUID 使用网络字节序的 16 字节表示，独立于运行时的 Guid 内存布局。</summary>
     public static class WireUuid
     {
         public static ByteString Encode(Guid id)

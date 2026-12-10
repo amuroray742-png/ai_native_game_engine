@@ -53,7 +53,7 @@ public static class ShaderVariantDemoSetup
             AssetDatabase.CreateAsset(groups, GroupsPath);
         }
         if (!File.Exists(ScenePath)) { RequireNewAssetPath(ScenePath); CreateScene(); }
-        // Save only assets created here; do not flush unrelated dirty user assets.
+        // 只保存此处创建的资源，避免一并提交用户尚未保存的其他修改。
     }
 
     private static void CreateScene()
@@ -114,7 +114,7 @@ public static class ShaderVariantDemoSetup
         { throw new InvalidOperationException("Assign ShaderProbe.prefab and a collection named Variants.shadervariants to ShaderDemo."); }
     }
 
-    // CLI-only: the caller must prepare a disposable project copy before deployment/build.
+    // 此入口仅供 CLI 使用。调用方须先准备可丢弃的工程副本再部署或构建。
     public static void BuildPlayer()
     {
         RequireIsolation();

@@ -93,7 +93,7 @@ def native_probe(library, snapshot):
             raise
 
     buffer = ctypes.create_string_buffer(data)
-    # The managed test suite covers the entire envelope; this process isolates unsafe native reads.
+    # 托管测试覆盖整个快照外层。本进程单独检验不安全的原生读取。
     for length in range(len(data)):
         candidate = create_candidate()
         try:
@@ -127,11 +127,11 @@ def validate(host, output):
         evidence.invoke("games", "games", code="GamesListed")
         for game in ("grid-game", "physics-sandbox"):
             evidence.invoke("describe-" + game, "describe", "--game", game, code="GameDescribed")
-        # Phase-two legacy default-demo case now uses an explicit registered example.
+        # 第二阶段旧有的默认演示用例改用显式注册的示例。
         evidence.run("legacy-demo-explicit", scene, commands)
         fixed, saved, record = evidence.run("fixed", scene, commands)
         require(fixed["observation"]["winner"] == "A" and fixed["accepted"] == 6 and fixed["rejected"] == 1, "fixed gameplay vector")
-        # Independent gameplay vectors, not a second execution used as its own oracle.
+        # 使用独立构造的玩法测试向量作为预期值。
         tick_states = [cp for cp in fixed["checkpoints"] if cp["result"]["kind"] == "tick"]
         vectors = [(0, 1, "A", 2, 4, 4), (1, 1, "A", 2, 4, 4), (3, 1, "A", 0, 4, 2),
                    (3, 1, "A", 0, 4, 2), (4, 2, "B", 2, 4, 2), (5, 2, "B", 1, 2, 2),
@@ -151,7 +151,7 @@ def validate(host, output):
         continuous, _, _ = evidence.run("continuous", scene, commands)
         operations = read(commands)["operations"]
         boundaries = [0] + [index + 1 for index, operation in enumerate(operations) if operation["op"] == "advance"]
-        # Retain the seven historical boundary cases; extra v2 empty/multi-input ticks are covered too.
+        # 保留七个历史边界用例，并覆盖 v2 的空输入和单步多输入。
         for number, boundary in enumerate(boundaries):
             prefix = write(inputs / f"grid-prefix-{number}.json", {"formatVersion": 2, "operations": operations[:boundary]})
             suffix = write(inputs / f"grid-suffix-{number}.json", {"formatVersion": 2, "operations": operations[boundary:]})
@@ -212,12 +212,12 @@ def validate(host, output):
             resumed, _, resumed_record = evidence.run(f"physics-{tick}-resume", pscene, suffix, snapshot=checkpoint)
             require(resumed["finalCheckpoint"]["stateHash"] == physics["finalCheckpoint"]["stateHash"], "physics continuation differs")
             evidence.invoke(f"physics-{tick}-replay", "replay", "--input", resumed_record, code="ReplayMatched")
-        # Repeat dense contact scenes in fresh processes for explicit execution settings.
+        # 在新的进程中重复密集接触场景，显式指定每次的运行参数。
         threaded_records = {}
         for workers in (0, 2, 4):
             threaded = copy.deepcopy(read(pscene))
             threaded["configuration"]["workerThreads"] = workers
-            # Rapid seeded drops exercise both shape types, contacts and the arena's cap.
+            # 用固定种子快速生成掉落，覆盖两种形状、接触与场上数量上限。
             threaded["configuration"].update(dropIntervalSteps=3, maxDropBatch=12)
             worker_scene = write(inputs / f"workers-{workers}.scenario.json", threaded)
             worker_ops = []
@@ -266,7 +266,7 @@ def validate(host, output):
         old_physics_scene = write(inputs / "old-physics-version.json", old_physics)
         evidence.invoke("old-physics-version", "run", "--scenario", old_physics_scene, "--seed", "42",
                         "--commands", inputs / "empty.commands.json", exit_code=2)
-        # A separate process copy proves optional native loading and actual native version rejection.
+        # 通过独立进程副本验证原生库可选加载，以及不兼容版本确实被拒绝。
         isolated = output / "isolated-runner"
         shutil.copytree(host.parent, isolated, ignore=shutil.ignore_patterns("ainative_jolt.dll", "libainative_jolt.so"))
         isolated_host = isolated / host.name

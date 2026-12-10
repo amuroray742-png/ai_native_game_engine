@@ -59,7 +59,7 @@ internal sealed class DemoControls
         Array.Clear(_commands, 0, _commands.Length);
     }
 
-    // Exercise the same raycast target and click binding as the interactive demo.
+    // 使用与交互演示相同的射线检测目标和点击绑定。
     internal void ClickForVerification(int index)
     {
         Canvas.ForceUpdateCanvases();

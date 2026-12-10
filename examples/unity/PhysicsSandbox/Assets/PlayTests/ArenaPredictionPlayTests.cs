@@ -221,7 +221,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             client.PressButton(Action.Jump);
             client.PollHeldButtons();
             var first = link.Requests.Single(r => r.SubmitCommand?.RequestSequence == 1);
-            // A later write can be rate-limited before the previous Worker reply has returned.
+            // 前一条 Worker 回复抵达前，后续写入也可能被限流。
             link.Receive(new ClientEnvelope { Error = new Error { MatchNull = true, Code = "RateLimited" } }, true);
             Assert.True(client.Welcomed);
             Assert.False(client.CanSendInput);
@@ -461,7 +461,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                         { Seat = seat.Seat, BodyId = seat.BodyId, Lives = 5 });
                 }
                 link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
-                // At the edge of the lead window the paced clock has already simulated the preceding tick.
+                // 到达前瞻窗口边缘时，调速时钟已模拟了前一个 Tick。
                 Assert.Less(client.PredictThrough(lead - 1)!.Single(b => b.Id == arena.Players[0].BodyId).Velocity.Y, .2f);
                 client.PressButton(Action.Jump);
                 client.UpdateNetwork();
@@ -473,7 +473,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 for (int tick = 1; tick <= lead; tick++) { arena.Step(tick == lead ? 1 : 0); }
                 Assert.Less(V.Distance(jumped.Position, arena.Bodies.Single(b => b.Id == id).Position), .001f);
                 Assert.Greater(jumped.Velocity.Y, 1f);
-                // A newer snapshot can precede the late command. It must not apply that jump a second time.
+                // 新快照可能先于迟到命令到达。断言同一次跳跃只应用一次。
                 link.Snapshot(world.ToByteString(), ByteString.Empty, lead + 1, 0, false);
                 yield return null;
                 Assert.Less(client.PredictThrough(lead + 2)!.Single(b => b.Id == id).Velocity.Y, .2f);
@@ -507,7 +507,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(1, client.MatchedSnapshots);
             Assert.AreEqual(0, client.CorrectionSteps);
             var ninthBodies = client.PredictThrough(9)!;
-            // Deliver a revised observation of the very same tick. Position is identical, velocity differs.
+            // 交付同一个 Tick 的修订观察，位置相同，只有速度不同。
             int ball = third.Ids.IndexOf(arena.Players[0].BodyId);
             third.PredictionMotion[ball * 9] += 2f;
             link.Snapshot(third.ToByteString(), ByteString.Empty, 3, 0, false, revision: 6);
@@ -548,8 +548,8 @@ namespace AiNative.Examples.PhysicsPlayTests
             CollectionAssert.AreEquivalent(new ulong[] { 1, 2, 3 }, forecast.Affected);
             Step();
             Draw();
-            // Keep B moving right. Drive the contact membership explicitly to exercise two
-            // releases separated by exactly one displayed contact.
+            // 让 B 持续向右，并显式控制接触关系，以覆盖两次分离之间
+            // 只绘制了一次接触的情况。
             forecast.World.ApplyImpulse(2, new V(12, 0, 0));
             for (int i = 0; i < 20; i++) { Step(); forecast.Affected.Add(2); Draw(); }
             double last = forecast.Tick;
@@ -608,7 +608,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             for (int frame = 0; frame <= 3 * fps; frame++)
             {
                 Vector3 previous = shown.position;
-                // Include one long frame. Missed renders must not spend a backlog of corrections.
+                // 加入一个耗时较长的帧，验证漏绘的帧不会造成校正额度积压。
                 double now = (double)frame / fps + (frame >= 4 ? .2 : 0);
                 using var replacement = replaceWorld
                     ? new SandboxPredictedBodies(new JoltWorldFactory(), bodies, seats, 0, 184 + frame) : null;
@@ -742,7 +742,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             link.Ack(3, false, 3);
             link.JsonFrame(2, 2, false, visibleEvent: "second");
             Assert.AreEqual("Denied", client.LastError, "An older snapshot cannot erase a later rejection");
-            // Membership refresh and resume may include the same observation and events again.
+            // 成员刷新和重连恢复可能再次附带同一步的观察及事件。
             link.JsonFrame(2, 2, false, 5, "second");
             yield return client.DisconnectAsync().ToCoroutine();
             yield return client.ConnectAsync("other-gateway", 2).ToCoroutine();
@@ -765,7 +765,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual("new room", events.Last());
             link.Ack(1, true, 2);
 
-            // Control epochs also scope room identity, even if the new room happens to have the same UUID.
+            // 控制纪元也是房间身份的一部分，即使新旧房间碰巧使用相同 UUID。
             yield return client.ConnectAsync("new-control", 3).ToCoroutine();
             link.Epoch = Guid.NewGuid();
             link.Hello(3, resume: true);
@@ -797,7 +797,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             link.JsonFrame(1, 0, false, visibleEvent: "first");
             link.JsonFrame(2, 1, false, visibleEvent: "second");
             Assert.False(client.CanAct);
-            link.JsonFrame(1, 0, true, visibleEvent: "first"); // The requested baseline is older than the pushed frame.
+            link.JsonFrame(1, 0, true, visibleEvent: "first"); // 请求的基线早于已经推送的帧。
             CollectionAssert.AreEqual(new[] { "first", "second" }, events);
             Assert.AreEqual(2, client.Tick);
             Assert.True(client.CanAct);

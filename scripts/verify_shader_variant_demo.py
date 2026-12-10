@@ -82,7 +82,7 @@ def verify(output, backend, current, expectation, il2cpp=False):
                 raise RuntimeError('Unexpected missing variant')
             summary[label] = data
             (output / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
-    # The interactive fixture expects a retained/restored current build.
+    # 交互夹具依赖当前构建在验收结束后被保留或恢复。
     if not current or expectation == 'present':
         for reload in ('On', 'Off'):
             method('reload-' + reload, 'AssetsDemoSetup.Reload' + reload)

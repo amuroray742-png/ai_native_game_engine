@@ -20,7 +20,7 @@ namespace AiNative.UnityCore.UI
                     {
                         if (!(component is Graphic) && !(component is Canvas) && !(component is Mask) && !(component is RectMask2D)) { continue; }
                         var graphic = component as Graphic;
-                        // Do not evaluate materialForRendering: stencil modifiers may allocate.
+                        // 读取 materialForRendering 可能触发模板缓冲修改器分配资源，诊断时省略该属性。
                         var material = graphic != null ? graphic.material : null;
                         var texture = graphic != null ? graphic.mainTexture : null;
                         components.Add(new UIComponentDiagnostic(component.GetType().FullName, component.gameObject.name,

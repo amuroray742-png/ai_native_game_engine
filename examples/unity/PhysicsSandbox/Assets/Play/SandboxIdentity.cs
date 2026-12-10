@@ -81,8 +81,8 @@ namespace AiNative.Examples.PhysicsPlay
                 {
                     writer.WriteStartObject();
 #if ENABLE_IL2CPP
-                    // AOT assemblies have no file location. The generated code and metadata are
-                    // the executable identity used for strict Player restore in this backend.
+                    // AOT 程序集没有文件路径。此后端使用生成代码和元数据标识可执行文件，
+                    // 作为 Player 严格恢复时的身份校验依据。
 #if UNITY_STANDALONE_OSX
                     writer.WriteString("GameAssembly.dylib", JsonData.Hash(File.ReadAllBytes(Path.Combine(
                         Application.dataPath, "Frameworks", "GameAssembly.dylib"))));

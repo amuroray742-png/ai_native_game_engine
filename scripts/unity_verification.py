@@ -33,8 +33,8 @@ def check_log(path, expected_exceptions=()):
             if line not in allowed:
                 raise RuntimeError(f"Unexpected runtime exception: {line}: {path}")
             allowed.remove(line)  # Each listed occurrence permits exactly one matching line.
-    # Allowances apply only to the specific suite, whose XML must also pass LogAssert.
-    # Licensing validation / Mono shutdown notices are retained, not blanket errors.
+    # 日志例外只适用于指定套件，其 XML 也须通过 LogAssert。
+    # 授权校验和 Mono 退出通知原样保留，按具体消息处理。
 
 
 def read_test_report(path, test_filter, minimum=1):

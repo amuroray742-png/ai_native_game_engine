@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace AiNative.UIDemo
 {
-    // Opt-in acceptance driver. Normal interactive Players do not create this object.
+    // 仅由启用自动验收的 Player 创建此驱动。
     public sealed class UIDemoPlayerSmoke : MonoBehaviour
     {
         [Serializable]
@@ -217,7 +217,7 @@ namespace AiNative.UIDemo
         private async UniTask Capture(string name)
         {
             await UniTask.Delay(TimeSpan.FromSeconds(0.3), ignoreTimeScale: true);
-            // End-of-frame rendering is available in a graphical Player (no -batchmode).
+            // 有图形界面的 Player 支持帧末渲染，此场景需要关闭 -batchmode。
             await UniTask.WaitForEndOfFrame(this);
             var texture = ScreenCapture.CaptureScreenshotAsTexture();
             try { File.WriteAllBytes(Path.ChangeExtension(_result, "." + name + ".png"), texture.EncodeToPNG()); }

@@ -1,4 +1,4 @@
-// Installed into each example's Editor assembly by migrate_examples_urp.py.
+// migrate_examples_urp.py 将此文件装入各示例的 Editor 程序集。
 using System;
 using System.IO;
 using System.Linq;
@@ -26,9 +26,9 @@ public static class ExampleUrpSetup
         if (project == "AssetsDemo")
         {
             CreatePipeline("ForwardPlus", RenderingMode.ForwardPlus);
-            // Unity 6000.3.23f1 leaks ShaderCompilation TempJob allocations while
-            // analyzing URP mesh channels in Builtin Bundle builds. Keep channels;
-            // this changes build size, not resource ownership or shader stripping.
+            // Unity 6000.3.23f1 使用 Builtin 构建 Bundle 时，
+            // 分析 URP 网格通道会泄漏 ShaderCompilation 的 TempJob 分配。
+            // 保留通道仅影响构建体积，资源所有权和着色器剥离策略保持原样。
             PlayerSettings.stripUnusedMeshComponents = false;
         }
         GraphicsSettings.defaultRenderPipeline = pipeline;

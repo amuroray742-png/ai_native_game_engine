@@ -31,7 +31,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         private static async UniTask Until(Func<bool> predicate, string stage)
         {
-            // Allow UI and network callbacks to run before sampling the next action.
+            // 先让 UI 和网络回调完成，再采样下一次操作。
             await UniTask.NextFrame();
             await TwoClientRun.WaitUntilAsync(predicate, stage, 35);
         }

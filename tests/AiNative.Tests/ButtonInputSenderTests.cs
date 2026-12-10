@@ -23,7 +23,7 @@ public sealed class ButtonInputSenderTests
             if (sender.TrySample(tick, sequence, physicalKeys, clicks, out ulong buttons))
             {
                 packets.Add((tick, buttons));
-                // Drop the first release before it reaches the simulated room. Delay the recovery receipt.
+                // 在首次松手到达模拟房间前丢弃它，再延迟恢复回执。
                 if (tick != 9)
                 { server.Record(tick, buttons, "player"); }
                 sequence++;
@@ -51,7 +51,7 @@ public sealed class ButtonInputSenderTests
         sender.Resynchronize();
         sender.Confirm(2, true);
         Assert.True(sender.TrySample(102, 2, 0, 0, out _));
-        // The gateway did not consume the release sequence. A click reuses it after resynchronization.
+        // 网关尚未消费松手请求的序号。重新同步后让一次按下复用它。
         Assert.True(sender.TrySample(103, 2, 0, 2, out _));
         sender.Confirm(2, true);
         Assert.True(sender.TrySample(115, 3, 0, 0, out _));

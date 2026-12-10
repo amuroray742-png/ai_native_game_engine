@@ -25,7 +25,7 @@ namespace AiNative.UIDemo
                 _listeners[i] = () => _dispatch(action);
                 _view.Commands[i].Button.onClick.AddListener(_listeners[i]);
             }
-            // The host acquires this dynamic lease before opening windows and owns it until Clear succeeds.
+            // 宿主在打开窗口前取得动态租约，并持有它直到 Clear 成功。
             _view.Picture.texture = _model.Image;
         }
 

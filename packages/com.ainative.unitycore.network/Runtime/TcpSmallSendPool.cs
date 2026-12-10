@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace AiNative.UnityCore.Network
 {
-    // The main thread rents; only the socket writer returns to this ring.
+    // 主线程从环形池租用数组，仅 socket 写线程归还。
     internal sealed class TcpSmallSendPool : ArrayPool<byte>
     {
         internal const int FrameSize = 256;
@@ -37,7 +37,7 @@ namespace AiNative.UnityCore.Network
             Volatile.Write(ref _tail, unchecked(_tail + 1));
         }
 
-        // Called after worker retirement, with no producer or consumer left.
+        // 工作线程退役、生产者和消费者都退出后调用。
         internal void Drain()
         {
             while (_head != _tail) { _owner.Return(Rent(FrameSize)); }

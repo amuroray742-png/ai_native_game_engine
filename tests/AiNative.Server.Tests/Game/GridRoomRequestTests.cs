@@ -54,15 +54,15 @@ public sealed class GridRoomRequestTests
     {
         var fixture = new GridRoomFixture();
         var first = fixture.Request(fixture.A, 1, 0, GridRoomFixture.MoveRight);
-        // Move.direction precedes Move.unit_id.
+        // Move.direction 位于 Move.unit_id 之前。
         var reordered = ByteString.CopyFrom(Convert.FromHexString("0A09120552696768740801"));
         Assert.Equal(first.Digest, fixture.Request(fixture.A, 1, 0, reordered).Digest);
     }
 
     [Theory]
-    [InlineData("1A020801")] // unknown EndTurn field
-    [InlineData("1A001A00")] // duplicate oneof member
-    [InlineData("12020801")] // missing Attack.target_id
+    [InlineData("1A020801")] // EndTurn 含未知字段
+    [InlineData("1A001A00")] // oneof 成员重复
+    [InlineData("12020801")] // Attack 缺少 target_id
     public void InvalidWireCommandIsRejectedBeforeRoomAdmission(string hex)
     {
         var fixture = new GridRoomFixture();

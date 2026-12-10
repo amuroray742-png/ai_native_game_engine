@@ -12,7 +12,7 @@ using Google.Protobuf;
 
 namespace AiNative.Server.Tests.Protocol;
 
-/// <summary>Map the control actor and process tests' JSON fixtures to real server protocol frames.</summary>
+/// <summary>将控制 Actor 和进程测试的 JSON 夹具转换为实际服务器协议帧。</summary>
 internal static class TestWire
 {
     internal static ServerEnvelope Body(string type, JsonElement payload)

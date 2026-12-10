@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace AiNative.UIDemo
 {
-    // Attached only by the opt-in Player contract checks while the window is inactive.
+    // 只有按需启用的 Player 契约测试才会在窗口未激活时挂载此组件。
     public sealed class UIDemoSortingActivation : MonoBehaviour
     {
         public Canvas Injected { get; private set; }

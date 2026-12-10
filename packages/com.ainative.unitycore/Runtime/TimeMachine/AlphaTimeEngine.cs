@@ -12,7 +12,7 @@ namespace AiNative.UnityCore.TimeMachine
             _machine = machine;
         }
 
-        // Update is called once per frame
+        // Unity 每帧调用一次 Update。
         void Update()
         {
             if (_machine != null)

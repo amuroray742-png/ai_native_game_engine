@@ -9,7 +9,7 @@ namespace AiNative.PhysicsSandbox
     {
         private static readonly float[] SpawnOffsets = { 0, 1.5f, -1.5f };
 
-        // The four 3 x 3 openings are centred at (±6, ±6). Boxes use half extents.
+        // 四个 3 × 3 洞口以 (±6, ±6) 为中心。盒体尺寸使用半边长。
         internal static void Build(IPhysicsWorld world)
         {
             ulong id = 0;
@@ -33,7 +33,7 @@ namespace AiNative.PhysicsSandbox
                 Floor(-inner, inner, z - holeHalfWidth, z + holeHalfWidth);
                 Floor(outer, 12, z - holeHalfWidth, z + holeHalfWidth);
             }
-            // High rails contain airborne bodies as well as rolling balls.
+            // 加高碰撞护栏，让空中刚体和滚动球都留在场内。
             Box(new Vector3(-12.25f, 4, 0), new Vector3(.25f, 5, 12.5f));
             Box(new Vector3(12.25f, 4, 0), new Vector3(.25f, 5, 12.5f));
             Box(new Vector3(0, 4, -12.25f), new Vector3(12, 5, .25f));
@@ -43,7 +43,7 @@ namespace AiNative.PhysicsSandbox
         internal static Vector3 Spawn(int seat, IReadOnlyList<ObservedBody> bodies)
         {
             const float height = ArenaRules.PlayerRadius + .05f;
-            // Each seat starts facing a solid lane. Pick nearby clear ground on respawn.
+            // 各席出生时面向实地通道，复活时选择附近空闲的地面。
             var start = seat switch
             {
                 0 => new Vector3(-6, height, 0),
@@ -77,7 +77,7 @@ namespace AiNative.PhysicsSandbox
                     { lowest = candidate; }
                 }
             }
-            // All nine pads are occupied. Place the ball just above the lowest obstruction.
+            // 九个候选点都被占用时，将球放在最低的障碍物上方。
             return lowest;
         }
     }

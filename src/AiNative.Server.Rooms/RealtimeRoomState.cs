@@ -12,8 +12,8 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
     private IRealtimeRoomGame? _game;
     private long _previousTime;
     private bool _closing;
-    // Elapsed clock ticks multiplied by ticksPerSecond. One full step costs TimestampFrequency units.
-    // Carry the integer remainder so extra mailbox polls cannot lose fractions of a step.
+    // 将经过的时钟刻度乘以 ticksPerSecond。每完整一步消耗 TimestampFrequency 个单位。
+    // 保留整数余量，避免额外轮询邮箱时丢失不足一步的时间。
     private Int128 _stepProgress;
     private bool ShouldStep => _game is { Paused: false } && Status == "Running" && ControlAvailable;
 
@@ -65,7 +65,7 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
             }
             if (_game.Paused)
             {
-                // A deferred command waiting for another step would also block the next resume request.
+                // 若允许暂停状态下的命令等下一步结算，就会连下一条恢复请求也一起堵住。
                 _game.CancelPending("RoomNotRunning");
                 ResetClock();
                 Publish();
@@ -109,7 +109,7 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
         { game.Submit(request, seat, ReceiveResult); }
         catch
         {
-            // A failing Submit has an unknown outcome. Cleanup must not turn a retained callback into a receipt.
+            // Submit 抛错时执行结果未知。清理阶段不能把已保留的回调转成正常回执。
             settled = true;
             throw;
         }
