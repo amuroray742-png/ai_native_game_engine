@@ -261,8 +261,8 @@ class FeatureTests(unittest.TestCase):
   </ItemGroup>
 </Project>
 """, encoding="utf-8")
-            with mock.patch.dict(os.environ, {"CustomAfterMicrosoftCommonTargets": str(legacy_audit)}):
-                run(old, sys.executable, "scripts/new_game.py", str(game), "--framework-url", ORIGIN)
+            run(old, sys.executable, "scripts/new_game.py", str(game), "--framework-url", ORIGIN,
+                env=dict(os.environ, CustomAfterMicrosoftCommonTargets=str(legacy_audit)))
             json_dll = game / "Unity/Assets/Plugins/Framework/System.Text.Json.dll"
             legacy_json = json_dll.read_bytes()
             run(game / "Framework", "git", "fetch", str(ROOT), run(ROOT, "git", "rev-parse", "HEAD"))
