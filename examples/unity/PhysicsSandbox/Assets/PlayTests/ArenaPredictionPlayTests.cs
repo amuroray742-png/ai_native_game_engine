@@ -90,6 +90,14 @@ namespace AiNative.Examples.PhysicsPlayTests
             }
         }
 
+        private sealed class TwoGateways : IMessageClient
+        {
+            internal readonly Link First = new(), Second = new();
+
+            public UniTask<IMessageConnection> ConnectAsync(string host, int port, CancellationToken token = default) =>
+                (port == 1 ? First : Second).ConnectAsync(host, port, token);
+        }
+
         private sealed class Counter : IDisposable
         {
             public int Score;
@@ -101,40 +109,66 @@ namespace AiNative.Examples.PhysicsPlayTests
         public IEnumerator ReducingDelayKeepsWireOrderAndDisconnectDiscardsQueuedFrames()
         {
             var link = new Link();
-            using var client = new SandboxRemoteSession(link);
+            using var client = new JsonRoomSession(link, "latency-test", "1");
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello();
-            client.SimulatedUplinkMs = 100;
+            client.SimulatedLatency.UplinkMilliseconds = 100;
             client.PollUplinkLatency();
-            client.SimulatedUplinkMs = 0;
+            client.SimulatedLatency.UplinkMilliseconds = 0;
             var create = client.CreateRoomAsync();
-            client.UpdateNetwork();
+            client.SimulatedLatency.ProcessDueFrames();
             Assert.AreEqual(1, link.Requests.Count, "Only Hello should have reached the wire.");
             yield return new WaitForSecondsRealtime(.12f);
-            client.UpdateNetwork();
+            client.SimulatedLatency.ProcessDueFrames();
             yield return create.ToCoroutine();
             Assert.NotNull(link.Requests[1].Ping);
             Assert.NotNull(link.Requests[2].CreateRoom);
 
-            client.SimulatedUplinkMs = 100;
+            client.SimulatedLatency.UplinkMilliseconds = 100;
             link.Receive(new ClientEnvelope { Ping = new Heartbeat { Nonce = 19 } }, false);
             yield return client.DisconnectAsync().ToCoroutine();
-            client.SimulatedUplinkMs = 0;
+            client.SimulatedLatency.UplinkMilliseconds = 0;
             yield return client.ConnectAsync("another-gateway", 2).ToCoroutine();
             yield return new WaitForSecondsRealtime(.12f);
-            client.UpdateNetwork();
+            client.SimulatedLatency.ProcessDueFrames();
             Assert.AreEqual(4, link.Requests.Count);
             Assert.NotNull(link.Requests[3].Hello);
+        }
+
+        [UnityTest]
+        public IEnumerator RetiringDelayedWriteAllowsItsCallerToReconnectImmediately()
+        {
+            var gateways = new TwoGateways();
+            using var client = new JsonRoomSession(gateways, "latency-test", "1");
+            yield return client.ConnectAsync("first", 1).ToCoroutine();
+            gateways.First.Hello();
+            client.SimulatedLatency.UplinkMilliseconds = 100;
+            async UniTask ReconnectAfterWrite()
+            {
+                await client.CreateRoomAsync();
+                await client.ConnectAsync("second", 2);
+            }
+            var reconnect = ReconnectAfterWrite();
+            yield return client.DisconnectAsync().ToCoroutine();
+            yield return new WaitForSecondsRealtime(.12f);
+            client.SimulatedLatency.ProcessDueFrames();
+            Assert.AreEqual(1, gateways.First.Requests.Count, "The retired CreateRoom must stay off the wire.");
+            Assert.AreEqual(1, gateways.Second.Requests.Count);
+            Assert.NotNull(gateways.Second.Requests[0].Hello);
+            yield return reconnect.ToCoroutine();
+            gateways.Second.Hello(2);
+            Assert.True(client.Welcomed);
         }
 
         [UnityTest]
         public IEnumerator DownlinkDelaysWelcomeAndGameplayInOrderAndClearsOnDisconnect()
         {
             var link = new Link();
-            using var client = new SandboxRemoteSession(link) { SimulatedDownlinkMs = 100 };
+            using var client = new SandboxRemoteSession(link);
+            client.SimulatedLatency.DownlinkMilliseconds = 100;
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello();
-            client.SimulatedDownlinkMs = 0;
+            client.SimulatedLatency.DownlinkMilliseconds = 0;
             link.Receive(new ClientEnvelope { Ping = new Heartbeat { Nonce = 19 } }, false);
             Assert.False(client.Welcomed);
             Assert.False(link.Requests.Any(request => request.Pong != null));
@@ -145,7 +179,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return client.CreateRoomAsync().ToCoroutine();
 
             var world = ArenaFrame();
-            client.SimulatedDownlinkMs = 500;
+            client.SimulatedLatency.DownlinkMilliseconds = 500;
             link.Snapshot(world.ToByteString(), ByteString.Empty, 100, 0, true);
             Assert.IsNull(client.Tick);
             yield return new WaitForSecondsRealtime(.51f);
@@ -163,7 +197,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             link.Ack(1, true, command.TargetTick);
             Assert.Zero(client.LastRequestSequence);
             yield return client.DisconnectAsync().ToCoroutine();
-            client.SimulatedDownlinkMs = 0;
+            client.SimulatedLatency.DownlinkMilliseconds = 0;
             yield return client.ConnectAsync("other-gateway", 2).ToCoroutine();
             link.Hello(2);
             yield return new WaitForSecondsRealtime(.51f);
@@ -549,6 +583,44 @@ namespace AiNative.Examples.PhysicsPlayTests
                 last = sampled;
             }
             Assert.AreEqual(playback.Tick, last, .0001);
+        }
+
+        [TestCase(30, false, false)]
+        [TestCase(60, false, false)]
+        [TestCase(120, false, false)]
+        [TestCase(20, true, false)]
+        [TestCase(60, false, true)]
+        public void RecontactWithASettledBallClosesTheRecordedWallGapWithoutASingleFrameJump(int fps, bool replaceWorld, bool oblique)
+        {
+            using var source = new JoltWorldFactory().Create();
+            source.Add(new BodyDefinition(1, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
+            var remote = new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), new V(10.770583f, 0, 0), Q.Identity);
+            source.Add(remote);
+            var seats = new[] { new ArenaSeat { Seat = 0, BodyId = 1, Lives = 5 } };
+            using var forecast = new SandboxPredictedBodies(new JoltWorldFactory(), source.GetBodies(), seats, 0, 184);
+            var playback = new ArenaPlayback();
+            var bodies = forecast.CurrentBodies;
+            forecast.Affected.Add(2);
+            var rebound = bodies.ToArray();
+            rebound[1] = new ObservedBody(remote, remote.Position, Q.Identity, new V(-.01f, 0, 0), V.Zero, true);
+            var start = oblique ? new Vector3(remote.Position.X - .05f, 0, .55f) : new Vector3(10.217679f, 0, 0);
+            var shown = new Pose(start, Quaternion.identity);
+            for (int frame = 0; frame <= 3 * fps; frame++)
+            {
+                Vector3 previous = shown.position;
+                // Include one long frame. Missed renders must not spend a backlog of corrections.
+                double now = (double)frame / fps + (frame >= 4 ? .2 : 0);
+                using var replacement = replaceWorld
+                    ? new SandboxPredictedBodies(new JoltWorldFactory(), bodies, seats, 0, 184 + frame) : null;
+                var current = replacement ?? forecast;
+                current.Affected.Add(2);
+                playback.Begin(now, .1f, .5f, current, frame <= 1 ? rebound : current.CurrentBodies);
+                shown = playback.Present(1, bodies[1], shown, false);
+                Assert.LessOrEqual(Vector3.Distance(shown.position, previous), .010002f);
+                Assert.GreaterOrEqual(shown.position.x, previous.x);
+                if (frame <= 1) { Assert.AreEqual(previous, shown.position, "Do not correct forward during the rebound"); }
+            }
+            Assert.Less(Vector3.Distance(SandboxDisplay.Vector(bodies[1].Position), shown.position), .00001f);
         }
 
         [Test]

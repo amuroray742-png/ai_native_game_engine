@@ -74,11 +74,13 @@ python scripts/server/compare_arena_prediction.py TestResults/server/arena-befor
 
 ## Windows 双客户端碰撞复验
 
-先按「联机球赛」一节启动服务器，再用同版本的 Windows Player 跑两局。第一局持续推对手的球，第二局碰撞后反向移动。脚本比较两端权威轨迹，并测量画面回退和重新接触时的位置跳变。
+先按「联机球赛」一节启动服务器，再用同版本的 Windows Player 跑下面四局。每局 A 操作、B 保持空闲。两个客户端使用相同的延迟设置。脚本检查两端连续画面的网络播放帧和 B 球显示帧，并将 A 画面中的 B 球位移与对应显示时间的服务器运动方向核对。持续推球还会检查墙边停稳后的单帧位移（默认上限 10.1 毫米，包含物理微动）和最终位置误差（0.1 毫米）。每次使用新的输出目录。
 
 ```powershell
 python scripts/server/verify_arena_contact.py TestResults/arena-contact-push --player C:/build/PhysicsSandbox.exe --scenario push
 python scripts/server/verify_arena_contact.py TestResults/arena-contact-reverse --player C:/build/PhysicsSandbox.exe --scenario reverse
+python scripts/server/verify_arena_contact.py TestResults/arena-delayed-push --player C:/build/PhysicsSandbox.exe --scenario push --uplink-ms 60 --downlink-ms 80
+python scripts/server/verify_arena_contact.py TestResults/arena-delayed-reverse --player C:/build/PhysicsSandbox.exe --scenario reverse --uplink-ms 60 --downlink-ms 80
 ```
 
 ## 资源与生命周期

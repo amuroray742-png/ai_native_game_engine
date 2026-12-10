@@ -28,10 +28,19 @@ namespace AiNative.Unity.Multiplayer
 
         public PredictedRoom(JsonRoomSession session, Func<JsonElement, TWorld> restoreVisibleWorld,
             Action<TWorld, JsonElement> applyGameCommand, Action<TWorld> step, int maximumLead = 24)
+            : this(session, restoreVisibleWorld, applyGameCommand, step, maximumLead, null) { }
+
+        /// <summary>Optionally limit all physics advances within one Unity render frame,
+        /// including advances triggered by command receipts between Update calls.</summary>
+        public PredictedRoom(JsonRoomSession session, Func<JsonElement, TWorld> restoreVisibleWorld,
+            Action<TWorld, JsonElement> applyGameCommand, Action<TWorld> step, int maximumLead, int? maximumStepsPerFrame)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _restore = restoreVisibleWorld ?? throw new ArgumentNullException(nameof(restoreVisibleWorld));
-            Simulation = new RealtimePrediction<TWorld, JsonElement>(applyGameCommand, step, maximumLead);
+            Simulation = maximumStepsPerFrame.HasValue
+                ? new RealtimePrediction<TWorld, JsonElement>(applyGameCommand, step, maximumLead, false,
+                    maximumStepsPerFrame.Value, () => UnityEngine.Time.frameCount)
+                : new RealtimePrediction<TWorld, JsonElement>(applyGameCommand, step, maximumLead);
             session.FrameReceived += Frame;
             session.InputSent += Input;
             session.InputResult += Confirm;

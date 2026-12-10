@@ -22,6 +22,11 @@ namespace AiNative.Hosting
         private readonly Action<TWorld> _step;
         private readonly int _maximumLead;
         private readonly bool _useTargetSteps;
+        private readonly Func<long>? _frameNumber;
+        private readonly int _maximumStepsPerFrame;
+        private long? _budgetFrame;
+        private int _stepsRemaining, _frameReplaySteps;
+        private long _automaticTarget;
         private readonly List<Input> _pending = new List<Input>();
         private Func<TWorld>? _restore;
         private bool _predictFromBaseline;
@@ -41,6 +46,30 @@ namespace AiNative.Hosting
             _maximumLead = maximumLead;
             _useTargetSteps = useTargetSteps;
         }
+
+        /// <summary>Share a physics-step budget across all advances, inputs and corrections in one
+        /// render frame. The host supplies a stable frame number, including during network callbacks.</summary>
+        public RealtimePrediction(Action<TWorld, TCommand> apply, Action<TWorld> step, int maximumLead,
+            bool useTargetSteps, int maximumStepsPerFrame, Func<long> frameNumber)
+            : this(apply, step, maximumLead, useTargetSteps)
+        {
+            if (maximumStepsPerFrame < 1)
+            { throw new ArgumentOutOfRangeException(nameof(maximumStepsPerFrame)); }
+            _maximumStepsPerFrame = maximumStepsPerFrame;
+            _frameNumber = frameNumber ?? throw new ArgumentNullException(nameof(frameNumber));
+        }
+
+        /// <summary>Actual first-time and repeated physics steps in this world generation.
+        /// Snapshots and disabled prediction advance the clock without counting as work.</summary>
+        public long ForwardSteps { get; private set; }
+        public long ReplaySteps { get; private set; }
+        public long FurthestSimulatedTick { get; private set; }
+
+        /// <summary>Work performed in the current host render frame, zero in idle frames
+        /// or without a configured frame clock. Reading these counts never spends budget.</summary>
+        public int FrameForwardSteps => _frameNumber != null && _budgetFrame == _frameNumber()
+            ? _maximumStepsPerFrame - _stepsRemaining - _frameReplaySteps : 0;
+        public int FrameReplaySteps => _frameNumber != null && _budgetFrame == _frameNumber() ? _frameReplaySteps : 0;
 
         public TWorld? World { get; private set; }
         public long Tick { get; private set; }
@@ -106,7 +135,7 @@ namespace AiNative.Hosting
         }
 
         public void Predict(long requestSequence, TCommand command) =>
-            QueueInput(requestSequence, command, checked(Tick + 1));
+            QueueInput(requestSequence, command, checked(Math.Max(Tick, Math.Min(_automaticTarget, Horizon)) + 1));
 
         public void Predict(long requestSequence, TCommand command, long requestedStep) =>
             QueueInput(requestSequence, command, _useTargetSteps ? requestedStep :
@@ -127,7 +156,7 @@ namespace AiNative.Hosting
             if (step <= Tick)
             { Rebuild(Tick); }
             else
-            { AdvanceTo(step); }
+            { AdvanceAutomatically(step); }
         }
 
         // A partial receipt can advance the clock while its positions still omit another local input.
@@ -175,20 +204,44 @@ namespace AiNative.Hosting
             World = null;
             Tick = _baseline;
             if (!_useTargetSteps && (HasPending || _predictFromBaseline))
-            { AdvanceTo(Math.Max(target, checked(_baseline + 1))); }
+            { AdvanceAutomatically(Math.Max(target, checked(_baseline + 1))); }
+            else
+            { _automaticTarget = 0; }
+        }
+
+        private void AdvanceAutomatically(long tick)
+        {
+            if (_frameNumber != null)
+            { _automaticTarget = Math.Min(Horizon, Math.Max(_automaticTarget, tick)); }
+            AdvanceTo(tick);
         }
 
         public void AdvanceTo(long tick)
         {
             if (_restore == null || (!HasPending && !_predictFromBaseline))
             { return; }
-            long end = Math.Min(tick, Horizon);
+            long end = Math.Min(Math.Max(tick, _automaticTarget), Horizon);
             if (Tick >= end)
             { return; }
             if (!Enabled)
             {
                 Tick = end;
+                if (Tick >= _automaticTarget)
+                { _automaticTarget = 0; }
                 return;
+            }
+            if (_frameNumber != null)
+            {
+                long frame = _frameNumber();
+                if (_budgetFrame != frame)
+                {
+                    _budgetFrame = frame;
+                    _stepsRemaining = _maximumStepsPerFrame;
+                    _frameReplaySteps = 0;
+                }
+                end = Tick + Math.Min(end - Tick, _stepsRemaining);
+                if (Tick >= end)
+                { return; }
             }
             World ??= _restore();
             while (Tick < end)
@@ -201,7 +254,19 @@ namespace AiNative.Hosting
                 }
                 _step(World);
                 Tick = next;
+                if (_frameNumber != null)
+                { _stepsRemaining--; }
+                if (next <= FurthestSimulatedTick)
+                {
+                    ReplaySteps++;
+                    if (_frameNumber != null)
+                    { _frameReplaySteps++; }
+                }
+                else
+                { ForwardSteps++; FurthestSimulatedTick = next; }
             }
+            if (Tick >= _automaticTarget)
+            { _automaticTarget = 0; }
         }
 
         public void Reset()
@@ -210,6 +275,8 @@ namespace AiNative.Hosting
             _restore = null;
             _predictFromBaseline = false;
             _baseline = _observedTick = _lastIssued = _processed = 0;
+            _automaticTarget = ForwardSteps = ReplaySteps = FurthestSimulatedTick = 0;
+            // A room change can occur within the same render. Keep the already spent frame budget.
             Rebuild(0);
         }
 

@@ -1,0 +1,276 @@
+{
+  "date": "2026-12-10",
+  "base": "597801d9727a5c0cfb4e8572460b726ac682e25d",
+  "platform": "Windows x64, Unity 6000.3.23f1, IL2CPP, Direct3D 11",
+  "server": "PhysicsSandbox on loopback, two independent Player processes per room",
+  "dotnetPassed": 289,
+  "unityPredictionPlayModePassed": 17,
+  "measurementTestsPassed": 2,
+  "maxCumulativePullbackAllowedMm": 0.1,
+  "tickRegressionTolerance": 1e-07,
+  "buildSha256": {
+    "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+    "GameAssembly.dll": "d209cba401f61297786a6c85b644ba7b42ab02dcae0b415a28ee2b48e89294b5",
+    "AiNative.Hosting.dll": "6c6e94978df68a61543bb80f2a5fed51cd0934501b2356bbd7f798c71f7c5ccc"
+  },
+  "sourceSha256Lf": {
+    "src/AiNative.Hosting/Presentation/SnapshotPlayback.cs": "e4c10cd5b0e658ee0f185aa93df0e98cb0fc52991a4056e464c52b72cbe3fe47",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaPlayback.cs": "3ad27e4e8002ca1c448803e78b3b26c3ae244c4ffb308bb2447c9ebe6cf9e4ef",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaContactSmoke.cs": "613530b2f756146a99bea20e0b04eb7717e1e3fd7498e011563e54ba369dc6c0",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaClientSmoke.cs": "7b26a9d23e2320fbf53ce223b36753875dc0a6a1b9153d94d3b28e91862c30ba",
+    "scripts/server/verify_arena_contact.py": "858e2f2231489f58129e4d39ca22027198a058af3677209a2c68521f98cf658d",
+    "scripts/test_verify_arena_contact.py": "8e68be1748ac9e51217923a494f63056ff754e05c7b98e007cf8d320a0baeee5",
+    "tests/AiNative.Tests/PresentationTests.cs": "213ec00362970887e8c42c84099654212294dc1253fd05d86c77544a24b63abe"
+  },
+  "tracesSha256": "63cc56b404506d7a07ed105e4eecf94e66ad52cd2e50f48565be366aa777d17d",
+  "runs": {
+    "direct-push-1": {
+      "frames": 59,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 81,
+      "firstContactPredictedTick": 125.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 59,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 0,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 51,
+      "awayWhileStillMm": 0.009499999999107445,
+      "maxRestingMotionMm": 92.34809999999882,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        240,
+        233
+      ],
+      "scenario": "push",
+      "uplinkMs": 0,
+      "downlinkMs": 0
+    },
+    "direct-reverse-1": {
+      "frames": 98,
+      "releases": 1,
+      "slowedFrames": 24,
+      "commonSnapshots": 81,
+      "firstContactPredictedTick": 125.0,
+      "lastForwardAuthorityTick": 219.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 95,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 8,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 2,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        230,
+        231
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 0,
+      "downlinkMs": 0
+    },
+    "delayed-push-1": {
+      "frames": 58,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 75,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 58,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 0,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 47,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0.009499999999107445,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        238,
+        220
+      ],
+      "scenario": "push",
+      "uplinkMs": 60,
+      "downlinkMs": 80
+    },
+    "delayed-reverse-1": {
+      "frames": 111,
+      "releases": 1,
+      "slowedFrames": 50,
+      "commonSnapshots": 79,
+      "firstContactPredictedTick": 125.0,
+      "lastForwardAuthorityTick": 219.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 108,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 7,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 2,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        231,
+        240
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 60,
+      "downlinkMs": 80
+    },
+    "direct-push-2": {
+      "frames": 58,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 81,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 58,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 0,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 49,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0.009499999999107445,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        238,
+        234
+      ],
+      "scenario": "push",
+      "uplinkMs": 0,
+      "downlinkMs": 0
+    },
+    "direct-reverse-2": {
+      "frames": 101,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 81,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 216.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 98,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 13,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 0,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        235,
+        235
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 0,
+      "downlinkMs": 0
+    },
+    "delayed-push-2": {
+      "frames": 49,
+      "releases": 1,
+      "slowedFrames": 17,
+      "commonSnapshots": 80,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 49,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 0,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 48,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0.08590000000019415,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        226,
+        230
+      ],
+      "scenario": "push",
+      "uplinkMs": 60,
+      "downlinkMs": 80
+    },
+    "delayed-reverse-2": {
+      "frames": 106,
+      "releases": 1,
+      "slowedFrames": 50,
+      "commonSnapshots": 81,
+      "firstContactPredictedTick": 125.0,
+      "lastForwardAuthorityTick": 213.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 106,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 17,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 0,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        240,
+        234
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 60,
+      "downlinkMs": 80
+    }
+  }
+}

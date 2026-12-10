@@ -37,8 +37,8 @@ namespace AiNative.Examples.PhysicsPlay
             _ball = ball;
             _seat = seat;
             _output = output;
-            _session.SimulatedUplinkMs = seat == 1 ? 60 : 0;
-            _session.SimulatedDownlinkMs = seat == 1 ? 80 : seat == 2 ? 350 : 0;
+            _session.SimulatedLatency.UplinkMilliseconds = seat == 1 ? 60 : 0;
+            _session.SimulatedLatency.DownlinkMilliseconds = seat == 1 ? 80 : seat == 2 ? 350 : 0;
             _session.Benchmark = this;
             _session.Frame += Observe;
             RenderPipelineManager.endCameraRendering += Rendered;
@@ -62,7 +62,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             long tick = _session.Tick!.Value;
             _neutral = _session.Bodies.Count(b => b.Dynamic) - _session.MotionFrame!.Players.Count(p => p.Lives > 0);
-            if (_seat == 2) { _session.SimulatedDownlinkMs = 350 + (int)((tick / 15) % 3 - 1) * 30; }
+            if (_seat == 2) { _session.SimulatedLatency.DownlinkMilliseconds = 350 + (int)((tick / 15) % 3 - 1) * 30; }
             if (_trial == 0) { return; }
             long jump = _session.NextJumpTick - AiNative.PhysicsSandbox.ArenaRules.JumpCooldownSteps;
             if (!_applied && jump >= _target)
@@ -120,16 +120,21 @@ namespace AiNative.Examples.PhysicsPlay
         internal readonly struct Timing : IDisposable
         {
             private readonly ArenaPredictionBenchmark _owner;
-            private readonly long _begin;
+            private readonly long _begin, _initialSteps;
             private readonly bool? _replay;
             internal Timing(ArenaPredictionBenchmark owner, bool? replay)
-            { _owner = owner; _replay = replay; _begin = Stopwatch.GetTimestamp(); }
+            {
+                _owner = owner;
+                _replay = replay;
+                _initialSteps = replay == true ? owner._session.CorrectionSteps : owner._session.ForwardSteps;
+                _begin = Stopwatch.GetTimestamp();
+            }
             public void Dispose()
             {
                 long elapsed = Stopwatch.GetTimestamp() - _begin;
-                if (_replay == true) { _owner._replayTime += elapsed; }
-                else if (_replay == false) { _owner._forwardTime += elapsed; }
-                else { _owner._cpu += elapsed; }
+                if (!_replay.HasValue) { _owner._cpu += elapsed; }
+                else if (_replay.Value && _owner._session.CorrectionSteps > _initialSteps) { _owner._replayTime += elapsed; }
+                else if (!_replay.Value && _owner._session.ForwardSteps > _initialSteps) { _owner._forwardTime += elapsed; }
             }
         }
 
@@ -144,7 +149,7 @@ namespace AiNative.Examples.PhysicsPlay
             _session.Benchmark = null;
             _session.Frame -= Observe;
             RenderPipelineManager.endCameraRendering -= Rendered;
-            _session.SimulatedDownlinkMs = _session.SimulatedUplinkMs = 0;
+            _session.SimulatedLatency.DownlinkMilliseconds = _session.SimulatedLatency.UplinkMilliseconds = 0;
         }
     }
 }

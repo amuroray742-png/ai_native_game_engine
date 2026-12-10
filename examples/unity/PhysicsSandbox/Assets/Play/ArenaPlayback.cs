@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using AiNative.Hosting;
 using AiNative.Physics;
 using AiNative.PhysicsSandbox;
 using UnityEngine;
@@ -15,40 +16,37 @@ namespace AiNative.Examples.PhysicsPlay
             internal bool InContact;
             internal double LastSampleTick = -1;
             internal Pose LastRaw;
-            internal double ReleaseStart, Gap, Anchored = double.NegativeInfinity;
+            internal PlaybackHandoff Handoff;
+            internal double Anchored = double.NegativeInfinity;
             internal Vector3 Offset;
+            internal float PositionWeight;
+            internal double PositionUpdatedAt;
             internal Quaternion RotationOffset = Quaternion.identity;
         }
 
-        private readonly List<(long Tick, IReadOnlyList<ObservedBody> Bodies)> _frames = new();
+        private readonly SnapshotPlayback<IReadOnlyList<ObservedBody>> _playback =
+            new(ArenaRules.TicksPerSecond, historySteps: ArenaRules.TicksPerSecond);
+        private SnapshotInterpolation<IReadOnlyList<ObservedBody>>? _networkSample;
         private readonly Dictionary<ulong, Transition> _transitions = new();
         private IReadOnlyList<ObservedBody>? _predicted;
         private SandboxPredictedBodies? _world;
-        private double _received, _now;
-        private int _upper;
+        private double _now;
         private float _minimumSpeed;
-        private bool _started, _worldChanged;
+        private bool _worldChanged;
         private long _previousDrawTick, _drawTick = -1;
-        internal double Tick { get; private set; }
+        internal double Tick => _playback.Tick;
 
         internal void Reset()
         {
-            _frames.Clear();
+            _playback.Reset();
+            _networkSample = null;
             _transitions.Clear();
             _world = null;
             _drawTick = -1;
-            _started = false;
         }
 
-        internal void Observe(long tick, IReadOnlyList<ObservedBody> bodies, double now)
-        {
-            if (_frames.Count > 0 && _frames[^1].Tick == tick) { _frames[^1] = (tick, bodies); return; }
-            if (_frames.Count == 0) { Tick = tick; _now = now; }
-            _frames.Add((tick, bodies));
-            _received = now;
-            // Up to half a second of interpolation delay, with room for the two bracketing snapshots.
-            while (_frames.Count > 2 && _frames[1].Tick < tick - ArenaRules.TicksPerSecond) { _frames.RemoveAt(0); }
-        }
+        internal void Observe(long tick, IReadOnlyList<ObservedBody> bodies, double now) =>
+            _playback.Observe(tick, bodies, now);
 
         internal void Begin(double now, float delay, float minimumSpeed,
             SandboxPredictedBodies? world, IReadOnlyList<ObservedBody>? predicted)
@@ -60,21 +58,9 @@ namespace AiNative.Examples.PhysicsPlay
             _predicted = predicted;
             _minimumSpeed = Mathf.Clamp(minimumSpeed, .1f, .95f);
             if (world == null) { _transitions.Clear(); }
-            if (_frames.Count == 0) { return; }
-            double elapsed = Math.Max(0, now - _now);
             _now = now;
-            long head = _frames[^1].Tick;
-            const int rate = ArenaRules.TicksPerSecond;
-            double desired = head + (now - _received - delay) * rate;
-            if (!_started && desired > Tick) { Tick = Math.Min(head, desired); _started = true; }
-            else if (_started)
-            {
-                double steps = elapsed * rate;
-                Tick = Math.Min(head, Tick + steps + Math.Clamp(desired - Tick - steps, -steps * .1, steps * .1));
-            }
-            Tick = Math.Max(_frames[0].Tick, Tick);
-            _upper = 0;
-            while (_upper + 1 < _frames.Count && _frames[_upper].Tick < Tick) { _upper++; }
+            _playback.Advance(now, delay);
+            _networkSample = _playback.TrySample(Tick, out var sample) ? sample : null;
         }
 
         internal double PresentedTick(ulong id) => _transitions.TryGetValue(id, out var state) ? state.LastSampleTick : Tick;
@@ -84,14 +70,14 @@ namespace AiNative.Examples.PhysicsPlay
         internal Pose Present(int index, ObservedBody body, Pose shown, bool created)
         {
             if (_world == null || _predicted == null || index >= _predicted.Count || _predicted[index].Id != body.Id)
-            { return NetworkPose(body, Tick, _upper); }
+            { return NetworkPose(body, _networkSample); }
 
             bool contact = _world.Affected.Contains(body.Id);
             if (!_transitions.TryGetValue(body.Id, out var state))
             {
                 // A short impact can happen entirely between two draws.
                 if (!contact && _world.LastContactStep(body.Id) <= _previousDrawTick)
-                { return NetworkPose(body, Tick, _upper); }
+                { return NetworkPose(body, _networkSample); }
                 _transitions.Add(body.Id, state = new Transition());
             }
 
@@ -102,57 +88,81 @@ namespace AiNative.Examples.PhysicsPlay
             {
                 pose = PoseOf(_predicted[index]);
                 if (!created && !state.InContact && !_world.IsLocalBall(body.Id))
-                { Anchor(state, shown, pose); }
+                { Anchor(state, shown, pose, holdFirstFrame: true); }
                 else if (!first && _worldChanged)
                 {
                     var previous = _world.BodyAt((long)state.LastSampleTick, index, body.Id);
                     // A new baseline can already be newer than our last draw. Keep the
                     // local ball's jump visible even when that earlier step is unavailable.
-                    if (previous != null) { Anchor(state, shown, PoseOf(previous)); }
-                    else { Anchor(state, _world.IsLocalBall(body.Id) ? pose : shown, pose); }
+                    Pose reference = previous == null ? pose : PoseOf(previous);
+                    if (Revised(reference, state.LastRaw))
+                    {
+                        Pose origin = previous == null && _world.IsLocalBall(body.Id) ? pose : shown;
+                        Anchor(state, origin, reference);
+                    }
                 }
             }
             else
             {
                 if (first || state.InContact)
                 {
-                    state.ReleaseStart = Tick;
-                    state.Gap = Math.Max(0, Math.Max(_drawTick, state.LastSampleTick) - Tick);
+                    state.Handoff = new PlaybackHandoff(Tick, Math.Max(_drawTick, state.LastSampleTick), _minimumSpeed);
                 }
-                sampleTick = ReleaseTick(state);
+                sampleTick = state.Handoff.Sample(Tick);
                 // A newer snapshot or rebuilt world may revise the previously displayed step.
                 // Measure the correction there so ordinary forward movement is preserved.
                 if (!first && TrySample(state.LastSampleTick, index, body, out Pose before) &&
-                    ((before.position - state.LastRaw.position).sqrMagnitude > 1e-8f ||
-                     Mathf.Abs(Quaternion.Dot(before.rotation, state.LastRaw.rotation)) < .999999f))
+                    Revised(before, state.LastRaw))
                 { Anchor(state, shown, before); }
                 if (!TrySample(sampleTick, index, body, out pose)) { return shown; }
-                if (first && !created) { Anchor(state, shown, pose); }
+                if (first && !created) { Anchor(state, shown, pose, holdFirstFrame: true); }
             }
 
             state.InContact = contact;
             state.LastRaw = pose;
             state.LastSampleTick = sampleTick;
             float remaining = 1 - Mathf.Clamp01((float)((_now - state.Anchored) / .1));
-            if (!contact && sampleTick <= Tick && remaining == 0) { _transitions.Remove(body.Id); }
-            pose.position += state.Offset * remaining;
+            // Preserve real motion. Only the remaining presentation error is rate-limited:
+            // recontact at a wall can leave half a metre between the two timelines.
+            float positionWeight = remaining;
+            if (!_world.IsLocalBall(body.Id))
+            {
+                float length = state.Offset.magnitude;
+                float speed = Mathf.Min(.6f, length / .1f);
+                float travel = Mathf.Min(.01f, speed * (float)Math.Max(0, _now - state.PositionUpdatedAt));
+                if (contact && length > 0 && state.PositionWeight > 0)
+                {
+                    Vector3 direction = state.Offset / length;
+                    // While the ball rebounds, correcting against its velocity can cancel real
+                    // travel, but must never reverse it (even if two draws use the same tick).
+                    Vector3 velocity = SandboxDisplay.Vector(_predicted[index].Velocity);
+                    float opposing = Vector3.Dot(velocity, direction);
+                    if (velocity.sqrMagnitude > 1e-6f && opposing > 0)
+                    {
+                        Vector3 uncorrected = pose.position + state.Offset * state.PositionWeight;
+                        float alongVelocity = Vector3.Dot(uncorrected - shown.position, velocity);
+                        travel = Mathf.Min(travel, Mathf.Max(0, alongVelocity) / opposing);
+                    }
+                }
+                positionWeight = length > 0 ? Mathf.MoveTowards(state.PositionWeight, 0, travel / length) : 0;
+            }
+            state.PositionWeight = positionWeight;
+            state.PositionUpdatedAt = _now;
+            if (!contact && sampleTick <= Tick && positionWeight == 0 && remaining == 0) { _transitions.Remove(body.Id); }
+            pose.position += state.Offset * positionWeight;
             pose.rotation = Quaternion.Slerp(Quaternion.identity, state.RotationOffset, remaining) * pose.rotation;
             return pose;
         }
 
-        // Measured in network playback steps. If the buffer stalls, both clocks wait together.
-        // SmoothStep's steepest slope is 1.5, so this duration bounds the slowest playback rate.
-        private double ReleaseTick(Transition state)
-        {
-            if (state.Gap <= 0) { return Tick; }
-            double duration = 1.5 * state.Gap / (1 - _minimumSpeed);
-            double t = Math.Clamp((Tick - state.ReleaseStart) / duration, 0, 1);
-            return Tick + state.Gap * (1 - t * t * (3 - 2 * t));
-        }
+        private static bool Revised(Pose sample, Pose previous) =>
+            (sample.position - previous.position).sqrMagnitude > 1e-8f ||
+            Mathf.Abs(Quaternion.Dot(sample.rotation, previous.rotation)) < .999999f;
 
-        private void Anchor(Transition state, Pose shown, Pose reference)
+        private void Anchor(Transition state, Pose shown, Pose reference, bool holdFirstFrame = false)
         {
             state.Anchored = _now;
+            if (holdFirstFrame) { state.PositionUpdatedAt = _now; }
+            state.PositionWeight = 1;
             state.Offset = shown.position - reference.position;
             state.RotationOffset = shown.rotation * Quaternion.Inverse(reference.rotation);
         }
@@ -160,15 +170,13 @@ namespace AiNative.Examples.PhysicsPlay
         private bool TrySample(double tick, int index, ObservedBody body, out Pose pose)
         {
             pose = default;
-            if (_frames.Count == 0 || tick < _frames[0].Tick || tick > _drawTick) { return false; }
-            if (tick <= _frames[^1].Tick)
+            if (!_networkSample.HasValue || tick > _drawTick) { return false; }
+            if (_playback.TrySample(tick, out var sample))
             {
-                int upper = _upper;
-                while (upper > 0 && _frames[upper - 1].Tick >= tick) { upper--; }
-                while (_frames[upper].Tick < tick) { upper++; }
-                pose = NetworkPose(body, tick, upper);
+                pose = NetworkPose(body, sample);
                 return true;
             }
+            if (tick < Tick) { return false; }
 
             long lower = (long)Math.Floor(tick);
             var a = _world!.BodyAt(lower, index, body.Id);
@@ -178,17 +186,16 @@ namespace AiNative.Examples.PhysicsPlay
             return true;
         }
 
-        private Pose NetworkPose(ObservedBody body, double tick, int upperIndex)
+        private static Pose NetworkPose(ObservedBody body, SnapshotInterpolation<IReadOnlyList<ObservedBody>>? sample)
         {
-            if (_frames.Count == 0) { return PoseOf(body); }
-            var upper = _frames[upperIndex];
-            var end = Find(upper.Bodies, body.Id);
+            if (!sample.HasValue) { return PoseOf(body); }
+            var pair = sample.Value;
+            var end = Find(pair.To, body.Id);
             if (end == null || end.Shape != body.Shape || end.Size != body.Size) { return PoseOf(body); }
-            if (upperIndex == 0 || tick == upper.Tick) { return PoseOf(end); }
-            var lower = _frames[upperIndex - 1];
-            var start = Find(lower.Bodies, body.Id);
+            if (pair.Fraction == 0) { return PoseOf(end); }
+            var start = Find(pair.From, body.Id);
             if (start == null || start.Shape != end.Shape || start.Size != end.Size) { return PoseOf(end); }
-            return Mix(PoseOf(start), PoseOf(end), (float)((tick - lower.Tick) / (upper.Tick - lower.Tick)));
+            return Mix(PoseOf(start), PoseOf(end), (float)pair.Fraction);
         }
 
         private static ObservedBody? Find(IReadOnlyList<ObservedBody> bodies, ulong id)

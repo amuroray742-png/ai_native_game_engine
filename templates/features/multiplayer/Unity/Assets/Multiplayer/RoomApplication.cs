@@ -37,12 +37,15 @@ namespace GameRooms
             Update();
         }
 
+        public int FrameForwardSteps => preview?.FrameForwardSteps ?? 0;
+        public int FrameReplaySteps => preview?.FrameReplaySteps ?? 0;
+
         public void UsePrediction<TWorld>(Func<JsonElement, TWorld> restore, Action<TWorld, JsonElement> apply,
-            Action<TWorld> step, Func<TWorld, JsonElement> observe) where TWorld : class, IDisposable
+            Action<TWorld> step, Func<TWorld, JsonElement> observe, int maximumStepsPerFrame = 24) where TWorld : class, IDisposable
         {
             if (Game.Module.Timing.TicksPerSecond <= 0 || preview != null)
             { throw new InvalidOperationException("Configure one prediction world for a fixed-step game."); }
-            preview = new RoomPreview<TWorld>(Session, restore, apply, step, observe);
+            preview = new RoomPreview<TWorld>(Session, restore, apply, step, observe, maximumStepsPerFrame);
         }
 
         internal UniTask SubmitAsync(JsonElement input)

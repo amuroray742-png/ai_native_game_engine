@@ -1,0 +1,361 @@
+{
+  "platform": "Windows x64, Unity 6000.3.23f1 IL2CPP, Direct3D 11, loopback",
+  "date": "2026-12-10",
+  "base": "597801d9727a5c0cfb4e8572460b726ac682e25d",
+  "sourceSha256Lf": {
+    "src/AiNative.Hosting/RealtimePrediction.cs": "6402168048b0588388550999a1a6356fded4e581be0d84c5f72ad42f1331a9ae",
+    "src/AiNative.Hosting/Presentation/PlaybackHandoff.cs": "b8772c6bce38c3a699bbcc308f1f445a1de5bcb4f52954964fe3c390dab41f9d",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaPlayback.cs": "7d8330581878bb6efc737d682655d93dfaa4c67c109e09446ede380fe29c3668",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs": "e2b4c420d828ddcc952930666669a2409f86ce6e9680a3b6fd391fcfeac669cc",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaPredictionBenchmark.cs": "24a3d521ce452d2448b863b39d6ead9596d30c05fddc79a3a8ac797c4c2b617c",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaContactSmoke.cs": "5d7c0e6481efe2ee1d4553f5bf4f74552a770968d79100f3b2e11102ea18147f",
+    "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaPredictionPlayTests.cs": "755cbce42acd49b27a50bdd673d1b22302bd5bbe9ac629cf08f75e5c84f7dd50",
+    "packages/com.ainative.unity.multiplayer/Runtime/PredictedRoom.cs": "3cde1516533dd28eb2039c7cc9b708d0f7ea1bfc51116bbc931d47a75d7a98ca",
+    "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomApplication.cs": "3689b93061541026b20817926583b33a642337d5a69f76765c882674bebbaa94",
+    "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomPreview.cs": "9d64636ee7bd12bd48e4419de257831c366c1a6b28c16b5e043daeb892af40a4",
+    "scripts/server/verify_arena_contact.py": "4ccebb5de751657cd68a921ab45e928b458c26a4d6feff9d71ac78c7480dafa3"
+  },
+  "buildSha256": {
+    "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+    "GameAssembly.dll": "1aa68faf78e26d873d0efe716282cb26a218e48fc4d226c71b8e355e5908e66a",
+    "AiNative.Hosting.dll": "fdd1054dc0fcea0a9092b5cc16d06250b4dab728c2b8122411dc5ecc03cb1557"
+  },
+  "tracesSha256": "fd40a0229d01992c964a49f1765f930a9c184e570a17c67f8f2f2dbfb787c98c",
+  "tests": {
+    "engine": 292,
+    "server": 411,
+    "measurement": 3,
+    "templateRuntimeCompiled": true,
+    "playMode": 42,
+    "editMode": 26
+  },
+  "baselineWallStepMm": 92.34809999999882,
+  "maxRestingStepAllowedMm": 10.1,
+  "maxSettleErrorAllowedMm": 0.1,
+  "maxPullbackAllowedMm": 0.1,
+  "matches": {
+    "direct-push-1": {
+      "frames": 55,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 96,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 55,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 2,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 90,
+      "awayWhileStillMm": 0.0848000000015503,
+      "maxRestingMotionMm": 10.009199999998941,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        283,
+        282
+      ],
+      "scenario": "push",
+      "uplinkMs": 0,
+      "downlinkMs": 0,
+      "maxRecontactGapMm": 535.3307999999988,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.06609999999973581
+    },
+    "direct-push-2": {
+      "frames": 57,
+      "releases": 1,
+      "slowedFrames": 19,
+      "commonSnapshots": 97,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 57,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 3,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 89,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 10.009800000000624,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        285,
+        283
+      ],
+      "scenario": "push",
+      "uplinkMs": 0,
+      "downlinkMs": 0,
+      "maxRecontactGapMm": 607.8337999999999,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "direct-reverse-1": {
+      "frames": 97,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 97,
+      "firstContactPredictedTick": 125.0,
+      "lastForwardAuthorityTick": 219.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 94,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 27,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 31,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        283,
+        286
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 0,
+      "downlinkMs": 0,
+      "maxRecontactGapMm": 0,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "direct-reverse-2": {
+      "frames": 100,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 96,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 216.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 97,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 32,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 30,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        282,
+        288
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 0,
+      "downlinkMs": 0,
+      "maxRecontactGapMm": 0,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "delayed-push-1": {
+      "frames": 53,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 96,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 53,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 3,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 90,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 10.009800000000624,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        282,
+        288
+      ],
+      "scenario": "push",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "maxRecontactGapMm": 466.78539999999913,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "delayed-push-2": {
+      "frames": 59,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 97,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 59,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 3,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 84,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 10.007800000000344,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        281,
+        282
+      ],
+      "scenario": "push",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "maxRecontactGapMm": 466.78539999999913,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "delayed-reverse-1": {
+      "frames": 103,
+      "releases": 1,
+      "slowedFrames": 47,
+      "commonSnapshots": 96,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 216.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 100,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 33,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 29,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        280,
+        282
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "maxRecontactGapMm": 0,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "delayed-reverse-2": {
+      "frames": 110,
+      "releases": 1,
+      "slowedFrames": 50,
+      "commonSnapshots": 97,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 216.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 107,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 31,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 25,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        283,
+        283
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "maxRecontactGapMm": 0,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    }
+  },
+  "fourClients": {
+    "scenario": {
+      "seats": [
+        0,
+        3,
+        1,
+        2
+      ],
+      "commonFrames": 41,
+      "firstTick": 300,
+      "lastTick": 420,
+      "lastWorldSha256": "5603f29bbc6e59013fd980b788250d9ee7a1458a4f16c731bc886cdf115878d2",
+      "winnerSeat": 0,
+      "reconnectedClient": 3
+    },
+    "budgetPerRender": 60,
+    "measurementsBySeat": {
+      "0": {
+        "renderSamples": 6860,
+        "forwardSteps": 7098,
+        "replaySteps": 217,
+        "maxStepsInOneRender": 8,
+        "jumpsAtTarget": 20,
+        "authorityJumpsAtTarget": 20
+      },
+      "1": {
+        "renderSamples": 6863,
+        "forwardSteps": 7201,
+        "replaySteps": 943,
+        "maxStepsInOneRender": 14,
+        "jumpsAtTarget": 20,
+        "authorityJumpsAtTarget": 20
+      },
+      "2": {
+        "renderSamples": 6866,
+        "forwardSteps": 7203,
+        "replaySteps": 2079,
+        "maxStepsInOneRender": 27,
+        "jumpsAtTarget": 20,
+        "authorityJumpsAtTarget": 20
+      },
+      "3": {
+        "renderSamples": 6863,
+        "forwardSteps": 7094,
+        "replaySteps": 230,
+        "maxStepsInOneRender": 6,
+        "jumpsAtTarget": 20,
+        "authorityJumpsAtTarget": 20
+      }
+    }
+  }
+}
