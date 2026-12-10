@@ -72,30 +72,43 @@ namespace AiNative.Examples.PhysicsPlayTests
                 slider.OnPointerUp(pointer);
             }
             Drag(view.lobbyDelay);
-            Assert.AreEqual(0, view.playDownlink.value);
+            Assert.AreEqual(0, view.arenaDownlink.value);
             Drag(view.lobbyDownlink);
             Assert.AreEqual("模拟下行 +350 ms", view.lobbyDownlinkLabel.text);
-            Assert.AreEqual(35, view.playDownlink.value);
+            Assert.AreEqual(35, view.arenaDownlink.value);
             Assert.AreEqual("模拟上行 +350 ms", view.lobbyDelayLabel.text);
-            Assert.AreEqual(35, view.playDelay.value);
+            Assert.AreEqual(35, view.arenaDelay.value);
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             view.back.onClick.Invoke();
             Assert.True(view.menu.activeInHierarchy);
             view.single.onClick.Invoke();
-            yield return Window<SandboxHud>();
-            var hud = Object.FindFirstObjectByType<SandboxHud>();
-            double deadline = Time.realtimeSinceStartupAsDouble + 30;
-            while (JoltWorldFactory.ActiveWorldCount == 0 && Time.realtimeSinceStartupAsDouble < deadline)
-            { yield return null; }
+            var front = Object.FindFirstObjectByType<SandboxFrontend>();
+            Assert.True(view.arena.activeInHierarchy);
+            Assert.False(front.OnlineMode);
+            Assert.False(view.arenaFrames.gameObject.activeInHierarchy);
+            Assert.AreEqual(4, front.Local.Seats.Count);
             Assert.AreEqual(1u, JoltWorldFactory.ActiveWorldCount);
-            hud.menu.onClick.Invoke();
-            yield return Window<SandboxFrontView>();
+            foreach (var seat in front.Local.Seats) { Assert.AreEqual(5, seat.Lives); }
+            view.arenaJump.onClick.Invoke();
+            double deadline = Time.realtimeSinceStartupAsDouble + 30;
+            while (front.Local.State.Tick < 3 && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+            Assert.Greater(front.Local.Seats[0].NextJumpTick, front.Local.State.Tick);
+            view.arenaLeave.onClick.Invoke();
+            view.cancel.onClick.Invoke();
+            Assert.True(view.arena.activeInHierarchy);
+            view.arenaLeave.onClick.Invoke();
+            view.confirm.onClick.Invoke();
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
-            Assert.True(Object.FindFirstObjectByType<SandboxFrontView>().menu.activeInHierarchy);
+            Assert.True(view.menu.activeInHierarchy);
             Object.FindFirstObjectByType<SandboxFrontend>().enabled = false;
             var app = Object.FindFirstObjectByType<SandboxApplication>();
             while (!app.Idle && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
             Assert.True(app.Idle);
+            var released = app.Diagnostics;
+            Assert.AreEqual(0, released.Bundles.Count);
+            Assert.AreEqual(0, released.Resources.Count);
+            Assert.AreEqual(0, released.PendingOperations);
+            Assert.AreEqual(0, released.Errors.Count);
         }
 
         private static IEnumerator Window<T>() where T : MonoBehaviour

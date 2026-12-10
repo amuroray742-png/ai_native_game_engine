@@ -90,19 +90,19 @@ namespace AiNative.Tests
         [Fact]
         public void RejectedInputDoesNotPreventLaterInputsOrPhysics()
         {
-            using var runtime = SimulationRuntime<SandboxCommand, IReadOnlyList<BodyState>, SandboxState>.Create(
-                () => SandboxSimulation.Create(Factory, new[] { Ground, Ball() }), 42, new SimulationTiming(60));
-            runtime.Submit(new ApplyImpulse(999, Vector3.One));
-            runtime.Submit(new ApplyImpulse(1, Vector3.One));
-            runtime.Submit(new SpawnBody(ShapeKind.Box, new Vector3(0.5f), new Vector3(5, 5, 0)));
-            TickResult<IReadOnlyList<BodyState>> result = runtime.Advance();
-            Assert.Equal(new[] { "UnknownBody", "StaticBody", null }, result.Inputs.Select(input => input.Result.Error));
-            Assert.Equal(3, result.Observation.State.Count);
-            Assert.True(result.Observation.State[1].Position.Y < 3);
+            using var runtime = SimulationRuntime<ArenaInput, ArenaView, ArenaCheckpoint>.Create(
+                () => ArenaSimulation.Create(Factory, new[] { 0, 1 }, 42, new ArenaRules()), 42, new SimulationTiming(60));
+            runtime.Submit(new ArenaInput(3, 0, 0, true));
+            runtime.Submit(new ArenaInput(0, 100, 0, true));
+            var result = runtime.Advance();
+            Assert.Equal(new[] { "UnknownSeat", null }, result.Inputs.Select(input => input.Result.Error));
+            var player = result.Observation.State.Players[0];
+            var ball = result.Observation.State.Bodies.Single(body => body.Id == player.BodyId);
+            Assert.True(ball.Velocity.X > 0 && ball.Velocity.Y > 0);
             Assert.Equal(42UL, runtime.RandomState);
             Assert.Equal(1, runtime.Tick);
-            Assert.Equal(3, runtime.Processed);
-            runtime.Submit(new RemoveBody(3));
+            Assert.Equal(2, runtime.Processed);
+            runtime.Submit(new ArenaInput(0, 0, 0, false));
             Assert.Throws<InvalidOperationException>(() => runtime.ExportState());
         }
 

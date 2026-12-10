@@ -29,7 +29,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             var input = new GameObject("Other application's input").AddComponent<EventSystem>();
             Object.DontDestroyOnLoad(input.gameObject);
             LogAssert.Expect(LogType.Exception, new Regex("Core must be stopped, current state: Running"));
-            yield return SceneManager.LoadSceneAsync("PhysicsSandboxSingle");
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
             yield return null;
             Assert.AreEqual(CoreState.Running, owner.State);
             Assert.AreSame(root, owner.RootGameObject);
@@ -46,13 +46,14 @@ namespace AiNative.Examples.PhysicsPlayTests
         {
             bool reload = !EditorSettings.enterPlayModeOptionsEnabled ||
                 !EditorSettings.enterPlayModeOptions.HasFlag(EnterPlayModeOptions.DisableDomainReload);
-            EditorSceneManager.OpenScene("Assets/Scenes/PhysicsSandboxSingle.unity");
+            EditorSceneManager.OpenScene("Assets/Scenes/PhysicsSandbox.unity");
             Assert.AreEqual(0, JoltWorldFactory.ActiveWorldCount);
             yield return new EnterPlayMode(expectDomainReload: reload);
             Assert.True(Application.isPlaying);
-            Assert.NotNull(Object.FindFirstObjectByType<SandboxScene>());
+            Assert.NotNull(Object.FindFirstObjectByType<SandboxFrontend>());
             double deadline = EditorApplication.timeSinceStartup + 30;
-            while (JoltWorldFactory.ActiveWorldCount == 0 && EditorApplication.timeSinceStartup < deadline) { yield return null; }
+            while (Object.FindFirstObjectByType<SandboxFrontView>() == null && EditorApplication.timeSinceStartup < deadline) { yield return null; }
+            Object.FindFirstObjectByType<SandboxFrontView>().single.onClick.Invoke();
             Assert.AreEqual(1, JoltWorldFactory.ActiveWorldCount);
             yield return new ExitPlayMode();
             Assert.False(EditorApplication.isPlaying);

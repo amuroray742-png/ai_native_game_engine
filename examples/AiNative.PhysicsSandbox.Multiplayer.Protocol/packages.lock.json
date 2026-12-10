@@ -95,20 +95,6 @@
       },
       "ainative.physics": {
         "type": "Project"
-      },
-      "ainative.physicssandbox": {
-        "type": "Project",
-        "dependencies": {
-          "AiNative.Core": "[1.0.0, )",
-          "AiNative.Physics": "[1.0.0, )"
-        }
-      },
-      "ainative.physicssandbox.hosting": {
-        "type": "Project",
-        "dependencies": {
-          "AiNative.Hosting": "[1.0.0, )",
-          "AiNative.PhysicsSandbox": "[1.0.0, )"
-        }
       }
     }
   }

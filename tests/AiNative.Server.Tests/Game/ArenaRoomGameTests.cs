@@ -174,6 +174,62 @@ public sealed class ArenaRoomGameTests
         Assert.True(Frame(room).HasWinnerSeat);
     }
 
+    [Fact]
+    public void LostReleaseIsRefreshedWithoutRepeatingJump()
+    {
+        using var room = Room();
+        using var expected = Room();
+        var sender = new ButtonInputSender();
+        long sent = 0;
+        for (long tick = 1; tick <= 30; tick++)
+        {
+            ulong held = tick < 3 ? SandboxInputFrame.MoveMask : 0;
+            ulong pressed = tick == 1 ? SandboxInputFrame.JumpMask : 0;
+            if (sender.TrySample(tick, sent + 1, held, pressed, out ulong buttons) && tick != 3)
+            {
+                long sequence = ++sent;
+                Send(room, 0, tick, held != 0 ? 50 : 0, 0, (error, _) =>
+                {
+                    Assert.Null(error);
+                    sender.Confirm(sequence, true);
+                }, jump: (buttons & SandboxInputFrame.JumpMask) != 0);
+            }
+            if (tick == 1 || tick == 9)
+            { Send(expected, 0, tick, tick == 1 ? 50 : 0, 0, jump: tick == 1); }
+            room.Step();
+            expected.Step();
+            Assert.Equal(expected.Capture(), room.Capture());
+        }
+        Assert.Equal(2, sent);
+        Assert.Equal(0, room.ReplayedSteps);
+        var player = Frame(room).Players[0];
+        Assert.Equal(0, player.StickX);
+        Assert.Equal(301, player.NextJumpTick);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("1001")]
+    [InlineData("1.5")]
+    [InlineData("\"200\"")]
+    public void InvalidRewindWindowIsRejectedAtConfigurationLoad(string value)
+    {
+        using var json = JsonDocument.Parse("{\"pushRewindMilliseconds\":" + value + "}");
+        Assert.Throws<ProtocolException>(() => SandboxRoomSettings.Read(json.RootElement));
+    }
+
+    [Fact]
+    public void WireAcceptsOnlyStartOrACompleteArenaInputSample()
+    {
+        var start = new Command { Generation = 1, Action = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action.StartMatch };
+        Assert.Equal(start, SandboxWire.ReadCommand(start.ToByteString()));
+        start.TargetTick = 1;
+        Assert.Throws<ProtocolException>(() => SandboxWire.ReadCommand(start.ToByteString()));
+        var frame = Stick(1, 0, 0);
+        frame.Buttons = 1UL << 3;
+        Assert.Throws<ProtocolException>(() => SandboxWire.ReadCommand(frame.ToByteString()));
+    }
+
     [Theory]
     [InlineData(101, 0)]
     [InlineData(100, 1)]

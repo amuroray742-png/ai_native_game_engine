@@ -22,7 +22,7 @@ namespace AiNative.Examples.PhysicsPlay
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void StartDriver()
         {
-            string? number = PhysicsPlayerSmoke.Argument("-arenaClient");
+            string? number = ArenaPlayerSmoke.Argument("-arenaClient");
             if (number == null) { return; }
             new GameObject("Arena acceptance").AddComponent<ArenaClientSmoke>().Run(int.Parse(number)).Forget(Debug.LogException);
         }
@@ -53,36 +53,36 @@ namespace AiNative.Examples.PhysicsPlay
         private async UniTask Run(int client)
         {
             _client = client;
-            string? contactScenario = PhysicsPlayerSmoke.Argument("-arenaContact");
+            string? contactScenario = ArenaPlayerSmoke.Argument("-arenaContact");
             if (contactScenario != null) { _participants = 2; }
-            _output = PhysicsPlayerSmoke.Argument("-sandboxOutput")!;
+            _output = ArenaPlayerSmoke.Argument("-sandboxOutput")!;
             try
             {
                 await Until(() => FindFirstObjectByType<SandboxFrontView>() != null, "menu");
                 var view = FindFirstObjectByType<SandboxFrontView>();
                 var game = FindFirstObjectByType<SandboxFrontend>();
-                await SandboxClientSmoke.Click(view.online);
+                await ArenaSmokeUi.Click(view.online);
                 _session = game.Session;
-                view.port.text = PhysicsPlayerSmoke.Argument("-arenaPort")!;
-                await SandboxClientSmoke.Click(view.connect);
+                view.port.text = ArenaPlayerSmoke.Argument("-arenaPort")!;
+                await ArenaSmokeUi.Click(view.connect);
                 await Until(() => _session.Welcomed && !_session.Busy, "connected");
                 if (client == 0)
                 {
-                    await SandboxClientSmoke.Click(view.create);
+                    await ArenaSmokeUi.Click(view.create);
                     await Until(() => _session.RoomId != null && !_session.Busy, "room created");
-                    await SandboxClientSmoke.Click(view.copy);
+                    await ArenaSmokeUi.Click(view.copy);
                     Publish("invitation", GUIUtility.systemCopyBuffer);
                 }
                 else
                 {
                     await Until(() => File.Exists(FileFor("invitation")), "invitation");
                     view.code.text = File.ReadAllText(FileFor("invitation"));
-                    await SandboxClientSmoke.Click(view.join);
+                    await ArenaSmokeUi.Click(view.join);
                 }
                 await Until(() => _session.HasBaseline && _session.RoomId != null && !_session.Busy, "joined");
                 _session.Frame += Record;
                 await Barrier("joined");
-                if (client == 0) { await SandboxClientSmoke.Click(view.startMatch); }
+                if (client == 0) { await ArenaSmokeUi.Click(view.startMatch); }
                 await Until(() => _session.CanSteer && _session.MotionFrame?.Players.Count == _participants && view.stick.isActiveAndEnabled, "arena players");
                 if (contactScenario != null)
                 {
@@ -94,7 +94,7 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 int seat = _session.Seat!.Value;
                 ulong ball = _session.MotionFrame!.Players.Single(p => p.Seat == seat).BodyId;
-                if (PhysicsPlayerSmoke.Argument("-arenaBenchmark") == "yes")
+                if (ArenaPlayerSmoke.Argument("-arenaBenchmark") == "yes")
                 {
                     using var benchmark = new ArenaPredictionBenchmark(game, ball, seat, _output);
                     await TwoClientRun.WaitUntilAsync(() => benchmark.Complete, "prediction benchmark", 210);
@@ -110,19 +110,19 @@ namespace AiNative.Examples.PhysicsPlay
                 await Until(() => _session.MotionFrame!.Players.Single(p => p.Seat == seat).StickX == 0, "released");
                 if (client == 1)
                 {
-                    await SandboxClientSmoke.Click(view.arenaNetwork);
+                    await ArenaSmokeUi.Click(view.arenaNetwork);
                     view.arenaDelay.value = 6;
                     view.arenaDownlink.value = 8;
                     if (_session.SimulatedUplinkMs != 60 || _session.SimulatedDownlinkMs != 80)
                     { throw new InvalidDataException("In-match delay sliders did not update the transport."); }
-                    await SandboxClientSmoke.Click(view.arenaNetwork);
-                    await SandboxClientSmoke.Click(view.arenaJump);
+                    await ArenaSmokeUi.Click(view.arenaNetwork);
+                    await ArenaSmokeUi.Click(view.arenaJump);
                     await Until(() => _session.JumpCooldownSeconds > 0 &&
                         _session.Bodies.Any(b => b.Id == ball && b.Position.Y > 1f), "network jump");
-                    await SandboxClientSmoke.Click(view.arenaAuto);
+                    await ArenaSmokeUi.Click(view.arenaAuto);
                     await Until(() => _session.MotionFrame!.Players.Any(p => p.Seat == seat &&
                         (p.StickX != 0 || p.StickZ != 0)), "random movement");
-                    await SandboxClientSmoke.Click(view.arenaAuto);
+                    await ArenaSmokeUi.Click(view.arenaAuto);
                     await Until(() => _session.MotionFrame!.Players.Any(p => p.Seat == seat &&
                         p.StickX == 0 && p.StickZ == 0), "stop random movement");
                 }

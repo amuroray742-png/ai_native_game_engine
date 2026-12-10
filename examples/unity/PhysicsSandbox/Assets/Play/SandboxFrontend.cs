@@ -5,7 +5,6 @@ using AiNative.Physics;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using Command = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace AiNative.Examples.PhysicsPlay
 {
@@ -29,7 +28,9 @@ namespace AiNative.Examples.PhysicsPlay
         private Vector2 _autoDirection;
         private double _nextAutoChange;
         private readonly Command _move = new Command();
-        private readonly SandboxObserverPlayback _playback = new SandboxObserverPlayback();
+        internal LocalArenaMatch? Local { get; private set; }
+        internal bool CanSteer => Local?.CanSteer ?? (OnlineMode && Session.CanSteer);
+        internal int JumpCooldown => Local?.Cooldown ?? Session.JumpCooldownSeconds;
         internal SandboxRemoteSession Session { get; private set; } = null!;
         internal Bounds? ArenaFloor => _display?.ArenaFloor;
         internal double NetworkPlaybackTick => _arenaPlayback.Tick;
@@ -52,13 +53,21 @@ namespace AiNative.Examples.PhysicsPlay
             _sphere = sphere;
         }
 
-        internal void Single() => SceneManager.LoadSceneAsync("PhysicsSandboxSingle");
+        internal void Single()
+        {
+            if (OnlineMode || Local != null) { return; }
+            Local = new LocalArenaMatch((ulong)DateTime.UtcNow.Ticks);
+            _display = new SandboxDisplay(transform, _box, _sphere);
+            _display.Root.SetActive(true);
+            Local.Draw(_display);
+            Changed?.Invoke();
+        }
 
         internal void Online() => Online(_app.Messages);
 
         internal void Online(AiNative.UnityCore.Network.IMessageClient client)
         {
-            if (OnlineMode) { return; }
+            if (OnlineMode || Local != null) { return; }
             Session = new SandboxRemoteSession(client, _inputResendIntervalSteps, ReadStick, _inputSlackSteps);
             Session.Frame += Frame;
             Session.Changed += Refresh;
@@ -77,7 +86,8 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Jump()
         {
-            if (OnlineMode && Stick != null && Stick.isActiveAndEnabled && Session.CanSteer && Session.CanPush &&
+            if (Local != null) { Local.Jump(); return; }
+            if (OnlineMode && Stick != null && Stick.isActiveAndEnabled && Session.CanSteer && Session.CanSendInput &&
                 Session.JumpCooldownSeconds == 0)
             { Session.PressButton(AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action.Jump); }
         }
@@ -91,13 +101,13 @@ namespace AiNative.Examples.PhysicsPlay
             if (!enabled && Stick != null)
             {
                 Stick.ShowDirection(Vector2.zero);
-                if (OnlineMode && Session.CanPush) { Session.PollHeldButtons(); }
+                if (OnlineMode && Session.CanSendInput) { Session.PollHeldButtons(); }
             }
         }
 
         private void SampleArenaControls()
         {
-            if (Stick == null || !Stick.isActiveAndEnabled || !Session.CanSteer) { return; }
+            if (Stick == null || !Stick.isActiveAndEnabled || !CanSteer) { return; }
             if (!AutomaticInput)
             {
                 Stick.Poll();
@@ -127,6 +137,8 @@ namespace AiNative.Examples.PhysicsPlay
                 Session.Changed -= Refresh;
                 Session.Dispose();
             }
+            Local?.Dispose();
+            Local = null;
             AutomaticInput = false;
             OnlineMode = false;
             ClearWorld();
@@ -147,7 +159,6 @@ namespace AiNative.Examples.PhysicsPlay
             _running = false;
             _arenaStopped = false;
             ClientFrame = null;
-            _playback.Reset(0);
             _arenaPlayback.Reset();
             _previous = _current = Array.Empty<ObservedBody>();
         }
@@ -155,7 +166,7 @@ namespace AiNative.Examples.PhysicsPlay
         private void Frame()
         {
             if (!Session.Tick.HasValue) { return; }
-            bool reset = _generation != Session.Generation || Session.Status != "Running" || Session.Paused ||
+            bool reset = _generation != Session.Generation || Session.Status != "Running" ||
                 Session.ArenaStopped || _arenaStopped;
             if (_generation != Session.Generation)
             {
@@ -171,65 +182,52 @@ namespace AiNative.Examples.PhysicsPlay
             _current = Session.Bodies;
             if (reset || !_running)
             {
-                _playback.Reset(_to);
                 _arenaPlayback.Reset();
             }
-            if (Session.ArenaMatch) { _arenaPlayback.Observe(_to, _current, Session.Clock.ReceivedAt); }
-            _running = Session.Status == "Running" && !Session.Paused;
-            if (_running && !Session.ArenaMatch && Session.MotionFrame != null && Session.Seat.HasValue)
-            { _playback.Frame(Session.MotionFrame, Session.Seat.Value, _to, Session.Clock.ReceivedAt); }
-            // Coalesce arena snapshots and sample this frame's controls before forward prediction.
-            if (!Session.ArenaMatch || _arenaStopped) { Draw(); }
+            if (!Session.ArenaMatch) { return; }
+            _arenaPlayback.Observe(_to, _current, Session.Clock.ReceivedAt);
+            _running = Session.Status == "Running";
+            if (_arenaStopped) { DrawOnline(); }
         }
 
         internal void Update()
         {
-            if (OnlineMode)
+            if (Local != null)
+            {
+                SampleArenaControls();
+                Local.Update(Time.deltaTime, Stick?.Sample ?? Vector2Int.zero);
+                Local.Draw(_display!);
+            }
+            else if (OnlineMode)
             {
                 SampleArenaControls();
                 Session.Benchmark?.SampleInput();
                 Session.UpdateNetwork();
-                if (!Session.ArenaMatch && Input.GetMouseButtonDown(0)) { HandlePointer(Input.mousePosition); }
+                DrawOnline();
             }
-            Draw();
-            if (OnlineMode) { MatchUpdated?.Invoke(); }
+            else { return; }
+            MatchUpdated?.Invoke();
         }
 
-        internal void HandlePointer(Vector2 screen)
+        private void DrawOnline()
         {
-            if (_display != null) { _app.SelectBodyAt(_display, screen); }
-        }
-
-        private void Draw()
-        {
-            if (_display == null) { return; }
+            if (_display == null || !Session.ArenaMatch) { return; }
+            var seats = Session.MotionFrame!.Players;
             if (_arenaStopped)
             {
                 ClientFrame = _to;
-                _display.Draw(_to, _current, _to, _current, 1, players: Session.MotionFrame!.Players);
+                _display.Draw(_current, _current, 1, seats);
                 return;
             }
             double now = Time.unscaledTimeAsDouble;
-            var clock = Session.Clock;
             var prediction = Session.PredictThrough(Session.DisplayTarget(now));
             if (prediction != null && Session.PredictedBallTick is long predictedTick)
             { Session.Benchmark?.Forecast(predictedTick, prediction); }
-            float fraction = _to == _from ? 1 : Mathf.Clamp01((float)(clock.ElapsedSteps(now) / (_to - _from)));
-            double ordinaryTick = _from + (_to - _from) * (double)fraction;
-            if (Session.ArenaMatch)
-            {
-                _arenaPlayback.Begin(now, _networkPlaybackDelay, _minimumSeparationPlaybackSpeed,
-                    Session.LocalPrediction, prediction);
-                ClientFrame = Session.PredictedBallTick ?? (long)_arenaPlayback.Tick;
-                _display.Draw(_from, _previous, _to, _current, fraction, players: Session.MotionFrame!.Players,
-                    arenaPlayback: _arenaPlayback);
-                return;
-            }
-            ClientFrame = Session.PredictedBallTick ?? (long)ordinaryTick;
-            Session.SampleConfirmed(_from, _previous, ordinaryTick, now);
-            _playback.BeginDraw(now, ordinaryTick, prediction, Session.LocalPrediction, Session.ConfirmedPlayback);
-            float blend = 1f - Mathf.Exp(-Mathf.Max(Time.unscaledDeltaTime, 0.001f) * 45f);
-            _display.Draw(_from, _previous, _to, _current, fraction, blend, _playback);
+            float fraction = _to == _from ? 1 : Mathf.Clamp01((float)(Session.Clock.ElapsedSteps(now) / (_to - _from)));
+            _arenaPlayback.Begin(now, _networkPlaybackDelay, _minimumSeparationPlaybackSpeed,
+                Session.LocalPrediction, prediction);
+            ClientFrame = Session.PredictedBallTick ?? (long)_arenaPlayback.Tick;
+            _display.Draw(_previous, _current, fraction, seats, _arenaPlayback);
         }
 
         private void OnDisable()

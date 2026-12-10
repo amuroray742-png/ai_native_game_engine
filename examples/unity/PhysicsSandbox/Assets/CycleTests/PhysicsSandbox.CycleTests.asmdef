@@ -4,6 +4,7 @@
     "PhysicsSandbox.Play",
     "AiNative.Unity",
     "AiNative.UnityCore",
+    "AiNative.UnityCore.UI",
     "UniTask",
     "UnityEngine.UI"
   ],

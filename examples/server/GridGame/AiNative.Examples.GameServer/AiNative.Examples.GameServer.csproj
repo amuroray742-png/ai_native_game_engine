@@ -7,6 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="../../PhysicsSandbox/AiNative.PhysicsSandbox.Server/AiNative.PhysicsSandbox.Server.csproj" />
     <ProjectReference Include="../AiNative.GridGame.Server/AiNative.GridGame.Server.csproj" />
+    <ProjectReference Include="../../../AiNative.PhysicsSandbox.Hosting/AiNative.PhysicsSandbox.Hosting.csproj" />
+    <ProjectReference Include="../../../../src/AiNative.Physics.Jolt/AiNative.Physics.Jolt.csproj" />
     <ProjectReference Include="../../../../src/AiNative.Headless/AiNative.Headless.csproj" />
   </ItemGroup>
 </Project>

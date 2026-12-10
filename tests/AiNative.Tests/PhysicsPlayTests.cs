@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Text.Json;
+using AiNative.Core;
 using AiNative.Hosting;
-using AiNative.Physics;
 using AiNative.Physics.Jolt;
 using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Hosting;
@@ -14,111 +13,79 @@ namespace AiNative.Tests
 {
     public sealed class PhysicsPlayTests
     {
-        [Theory]
-        [InlineData(-1, 0, 3)]
-        [InlineData(1, 0, 4)]
-        [InlineData(0, -1, 5)]
-        [InlineData(0, 1, 6)]
-        public void BallAndBoxHitEachArenaWallAndStayOnTheFloor(int x, int z, int wallId)
-        {
-            var module = new PhysicsSandboxModule(new JoltWorldFactory());
-            var config = module.ReadConfiguration(Fixtures.Read("physics.scenario.json").GetProperty("configuration"));
-            using var game = module.CreatePlay(config, 42);
-            var direction = new Vector3(x, 0, z);
-            game.Submit(new SpawnBody(ShapeKind.Box, new Vector3(.45f), new Vector3(2 * z, 4, -2 * x)));
-            game.Submit(new RemoveBody((ulong)wallId));
-            game.Submit(new ApplyImpulse(2, direction * 20));
-            game.Submit(new ApplyImpulse(8, direction * 20));
-            var touched = new HashSet<ulong>();
-            for (int tick = 0; tick < 180; tick++)
-            {
-                var step = game.AdvanceTick();
-                if (tick == 0)
-                { Assert.Equal("StaticBody", step.Inputs[1].Result.Error); }
-                foreach (var contact in step.Events.OfType<ContactChanged>())
-                {
-                    if (contact.Contact.First == (ulong)wallId)
-                    { touched.Add(contact.Contact.Second); }
-                    if (contact.Contact.Second == (ulong)wallId)
-                    { touched.Add(contact.Contact.First); }
-                }
-                foreach (ObservedBody body in step.Observation.State.Where(body => body.Dynamic))
-                {
-                    Assert.InRange(body.Position.X, -9.5f, 9.5f);
-                    Assert.InRange(body.Position.Z, -9.5f, 9.5f);
-                    Assert.True(body.Position.Y > 0);
-                }
-            }
-            Assert.Contains(2UL, touched);
-            Assert.Contains(8UL, touched);
-        }
-
         [Fact]
-        public void QueuedAndRepeatedPushesCannotLaunchBodiesOutOfTheArena()
+        public void ArenaSnapshotRestoresDeferredDropsAndHeldInputsAtTheSameStep()
         {
-            var module = new PhysicsSandboxModule(new JoltWorldFactory());
-            var config = module.ReadConfiguration(Fixtures.Read("physics.scenario.json").GetProperty("configuration"));
+            var module = new ArenaModule(new JoltWorldFactory());
+            var config = ArenaModule.Configuration(new[] { 0, 1, 2, 3 }, new ArenaRules(1, 3, 8), 2);
             using var game = module.CreatePlay(config, 42);
-            game.Submit(new SpawnBody(ShapeKind.Box, new Vector3(.45f), new Vector3(0, 4, 2)));
-            for (int click = 0; click < 500; click++)
-            {
-                game.Submit(new ApplyImpulse(2, Vector3.UnitY));
-                game.Submit(new ApplyImpulse(8, Vector3.UnitX));
-            }
-            for (int tick = 0; tick < 320; tick++)
-            {
-                if (tick < 80 && tick % 2 == 0)
-                {
-                    game.Submit(new ApplyImpulse(2, Vector3.UnitX));
-                    game.Submit(new ApplyImpulse(8, Vector3.UnitY));
-                }
-                foreach (ObservedBody body in game.AdvanceTick().Observation.State.Where(body => body.Dynamic))
-                {
-                    // A discrete step can penetrate the inner face before the solver pushes it back.
-                    Assert.InRange(body.Position.X, -33.5f, 33.5f);
-                    Assert.InRange(body.Position.Z, -33.5f, 33.5f);
-                    Assert.InRange(body.Position.Y, -24f, 45f);
-                }
-            }
-            foreach (ObservedBody body in game.CaptureObservation().State.Where(body => body.Dynamic))
-            {
-                Assert.InRange(body.Position.X, -9.5f, 9.5f);
-                Assert.InRange(body.Position.Z, -9.5f, 9.5f);
-                Assert.InRange(body.Position.Y, .1f, 1f);
-            }
-        }
-
-        [Fact]
-        public void LiveGeometrySurvivesRestoreAndQueriesLeaveV2StateUntouched()
-        {
-            var module = new PhysicsSandboxModule(new JoltWorldFactory());
-            var config = module.ReadConfiguration(Fixtures.Read("physics.scenario.json").GetProperty("configuration"));
-            using var game = module.CreatePlay(config, 42);
-            game.Submit(new SpawnBody(ShapeKind.Box, new Vector3(.4f), new Vector3(2, 4, 0)));
-            var first = game.AdvanceTick().Observation;
-            Assert.Equal(ShapeKind.Box, first.State[7].Shape);
-            Assert.Equal(new Vector3(.4f), first.State[7].Size);
-            game.Submit(new RemoveBody(8));
-            game.Submit(new SpawnBody(ShapeKind.Sphere, new Vector3(.3f), new Vector3(2, 4, 0)));
-            game.AdvanceTick();
+            game.Submit(new ArenaInput(0, 60, 80, true));
+            var first = game.AdvanceTick().Observation.State;
+            Assert.Equal(4, first.Players.Count);
+            Assert.Equal(301, first.Players[0].NextJumpTick);
+            Assert.True(first.Bodies.Count(body => body.Dynamic) > 4);
             var snapshot = StateCodec.Encode(module, config, game, Fixtures.Environment());
+            Assert.NotEmpty(snapshot.GetProperty("state").GetProperty("added").EnumerateArray());
             var saved = StateCodec.Read(snapshot, new GameRegistry(module));
-            using var restored = (SandboxHost)StateCodec.Restore(saved, Fixtures.Environment());
-            var body = restored.CaptureObservation().State[7];
-            Assert.Equal(9UL, body.Id);
-            Assert.Equal(ShapeKind.Sphere, body.Shape);
-            Assert.Equal(new Vector3(.3f), body.Size);
-            Assert.Equal("Sphere", restored.Observe()[7].GetProperty("shape").GetString());
-            Assert.False(snapshot.GetProperty("state").GetProperty("bodies")[7].TryGetProperty("shape", out _));
-            Assert.Equal(snapshot.GetProperty("stateHash").GetString(),
-                StateCodec.Encode(module, config, restored, Fixtures.Environment()).GetProperty("stateHash").GetString());
-            Assert.Equal(8UL, first.State[7].Id);
+            using var restored = (ArenaHost)StateCodec.Restore(saved, Fixtures.Environment());
+            Assert.Equal(game.Observe().GetRawText(), restored.Observe().GetRawText());
+            for (int tick = 0; tick < 12; tick++)
+            {
+                Assert.Equal(game.Advance().GetRawText(), restored.Advance().GetRawText());
+                Assert.Equal(game.CaptureGameState().GetRawText(), restored.CaptureGameState().GetRawText());
+            }
+            Assert.Equal(1, first.Tick);
+        }
+
+        [Fact]
+        public void ArenaFileRejectsDuplicateOwnersAndAnUnknownDeferredRemoval()
+        {
+            var module = new ArenaModule(new JoltWorldFactory());
+            var config = ArenaModule.Configuration(new[] { 0, 1 }, new ArenaRules(1, 1, 1));
+            using var game = module.CreatePlay(config, 1);
+            game.Advance();
+            var snapshot = StateCodec.Encode(module, config, game, Fixtures.Environment());
+            foreach (bool changeOwner in new[] { true, false })
+            {
+                var changed = HostingTests.Change(snapshot, node =>
+                {
+                    var state = node["state"]!;
+                    if (changeOwner)
+                    { state["players"]![1]!["bodyId"] = state["players"]![0]!["bodyId"]!.GetValue<string>(); }
+                    else
+                    { state["removed"]!.AsArray().Add("999"); }
+                    HostingTests.Rehash(node, snapshot);
+                });
+                Assert.Equal("InvalidState", Assert.Throws<ProtocolException>(() =>
+                    StateCodec.Read(changed, new GameRegistry(module))).Code);
+            }
+        }
+
+        [Fact]
+        public void PendingForfeitSurvivesFileSaveAndDeclaresTheSameWinner()
+        {
+            var factory = new JoltWorldFactory();
+            var module = new ArenaModule(factory);
+            var seats = new[] { 0, 1 };
+            var rules = new ArenaRules();
+            var config = ArenaModule.Configuration(seats, rules);
+            using var match = ArenaSimulation.Create(factory, seats, 42, rules);
+            match.Forfeit(0);
+            var runtime = new RuntimeState(0, 0, 0, 42, module.Timing);
+            var checkpoint = new SimulationSnapshot<ArenaCheckpoint>(runtime, match.Capture());
+            using var live = module.RestorePlay(checkpoint);
+            var saved = StateCodec.Read(StateCodec.Encode(module, config, live, Fixtures.Environment()), new GameRegistry(module));
+            using var restored = (ArenaHost)StateCodec.Restore(saved, Fixtures.Environment());
+            var outcome = restored.AdvanceTick().Observation.State;
+            Assert.Equal(1, outcome.WinnerSeat);
+            Assert.Equal(1L, outcome.OutcomeTick);
+            Assert.Equal(live.AdvanceTick().Observation.State.Players, outcome.Players);
         }
 
         [Fact]
         public void RecorderRejectsMissingDuplicateAndLateStepsWithoutPublishingThem()
         {
-            var module = new PhysicsSandboxModule(new JoltWorldFactory());
+            var module = new ArenaModule(new JoltWorldFactory());
             var config = module.ReadConfiguration(Fixtures.Read("physics.scenario.json").GetProperty("configuration"));
             using var session = module.CreatePlay(config, 42);
             var trace = new HostTraceRecorder(module, config, session, Fixtures.Environment());

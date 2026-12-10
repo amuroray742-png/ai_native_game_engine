@@ -1,0 +1,93 @@
+{
+  "baseCommit": "3154e126ac4ecad16afc9f25930590d8062d26eb",
+  "date": "2026-12-10",
+  "platform": "Windows x64",
+  "unity": "6000.3.23f1",
+  "gameId": "physics-sandbox",
+  "fileFormatVersion": 2,
+  "gameVersion": 3,
+  "multiplayerVersion": "2",
+  "unitTestsPassed": {
+    "AiNative.Tests.dll": 287,
+    "AiNative.Server.Tests.dll": 406
+  },
+  "headless": {
+    "processesWithExpectedResult": 112,
+    "nativeProbe": {
+      "scope": "native-internal-state",
+      "truncationOffsets": 1422,
+      "mutationOffsets": 1422,
+      "worlds": 0
+    },
+    "saveAfterFallAtTick": 170,
+    "workersTested": [
+      0,
+      2,
+      4
+    ],
+    "processIndexSha256": "91ebda9ab477904b3069f0e4bda1ee93c663242b99f4ebe081424356e5c06620"
+  },
+  "editor": {
+    "testsPassed": {
+      "on": {
+        "playMode": 36,
+        "editMode": 26
+      },
+      "off": {
+        "playMode": 36,
+        "editMode": 26
+      }
+    },
+    "checkpointsMatchedWithCli": {
+      "on-uniform": 245,
+      "on-catchup": 245,
+      "on-from-90": 153,
+      "on-from-91": 150,
+      "off-uniform": 245,
+      "off-catchup": 245,
+      "off-from-90": 153,
+      "off-from-91": 150
+    }
+  },
+  "player": {
+    "backend": "IL2CPP",
+    "graphics": "Direct3D11",
+    "architecture": "x64",
+    "sha256": {
+      "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "0fe6e14d0645dad841d16962bc959a13be4636f318069b71e15fdd18dea5ed24",
+      "ainative_jolt.dll": "98518705b93dfd730caf3a906d50b34b0614160b859729201ec55e661d15d27d"
+    },
+    "single": {
+      "success": true,
+      "message": "Offline match, computer seats, jump, neutral drop, framing, exit and re-entry passed.",
+      "tick": 300,
+      "players": 4,
+      "neutrals": 3,
+      "worldsAfterDisconnect": 0
+    },
+    "arena": {
+      "seats": [
+        0,
+        3,
+        1,
+        2
+      ],
+      "commonFrames": 41,
+      "firstTick": 300,
+      "lastTick": 420,
+      "lastWorldSha256": "106599f2cd61f2949fc14406670a97f762bc289e7709ae9f095c64ccfefeba51",
+      "winnerSeat": 0,
+      "reconnectedClient": 3
+    },
+    "arenaBenchmark": false,
+    "services": "stopped"
+  },
+  "screenshotsSha256": {
+    "single.png": "c722036016fcccb7e55209952deddf2e0a11430a015376fac28de0711c2997a3",
+    "arena.png": "c01dd45195e777e0e897f855bdf0d8067197d6d4cdd1c76ac6e19e3f08c9df9d"
+  },
+  "restoreWarning": "NU1903 (System.Text.Json 10.0.14); WarningsNotAsErrors=NU1903",
+  "linuxRun": null,
+  "windowsLinuxComparison": null
+}

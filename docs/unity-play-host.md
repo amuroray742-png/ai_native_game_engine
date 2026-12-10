@@ -6,7 +6,7 @@ GridGame HUD 已迁移到 UnityCore UI，当前装配与结果见[UI 接入验�
 
 当前示例已迁移到 URP 17.3.0 的 3D Forward；新增说明与本轮验收见 [资源增强与 URP 示例](assets-enhancement-urp.md)。下文旧截图和测试归档保留历史含义。本轮 GridGame 已重跑双 Domain Reload、颜色像素、快慢表现及四组 CLI 轨迹比较，不扩大到 Player／IL2CPP。
 
-两个示例复用 `AiNative.Unity`，各自维护场景、包清单、配置和插件。GridGame 在玩家操作时手动推进。PhysicsSandbox 在 Windows x64 Editor 中按 60 Hz 推进，由 Jolt 更新刚体。下文保留 GridGame 的复现步骤与原始证据。沙盒的暂停输入、读档首帧与 CLI 续跑另有完整记录。[PhysicsSandbox 实施与验收](phase-3-physics-sandbox-unity-plan.md)
+两个示例复用 `AiNative.Unity`，各自维护场景、包清单、配置和插件。GridGame 在玩家操作时手动推进。PhysicsSandbox 的桌面单机球赛由 PlayHost 按 60 Hz 推进，Jolt 更新刚体。下文保留 GridGame 的复现步骤与原始证据。[当前球赛运行与验收入口](../examples/unity/PhysicsSandbox/README.md#验证) · [2026-11 自由沙盒宿主记录](phase-3-physics-sandbox-unity-plan.md)
 
 ```mermaid
 flowchart LR
@@ -14,9 +14,9 @@ flowchart LR
   Scene --> Module[GridGameModule.CreatePlay]
   Host --> Session[Hosting / IPlaySession]
   Module --> Session
-  Sandbox[SandboxScene] --> Host
-  Sandbox --> SandboxModule[PhysicsSandboxModule.CreatePlay]
-  SandboxModule --> Session
+  Arena[LocalArenaMatch] --> Host
+  Arena --> ArenaModule[ArenaModule.CreatePlay]
+  ArenaModule --> Session
   Session --> Core[Core / SimulationRuntime]
   Board[Sprite 棋盘与 UGUI HUD] --> Scene
   CLI[CLI 与 v2 记录] --> Protocol[Hosting / IHostedGame]
@@ -29,7 +29,7 @@ flowchart LR
 
 **手动时序。** 选中单位 → 更新本地选中态。点目标 → 提交强类型命令 → 请求一次手动 Tick → Core 消费待处理命令 → 宿主入队不可变结果 → 后续渲染帧播放移动或受击 → 完成该帧。显式空步也推进，动画和 UI 查询都不推进。
 
-**固定时序。** `PumpFrame` 将本帧游戏时间传给 `PlayHost.Pump`。每帧最多推进四步，结余留到下一帧。PhysicsSandbox 在游戏内暂停时仍接收输入，时钟保留已有积压。恢复后的下一步按提交顺序消费输入。验收模式通过 `Pump` 的单步回调记录每个实际完成的 Tick。实时缓冲向表现层交付相邻观察和独立的事件批次。
+**固定时序。** `PumpFrame` 将本帧游戏时间传给 `PlayHost.Pump`。每帧最多推进四步，结余留到下一帧。桌面单机球赛每帧采样本机摇杆和跳跃，向同一局提交玩家和电脑的输入。验收模式通过 `Pump` 的单步回调记录每个实际完成的 Tick。实时缓冲向表现层交付相邻观察和独立的事件批次。
 
 **表现与证据。** 正交相机把屏幕坐标映射为格子，HUD 射线优先。棋盘、单位和输入映射由 GridGame 维护。实际场景在连续 Play 帧中提交、推进与记录，快慢两局均比较 CLI 的 16 个 v2 检查点。截图指定已呈现 Tick。GridGame 本轮以测试会话验证固定时钟。真实 Jolt 场景的独立验收见[PhysicsSandbox 记录](phase-3-physics-sandbox-unity-plan.md)。对应的单机 Windows Mono／IL2CPP 自动验证和人工试玩见[阶段 4 记录](phase-4-delivery.md)。
 

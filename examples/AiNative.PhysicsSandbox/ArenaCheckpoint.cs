@@ -28,7 +28,7 @@ namespace AiNative.PhysicsSandbox
     {
         internal ArenaCheckpoint(ArenaRules rules, long tick, long? outcomeTick, ulong nextId, ulong randomState,
             int forfeits, IReadOnlyList<ArenaPlayer> players, PhysicsSnapshot physics,
-            IReadOnlyList<ulong> removed, IReadOnlyList<BodyDefinition> added)
+            IReadOnlyList<ulong> removed, IReadOnlyList<BodyDefinition> added, IReadOnlyList<BodyState>? physicalBodies)
         {
             Rules = rules;
             Tick = tick;
@@ -40,8 +40,10 @@ namespace AiNative.PhysicsSandbox
             Physics = physics;
             Removed = removed;
             Added = added;
+            PhysicalBodies = physicalBodies;
         }
 
+        internal IReadOnlyList<BodyState>? PhysicalBodies { get; }
         internal ArenaRules Rules { get; }
         internal long Tick { get; }
         internal long? OutcomeTick { get; }

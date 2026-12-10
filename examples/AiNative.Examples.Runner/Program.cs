@@ -13,7 +13,7 @@ namespace AiNative.Examples.Runner
         public static GameRegistry CreateRegistry()
         {
             NativeBridgeLoader.Configure();
-            return new GameRegistry(new GridGameModule(), new PhysicsSandboxModule(new JoltWorldFactory(), "ainative_jolt"));
+            return new GameRegistry(new GridGameModule(), new ArenaModule(new JoltWorldFactory(), "ainative_jolt"));
         }
     }
 

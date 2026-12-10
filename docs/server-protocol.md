@@ -25,7 +25,7 @@ UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求�
 
 ### 两人实时房间
 
-两席共享同一份可见世界的固定步游戏可以通过 [RoomWorkerService.CreateRealtime](../src/AiNative.Server.Rooms/RoomWorkerService.cs) 创建 Worker。传入游戏创建函数、命令解码函数、每秒步数及每隔几步发送一次快照。游戏实现 [IRealtimeRoomGame](../src/AiNative.Server.Rooms/IRealtimeRoomGame.cs)，在房间线程推进，按可信席位解释 [RoomInput](../src/AiNative.Server.Rooms/RoomInput.cs)。沙盒每秒 60 步，每 3 步发布一份世界。棋盘沿用按回合发送事件的方式。需要按席隐藏状态的游戏可以使用下面的模板房间。
+两席共享同一份可见世界的固定步游戏可以通过 [RoomWorkerService.CreateRealtime](../src/AiNative.Server.Rooms/RoomWorkerService.cs) 创建 Worker。传入游戏创建函数、命令解码函数、每秒步数及每隔几步发送一次快照。游戏实现 [IRealtimeRoomGame](../src/AiNative.Server.Rooms/IRealtimeRoomGame.cs)，在房间线程推进，按可信席位解释 [RoomInput](../src/AiNative.Server.Rooms/RoomInput.cs)。棋盘沿用按回合发送事件的方式。需要按席隐藏状态的游戏可以使用下面的模板房间。
 
 从示例迁移自定义 Worker 时，把 `AiNative.GridGame.Server.IRealtimeRoomGame` 改为 `AiNative.Server.Rooms.IRealtimeRoomGame`，将 `Submit` 的请求参数改为 `RoomInput`，并用 `RoomWorkerService.CreateRealtime` 取代 `RealtimeWorkerOptions` 装配。此次调整只涉及 C# 接口，线上仍使用 Protobuf v2。
 
@@ -65,31 +65,11 @@ GameWorker 使用 `AiNative.Server.Rooms.HostedRoomWorker` 运行游戏提供的
 
 ### PhysicsSandbox 实时房间
 
-默认联机玩法为 2～4 人球赛。房主在等待时发送 `Command{generation=1, action=START_MATCH}`。每位玩家的摇杆输入使用 `buttons`、`target_tick`、`stick_x` 和 `stick_z`。两个方向分量均为整数，向量长度上限为 100。移动时设置 `MOVE` 位，跳跃时在同一帧设置一次 `JUMP` 位。两者可同时出现。没有新输入时延续摇杆，跳跃只在目标步触发。每席成功跳跃后冷却 300 个物理步，窗口内回算也会恢复冷却状态。服务器按已认证的席位找球。每 3 步发布一次世界，`players` 包含席位、球编号、生命值、当前摇杆以及下次可跳跃的服务端步号 `next_jump_tick`（初始为 0）。复活后球编号更新，归属和颜色仍跟随同一席位。服务端允许窗口内的迟到转向修改落洞。窗口结束后才设置 `winner_seat`，值为 -1 表示平局。球赛最多对 128 个可见刚体附送预测所需的速度和材质，覆盖默认的 60 个中立物、4 个玩家球和整个场地。
+球赛使用游戏标识 `physics-sandbox` 和联机版本 `2`，每秒运行 60 个物理步。房主在等待时发送 `Command{generation=1, action=START_MATCH}`。每位玩家的摇杆输入使用 `buttons`、`target_tick`、`stick_x` 和 `stick_z`。两个方向分量均为整数，向量长度上限为 100。移动时设置 `MOVE` 位，跳跃时在同一帧设置一次 `JUMP` 位。两者可同时出现。没有新输入时延续摇杆，跳跃只在目标步触发。每席成功跳跃后冷却 300 个物理步，窗口内回算也会恢复冷却状态。服务器按已认证的席位找球。每 3 步发布一次世界，`players` 包含席位、球编号、生命值、当前摇杆以及下次可跳跃的服务端步号 `next_jump_tick`（初始为 0）。复活后球编号更新，归属和颜色仍跟随同一席位。服务端允许窗口内的迟到转向修改落洞。窗口结束后才设置 `winner_seat`，值为 -1 表示平局。球赛最多对 128 个可见刚体附送预测所需的速度和材质，覆盖默认的 60 个中立物、4 个玩家球和整个场地。
 
-#### 双人自由沙盒兼容模式
+球赛命令通过 `expected_tick` 报告客户端已收到的权威步，通过 `target_tick` 指定输入希望生效的步。每席目标步严格递增，最多超前服务器 60 步。每份采样带完整按键位集，`buttons=0` 且摇杆为零表示松手。服务器缓存提前到达的命令。迟到时先比较当时使用的方向和力度。方向、力度相同且没有跳跃就直接确认，方向或力度不同、或包含跳跃时才重演。请求序号用于去重，回执中的步号表示服务器结算该请求时的进度。[目标步预测](realtime-prediction.md#四人球赛按目标步预测) · [服务端回算](server-rollback.md)
 
-以下点击、暂停、重开和双席轨迹用于带 `--free-play` 启动的房间。
-
-游戏身份为 `physics-sandbox`、版本 `2`。两个席位同步后由房间线程以 60 Hz 推进 Jolt。每三步推送完整 `RoomSnapshot`，两席各自带有自己的命令序号。运行、暂停、重开和断线冻结时也发送完整快照。慢客户端可直接显示最近收到的完整状态。
-
-新版沙盒输入在公开 `SubmitCommand` 里同时设置 `pipelined=true` 和 `scheduled_input=true`。Gateway 最多同时转发同一连接的 16 份输入，Worker 按接收顺序向房间投递。房间到目标步才结算，每份输入获得一份最终回执，同席快照只公布连续已结算的序号。两席分别交付回执。只设置 `pipelined` 的旧客户端仍由网关逐笔转发。Gateway、Worker 和客户端需依次升级后启用新字段。
-
-每次重开递增世界代号，房间 revision 和席位请求序号继续递增，物理 Tick 从零开始。发送操作时携带世界代号和最近看到的 Tick。服务器在同一代接受已过去的 Tick，拒绝未来的 Tick 与旧世界的操作。旧版无目标步的物体操作在下一步执行。新版输入按下述目标步执行，命令回执包含实际结果。同请求重发复用已确认的回执。只有席位 0 可以暂停、继续或重开。控制链路中断时取消尚未执行的物体输入。客户端收到冻结快照后从同一物理步恢复。
-
-世界观察使用按 ID 排序的紧凑数组存放形状、动静标记、尺寸、位置和旋转，1024 个物体仍可放进现有 64 KiB 客户端帧。房间码格式为 `physics-sandbox/<epoch>/<roomId>`。两款游戏可以用各自的本地部署同时运行。[试玩与复现](../examples/unity/PhysicsSandbox/README.md)
-
-在可见刚体不超过 64 个时，沙盒世界帧附带速度、材质和活动状态。客户端用这一帧和自己的命令回执预测碰撞，并在新权威帧到达时校正。通用 Unity 会话和双人推球验证见[固定步玩法的客户端预测](realtime-prediction.md)。
-
-PhysicsSandbox 的 `PushHorizontal` 用于对选中的球或箱子施加一次随机平推，必须携带目标编号及两个 binary32 分量 `horizontal_x`、`horizontal_z`。两者必须组成水平单位向量（长度平方误差最多 0.00001），其他操作不能携带这两个字段。客户端在每次手动或自动推力触发时选定方向，并沿用到重发、预测和回滚。点击选择编号只更新本机界面。
-
-新 `Command` 使用 `buttons` 和 `target_tick` 表示一个完整的输入帧。每一位为 `1 << Action`，未置位的键表示松开，`buttons=0` 是有效的全松开帧。`targets` 为需要目标的每个键各带一份物体编号，随机平推还包含选定的水平单位向量。沙盒按 Action 枚举顺序处理同一帧的按键，每个动作独立裁定；其中至少一项生效时确认该帧，全数失败时返回第一项规则错误。空帧可以确认且不产生推力。暂停、继续和重开是房主独占的单键室内控制，用同一数据格式即时处理。增删物体仍建立回算边界，包含增删的迟到帧在当前步处理。
-
-`expected_tick` 表示客户端最近收到的权威快照。帧中可带估算的点击步 `push_tick`；执行时使用 `target_tick`，回执的 `tick` 表示结算时的服务器步。每席目标步严格递增，超出未来 60 步或倒退的输入返回 `InvalidInputTick`。相同请求的重传按原请求序号去重。每次物理输入的 `input_sequence` 按接收顺序分配，同步到期时按接收顺序执行。旧版 `action` 请求仍可由新 Worker 处理。回算的窗口、迟到判定和历史命中修订见[服务端回算](server-rollback.md)。
-
-Worker 启动参数 `--room-settings <路径>` 指定房间配置，启动时校验、分配时读取。[默认房间配置](../examples/server/PhysicsSandbox/room.json) 的 `pushRewindMilliseconds` 为 400 毫秒（24 步），允许 0 至 1000 整数毫秒。启用超过 24 步的回看窗口前须先更新只支持 24 步标记的旧客户端。
-
-新版沙盒 Worker 与客户端配套部署。1 至 64 个可见刚体的 `World` 可带 `trail_first_tick` 和按物体编号排序的 `trails`。每条轨迹记录两席各自最近的相关推球步、结算步，以及从起始步到本帧的逐步位置和四元数。所有轨迹结束于外层快照的当前步，最多 29 个样本。客户端依据自己的席位选择对方造成的轨迹。大于 64 个刚体时沿用原紧凑快照。64 个动态物体同时包含两席标记和全部样本的公开消息测试含 TCP 长度共 61088 字节。[显示与测试](realtime-prediction.md#对方怎样看到推球)
+Worker 通过 `--room-settings` 指定配置文件，每个新房间读取自己的配置。`pushRewindMilliseconds` 默认为 400，可填 0～1000，按 60 Hz 向下取整为回算步数。默认掉落间隔 5 秒、每批 1～12 个、中立物合计上限 60 个。可在 `drops` 对象中分别设置 `intervalSeconds`、`maxPerBatch`、`maxOnField`。房间码格式为 `physics-sandbox/<epoch>/<roomId>`。[房间配置](../examples/server/PhysicsSandbox/room.json) · [球赛试玩](../examples/unity/PhysicsSandbox/README.md#联机球赛)
 
 ## TLS 与启动身份
 

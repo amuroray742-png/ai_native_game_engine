@@ -13,13 +13,8 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
     public static class SandboxWire
     {
         // Bound work on the Unity main thread as well as the public frame size.
-        public const int PredictionBodyLimit = 64;
         public const int ArenaPredictionBodyLimit = 128;
-        // Client prediction lead and published pose budget are independent of the room's rewind window.
-        public const int PushHistorySteps = 24;
-        public const int TrailSteps = 28;
-        public const int MaximumPushRewindSteps = 60;
-        public const float ObserverSpeed = 1.2f;
+        public const string MatchVersion = "2";
 
         public static Command ReadCommand(ByteString data)
         {
@@ -31,67 +26,16 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 SandboxInputFrame.Validate(command);
                 return command;
             }
-            if (command.HasTargetTick || command.Targets.Count != 0 || command.StickX != 0 || command.StickZ != 0)
-            { throw new ProtocolException("InvalidMessage", "Input frame is missing its button states."); }
-            ValidateAction(command);
+            if (command.Generation == 0 || command.Action != SandboxAction.StartMatch || command.HasTargetTick ||
+                command.StickX != 0 || command.StickZ != 0)
+            { throw new ProtocolException("InvalidMessage", "Invalid arena start command."); }
             return command;
         }
 
-        internal static void ValidateAction(Command command)
-        {
-            bool push = IsPush(command.Action);
-            bool horizontal = command.Action == SandboxAction.PushHorizontal;
-            bool needsTarget = command.Action == SandboxAction.Remove || push;
-            if (!command.HasGeneration || command.Generation == 0 || command.Action <= SandboxAction.None ||
-                command.Action > SandboxAction.StartMatch || command.Action == SandboxAction.Move ||
-                command.HasTarget != needsTarget || (needsTarget && command.Target == 0) ||
-                command.HasHorizontalX != horizontal || command.HasHorizontalZ != horizontal ||
-                (horizontal && !(Math.Abs(PushImpulse(command).LengthSquared() - 1f) <= 0.00001f)) ||
-                (command.HasPushTick && (command.PushTick < 1 || !push)))
-            { throw new ProtocolException("InvalidMessage", "Invalid sandbox command fields."); }
-        }
-
-        public static bool IsPush(SandboxAction action) =>
-            action == SandboxAction.PushX || action == SandboxAction.PushY || action == SandboxAction.PushHorizontal;
-
-        public static Vector3 PushImpulse(Command command) => command.Action == SandboxAction.PushHorizontal
-            ? new Vector3(command.HorizontalX, 0, command.HorizontalZ) : PushImpulse(command.Action);
-
-        public static Vector3 PushImpulse(SandboxAction action) => action switch
-        {
-            SandboxAction.PushX => Vector3.UnitX,
-            SandboxAction.PushY => Vector3.UnitY,
-            _ => throw new ArgumentOutOfRangeException(nameof(action))
-        };
-
-        public static void PredictPush(IPhysicsWorld world, Command command)
-        {
-            foreach (var action in SandboxInputFrame.Actions(command))
-            {
-                if (IsPush(action.Action))
-                { PredictButton(world, action); }
-            }
-        }
-
-        private static void PredictButton(IPhysicsWorld world, Command command)
-        {
-            foreach (var body in world.GetBodies())
-            {
-                if (body.Id != command.Target || !body.Dynamic)
-                { continue; }
-                world.ApplyImpulse(body.Id, PushImpulse(command));
-                return;
-            }
-        }
-
-        public static ByteString EncodeWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction = false) =>
-            CreateWorld(bodies, generation, paused, prediction).ToByteString();
-
-        public static World CreateWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction,
-            bool arena = false)
+        public static World CreateWorld(IReadOnlyList<ObservedBody> bodies, ulong generation, bool paused, bool prediction)
         {
             var world = new World { Generation = generation, Paused = paused };
-            bool includeMotion = prediction && bodies.Count <= (arena ? ArenaPredictionBodyLimit : PredictionBodyLimit);
+            bool includeMotion = prediction && bodies.Count <= ArenaPredictionBodyLimit;
             foreach (var body in bodies)
             {
                 world.Ids.Add(body.Id);
@@ -136,8 +80,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 world.Flags.Count != world.Ids.Count || world.Transforms.Count != world.Ids.Count * 10)
             { throw new ProtocolException("InvalidMessage", "Invalid sandbox world fields."); }
             bool predictive = world.PredictionMotion.Count != 0;
-            int limit = world.Players.Count > 0 ? ArenaPredictionBodyLimit : PredictionBodyLimit;
-            if (predictive && (world.Ids.Count > limit || world.PredictionMotion.Count != world.Ids.Count * 9))
+            if (predictive && (world.Ids.Count > ArenaPredictionBodyLimit || world.PredictionMotion.Count != world.Ids.Count * 9))
             { throw new ProtocolException("InvalidMessage", "Invalid prediction motion count."); }
             var result = new ObservedBody[world.Ids.Count];
             var values = world.Transforms;
@@ -165,16 +108,13 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                 catch (ArgumentException error) { throw new ProtocolException("InvalidMessage", error.Message); }
             }
             ValidateArena(world, result);
-            ValidateTrails(world, result);
             bodies = result;
             return world;
         }
 
         private static void ValidateArena(World world, ObservedBody[] bodies)
         {
-            if (world.Players.Count == 0 && !world.HasWinnerSeat)
-            { return; }
-            if (world.Players.Count < 2 || world.Players.Count > 4 || world.HasTrailFirstTick || world.Trails.Count != 0)
+            if (world.Players.Count < 2 || world.Players.Count > 4)
             { throw new ProtocolException("InvalidMessage", "Invalid arena roster."); }
             int previous = -1, survivors = 0, survivor = -1;
             foreach (var player in world.Players)
@@ -199,40 +139,5 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             if (world.HasWinnerSeat && (survivors > 1 || world.WinnerSeat != survivor))
             { throw new ProtocolException("InvalidMessage", "Invalid arena result."); }
         }
-
-        private static void ValidateTrails(World world, IReadOnlyList<ObservedBody> bodies)
-        {
-            if (world.Trails.Count == 0 && !world.HasTrailFirstTick)
-            { return; }
-            if (!world.HasTrailFirstTick || world.TrailFirstTick < 0 || world.Trails.Count == 0 ||
-                world.PredictionMotion.Count == 0 || world.Trails.Count > bodies.Count)
-            { throw new ProtocolException("InvalidMessage", "Invalid physics trail header."); }
-            int bodyIndex = 0;
-            int count = world.Trails[0].Poses.Count;
-            if (count < 7 || count > (TrailSteps + 1) * 7 || count % 7 != 0 ||
-                world.TrailFirstTick > long.MaxValue - count / 7)
-            { throw new ProtocolException("InvalidMessage", "Invalid physics trail length."); }
-            long lastTick = world.TrailFirstTick + count / 7 - 1;
-            foreach (var trail in world.Trails)
-            {
-                while (bodyIndex < bodies.Count && bodies[bodyIndex].Id < trail.Id)
-                { bodyIndex++; }
-                if (bodyIndex == bodies.Count || bodies[bodyIndex].Id != trail.Id || !bodies[bodyIndex++].Dynamic ||
-                    trail.Poses.Count != count || (trail.SettledA == 0 && trail.SettledB == 0) ||
-                    !ValidStamp(trail.PushedA, trail.SettledA, lastTick) || !ValidStamp(trail.PushedB, trail.SettledB, lastTick))
-                { throw new ProtocolException("InvalidMessage", "Invalid physics trail body."); }
-                for (int i = 0; i < count; i += 7)
-                {
-                    var v = trail.Poses;
-                    float norm = new Quaternion(v[i + 3], v[i + 4], v[i + 5], v[i + 6]).LengthSquared();
-                    if (!BodyDefinition.Finite(new Vector3(v[i], v[i + 1], v[i + 2])) || !BodyDefinition.Finite(norm) ||
-                        Math.Abs(norm - 1f) > .01f)
-                    { throw new ProtocolException("InvalidMessage", "Invalid physics trail pose."); }
-                }
-            }
-        }
-
-        private static bool ValidStamp(long push, long settled, long last) =>
-            push == 0 && settled == 0 || push > 0 && push <= settled && settled <= last && settled - push <= MaximumPushRewindSteps;
     }
 }

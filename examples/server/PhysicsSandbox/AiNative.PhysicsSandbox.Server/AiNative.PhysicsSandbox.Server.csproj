@@ -5,6 +5,6 @@
   <ItemGroup>
     <ProjectReference Include="../../../../src/AiNative.Server.Rooms/AiNative.Server.Rooms.csproj" />
     <ProjectReference Include="../../../AiNative.PhysicsSandbox.Multiplayer.Protocol/AiNative.PhysicsSandbox.Multiplayer.Protocol.csproj" />
-    <ProjectReference Include="../../../../src/AiNative.Physics.Jolt/AiNative.Physics.Jolt.csproj" />
+    <ProjectReference Include="../../../AiNative.PhysicsSandbox/AiNative.PhysicsSandbox.csproj" />
   </ItemGroup>
 </Project>

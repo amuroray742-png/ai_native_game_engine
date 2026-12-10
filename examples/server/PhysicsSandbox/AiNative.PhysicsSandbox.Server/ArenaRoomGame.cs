@@ -29,10 +29,10 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
     private long _sequence;
 
     public ArenaRoomGame(IPhysicsWorldFactory physics, IReadOnlyList<int> seats, ulong seed, SandboxRoomSettings settings,
-        Action<ArenaSimulation, long>? observeStep = null)
+        Action<ArenaSimulation, long>? observeStep = null, int workerThreads = 0)
     {
-        _window = settings.PushRewindSteps;
-        _world = ArenaSimulation.Create(physics, seats, seed, settings.Arena);
+        _window = settings.RewindSteps;
+        _world = ArenaSimulation.Create(physics, seats, seed, settings.Arena, workerThreads);
         foreach (int seat in seats)
         { _seats.Add(seat, new SeatInput()); }
         long head = 0, repeated = 0;
@@ -57,7 +57,7 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
 
     public ByteString Capture()
     {
-        var frame = SandboxWire.CreateWorld(_world.Bodies, 1, false, prediction: true, arena: true);
+        var frame = SandboxWire.CreateWorld(_world.Bodies, 1, false, prediction: true);
         foreach (var player in _world.Players)
         {
             frame.Players.Add(new ArenaSeat
@@ -80,8 +80,7 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         var command = SandboxWire.ReadCommand(request.Payload);
         if (command.Generation != 1 || request.ExpectedTick > Tick)
         { complete("StaleWorld", null); return; }
-        if (!_seats.TryGetValue(seat, out var input) || !command.HasButtons ||
-            (command.Buttons & ~SandboxInputFrame.ArenaMask) != 0)
+        if (!_seats.TryGetValue(seat, out var input) || !command.HasButtons)
         { complete("InvalidMessage", null); return; }
         if (command.TargetTick <= input.LastTarget || command.TargetTick - Tick > SandboxInputFrame.MaximumLead)
         { complete("InvalidInputTick", null); return; }

@@ -51,7 +51,8 @@ def prepare(*, desktop=True):
         raise ValueError(f"Unexpected PhysicsSandbox plugins: {sorted(extra)}")
     with tempfile.TemporaryDirectory() as staging:
         published = Path(staging)
-        for project in ("examples/AiNative.PhysicsSandbox.Multiplayer.Protocol", "src/AiNative.Physics.Jolt"):
+        for project in ("examples/AiNative.PhysicsSandbox.Hosting", "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol",
+                        "src/AiNative.Physics.Jolt"):
             subprocess.run(["dotnet", "restore", project, "--locked-mode"], cwd=ROOT, check=True)
             subprocess.run(["dotnet", "publish", project, "-c", "Release", "--no-restore", "-o", published],
                            cwd=ROOT, check=True)

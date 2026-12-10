@@ -24,7 +24,7 @@
 
 游戏没有私有信息时，所有玩家都收到相同的观察和事件。有手牌等私有信息时，对局实现 `IPlayerGameView`，分别在 `ObserveFor`、`EventsFor` 中返回这个席位能看的状态和事件。开局、更新与恢复都从这个入口取数据。需要知道谁执行操作时，实现 `IPlayerGameInput.SubmitFor`，使用框架传入的席位检查权限。游戏可以通过 `IGameCompletion.IsFinished` 通知房间本局已结束。
 
-按操作推进的游戏将 `Timing.TicksPerSecond` 设为 0。实时游戏填正整数，服务端按这个频率推进。实时游戏可以在 `RoomApplication.ConfigurePrediction` 中接入 `UsePrediction`，随后调用 `SetPredictionEnabled(false)` 或 `SetPredictionEnabled(true)` 切换本机预测。普通模板 Worker 在下一步处理输入。需要补算迟到输入的固定步玩法，可参考 `Framework/docs/server-rollback.md`，在专用房间适配中接入 `FixedStepRollback`。推球和碰撞校正示例见 `Framework/docs/realtime-prediction.md`。有隐藏信息时，只把允许该席位知道的数据放进可见结果。
+按操作推进的游戏将 `Timing.TicksPerSecond` 设为 0。实时游戏填正整数，服务端按这个频率推进。实时游戏可以在 `RoomApplication.ConfigurePrediction` 中接入 `UsePrediction`，随后调用 `SetPredictionEnabled(false)` 或 `SetPredictionEnabled(true)` 切换本机预测。普通模板 Worker 在下一步处理输入。需要补算迟到输入的固定步玩法，可参考 `Framework/docs/server-rollback.md`，在专用房间适配中接入 `FixedStepRollback`。摇杆、跳跃和碰撞校正示例见 `Framework/docs/realtime-prediction.md`。有隐藏信息时，只把允许该席位知道的数据放进可见结果。
 
 ## 房间设置
 

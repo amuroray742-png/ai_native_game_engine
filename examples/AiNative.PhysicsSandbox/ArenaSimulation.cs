@@ -7,11 +7,12 @@ using AiNative.Physics;
 
 namespace AiNative.PhysicsSandbox
 {
-    public sealed class ArenaSimulation : IDisposable
+    public sealed class ArenaSimulation : IGameSimulation<ArenaInput, ArenaView, ArenaCheckpoint>
     {
         private readonly ArenaRules _rules;
         private readonly IPhysicsWorld _world;
-        private readonly DeterministicRandom _random;
+        private DeterministicRandom _random;
+        private int _jumpingSeats;
         private readonly ArenaPlayer[] _players;
         // Rules publish these changes at the end of the tick. Jolt consumes them immediately
         // before its next update so every native checkpoint has a settled contact cache.
@@ -49,14 +50,12 @@ namespace AiNative.PhysicsSandbox
         public IReadOnlyList<ArenaPlayer> Players => Array.AsReadOnly((ArenaPlayer[])_players.Clone());
         public IReadOnlyList<ObservedBody> Bodies { get; private set; }
 
-        public static ArenaSimulation Create(IPhysicsWorldFactory factory, IReadOnlyList<int> seats, ulong seed, ArenaRules rules)
+        public static ArenaSimulation Create(IPhysicsWorldFactory factory, IReadOnlyList<int> seats, ulong seed, ArenaRules rules, int workerThreads = 0)
         {
             if (rules == null)
             { throw new ArgumentNullException(nameof(rules)); }
-            if (seats.Count < 2 || seats.Count > ArenaRules.MaxPlayers ||
-                seats.Any(seat => seat < 0 || seat >= ArenaRules.MaxPlayers) || seats.Distinct().Count() != seats.Count)
-            { throw new ArgumentException("球赛需要 2 到 4 个互不重复的有效席位。", nameof(seats)); }
-            var world = factory.Create();
+            ValidateSeats(seats);
+            var world = factory.Create(workerThreads);
             try
             {
                 ArenaCourt.Build(world);
@@ -73,11 +72,23 @@ namespace AiNative.PhysicsSandbox
             catch { world.Dispose(); throw; }
         }
 
-        private static BodyDefinition PlayerBall(ulong id, Vector3 position) => new BodyDefinition(
+        internal static void ValidateSeats(IReadOnlyList<int> seats)
+        {
+            if (seats.Count < 2 || seats.Count > ArenaRules.MaxPlayers ||
+                seats.Any(seat => seat < 0 || seat >= ArenaRules.MaxPlayers) || seats.Distinct().Count() != seats.Count)
+            { throw new ArgumentException("球赛需要 2 到 4 个互不重复的有效席位。", nameof(seats)); }
+        }
+
+        internal static BodyDefinition PlayerBall(ulong id, Vector3 position) => new BodyDefinition(
             id, ShapeKind.Sphere, true, new Vector3(ArenaRules.PlayerRadius), position, Quaternion.Identity);
 
-        public ArenaCheckpoint Capture() => new ArenaCheckpoint(_rules, Tick, OutcomeTick, _nextId,
-            _random.State, _forfeits, Players, _world.Capture(), _removed.ToArray(), _added.ToArray());
+        internal static BodyDefinition NeutralBody(ulong id, ShapeKind shape, Vector3 position) =>
+            new BodyDefinition(id, shape, true, new Vector3(.45f), position, Quaternion.Identity);
+
+        public ArenaCheckpoint Capture() => Capture(null);
+
+        private ArenaCheckpoint Capture(IReadOnlyList<BodyState>? physicalBodies) => new ArenaCheckpoint(_rules, Tick, OutcomeTick, _nextId,
+            _random.State, _forfeits, Players, _world.Capture(), _removed.ToArray(), _added.ToArray(), physicalBodies);
 
         public static ArenaSimulation Restore(IPhysicsWorldFactory factory, ArenaCheckpoint checkpoint)
         {
@@ -128,11 +139,13 @@ namespace AiNative.PhysicsSandbox
 
         public void Step() => Step(0);
 
-        public void Step(int jumpingSeats)
+        public void Step(int jumpingSeats) => StepPhysics(jumpingSeats);
+
+        private IReadOnlyList<PhysicsContact> StepPhysics(int jumpingSeats)
         {
             Tick = checked(Tick + 1);
             if (OutcomeTick.HasValue)
-            { return; }
+            { return Array.Empty<PhysicsContact>(); }
 
             foreach (ulong id in _removed)
             { _world.Remove(id); }
@@ -155,7 +168,7 @@ namespace AiNative.PhysicsSandbox
                 if (player.StickX != 0 || player.StickZ != 0)
                 { _world.ApplyImpulse(player.BodyId, ArenaRules.StickImpulse(player.StickX, player.StickZ)); }
             }
-            _world.Step(1f / ArenaRules.TicksPerSecond);
+            var contacts = _world.Step(1f / ArenaRules.TicksPerSecond);
             Bodies = _world.GetBodies();
 
             var visible = SettleFallsAndForfeits();
@@ -169,6 +182,7 @@ namespace AiNative.PhysicsSandbox
             }
             if (visible != null)
             { Bodies = visible.AsReadOnly(); }
+            return contacts;
         }
 
         private static ObservedBody NewBody(BodyDefinition definition) => new ObservedBody(definition,
@@ -233,10 +247,38 @@ namespace AiNative.PhysicsSandbox
                     if (body.Dynamic && Math.Abs(body.Position.X - x) < 1.7f && Math.Abs(body.Position.Z - z) < 1.7f)
                     { y = Math.Max(y, body.Position.Y + 1.7f); }
                 }
-                Spawn(new BodyDefinition(checked(_nextId++), shape, true, new Vector3(.45f),
-                    new Vector3(x, y, z), Quaternion.Identity), bodies);
+                Spawn(NeutralBody(checked(_nextId++), shape, new Vector3(x, y, z)), bodies);
             }
         }
+
+        CommandResult IGameSimulation<ArenaInput, ArenaView, ArenaCheckpoint>.Execute(ArenaInput input, DeterministicRandom random)
+        {
+            if (OutcomeTick.HasValue)
+            { return CommandResult.Rejected("MatchFinished"); }
+            int index = Array.FindIndex(_players, player => player.Seat == input.Seat);
+            if (index < 0)
+            { return CommandResult.Rejected("UnknownSeat"); }
+            if (_players[index].Lives == 0)
+            { return CommandResult.Rejected("PlayerEliminated"); }
+            SetStick(input.Seat, input.StickX, input.StickZ);
+            if (input.Jump)
+            { _jumpingSeats |= 1 << input.Seat; }
+            return CommandResult.Accepted();
+        }
+
+        IReadOnlyList<GameEvent> IGameSimulation<ArenaInput, ArenaView, ArenaCheckpoint>.Advance(StepContext context)
+        {
+            _random = context.Random;
+            var contacts = StepPhysics(_jumpingSeats);
+            _jumpingSeats = 0;
+            return contacts.Select(contact => (GameEvent)new ArenaContact(contact)).ToArray();
+        }
+
+        public ArenaView GetState() => new ArenaView(Tick, OutcomeTick, WinnerSeat, Players, Bodies);
+
+        // File diagnostics describe the native checkpoint, before any deferred additions or removals.
+        // Network rollback only needs the native checkpoint and pending rule changes.
+        ArenaCheckpoint IGameSimulation<ArenaInput, ArenaView, ArenaCheckpoint>.ExportState() => Capture(_world.GetBodies());
 
         public void Dispose() => _world.Dispose();
     }

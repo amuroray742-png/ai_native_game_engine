@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import tempfile
 import xml.etree.ElementTree as ET
 
 from unity_physics import DATA, MANAGED, PROJECT, ROOT, RUNNER
@@ -46,20 +45,17 @@ def play(project, editor, output, reload):
                     "-testResults", str(output / "play.xml"), "-logFile", str(output / "editor.log")],
                    cwd=ROOT, env=env, check=True, timeout=360)
     tests = ET.parse(output / "play.xml").findall(".//test-case")
-    required = {"UniformSteps", "CatchupAndRestoreBothBoundaries", "FractionalPauseAndFailedReplacement", "PausedInputAndDebt",
+    required = {"UnityBallMatchProducesCliReplayAndRestoresAtBothBoundaries",
                 "MenuAndLobbyAllocateNoLocalWorldAndSinglePlayerReleasesItOnReturn",
-                "SceneResourcesAndCommandsAreRevokedAcrossRapidReconnect", "CompletedStepCannotRecursivelyPumpOrReplace", "FileSaveAndPausedRestore", "GameViewPointerQueuesInputWhilePaused",
+                "MatchStickSamplesKeyboardAndTouchAndReleasesOnlyItsOwnPointer",
+                "RoomButtonSwitchesOnlyLocalPredictionDuringPlay",
+                "ArenaRetriesReleasedStickUntilConfirmedWithoutRepeatingJump",
                 "DefaultLoggerAndPooledInitializationStartTheDrivers", "EveryStartupFailureCleansBothEnteredModules",
                 "CloseDuringInitializationCancelsAndSharesCleanup", "RestartPreservesInstancesAndRegistrationOrder",
                 "RetiredCoreCannotPublishLateInitialization", "CloseContinuationCanStartAnotherRunBeforeCloseReturns",
                 "ExternalCancellationOnlyControlsStartup", "ExternalCancellationSettlesAllPendingInitializers"}
     require(required <= {case.get("name") for case in tests} and all(case.get("result") == "Passed" for case in tests),
             f"Incomplete PlayMode tests: {output}")
-    float_cases = [case for case in tests if case.get("name", "").startswith("CommandFloatHasTheCliBitsAndSpelling(")]
-    require(len(float_cases) == 4, "Missing Mono binary32 parsing/formatting cases")
-    for tick in (90, 91):
-        png = output / f"restored-{tick}.png"
-        require(png.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and png.stat().st_size > 100, f"Missing capture at {tick}")
     cycle_xml = output / "exit.xml"
     subprocess.run([editor, "-projectPath", str(project), "-runTests", "-testPlatform", "EditMode",
                     "-testResults", str(cycle_xml),
@@ -72,15 +68,6 @@ def play(project, editor, output, reload):
     require(required_edit <= {case.get("name") for case in cycles} and
             all(case.get("result") == "Passed" for case in cycles), f"Failed EditMode/lifetime verification: {output}")
     return sorted(case.get("name") for case in tests + cycles)
-
-
-def pause_commands():
-    operations = [{"op": "advance"} for _ in range(4)]
-    for command in ({"type": "Impulse", "id": "2", "impulse": [1, 0, 0]}, {"type": "Remove", "id": "999"},
-                    {"type": "Impulse", "id": "2", "impulse": [0, 1, 0]}):
-        operations.append({"op": "submit", "command": command})
-    operations.extend({"op": "advance"} for _ in range(6))
-    return {"formatVersion": 2, "operations": operations}
 
 
 def check_suffix(full, resumed, tick, boundary):
@@ -101,16 +88,14 @@ def verify(output):
     commands = output / "physics.commands.json"
     shutil.copyfile(DATA / scene.name, scene)
     shutil.copyfile(DATA / commands.name, commands)
-    pause = output / "pause.commands.json"
-    write(pause, pause_commands())
     ops = read(commands)["operations"]
     advances = [i + 1 for i, op in enumerate(ops) if op["op"] == "advance"]
     boundaries = {tick: advances[tick - 1] for tick in (90, 91)}
     for tick, pos in boundaries.items():
         for prefix, vector in (("before", ops[:pos]), ("after", ops[pos:])):
             write(output / f"{prefix}-{tick}.json", {"formatVersion": 2, "operations": vector})
-    summary = {"scene": scene.name, "seed": 42, "workerThreads": 2, "tests": {}, "comparisons": {}, "negative": {},
-               "inputs": {file.name: hashlib.sha256(file.read_bytes()).hexdigest() for file in (scene, commands, pause)}}
+    summary = {"scene": scene.name, "seed": 42, "workerThreads": 2, "tests": {}, "comparisons": {},
+               "inputs": {file.name: hashlib.sha256(file.read_bytes()).hexdigest() for file in (scene, commands)}}
 
     def cli(label, args, code, exit_code=0):
         proc = subprocess.run(["dotnet", str(host), *map(str, args)], cwd=ROOT, capture_output=True, timeout=120)
@@ -125,8 +110,6 @@ def verify(output):
     baseline = output / "cli.replay.json"
     base_args = ["run", "--scenario", scene, "--seed", "42", "--commands"]
     cli("baseline", [*base_args, commands, "--replay-out", baseline], "RunCompleted")
-    pause_record = output / "cli-pause.replay.json"
-    cli("baseline-pause", [*base_args, pause, "--replay-out", pause_record], "RunCompleted")
     full = read(baseline)
     require(len(full["checkpoints"]) == 244, "Expected 240 ticks and four submits")
     for tick, pos in boundaries.items():
@@ -153,43 +136,22 @@ def verify(output):
             report = output / ("reload-" + reload)
             summary["tests"][reload] = play(project, editor, report, reload)
             unity_full = read(report / "catchup.replay.json")
-            for mode in ("uniform", "catchup", "pause", "from-90", "from-91"):
+            for mode in ("uniform", "catchup", "from-90", "from-91"):
                 actual = report / (mode + ".replay.json")
-                expected = baseline if mode in ("uniform", "catchup") else pause_record if mode == "pause" else output / f"cli-{mode}.replay.json"
+                expected = baseline if mode in ("uniform", "catchup") else output / f"cli-{mode}.replay.json"
                 result = cli(f"compare-{reload}-{mode}", ["compare", "--expected", expected, "--actual", actual], "HostTracesMatched")
                 count = len(read(expected)["checkpoints"]) + 1
                 require(result["comparedCheckpoints"] == count, f"Incomplete {mode} comparison")
                 summary["comparisons"][f"{reload}-{mode}"] = count
             for tick, pos in boundaries.items():
                 check_suffix(unity_full, read(report / f"from-{tick}.replay.json"), tick, pos)
-            uniform = read(report / "uniform.frames.json")
-            catchup = read(report / "catchup.frames.json")
-            require(all(frame["after"] - frame["before"] == 1 for frame in uniform) and
-                    any(frame["after"] - frame["before"] == 4 for frame in catchup), "Frame scheduling was not exercised")
-            for mode in ("uniform", "catchup", "pause", "from-90", "from-91"):
-                frames = read(report / (mode + ".frames.json"))
-                require(all(f["renderToTick"] == f["after"] and f["renderToTick"] - f["renderFromTick"] in (0, 1)
-                            and 0 <= f["renderFraction"] <= 1 for f in frames), f"Unexpected rendered interval: {mode}")
-            pause_frames = read(report / "pause.frames.json")
-            require([f["after"] for f in pause_frames] == [4, 4, 4, 4, 8, 10, 10] and
-                    [f["submitted"] for f in pause_frames if f["paused"]] == [[1], [2], [3]], "Wrong paused input schedule")
             components = unity_full["initialSnapshot"]["environment"]["components"]
             for name in MANAGED:
                 plugin = project / "Assets/Plugins/AiNative" / (name + ".dll")
                 require(hashlib.sha256(plugin.read_bytes()).hexdigest() == components[name], f"Wrong loaded {name}")
             for name in ("libainative_jolt.dylib" if os.sys.platform == "darwin" else "ainative_jolt.dll", "ainative_jolt.build"):
                 require(components[name] == full["initialSnapshot"]["environment"]["components"][name], f"Native identity differs: {name}")
-            changed = read(report / "pause.replay.json")
-            refusal = changed["checkpoints"][7]
-            require(refusal["runtime"]["tick"] == "5" and refusal["result"]["inputs"][1]["error"] == "UnknownBody", "Bad pause vector")
-            refusal["result"]["inputs"][1]["error"] = "StaticBody"
-            damaged = report / "changed-error.json"
-            write(damaged, changed)
-            result = cli("negative-" + reload, ["compare", "--expected", pause_record, "--actual", damaged], "CheckpointMismatch", 3)
-            diff = result["divergence"][0]
-            require(result["location"]["operationIndex"] == 7 and diff["path"] == "$.result.inputs[1].error", "Wrong first divergence")
-            summary["negative"][reload] = {"operationIndex": 7, "tick": 5, "difference": diff}
     summary["unityEnvironment"] = unity_full["initialSnapshot"]["environment"]
     summary["cliEnvironment"] = full["initialSnapshot"]["environment"]
     write(output / "summary.json", summary)
-    print(f"All PlayMode runs, restore continuations and ten CLI comparisons matched. Evidence: {output}")
+    print(f"All PlayMode runs, restore continuations and eight CLI comparisons matched. Evidence: {output}")

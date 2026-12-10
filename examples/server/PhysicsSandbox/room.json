@@ -1,8 +1,3 @@
 {
-  "pushRewindMilliseconds": 400,
-  "drops": {
-    "intervalSeconds": 5,
-    "maxPerBatch": 12,
-    "maxOnField": 60
-  }
+  "pushRewindMilliseconds": 400
 }

@@ -72,7 +72,7 @@ AssetsDemo 的交互入口见 [示例 README](examples/unity/AssetsDemo/README.m
 
 - **分层与依赖方向**（单向，框架不引用 Example）：`AiNative.Core`（泛型 `SimulationRuntime<TCommand,TObservation,TState>`、Tick、SplitMix64 随机、故障）← `AiNative.Hosting`（`IGameModule` / `IHostedGame`、JSON 协议、快照、回放、比较、表现缓冲）← `AiNative.Headless`（文件、环境与 CLI 编排的可复用库）← `examples/AiNative.Examples.Runner`（无头 CLI 显式注册游戏和物理工厂的入口）。物理是可选依赖：`AiNative.Physics`（接口）与 `AiNative.Physics.Jolt`（DllImport、`BodyRegistry`、`PhysicsSnapshotCodec`、恢复编排）。
 - **联机**使用公开、服务间和 GridGame 三份 Protobuf schema。Worker 持有房间权威状态，GameServer 显式装配玩法，Unity 远程场景与测试客户端按公开协议连接。部署与 CLI 文本沿用 JSON。[六进程入口](examples/server/GridGame/README.md) · [三层协议](docs/server-protocol.md) · [验收与缺口](docs/acceptance-index.md)
-- **示例游戏**各分两层：纯规则项目（`examples/AiNative.GridGame`、`AiNative.PhysicsSandbox`）和协议适配项目（`*.Hosting`）。GridGame 手动推进（ticksPerSecond=0）；PhysicsSandbox 以 60 Hz 推进，场景必须提供 `configuration.workerThreads`，游戏版本为 2。
+- **示例游戏**各分两层：纯规则项目（`examples/AiNative.GridGame`、`AiNative.PhysicsSandbox`）和协议适配项目（`*.Hosting`）。GridGame 手动推进（ticksPerSecond=0）；PhysicsSandbox 球赛以 60 Hz 推进，场景游戏版本为 3，必填席位、掉落规则和 `configuration.workerThreads`。[球赛示例](examples/unity/PhysicsSandbox/README.md)
 - **目标框架**：Core 与可移植库为 netstandard2.1 / C# 9，以便在 Unity 中使用；Headless、Runner 和测试为 net10.0。不能为使用新语法而升级可移植库。
 - **时间模型**：`Submit` 只入队；`Advance` 依次消费全部待处理输入，然后推进一个 Tick（即使没有输入也推进）。Core 不访问墙上时间，由宿主负责采样与追赶。运行时禁止重入，包括在 Tick 回调中提交或推进。业务拒绝不能改变状态，也不能消耗随机数；意外异常会使实例进入故障状态。
 - **物理所有权**：实体映射、BodyID generation、快照元数据和恢复编排都在 C# 层；原生层（`native/jolt/`）只负责资源、事件收集和 Jolt 内部状态。原生回调不进入 C#。恢复时先构建候选实例，校验成功后再替换。Jolt/joltc 的提交和 ABI 版本是固定的，升级时必须重新审查结构布局与补丁。
