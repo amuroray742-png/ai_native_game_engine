@@ -543,7 +543,7 @@ namespace AiNative.Server.Rooms
                     while (seat.Frames.TryPeek(out var first) && first.Result != null)
                     {
                         seat.Frames.Dequeue();
-                        // A rejection behind a queued frame cannot advertise an older snapshot watermark.
+                        // 排队帧之后返回的拒绝结果，不能报告更早的快照进度。
                         if (settledThrough.HasValue && first.Result.Tick < settledThrough)
                         { first.Result = first.Result with { Tick = settledThrough }; }
                         settledThrough = first.Result.Tick;

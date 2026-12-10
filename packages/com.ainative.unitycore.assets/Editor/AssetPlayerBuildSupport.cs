@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.Assets.Editor
 {
-    /// <summary>Builds a desktop Player with preservation evidence from one published content build.</summary>
+    /// <summary>使用一次已发布内容构建的保留证据，构建桌面 Player。</summary>
     public static class AssetPlayerBuildSupport
     {
         private static bool _building;
@@ -49,7 +49,7 @@ namespace AiNative.UnityCore.Assets.Editor
         {
             if (!Directory.Exists(DeploymentFiles.Destination)) { return; }
             ValidateTarget(DeploymentFiles.Destination, options.target);
-            // Explicit legacy helper builds may still use a full content directory.
+            // 旧版辅助入口显式构建时，仍可使用完整的内容目录。
             if (_building && File.Exists(Path.Combine(DeploymentFiles.Destination, "build-metadata.json"))) { return; }
             string root = DeploymentSnapshot.ValidateDeployed();
             string preservation = ValidatePreservation(root, out var metadata);

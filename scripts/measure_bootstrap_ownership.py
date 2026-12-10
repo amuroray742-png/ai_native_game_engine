@@ -72,7 +72,7 @@ def measure(output):
     bootstrap.write_bytes(fixed)
     test("green", "Passed")
 
-    # Prepare SBP content before timing the Player build.
+    # 在对 Player 构建计时前准备好 SBP 内容。
     for label, method in (("renderer", "ExampleUrpSetup.Forward"), ("fixture", "ShaderProbeSetup.Create"),
                           ("content", "AssetsDemoSetup.BuildContentSbp"), ("build", "AssetsDemoSetup.BuildMonoStandard")):
         if run(label, ["run", project, "--timeout", "900", "--log-file", output / (label + ".log"),

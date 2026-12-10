@@ -54,7 +54,7 @@ namespace AiNative.UnityCore.Assets.Editor
                 if (variant.Shader == null) { throw new AssetException("InvalidShaderVariant", "Required variant has no shader."); }
                 foreach (var rule in settings.Exclusions)
                 {
-                    // An unspecified required pass name could match any excluded pass of this type.
+                    // 未指定名称的必需 Pass 可能和此类型下的任意排除项匹配。
                     string pass = string.IsNullOrEmpty(variant.PassName) ? rule.PassName : variant.PassName;
                     if (Matches(rule, variant.Shader, variant.PassType, pass, variant.Keywords))
                     { throw new AssetException("RequiredShaderExcluded", "Required variant matches an exclusion: " + variant.Shader.name); }

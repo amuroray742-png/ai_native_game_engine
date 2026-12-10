@@ -12,15 +12,15 @@ namespace AiNative.UnityCore.Assets
             _lease = lease;
             ObserveDestructionAsync(gameObject).Forget(Debug.LogException);
         }
-        // Unity does not send OnDestroy for objects that have never been active.
+        // Unity 不会为从未激活过的对象调用 OnDestroy。
         private async UniTask ObserveDestructionAsync(GameObject instance)
         {
             await UniTask.WaitUntil(() => instance == null, PlayerLoopTiming.LastPostLateUpdate);
             Release();
         }
-        // OnDestroy is too early: other components can still use dependencies in their OnDestroy.
-        // Normal destruction releases only after the GameObject becomes null; ForceDestroy releases
-        // explicitly after DestroyImmediate returns, when all component callbacks have completed.
+        // 其他组件可能仍在各自的 OnDestroy 中使用依赖。
+        // 普通销毁等到 GameObject 变为 null 才释放。
+        // ForceDestroy 在 DestroyImmediate 返回且所有组件回调均结束后显式释放。
         internal void Release()
         {
             _lease?.Dispose();

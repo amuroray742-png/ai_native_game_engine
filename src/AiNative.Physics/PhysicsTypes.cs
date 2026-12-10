@@ -129,13 +129,17 @@ namespace AiNative.Physics
         public byte[] GetData() => (byte[])_data.Clone();
     }
 
+    /// <summary>独占一个物理世界。玩法负责串行驱动物理并释放世界。</summary>
     public interface IPhysicsWorld : IDisposable
     {
         void Add(BodyDefinition definition);
         void Remove(ulong id);
         void ApplyImpulse(ulong id, Vector3 impulse);
         IReadOnlyList<ObservedBody> GetBodies();
+        /// <summary>推进给定秒数，返回本步用于规则结算的有序接触事件。</summary>
         IReadOnlyList<PhysicsContact> Step(float seconds);
+
+        /// <summary>在完成物理更新和接触事件消费后保存恢复所需的完整物理状态。</summary>
         PhysicsSnapshot Capture();
     }
 

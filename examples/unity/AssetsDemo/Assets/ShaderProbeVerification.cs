@@ -37,7 +37,7 @@ public static class ShaderProbeVerification
             probe.sharedMaterial = keyword;
             var graphRenderer = renderers.Single(x => x.name == "Graph");
             graph = new Material(graphRenderer.sharedMaterial);
-            // Leave headroom for the emission assertion even under the probe's two lights.
+            // 即使探针有两盏灯，也给自发光断言留出亮度余量。
             if (graph.HasProperty("_BaseColor")) { graph.SetColor("_BaseColor", new Color(.03f, .03f, .03f, 1)); }
             if (graph.HasProperty("_EmissionColor")) { graph.SetColor("_EmissionColor", Color.green * 2); }
             graph.DisableKeyword("_EMISSION");
@@ -65,8 +65,8 @@ public static class ShaderProbeVerification
             Color green = pixels.GetPixel(32, 64);
             Color graphAfter = pixels.GetPixel(176, 64);
             if (green.g < .7f || green.r > .2f) { throw new Exception("Runtime keyword did not render green: " + green); }
-            // The template keyword selects the emission-map branch (black default)
-            // instead of the constant emission color, so switching reduces green.
+            // 模板关键字选择自发光贴图分支（默认黑色），
+            // 因此从恒定自发光颜色切换到该分支时，绿色分量下降。
             if (graphBefore.g < graphAfter.g + .2f) { throw new Exception("Shader Graph emission-map keyword did not change the rendered pixel: " + graphBefore + " -> " + graphAfter); }
             string[] args = Environment.GetCommandLineArgs();
             int index = Array.IndexOf(args, "-assetsResult");

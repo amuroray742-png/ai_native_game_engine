@@ -92,7 +92,7 @@ namespace AiNative.Examples.GridGame.Play
             if (Session.View == null) { RemoveBoard(); }
             else if (!Session.HasBaseline)
             {
-                // Invalidate queued callbacks at the connection or resync boundary.
+                // 连接切换或重新同步时，使旧的排队回调失效。
                 _updates.Clear();
                 _animating = false;
                 _selected = null;

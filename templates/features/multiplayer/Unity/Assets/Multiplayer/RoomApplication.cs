@@ -29,7 +29,7 @@ namespace GameRooms
         internal bool CanSubmit => preview?.CanSubmit ?? Session.CanAct;
         partial void ConfigurePrediction();
 
-        /// <summary>Switch the configured local preview. Queued room commands keep their order.</summary>
+        /// <summary>切换配置指定的本机预览，继续按原顺序处理已排队的房间命令。</summary>
         public void SetPredictionEnabled(bool enabled)
         {
             if (preview == null) { throw new InvalidOperationException("Call UsePrediction before switching local prediction."); }

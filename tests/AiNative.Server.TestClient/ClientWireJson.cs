@@ -10,7 +10,7 @@ using Google.Protobuf;
 
 namespace AiNative.Server.TestClient;
 
-/// <summary>JSON adapter for the line-oriented CLI. TCP traffic uses the typed public protocol.</summary>
+/// <summary>为逐行读取的 CLI 适配 JSON。TCP 流量使用强类型公开协议。</summary>
 public static class ClientWireJson
 {
     public static ClientEnvelope ReadRequest(string type, string requestId, JsonElement payload)

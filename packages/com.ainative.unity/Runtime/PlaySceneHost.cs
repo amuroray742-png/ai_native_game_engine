@@ -36,6 +36,7 @@ namespace AiNative.Unity
             }
             try
             {
+                // 先采样，使本渲染帧收到的输入能进入下一逻辑步，再显示已完成的观察。
                 SampleInput();
                 PumpFrame();
                 PresentFrame();

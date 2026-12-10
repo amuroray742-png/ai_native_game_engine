@@ -38,7 +38,7 @@ namespace AiNative.Examples.GridGame.Play
 
         protected override void ConnectScene()
         {
-            // Resolve the application composition only at the scene binding boundary.
+            // 只在场景绑定时解析应用级依赖。
             UiApplication = FindFirstObjectByType<GridUiApplication>();
             if (UiApplication == null)
             {

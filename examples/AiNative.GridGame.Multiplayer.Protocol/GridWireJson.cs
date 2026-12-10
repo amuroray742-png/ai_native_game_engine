@@ -9,7 +9,7 @@ using Google.Protobuf;
 
 namespace AiNative.GridGame.Multiplayer.Protocol
 {
-    /// <summary>Conversions for local CLI JSON, replay comparisons and the room's canonical command digest.</summary>
+    /// <summary>为本地 CLI 的 JSON、回放比较和房间命令的规范化摘要提供协议转换。</summary>
     public static class GridWireJson
     {
         public static ByteString EncodeCommand(JsonElement value)

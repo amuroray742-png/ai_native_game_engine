@@ -39,8 +39,8 @@ add_library(ainative_jolt SHARED physics_world.cpp)
 target_link_libraries(ainative_jolt PRIVATE joltc Jolt)
 set_target_properties(ainative_jolt PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
 if(MSVC)
-  # joltc C entry points may throw before our outer C ABI catches the error.
-  # /EHsc assumes extern C calls cannot throw and can omit required unwinding.
+  # joltc 的 C 入口可能抛出异常，由外层 C ABI 捕获。
+  # /EHsc 假设 extern C 调用不会抛出异常，可能省略必要的栈展开。
   foreach(target ainative_jolt joltc thread_start_probe)
     target_compile_options(${target} PRIVATE /fp:precise /EHs /EHc- /GR-)
   endforeach()

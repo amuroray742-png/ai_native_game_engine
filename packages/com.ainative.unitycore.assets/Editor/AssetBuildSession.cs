@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.Assets.Editor
 {
-    // One main-thread build owns a configuration until publication and version persistence finish.
+    // 主线程构建独占当前配置，直到发布与版本保存均完成。
     internal sealed class AssetBuildSession : IDisposable
     {
         private static readonly HashSet<int> ActiveSettings = new HashSet<int>();
@@ -87,7 +87,7 @@ namespace AiNative.UnityCore.Assets.Editor
             {
                 throw new IOException("Resource configuration is not writable: " + _assetPath);
             }
-            // Probe write access without modifying contents, before spending time building bundles.
+            // 构建 Bundle 前探测写入权限，且不改动目标现有内容。
             using var stream = File.Open(_assetPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
         }
 

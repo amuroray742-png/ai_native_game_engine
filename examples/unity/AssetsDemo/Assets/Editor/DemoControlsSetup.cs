@@ -17,7 +17,7 @@ internal static class DemoControlsSetup
         return new ResourceGroup { Id = "Controls", Assets = new[] { new ResourceAddress { Asset = prefab } } };
     }
 
-    // This scene-owned label displays startup and shutdown results while the UI module is offline.
+    // UI 模块停用时，由场景自身的标签显示启动和关闭结果。
     internal static void AddStatus(MonoBehaviour host)
     {
         var canvas = Child("Demo result", host.transform);

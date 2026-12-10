@@ -6,8 +6,8 @@ using UnityEngine.SceneManagement;
 
 namespace AiNative.UIDemo.Acceptance
 {
-    // Real native loading, followed by controlled delivery latency for one resource.
-    // The bundle remains owned by AssetRuntime while the result is held here.
+    // 完成真实的原生加载后，有意延迟交付一个资源。
+    // 结果在此等待期间，Bundle 仍归 AssetRuntime 所有。
     internal sealed class DelayedGalleryBackend : IAssetBackend
     {
         private readonly BundleBackend _inner;
@@ -28,7 +28,7 @@ namespace AiNative.UIDemo.Acceptance
             }
             return value;
         }
-        // Called after Core retirement, to exercise disposal of a late successful result.
+        // 在 Core 退役后调用，以覆盖迟到的成功结果如何释放。
         internal void ReleaseDelivery() { Released = true; _delivery.TrySetResult(); }
         public UniTask<Scene> LoadSceneAsync(AssetEntry entry) => _inner.LoadSceneAsync(entry);
         public UniTask UnloadSceneAsync(Scene scene) => _inner.UnloadSceneAsync(scene);

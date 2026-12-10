@@ -41,7 +41,7 @@ public sealed class ServerLog : IDisposable
             4096, Console.Error);
     }
 
-    // Prefixes isolate Windows device names. Preserve ordinal service identity on case-insensitive disks.
+    // 前缀用于避开 Windows 设备保留名。在大小写不敏感的文件系统上仍按序数区分服务标识。
     internal static string ServiceDirectory(string id) => id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-')
         ? "service-" + id : "id-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(id)));
 
@@ -115,7 +115,7 @@ public sealed class ServerLog : IDisposable
                 writeFailures = Interlocked.Read(ref _failed)
             }));
         }
-        catch (IOException) { /* stderr may also be unavailable during shutdown. */ }
+        catch (IOException) { /* 关闭期间标准错误流也可能不可用。 */ }
     }
 
     public void Dispose()

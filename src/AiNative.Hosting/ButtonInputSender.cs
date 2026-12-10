@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace AiNative.Hosting
 {
-    /// <summary>Decides when one player's complete button sample should be sent in a fixed-step room.</summary>
+    /// <summary>决定固定步房间何时发送一名玩家的完整按键采样。</summary>
     public sealed class ButtonInputSender
     {
         public const int DefaultResendIntervalSteps = 6;
@@ -21,8 +21,7 @@ namespace AiNative.Hosting
             _interval = resendIntervalSteps;
         }
 
-        /// <summary>Call with freshly polled held keys and this sample's one-shot presses when the transport
-        /// has a slot. On true, send buttons with the reserved sequence. A skipped poll never commits a send.</summary>
+        /// <summary>传输可写时，传入刚采样的持续键与本次的一次性按键。返回 true 时使用预留序号发送。跳过的采样不计为已发送。</summary>
         public bool TrySample(long step, long sequence, ulong heldButtons, ulong pressedButtons, out ulong buttons,
             bool heldValuesChanged = false)
         {
@@ -31,7 +30,7 @@ namespace AiNative.Hosting
             if (heldButtons == _lastHeld && !heldValuesChanged && pressedButtons == 0 && !refreshDue)
             { return false; }
 
-            // After a non-consuming transport error the next request may reuse its sequence.
+            // 传输失败且请求未被消费时，下一条请求可以复用原序号。
             _pendingReleases.Remove(sequence);
             _refreshOnResume = false;
             _lastSentStep = step;
@@ -46,7 +45,7 @@ namespace AiNative.Hosting
             return true;
         }
 
-        /// <summary>Only an accepted all-up sample from the current hold/release cycle can stop refreshes.</summary>
+        /// <summary>只有当前按住和松开周期内的全松采样获确认，才会停止补发。</summary>
         public void Confirm(long sequence, bool accepted)
         {
             if (!_pendingReleases.Remove(sequence) || !accepted)
@@ -55,14 +54,14 @@ namespace AiNative.Hosting
             _pendingReleases.Clear();
         }
 
-        /// <summary>Retire old receipts when the link breaks. Refresh active keys as soon as sending resumes.</summary>
+        /// <summary>断线时使旧回执失效。恢复发送后尽快补发仍按住的键。</summary>
         public void Resynchronize()
         {
             _pendingReleases.Clear();
             _refreshOnResume = _awaitingRelease;
         }
 
-        /// <summary>Begin a new input history when the authoritative room clears its keys.</summary>
+        /// <summary>权威房间清键时开始新的输入历史。</summary>
         public void Reset()
         {
             _refreshOnResume = false;

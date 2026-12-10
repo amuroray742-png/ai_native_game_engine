@@ -2,7 +2,7 @@ syntax = "proto3";
 package ainative.multiplayer.v2;
 option csharp_namespace = "AiNative.Multiplayer.Protocol.Wire";
 
-// A complete TCP frame body. Message tags are stable and independent of the server-link protocol.
+// 完整的 TCP 帧正文。消息标签固定，独立于服务器内部协议。
 message ClientEnvelope {
   optional int32 protocol_version = 1;
   optional string request_id = 2;
@@ -27,8 +27,8 @@ message ClientEnvelope {
   }
 }
 
-// bytes IDs contain the 16 UUID octets in network order. Nullable required fields explicitly select
-// the value or their true null marker. An unset discriminator denotes a malformed message.
+// bytes 类型的 ID 使用网络字节序的 16 字节 UUID。可空必填字段显式设置值或 true 空值标记。
+// 判别字段未设置表示报文格式无效。
 message MatchRef {
   optional bytes control_epoch = 1;
   optional bytes room_id = 2;
@@ -53,9 +53,9 @@ message SubmitCommand {
   optional int64 request_sequence = 2;
   optional int64 expected_tick = 3;
   optional bytes command = 4;
-  // Allow this command to queue behind another opted-in command on this connection.
+  // 允许此命令在同一连接上排到另一条也启用了此选项的命令之后。
   bool pipelined = 5;
-  // Bounded concurrent admission for target-tick input frames. Results still mean settled.
+  // 允许目标步输入帧在额度内并发接纳。结果仍表示请求已结算。
   bool scheduled_input = 6;
 }
 message CommandResult {
@@ -120,6 +120,6 @@ message Error {
 }
 message Heartbeat {
   optional int64 nonce = 1;
-  // Only returned by the Gateway for a client Ping with the uplink probe request ID.
+  // 只有带上行探针请求 ID 的客户端 Ping 会触发 Gateway 返回此字段。
   optional int64 gateway_received_unix_ms = 2;
 }

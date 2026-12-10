@@ -54,7 +54,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             yield return Wait(() => owner.Status == "Running" && guest.Status == "Running" &&
                 a.DisplayedTick == 0 && b.DisplayedTick == 0, "Both boards must render the initial snapshot");
             Assert.AreEqual(1, guest.Seat);
-            // Keep the two full scene boards independent. Only A's camera and panel appear in the screenshot.
+            // 两个场景各有完整的独立棋盘。截图只显示 A 的摄像机与面板。
             b.Display!.transform.parent.position += Vector3.right * 100;
             var frames = new List<object>();
             RecordBoth("initial", 0);
@@ -109,7 +109,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             StringAssert.Contains("胜利", a.TurnText);
             Assert.AreEqual(a.TurnText, b.TurnText);
             File.WriteAllText(Path.Combine(output!, "remote-frames.json"), JsonSerializer.Serialize(frames));
-            // The visible client reconnects to the final board. The additive peer has no interactive panel.
+            // 可见客户端重连并显示最终棋盘。叠加加载的对手场景省略交互面板。
             yield return Write(owner.DisconnectAsync());
             yield return Write(owner.ConnectAsync("127.0.0.1", gateway1));
             yield return Wait(() => owner.HasBaseline && a.ShowsWinner, "Reconnect must present the finished match");

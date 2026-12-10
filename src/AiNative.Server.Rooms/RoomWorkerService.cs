@@ -262,7 +262,7 @@ public class RoomWorkerService : IGameWorkerService
                 { await Delivery(closed.Source).PublishClosedAsync(closed); }
                 catch (Exception error)
                 {
-                    // A failed client notification must not strand this or later rooms in Lobby.
+                    // 客户端通知发送失败时仍需告诉 Lobby，避免当前及后续房间一直留在目录中。
                     _log?.Write("room-close-notification-failed", NLog.LogLevel.Error, error.GetType().Name, room: closed.Route);
                 }
             }
@@ -302,7 +302,7 @@ public class RoomWorkerService : IGameWorkerService
         }))
         { throw new System.IO.IOException("排空通知未能交付 Lobby。"); }
         await _directory.RoomsDrained.WaitAsync(token);
-        // Closing delivery runs after the final leave handler has registered its receipt.
+        // 关闭投递在最后一次离房处理注册回执后执行。
         await _directory.WaitForClosedDeliveryAsync(null, token);
         await _departures.WaitForClientReceiptsAsync(token);
     }

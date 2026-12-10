@@ -16,7 +16,7 @@ using System.Threading;
 
 namespace AiNative.Examples.GridGame.Play
 {
-    // Explicit application composition, shared across scene reloads; no static service instance.
+    // 应用依赖显式装配并跨场景重载复用，由应用实例持有。
     public sealed class GridUiApplication : MonoBehaviour
     {
         internal const float ResultDisplaySeconds = 3f;
@@ -170,7 +170,7 @@ namespace AiNative.Examples.GridGame.Play
         internal void Detach(GridHudModel model)
         {
             if (!ReferenceEquals(_current, model)) { return; }
-            // Revoke scene commands before PlaySceneHost releases its match synchronously.
+            // 在 PlaySceneHost 同步释放对局前，先撤销可从场景发起的命令。
             model.Dispose();
             _current = null;
             _operation = ClearAsync(_operation).AsTask();

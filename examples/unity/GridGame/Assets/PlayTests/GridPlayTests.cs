@@ -60,7 +60,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             while (!game.UIReady && game.UIError == null && Time.realtimeSinceStartup < deadline) { yield return null; }
             Assert.IsNull(game.UIError);
             Assert.True(game.UIReady, "HUD did not finish loading");
-            yield return null; // refresh presentation after the Open commit
+            yield return null; // 等待 Open 提交后的表现刷新
         }
 
         [UnityTest] public IEnumerator FastPresentationMatchesActualOperations() => Record(false);
@@ -414,7 +414,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.AreEqual(1, _game.Selected);
             yield return null;
             Assert.AreEqual(0, _game.Session.Tick);
-            // Put a real HUD target over a legal move: bypassing UI raycasting would advance.
+            // 在一次合法移动的点击位置覆盖实际 HUD 目标，若绕过 UI 射线检测便会推进对局。
             RectTransform overlay = (RectTransform)hud.EndTurn.transform;
             Vector3 originalPosition = overlay.position;
             var destination = Camera.main.WorldToScreenPoint(new Vector3(1, 0));

@@ -1,6 +1,6 @@
-// Pinned Jolt 5.6.0 float32, discrete rigid-body SaveState layout.
-// Validate all counts, references and finite numbers before Jolt mutates a candidate.
-// This intentionally rejects unsupported partial, CCD, joint and soft-body state.
+// 此处匹配固定版本 Jolt 5.6.0 的单精度离散刚体 SaveState 布局。
+// 在 Jolt 修改候选世界前校验所有数量、引用和有限数值。
+// 部分状态、CCD、关节和软体均不在支持范围内。
 template<class T> T ReadValue(Reader &reader)
 {
     T value {};
@@ -40,7 +40,7 @@ void ValidateJoltState(Reader reader, const World &world)
         Require(rotation.IsNormalized(), "Invalid internal rotation");
         if (body->second)
         {
-            // Linear/angular velocity, force/torque, three sleep spheres, sleep timer.
+            // 线速度和角速度、力和力矩、三个休眠球及休眠计时器。
             ReadFinite(reader, 25);
             Require(ReadValue<uint8_t>(reader) == 1, "Unsupported sleeping configuration");
         }

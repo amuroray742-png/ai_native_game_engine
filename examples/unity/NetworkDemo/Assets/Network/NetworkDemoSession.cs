@@ -6,7 +6,7 @@ using Cysharp.Threading.Tasks;
 
 namespace AiNative.NetworkDemo
 {
-    // The same consumer runs with TCP, a test peer, or a future ordered message transport.
+    // 同一个消息消费者可接入 TCP、测试对端或其他有序消息传输。
     public sealed class NetworkDemoSession
     {
         private readonly IMessageClient _client;

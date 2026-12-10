@@ -5,10 +5,12 @@ namespace AiNative.Server.Protocol.Serialization;
 
 public static class ServerRouteValidation
 {
+    /// <summary>用房间当前持有的路由核对请求，拒绝发往旧房间实例的消息。</summary>
     public static ServerMessageError CheckRoom(ServerMessage message, RoomRoute currentRoom)
         => message.Room == null ? ServerMessageError.InvalidMessage :
             message.Room == currentRoom ? ServerMessageError.None : ServerMessageError.StaleRoute;
 
+    /// <summary>在房间路由校验之上，核对当前玩家及连接代次。房间在执行业务前调用。</summary>
     public static ServerMessageError CheckPlayer(ServerMessage message, RoomRoute currentRoom, PlayerBinding binding)
     {
         var error = CheckRoom(message, currentRoom);

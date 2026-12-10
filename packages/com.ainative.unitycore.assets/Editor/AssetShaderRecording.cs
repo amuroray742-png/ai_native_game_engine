@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.Assets.Editor
 {
-    /// <summary>Explicit Editor recording session, persisted through Play Mode domain reloads.</summary>
+    /// <summary>显式启动的 Editor 录制会话，可跨 Play Mode 域重载保留。</summary>
     public static class AssetShaderRecording
     {
         private const string SessionKey = "AiNative.Assets.ShaderRecording.SettingsGuid";
@@ -17,7 +17,7 @@ namespace AiNative.UnityCore.Assets.Editor
             if (IsRecording) { throw new InvalidOperationException("A shader recording is already active. Save or cancel it first."); }
             string path = AssetDatabase.GetAssetPath(settings);
             if (string.IsNullOrEmpty(path)) { throw new ArgumentException("Save Shader Settings as an asset before recording."); }
-            // Resolve both operations before clearing the Editor-wide recording.
+            // 先确认清除与保存操作均可调用，再清空 Editor 全局录制数据。
             Find("SaveCurrentShaderVariantCollection", typeof(string));
             Find("ClearCurrentShaderVariantCollection").Invoke(null, null);
             SessionState.SetString(SessionKey, AssetDatabase.AssetPathToGUID(path));
@@ -50,8 +50,8 @@ namespace AiNative.UnityCore.Assets.Editor
 
         private static MethodInfo Find(string name, params Type[] parameters)
         {
-            // Unity 6000.3 exposes its Graphics Settings recorder only through internal Editor APIs.
-            // Keep the version-sensitive bridge here; never fall back to an empty successful capture.
+            // Unity 6000.3 的 Graphics Settings 录制器仅通过内部 Editor API 提供。
+            // 版本相关适配集中在此。接口不可用时明确报错，避免把空结果当成功。
             return typeof(ShaderUtil).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic,
                 null, parameters, null) ?? throw new NotSupportedException("Shader recording API " + name +
                     " is unavailable in Unity " + Application.unityVersion);

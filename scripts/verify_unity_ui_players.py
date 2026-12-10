@@ -109,7 +109,7 @@ def verify(output):
             deployed = folder / "UIDemo_Data/StreamingAssets/AiNativeAssets"
             if {p.name for p in deployed.iterdir()} != names or any(digest(deployed / name) != value for name, value in hashes.items()):
                 raise RuntimeError("Player embedded content mismatch")
-            # Backend identity is checked both on disk and in the executing runtime.
+            # 分别检查磁盘上的构建身份和运行中的后端身份。
             if backend == "Il2Cpp":
                 if not (folder / "GameAssembly.dll").is_file() or not (folder / "UIDemo_Data/il2cpp_data/Metadata/global-metadata.dat").is_file():
                     raise RuntimeError("Missing IL2CPP native artifacts")
@@ -119,7 +119,7 @@ def verify(output):
             write_json(output / (backend + "-player-files.json"), manifest)
             result = output / (backend + "-result.json")
             log = output / (backend + "-player.log")
-            # Graphical Player is necessary for end-of-frame screenshots. No batch/nographics.
+            # 帧末截图需要带图形界面的 Player，关闭 batch 和 nographics 模式。
             run_command(output, "run-" + backend, [executable, "-force-d3d11", "-screen-fullscreen", "0",
                         "-screen-width", "1280", "-screen-height", "720", "-uiSmoke", "-uiResult", result, "-logFile", log], 120)
             check_log(log)

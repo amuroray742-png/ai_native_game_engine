@@ -66,7 +66,7 @@ namespace AiNative.Unity.Multiplayer
                 HostStarts = configuration.GetProperty("startMode").GetString() == "host";
                 var events = configuration.GetProperty("events");
                 if (events.ValueKind != JsonValueKind.Array) { throw new JsonException("Expected an event array."); }
-                // Membership changes and a resumed baseline may carry the same step's events.
+                // 成员变更和重连基线可能重复携带同一步的事件。
                 Events = !snapshot.TickNull && snapshot.Tick == _lastEventTick ? EmptyEvents : events;
                 OnlineCount = 0;
                 foreach (var player in snapshot.Players.Items) { if (player.Online) { OnlineCount++; } }

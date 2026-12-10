@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 namespace AiNative.UIDemo
 {
-    // Passive, opt-in observer. Never calls UI commands, CloseAsync or Application.Quit.
+    // 按需启用的被动观察器，所有 UI 操作和应用关闭均由外部驱动。
     [DefaultExecutionOrder(32000)]
     public sealed class UIDemoNativeProbe : MonoBehaviour
     {
@@ -88,8 +88,8 @@ namespace AiNative.UIDemo
 
         private async UniTask CaptureAsync()
         {
-            // Capture the actual graphical Player after native input and rendering.
-            // This is the client viewport, not the OS title bar or a Camera RenderTexture.
+            // 原生输入和渲染之后截取实际图形 Player 的客户端视口。
+            // 截图范围排除系统标题栏，图像来自 Player 画面。
             await UniTask.WaitForEndOfFrame(this);
             if (_quitting) { return; }
             var sample = Snapshot("screenshot");

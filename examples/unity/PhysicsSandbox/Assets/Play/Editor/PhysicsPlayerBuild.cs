@@ -11,7 +11,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
         public static void Il2Cpp() => Build(ScriptingImplementation.IL2CPP);
         public static void MacIl2Cpp() => Build(ScriptingImplementation.IL2CPP, BuildTarget.StandaloneOSX);
 
-        // Run with -buildTarget Android so the bundled UI and its shaders match the Player.
+        // 使用 -buildTarget Android，使打包的 UI 和着色器与 Player 目标一致。
         public static void AndroidArena()
         {
             string[] args = System.Environment.GetCommandLineArgs();

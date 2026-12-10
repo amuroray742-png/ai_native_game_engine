@@ -27,8 +27,8 @@ namespace AiNative.Examples.PhysicsPlay
         internal long LastContactStep(ulong id) => _lastContactStep.TryGetValue(id, out long step) ? step : -1;
         private long _nextJumpTick;
         private int _stickX, _stickZ;
-        // The restore snapshot owns immutable seat metadata. Only our controls can change
-        // between snapshots. Keep the per-step observations until their authority arrives.
+        // 恢复用快照持有不可变的席位元数据。快照之间只有本机输入可变。
+        // 逐步观察保留到相应权威快照到达。
         private readonly struct Sample
         {
             internal readonly long Tick, NextJump;

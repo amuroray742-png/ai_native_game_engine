@@ -20,7 +20,7 @@ namespace AiNative.UnityCore.Assets.Tests
         {
             _core = Core.Inst;
             await _core.CloseAsync();
-            // Each test session registers a fresh service only once; module instances survive Restart.
+            // 每轮测试只注册一次新服务，Restart 后继续复用同一批模块实例。
             try { _assets = (AssetsModule)_core.GetModule<IAssets>(); }
             catch (InvalidOperationException)
             {
@@ -108,7 +108,7 @@ namespace AiNative.UnityCore.Assets.Tests
             Exception failure = null;
             try
             {
-                // Unity emits platform-dependent native corruption messages; the stable managed result is asserted below.
+                // Unity 原生损坏日志因平台而异，下方断言稳定的托管结果。
                 LogAssert.ignoreFailingMessages = true;
                 try { await scope.LoadAsync<GameObject>("Assets/Probe/A"); } catch (Exception error) { failure = error; }
                 await scope.CloseAsync();

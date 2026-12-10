@@ -30,7 +30,7 @@ namespace AiNative.Server.Rooms
             Guid player, ConnectionRoute connection, bool synchronize) => _actor.Ask(state =>
         {
             RoomFrame reply = synchronize ? state.Synchronize(player, connection) : state.MemberSnapshot(player, connection);
-            // Events through this revision and the requested baseline must leave the actor together.
+            // 截至此修订的事件与请求的基线须一起离开房间 Actor。
             return (reply, state.CollectPublications(omitCurrent: player));
         });
 

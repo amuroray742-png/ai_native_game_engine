@@ -60,7 +60,7 @@ namespace AiNative.Examples.PhysicsPlay
             HudChanged = State.OutcomeTick.HasValue;
             SyncSeats();
             HudChanged |= cooldown != Cooldown;
-            // The HUD reads the current scoreboard directly.
+            // HUD 直接读取当前记分板。
             while (_host.Realtime!.TakeEvents() != null) { }
         }
 

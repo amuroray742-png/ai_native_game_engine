@@ -1,9 +1,9 @@
 namespace AiNative.UnityCore.UI
 {
     /// <summary>
-    /// Synchronous window bindings. Suspend and Unbind are independent, idempotent cleanup steps.
-    /// Either may be retried after partial failure or after the View has been destroyed;
-    /// Suspend may be retried after a successful Unbind. Neither may require a future frame.
+    /// 同步窗口绑定。Suspend 和 Unbind 是相互独立且幂等的清理步骤。
+    /// 部分失败或 View 已销毁后，两者都可重试。
+    /// Unbind 成功后仍可重试 Suspend。清理不能依赖后续帧。
     /// </summary>
     public abstract class UIPresenter
     {

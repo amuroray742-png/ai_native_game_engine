@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AiNative.Unity
 {
-    /// <summary>A scene submits game commands and renders observations through the same entry points in both play modes.</summary>
+    /// <summary>场景在单机和联机模式下通过相同的入口提交命令和呈现观察。</summary>
     public abstract class GameSessionView : MonoBehaviour
     {
         public static event Action<GameSessionView> Opening;

@@ -22,7 +22,7 @@ namespace AiNative.UnityCore.Assets.Editor
         public string[] Notes;
     }
 
-    // Editor-only producer. No URP dependency and no shader stripping whitelist is created.
+    // 只在 Editor 生成收集结果，无需依赖 URP，也不创建着色器剥离白名单。
     public static class AssetShaderAutoCollection
     {
         public static ShaderVariantCollection Generate(AssetGroups groups, string assetPath)
@@ -47,8 +47,8 @@ namespace AiNative.UnityCore.Assets.Editor
                     {
                         int accepted = 0;
                         string[] keywords = Normalize(material.shaderKeywords);
-                        // The native SVC constructor validates the pass type against the actual shader.
-                        // Testing its finite PassType enum avoids guessing from URP shader names or LightMode.
+                        // SVC 的原生构造函数会对实际着色器校验 PassType。
+                        // 枚举有限的 PassType 即可验证，无需根据 URP 着色器名称或 LightMode 推测。
                         foreach (PassType pass in Enum.GetValues(typeof(PassType)))
                         {
                             ShaderVariantCollection.ShaderVariant variant;
@@ -131,8 +131,8 @@ namespace AiNative.UnityCore.Assets.Editor
         private static void Add(ShaderVariantCollection collection, ShaderVariantCollection.ShaderVariant variant,
             AssetShaderSettings settings, AssetShaderGenerationReport report)
         {
-            // A named rule can remove one of several passes represented by the same SVC entry.
-            // Refuse that ambiguous conflict rather than claiming that the whole entry is retained.
+            // 指名规则可能只移除同一 SVC 条目下的多个 Pass 之一。
+            // 这种冲突无法用条目粒度表达，因此明确拒绝。
             foreach (var rule in settings.Exclusions)
             {
                 if (AssetShaderBuildSession.Matches(rule, variant.shader, variant.passType, rule.PassName, variant.keywords))
@@ -150,7 +150,7 @@ namespace AiNative.UnityCore.Assets.Editor
 
         internal static IEnumerable<ShaderVariantCollection.ShaderVariant> Read(ShaderVariantCollection collection)
         {
-            // SVC has no public enumerator. This is the same serialized layout used by Unity's Inspector.
+            // SVC 没有公开的枚举接口。这里按 Unity Inspector 使用的序列化结构读取。
             using var serialized = new SerializedObject(collection);
             var shaders = serialized.FindProperty("m_Shaders");
             if (shaders == null || !shaders.isArray) { throw new NotSupportedException("Unsupported ShaderVariantCollection serialization in " + Application.unityVersion); }

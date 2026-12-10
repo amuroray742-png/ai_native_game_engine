@@ -48,8 +48,8 @@ namespace AiNative.UnityCore.UI
             try { action(); }
             catch (Exception error) { failure = error; }
             finally { Committing = wasCommitting; }
-            // Core may retire synchronously inside a Presenter or Unity callback.
-            // Finish that callback before invoking its cleanup, without waiting for a frame.
+            // Core 可能在 Presenter 或 Unity 回调内部同步退役。
+            // 先让该次回调返回，再立即清理，无需等待后续帧。
             if (!Committing && _retirementPending)
             {
                 _retirementPending = false;
@@ -131,7 +131,7 @@ namespace AiNative.UnityCore.UI
                     catch (Exception error) { failures.Add(error); }
                 }
                 if (record.View != null) { record.View.gameObject.SetActive(false); }
-                // Unbind owns separate subscriptions and must run even when Suspend failed.
+                // Unbind 负责单独的订阅，即使 Suspend 失败也必须执行。
                 if (record.Bound)
                 {
                     try { record.Presenter.Unbind(); record.Bound = false; }
@@ -151,7 +151,7 @@ namespace AiNative.UnityCore.UI
             var failures = new List<Exception>();
             try { Lifetime.Cancel(); }
             catch (Exception error) { failures.Add(error); }
-            // This also runs deferred unbinding when retirement was not called from a callback.
+            // 退役发生在回调之外时，也会在这里执行延后的解绑。
             try { Commit(Root.Destroy); }
             catch (Exception error) { failures.Add(error); }
             if (failures.Count != 0) { throw new AggregateException(failures); }
@@ -164,7 +164,7 @@ namespace AiNative.UnityCore.UI
             {
                 UnbindWindow(record, failures);
             }
-            // Assets.Shut owns forced resource destruction. No PlayerLoop work is needed here.
+            // Assets.Shut 负责强制销毁资源，清理可在本帧完成。
             if (failures.Count != 0) { throw new AggregateException(failures); }
         }
 
@@ -175,8 +175,8 @@ namespace AiNative.UnityCore.UI
             var failures = new List<Exception>();
             try { Lifetime.Cancel(); }
             catch (Exception error) { failures.Add(error); }
-            // Disable all input and rendering before any pending operation or scope can yield.
-            // Retire may already have destroyed the root after an unrecoverable reorder.
+            // 在待处理操作或作用域清理可能让出主线程前，先禁用全部输入和渲染。
+            // 若之前的重排失败且不可恢复，Retire 可能已经销毁根对象。
             if (!_retired)
             {
                 try { Commit(() => Root.Object.SetActive(false)); }

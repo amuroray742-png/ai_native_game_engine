@@ -32,7 +32,7 @@ namespace AiNative.UnityCore.Assets.Editor
             bool previousSlim = ScriptableBuildPipeline.slimWriteResults;
             try
             {
-                // This flag also participates in SBP's write cache key: slim cache entries cannot masquerade as full evidence.
+                // 此标志也参与 SBP 写入缓存键，确保精简缓存无法充当完整保留证据。
                 ScriptableBuildPipeline.slimWriteResults = false;
                 var code = ContentPipeline.BuildAssetBundles(parameters, new BundleBuildContent(plan.Definitions), out var results, tasks);
                 if (code < ReturnCode.Success || results == null || capture.Evidence == null)

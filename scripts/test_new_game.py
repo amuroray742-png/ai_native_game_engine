@@ -64,7 +64,7 @@ class StarterTests(unittest.TestCase):
             run(game, "git", "-c", "user.name=Starter Test", "-c", "user.email=test@example.invalid",
                 "commit", "-qm", "Create game")
 
-            # Stand in for the release remote using this exact checkout, including CI's detached HEAD.
+            # 使用当前检出作为发行远程仓库的替身，包括 CI 的分离 HEAD。
             clone = folder / "Fresh clone"
             run(folder, "git", "-c", "protocol.file.allow=always", "-c", f"url.{ROOT.as_uri()}.insteadOf={upstream}",
                 "clone", "--recurse-submodules", "--", str(game), str(clone))

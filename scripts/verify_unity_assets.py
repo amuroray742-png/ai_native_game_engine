@@ -14,8 +14,8 @@ PROJECT = ROOT / "examples/unity/AssetsDemo"
 
 
 def check_native_leaks(log_path):
-    # Unity's test runner can report Passed before native shutdown emits this.
-    # Inspect the complete process log, including its shutdown tail.
+    # Unity 测试工具可能在原生关闭阶段输出此日志之前就报告 Passed。
+    # 检查完整进程日志，包括退出末尾。
     text = log_path.read_text(encoding="utf-8", errors="replace")
     if "JobTempAlloc" in text or "TLS Allocator ALLOC_TEMP" in text:
         raise RuntimeError(f"Native temporary allocation warning: {log_path}")
@@ -65,7 +65,7 @@ def verify(output, players, backend="sbp", baseline_fixture=False, renderer="for
     method("select-renderer", "ExampleUrpSetup.ForwardPlus" if renderer == "forward-plus" else "ExampleUrpSetup.Forward")
     method("shader-fixture", "ShaderProbeSetup.Create")
 
-    # Build content from source in isolation, even when the development checkout has prior content.
+    # 即使开发检出中已有构建内容，也在隔离环境中从源资源重新构建。
     content = project / "Assets/StreamingAssets/AiNativeAssets"
     if content.exists():
         content.rename(output / "copied-development-content")

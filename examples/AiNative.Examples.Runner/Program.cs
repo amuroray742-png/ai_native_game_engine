@@ -9,7 +9,7 @@ namespace AiNative.Examples.Runner
 {
     public static class ExampleGames
     {
-        // Explicit composition only. Constructing the registry does not initialize Jolt.
+        // 入口显式装配游戏模块。创建模块注册表时不会初始化 Jolt。
         public static GameRegistry CreateRegistry()
         {
             NativeBridgeLoader.Configure();

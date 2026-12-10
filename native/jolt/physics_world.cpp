@@ -23,7 +23,7 @@ using namespace JPH;
 #define API extern "C" __attribute__((visibility("default")))
 #endif
 
-// All wire structures have explicit packing; no C++ object crosses the ABI.
+// 跨 ABI 的结构均显式指定对齐方式，C++ 对象留在原生层。
 #pragma pack(push, 1)
 struct Vec { float x, y, z; };
 struct Rotation { float x, y, z, w; };
@@ -87,7 +87,7 @@ void ReleaseFoundation()
     }
 }
 
-// joltc owns the layer filters after successful system creation.
+// 物理系统创建成功后，层过滤器归 joltc 所有。
 void DestroySystem(JPH_PhysicsSystem *system)
 {
     std::lock_guard<std::mutex> lock(registryMutex);
@@ -103,7 +103,7 @@ struct World
     Owner<JPH_JobSystem, JPH_JobSystem_Destroy> jobs { nullptr, JPH_JobSystem_Destroy };
     Owner<JPH_ContactListener, JPH_ContactListener_Destroy> listener { nullptr, JPH_ContactListener_Destroy };
     Owner<JPH_PhysicsSystem, DestroySystem> system { nullptr, DestroySystem };
-    // Native ownership only: entity identity and ID allocation belong to C#.
+    // 此处只持有原生资源。实体身份与 ID 分配由 C# 层负责。
     std::set<uint32_t> bodies;
     bool pendingRemoval = false;
     bool restoreAttempted = false;
@@ -158,7 +158,7 @@ struct World
             JPH_BodyInterface_RemoveBody(interface, id);
             JPH_BodyInterface_DestroyBody(interface, id);
         }
-        // Stop workers before destroying the system or the per-world allocator.
+        // 先停止工作线程，再销毁系统和该世界的分配器。
         jobs.reset();
     }
 
@@ -331,7 +331,7 @@ API int aj_impulse(void *handle, uint32_t bodyId, Vec impulse)
 }
 API int aj_prediction_api() { return 1; }
 
-// Initialize a disposable client prediction world from its visible authoritative bodies.
+// 使用客户端可见的权威刚体初始化一个可独立释放的预测世界。
 API int aj_prediction_motion(void *handle, uint32_t bodyId, Vec linear, Vec angular, int active)
 {
     return Guard([&] {
@@ -402,7 +402,7 @@ API int aj_bodies(void *handle, BodyView *destination, int capacityValue, int *c
         }
     });
 }
-// Only Jolt's internal stream crosses this boundary. C# owns the snapshot envelope.
+// 此边界只传递 Jolt 内部的状态流，快照外层由 C# 管理。
 API int aj_capture_state(void *handle, uint8_t *destination, int capacityValue, int *length)
 {
     return Guard([&] {

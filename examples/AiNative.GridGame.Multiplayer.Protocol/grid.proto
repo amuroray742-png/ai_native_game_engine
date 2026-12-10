@@ -2,6 +2,7 @@ syntax = "proto3";
 package ainative.grid.v2;
 option csharp_namespace = "AiNative.GridGame.Multiplayer.Protocol.Wire";
 
+// 正文只描述棋盘操作，服务端从认证后的房间席位取得行动方。
 message Command {
   oneof action {
     MoveIntent move = 1;
@@ -28,6 +29,7 @@ message Observation {
   optional string active_side = 2;
   optional int32 action_points = 3;
   optional int64 turn_index = 4;
+  // 比赛进行中显式设置 winner_null，结束后才提供 winner。
   oneof outcome { string winner = 5; bool winner_null = 6; }
 }
 

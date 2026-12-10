@@ -104,7 +104,7 @@ namespace AiNative.UnityCore.Assets.Tests
         [Test]
         public void GlobalModeAppliesToAllGroupsAndIgnoresLegacyManualAddresses()
         {
-            // Old serialized group modes and addresses must not override the new global policy.
+            // 旧版序列化的分组模式和地址不能覆盖新的全局策略。
             JsonUtility.FromJsonOverwrite("{\"Groups\":[{\"Id\":\"first\",\"AddressMode\":0,\"Assets\":[{\"Address\":\"legacy\"}]},{\"Id\":\"second\",\"AddressMode\":2,\"Assets\":[{\"Address\":\"other\"}]}]}", _settings);
             _settings.Groups[0].Assets[0].Asset = AssetDatabase.LoadMainAssetAtPath(_root + "/A.asset");
             _settings.Groups[1].Assets[0].Asset = AssetDatabase.LoadMainAssetAtPath(_root + "/Nested/B.asset");
@@ -150,10 +150,10 @@ namespace AiNative.UnityCore.Assets.Tests
             var a = Material("first", first);
             var b = Material("second", first);
             string path = _root + "/Content.unity";
-            // Copy the saved fixture so this test never replaces or saves the user's open scene.
+            // 使用已保存夹具的副本，避免测试覆盖或保存用户正在编辑的场景。
             Assert.IsTrue(AssetDatabase.CopyAsset("Assets/Probe/Content.unity", path));
             AssetDatabase.SaveAssets();
-            // A directory with scenes and ordinary assets must still respect the scene-only boundary.
+            // 同时包含场景和普通资源的目录仍必须服从仅收集场景的限制。
             Assert.AreEqual("MixedSceneGroup", Assert.Throws<AssetException>(() => AssetBuildPlan.Create(_settings)).Code);
             _settings.Groups = new[] {
                 new ResourceGroup { Id = "A", Assets = new[] { new ResourceAddress { Asset = a } } },
@@ -164,7 +164,7 @@ namespace AiNative.UnityCore.Assets.Tests
             var failure = Assert.Throws<AssetException>(() => AssetBuildPlan.Create(_settings));
             Assert.AreEqual("BundleNameCollision", failure.Code);
             StringAssert.Contains("share_a_b.bundle", failure.Message);
-            // Stable hashes distinguish the single scene group from the two-group reference set.
+            // 通过稳定哈希区分单场景组与包含两个分组的参考集合。
             _settings.BundleNaming = BundleNamingMode.StableHash;
             Assert.DoesNotThrow(() => AssetBuildPlan.Create(_settings));
         }

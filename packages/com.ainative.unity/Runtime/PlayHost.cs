@@ -51,6 +51,7 @@ namespace AiNative.Unity
                 throw;
             }
             var previous = _session;
+            // 先使旧帧及回调失效，再释放原对局并发布候选。
             InvalidateFrames();
             try
             {
@@ -58,7 +59,7 @@ namespace AiNative.Unity
             }
             catch (Exception cleanup)
             {
-                // The previous session may already be partially released. Neither session can be published.
+                // 旧对局可能只释放了一部分，发布任何一个会话都不再安全。
                 _session = null;
                 Sequential = null;
                 Realtime = null;
@@ -98,7 +99,7 @@ namespace AiNative.Unity
 
         public void Pump(double deltaSeconds, bool paused) => Pump(deltaSeconds, paused, null);
 
-        /// <summary>观察器只读已完成的单步，返回后才执行下一步。</summary>
+        /// <summary>固定步模式每帧最多补四步。暂停保留待处理命令及已有积压。观察器在每步完成后同步调用。</summary>
         public void Pump(double deltaSeconds, bool paused, Action<TickResult<TObservation>>? stepCompleted)
         {
             EnsureOutsidePump();

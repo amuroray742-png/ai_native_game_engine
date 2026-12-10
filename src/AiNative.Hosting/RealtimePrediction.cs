@@ -3,8 +3,7 @@ using System.Collections.Generic;
 
 namespace AiNative.Hosting
 {
-    /// <summary>Client-owned disposable simulation of the state visible to this player.
-    /// An authoritative frame replaces the entire predicted world, including colliding neighbors.</summary>
+    /// <summary>客户端拥有并释放该玩家可见状态的预测世界。权威帧可以替换整个预测世界，包括可能参与碰撞的周边物体。</summary>
     public sealed class RealtimePrediction<TWorld, TCommand> : IDisposable where TWorld : class, IDisposable
     {
         private sealed class Input
@@ -35,8 +34,7 @@ namespace AiNative.Hosting
         public RealtimePrediction(Action<TWorld, TCommand> apply, Action<TWorld> step, int maximumLead = 24)
             : this(apply, step, maximumLead, false) { }
 
-        /// <summary>In target-step mode, queue inputs at immutable ticks. Only AdvanceTo runs physics,
-        /// allowing the host to sample controls before advancing and to budget work per render.</summary>
+        /// <summary>目标步模式下，输入排队后目标步固定。只有 AdvanceTo 执行物理，以便宿主先采样并按渲染帧分配推进预算。</summary>
         public RealtimePrediction(Action<TWorld, TCommand> apply, Action<TWorld> step, int maximumLead, bool useTargetSteps)
         {
             _apply = apply ?? throw new ArgumentNullException(nameof(apply));
@@ -47,8 +45,7 @@ namespace AiNative.Hosting
             _useTargetSteps = useTargetSteps;
         }
 
-        /// <summary>Share a physics-step budget across all advances, inputs and corrections in one
-        /// render frame. The host supplies a stable frame number, including during network callbacks.</summary>
+        /// <summary>同一渲染帧的推进、输入和校正共用物理步预算。包括网络回调在内，宿主在该帧内应提供同一帧编号。</summary>
         public RealtimePrediction(Action<TWorld, TCommand> apply, Action<TWorld> step, int maximumLead,
             bool useTargetSteps, int maximumStepsPerFrame, Func<long> frameNumber)
             : this(apply, step, maximumLead, useTargetSteps)
@@ -59,14 +56,12 @@ namespace AiNative.Hosting
             _frameNumber = frameNumber ?? throw new ArgumentNullException(nameof(frameNumber));
         }
 
-        /// <summary>Actual first-time and repeated physics steps in this world generation.
-        /// Snapshots and disabled prediction advance the clock without counting as work.</summary>
+        /// <summary>本代世界实际首次或重复执行的物理步数。应用快照或在关闭预测时推进时钟不计入此开销。</summary>
         public long ForwardSteps { get; private set; }
         public long ReplaySteps { get; private set; }
         public long FurthestSimulatedTick { get; private set; }
 
-        /// <summary>Work performed in the current host render frame, zero in idle frames
-        /// or without a configured frame clock. Reading these counts never spends budget.</summary>
+        /// <summary>当前渲染帧实际执行的物理步数。空闲帧或未配置帧时钟时为零，查询不会消耗预算。</summary>
         public int FrameForwardSteps => _frameNumber != null && _budgetFrame == _frameNumber()
             ? _maximumStepsPerFrame - _stepsRemaining - _frameReplaySteps : 0;
         public int FrameReplaySteps => _frameNumber != null && _budgetFrame == _frameNumber() ? _frameReplaySteps : 0;
@@ -76,8 +71,7 @@ namespace AiNative.Hosting
         public bool HasPending => _pending.Count > 0;
         public bool Enabled { get; private set; } = true;
 
-        /// <summary>Switch local simulation for this client. Keep the latest authoritative baseline
-        /// and outstanding inputs so enabling can resume without submitting any input again.</summary>
+        /// <summary>切换本机模拟。保留最新的权威基线和待确认输入，重启预测时可直接恢复，无需重新提交输入。</summary>
         public void SetEnabled(bool enabled)
         {
             if (Enabled == enabled)
@@ -86,24 +80,21 @@ namespace AiNative.Hosting
             Rebuild(Tick);
         }
 
-        /// <summary>The receipt watermark must describe this exact simulation step.
-        /// The restore function must own an immutable, recipient-visible frame.</summary>
+        /// <summary>回执进度必须与该物理步准确对应。恢复函数必须持有接收者可见的不可变帧。</summary>
         public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState) =>
             Correct(tick, processedRequest, restoreVisibleState, null);
 
-        /// <summary>A local input may start from a delayed view. On an authoritative rebase,
-        /// replay its recorded server step instead of the step on that older view.</summary>
+        /// <summary>本地输入可能始于延迟画面。根据权威基线重演时，采用记录的服务端目标步。</summary>
         public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState, Func<TCommand, long>? serverStep) =>
             Correct(tick, processedRequest, restoreVisibleState, serverStep, false);
 
-        /// <summary>When an acknowledged held input is still active, continue predicting from the
-        /// snapshot between input changes, even after its last pending request has been confirmed.</summary>
+        /// <summary>已确认的持续输入仍有效时，即使最后一个待确认请求已结算，
+        /// 快照到下一次输入变化之间仍继续预测。</summary>
         public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState, Func<TCommand, long>? serverStep,
             bool predictFromBaseline)
             => Reconcile(tick, processedRequest, restoreVisibleState, serverStep, predictFromBaseline, false);
 
-        /// <summary>Advance the authoritative baseline without losing the live world when its saved
-        /// state at this exact tick matches. The new restore point is still needed for later rejection.</summary>
+        /// <summary>若该步保存的预测状态与权威基线吻合，更新基线时可保留当前世界。仍需保存新恢复点以处理后续拒绝。</summary>
         public void Reconcile(long tick, long processedRequest, Func<TWorld> restoreVisibleState,
             Func<TCommand, long>? serverStep, bool predictFromBaseline, bool matchesAtTick)
         {
@@ -159,8 +150,8 @@ namespace AiNative.Hosting
             { AdvanceAutomatically(step); }
         }
 
-        // A partial receipt can advance the clock while its positions still omit another local input.
-        // Keep at most one extra window for this overlap, bounding the cost of a rebuild or rejection.
+        // 部分回执可能推进时钟，但对应位姿尚未包含另一条本机输入。
+        // 重叠时只额外保留一个窗口，限制重建或处理拒绝的成本。
         public bool HoldUnrevisedFrame(long tick)
         {
             long overlapLimit = AddLead(_baseline);
@@ -182,13 +173,14 @@ namespace AiNative.Hosting
             }
             else
             {
+                // 回执可能先于对应快照到达。暂按服务端结算步保留此输入。
                 input.AppliedAt = appliedTick;
                 input.Step = appliedTick.Value;
             }
             Rebuild(Tick);
         }
 
-        /// <summary>Update a local sample before it is sealed for transport. Keep its sequence and application step.</summary>
+        /// <summary>在采样封存并交由传输前更新其内容，保留原序号与生效步。</summary>
         public void ReplacePending(long sequence, TCommand command)
         {
             var input = _pending.Find(item => item.Sequence == sequence);
@@ -216,6 +208,7 @@ namespace AiNative.Hosting
             AdvanceTo(tick);
         }
 
+        /// <summary>在权威观察允许的前瞻范围内推进预测。配置帧预算后，新增步和重演步共用该预算。</summary>
         public void AdvanceTo(long tick)
         {
             if (_restore == null || (!HasPending && !_predictFromBaseline))
@@ -276,7 +269,7 @@ namespace AiNative.Hosting
             _predictFromBaseline = false;
             _baseline = _observedTick = _lastIssued = _processed = 0;
             _automaticTarget = ForwardSteps = ReplaySteps = FurthestSimulatedTick = 0;
-            // A room change can occur within the same render. Keep the already spent frame budget.
+            // 切换房间可能发生在同一个渲染帧内，已用的本帧预算仍需计入。
             Rebuild(0);
         }
 

@@ -272,8 +272,8 @@ internal sealed class GatewaySession(GatewayService service, IGatewayClient clie
             if (_room == route)
             { _closedRoom = _room; _room = null; _synchronized = false; }
         }
-        // The Worker handles one input at a time. Release the next one as soon as its
-        // predecessor settles here, independently of the client receiving either result.
+        // Worker 逐条处理输入。前一条在网关结算后就放行下一条，
+        // 无需等待客户端收到任一回执。
         while (!_closing && _pending == null && _queued.TryDequeue(out var next))
         { Receive(next); }
     }

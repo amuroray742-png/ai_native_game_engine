@@ -9,7 +9,7 @@ using Google.Protobuf.Reflection;
 
 namespace AiNative.GridGame.Multiplayer.Protocol
 {
-    /// <summary>GridGame-specific binary messages. Only the Worker and players interpret these bytes.</summary>
+    /// <summary>GridGame 专用二进制消息。只有 Worker 和玩家客户端解释其正文。</summary>
     public static class GridWire
     {
         private static T Read<T>(ByteString bytes, MessageParser<T> parser, MessageDescriptor descriptor) where T : IMessage<T>

@@ -22,7 +22,7 @@ namespace AiNative.UnityCore.UI.Tests
             await UI.OpenAsync<NavigationHudView>();
             var update = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), Run,
                 typeof(UIRun).GetMethod("UpdateScreen", BindingFlags.Instance | BindingFlags.NonPublic));
-            // Warm up dimension application and collection access outside the measured interval.
+            // 在测量区间之外预热尺寸应用和集合访问。
             for (int i = 0; i < 8; i++) { update(0); }
             using var allocations = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Internal,
                 "GC.Alloc", 4096, Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
@@ -161,8 +161,8 @@ namespace AiNative.UnityCore.UI.Tests
             var opening = UI.OpenAsync<NavigationHudView>();
             var view = Views[typeof(NavigationHudView)];
             var ticket = Ticket(Run.Windows[typeof(NavigationHudView)].Transition);
-            // Core may stop its dispatch before shutdown. Cancellation must finish
-            // the transition without another scheduler tick.
+            // Core 可能在关闭前就停止调度。
+            // 取消必须在没有下一次调度 Tick 时完成过渡。
             Core.TimeMachine.ClearAll();
             var closing = Core.CloseAsync();
             AssertBaseline(view);

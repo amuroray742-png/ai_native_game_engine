@@ -40,6 +40,7 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
     public long Tick => _world.Tick;
     public bool Paused => false;
     public long ReplayedSteps { get; private set; }
+    // 决胜步在回算窗口内仍可被迟到输入改写，离开窗口后才确认比赛结果。
     public string? FinishReason => _world.OutcomeTick is long outcome && Tick - outcome >= _window
         ? (_world.WinnerSeat < 0 ? "GameDraw" : "GameWon") : null;
 
@@ -70,6 +71,7 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         { complete("StaleWorld", null); return; }
         if (!command.HasButtons)
         { complete("InvalidMessage", null); return; }
+        // request 的 ExpectedTick 是客户端已见的权威步。目标步独立来自采样，席位来自认证后的房间绑定。
         var stick = new Stick(seat, command.StickX, command.StickZ, (command.Buttons & SandboxInputFrame.JumpMask) != 0);
         _inputs.Submit(seat, Tick, command.TargetTick, command.Buttons, stick, complete);
     }

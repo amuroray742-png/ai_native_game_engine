@@ -176,16 +176,16 @@ public sealed class MultiplayerCodecTests
     }
 
     [Theory]
-    [InlineData("0802120161CA0100")]                 // absent nonce, as distinct from zero
-    [InlineData("0802120161CA010408000801")]         // duplicate nested scalar
-    [InlineData("0802120161CA01021800")]             // unknown nested field
-    [InlineData("0802120161CA01020A00")]             // wrong nonce wire type
-    [InlineData("0802120161CA01020800D201020800")]   // two arms of body
-    [InlineData("08021201FFCA01020800")]             // malformed UTF-8
-    [InlineData("08021201615200")]                   // missing hello token-or-null
-    [InlineData("080212016152021000")]               // false null marker
-    [InlineData("0802120161520510010A0174")]         // null and value simultaneously
-    [InlineData("7B7D")]                             // v1 JSON frame
+    [InlineData("0802120161CA0100")]                 // nonce 缺失，区别于值为零
+    [InlineData("0802120161CA010408000801")]         // 嵌套标量重复
+    [InlineData("0802120161CA01021800")]             // 嵌套字段未知
+    [InlineData("0802120161CA01020A00")]             // nonce 的线类型错误
+    [InlineData("0802120161CA01020800D201020800")]   // body 同时包含两个分支
+    [InlineData("08021201FFCA01020800")]             // UTF-8 格式无效
+    [InlineData("08021201615200")]                   // Hello 缺少 token 值或空值标记
+    [InlineData("080212016152021000")]               // 空值标记为 false
+    [InlineData("0802120161520510010A0174")]         // 同时设置空值标记和字段值
+    [InlineData("7B7D")]                             // v1 JSON 帧
     public void InvalidWireIsRejectedBeforeItCanBeNormalized(string hex) =>
         AssertInvalid(Convert.FromHexString(hex), MessageDirection.ClientToServer);
 

@@ -29,7 +29,7 @@ namespace AiNative.UnityCore.Network
         private const int WriterIdle = 0, WriterActive = 1, WriterStopped = 2;
         private int _writerState;
         private int _sleeping;
-        // The sender publishes cumulative successful writes; only the main thread dispatches them.
+        // 发送线程发布累计成功写入的数量，由主线程派发完成通知。
         private long _written, _writtenBytes;
         private long _notified, _submittedBytes;
         private long? _backlogSince;
@@ -39,7 +39,7 @@ namespace AiNative.UnityCore.Network
         private TcpSmallSendPool? _smallBuffers;
         private TcpWriteBatch? _batch;
         private readonly ConcurrentQueue<ArraySegment<byte>> _incoming = new ConcurrentQueue<ArraySegment<byte>>();
-        // The receiver owns the produced totals. Only the main thread releases capacity.
+        // 接收线程拥有累计生产计数，由主线程消费并归还额度。
         private long _receivedFrames, _receivedBytes;
         private long _consumedFrames, _consumedBytes;
         private int _waitingForRoom;
@@ -135,8 +135,8 @@ namespace AiNative.UnityCore.Network
                 _toWrite.Enqueue(frame);
                 if (Volatile.Read(ref _sleeping) != 0) { _wakeSender.Set(); }
             }
-            // Only the main thread submits and closes. A concurrent worker failure is
-            // published on this thread before its outstanding submissions are settled.
+            // 提交和关闭都在主线程。
+            // 并发工作线程故障在主线程发布后，再结算尚未完成的提交。
             _sends.Enqueue(completion);
             return completion.Task;
         }
@@ -174,8 +174,8 @@ namespace AiNative.UnityCore.Network
             if (HasRoom(length)) { return Volatile.Read(ref _writerState) != WriterStopped; }
             lock (_gate)
             {
-                // Publish the waiter before checking capacity again. The consumer publishes
-                // capacity before checking this flag, so neither side can miss the handoff.
+                // 先登记等待者，再重新检查额度。消费者先归还额度再检查等待标记，
+                // 保证两条线程都不会错过唤醒。
                 Interlocked.Exchange(ref _waitingForRoom, 1);
                 try
                 {
@@ -242,7 +242,7 @@ namespace AiNative.UnityCore.Network
             }
             finally { RecycleWrittenBuffer(first); }
 
-            // A large lookahead remains in next, ahead of every frame still in the queue.
+            // 预读的大帧留在 next 中，仍位于队列中所有帧之前。
             do
             {
                 _batch.Append(next);
@@ -264,7 +264,7 @@ namespace AiNative.UnityCore.Network
                 _terminal = reason;
                 _failure = cause;
                 try { _socket.Shutdown(SocketShutdown.Both); }
-                catch (SocketException) { /* The peer may already have disconnected. */ }
+                catch (SocketException) { /* 对端可能已经断开。 */ }
                 finally
                 {
                     _socket.Dispose();
@@ -329,8 +329,8 @@ namespace AiNative.UnityCore.Network
                 else
                 {
                     if (!_peerFinishedSending) { return; }
-                    // All final receive callbacks have returned. Seal admission and let their
-                    // replies finish, even when the peer reads them on a later frame.
+                    // 最后收到的消息均已完成回调。停止接纳新发送并排空这些回调所产生的回复，
+                    // 允许对端在后续帧读取。
                     long now = Stopwatch.GetTimestamp();
                     _replyDeadline ??= now + ReplyDrainSeconds * Stopwatch.Frequency;
                     if ((_submittedBytes != Volatile.Read(ref _writtenBytes)) && now < _replyDeadline.Value) { return; }
@@ -369,7 +369,7 @@ namespace AiNative.UnityCore.Network
             var workers = Task.Run(ReclaimWorkers);
             _settled = new TaskCompletionSource<bool>();
             _settlementCancellation = new CancellationTokenSource();
-            // Publish retirement before invoking subscribers: they may restart or retire Core inline.
+            // 先发布退役状态，再调用订阅者，以防回调同步重启或关闭 Core。
             _drain = Task.WhenAll(workers, _settled.Task);
             _ = TcpFrames.DrainAsync(_drain);
             _retired(this, _drain);
@@ -413,8 +413,8 @@ namespace AiNative.UnityCore.Network
         {
             try
             {
-                // Core's dispatcher is already stopped during shutdown. UniTask's PlayerLoop
-                // still runs, independently of module shutdown order and the run token.
+                // 关闭时 Core 已停止派发。UniTask 的 PlayerLoop 仍在运行，
+                // 独立于模块关闭顺序和运行令牌。
                 await UniTask.WaitUntil(() => workers.IsCompleted,
                     cancellationToken: _settlementCancellation!.Token, cancelImmediately: true);
             }
@@ -426,7 +426,7 @@ namespace AiNative.UnityCore.Network
         internal void ForceStop()
         {
             Stop(DisconnectReason.ModuleShutdown);
-            // A constructor failure has no admitted sends or business callbacks.
+            // 构造失败时还没有已接纳的发送，也没有业务回调。
             if (_settled == null || _settled.Task.IsCompleted || _forced) { return; }
             _forcedWrites = Volatile.Read(ref _written);
             _forced = true;

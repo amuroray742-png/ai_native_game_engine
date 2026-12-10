@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace AiNative.UnityCore.UI
 {
-    // Owns navigation history. Window resource ownership remains in UIRun.
+    // 此处拥有导航历史，窗口资源归 UIRun。
     internal sealed class UINavigation
     {
         private readonly UIRun _run;
@@ -128,8 +128,8 @@ namespace AiNative.UnityCore.UI
 
         internal void PrepareClose(UIWindowRecord outgoing, CancellationToken token)
         {
-            // Reveal the destination before the exit animation, but preserve history
-            // and keep the outgoing window visible until Close commits.
+            // 先显示目的页再播放退出动画。
+            // Close 提交前保留导航历史，退出中的窗口继续可见。
             if (outgoing.Role == UIRole.Page)
             {
                 for (int i = _pages.Count - 1; i >= 0; i--)
@@ -160,7 +160,7 @@ namespace AiNative.UnityCore.UI
             affected.AddRange(_modals);
             foreach (var page in pages) { if (!affected.Contains(page)) { affected.Add(page); } }
             foreach (var modal in modals) { if (!affected.Contains(modal)) { affected.Add(modal); } }
-            // Restore the incoming page before hiding the outgoing one.
+            // 先恢复即将显示的页面，再隐藏即将退出的页面。
             foreach (var record in affected)
             {
                 if (visible.Contains(record)) { SetVisible(record, true, token); }
@@ -187,7 +187,7 @@ namespace AiNative.UnityCore.UI
             }
             else if (!visible && record.Resumed)
             {
-                // A failed Suspend may already have removed subscriptions: rollback must Resume.
+                // Suspend 失败前可能已移除订阅，回退必须调用 Resume。
                 record.NeedsResume = true;
                 record.Presenter.Suspend();
                 record.Resumed = false;

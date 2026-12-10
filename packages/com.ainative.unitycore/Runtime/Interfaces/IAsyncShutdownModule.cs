@@ -3,8 +3,8 @@ using Cysharp.Threading.Tasks;
 
 namespace AiNative.UnityCore.Interfaces
 {
-    /// <summary>Optional main-thread draining before Shut. The token signals forced retirement, not normal shutdown.
-    /// Implementations must isolate and reclaim late results after cancellation; Shut remains synchronous and idempotent.</summary>
+    /// <summary>可选的主线程异步收尾，在 Shut 之前执行。令牌仅表示强制退役。
+    /// 取消后，实现方须隔离并回收迟到的结果。Shut 仍需同步且幂等。</summary>
     public interface IAsyncShutdownModule
     {
         UniTask ShutdownAsync(ICore core, CancellationToken forcedExit);

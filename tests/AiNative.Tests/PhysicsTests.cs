@@ -142,7 +142,7 @@ namespace AiNative.Tests
             byte[] bytes = saved.GetData();
             uint baseline = JoltWorldFactory.ActiveWorldCount;
             Assert.Throws<ArgumentException>(() => Factory.Restore(new PhysicsSnapshot("wrong-native-version", bytes)));
-            // Truncate inside Jolt's stream, after valid bridge metadata, to exercise candidate cleanup.
+            // 在有效桥接元数据之后截断 Jolt 内部流，以覆盖候选世界的失败清理。
             Assert.Throws<InvalidOperationException>(() => Factory.Restore(new PhysicsSnapshot(Factory.Backend, bytes.Take(1110).ToArray())));
             Assert.Equal(baseline, JoltWorldFactory.ActiveWorldCount);
             Assert.Throws<InvalidOperationException>(() => original.Add(Ball()));

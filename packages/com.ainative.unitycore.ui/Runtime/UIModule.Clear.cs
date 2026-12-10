@@ -42,7 +42,7 @@ namespace AiNative.UnityCore.UI
                 }
                 catch (Exception notification)
                 {
-                    // A notification failure must not authorize replacing the old business model.
+                    // 通知失败时仍不能授权宿主替换旧业务模型。
                     try { await next.ShutdownAsync(default); }
                     catch (Exception cleanup) { throw new AggregateException(notification, cleanup); }
                     throw;

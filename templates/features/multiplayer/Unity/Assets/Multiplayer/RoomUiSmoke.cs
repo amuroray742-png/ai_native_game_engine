@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace GameRooms
 {
-    // Only compiled into players explicitly built for the two-process acceptance check.
+    // 仅在显式为双进程验收构建的 Player 中编译。
     internal static class RoomUiSmoke
     {
         private static string role;
@@ -60,7 +60,7 @@ namespace GameRooms
                         await Press("Copy");
                         code = GUIUtility.systemCopyBuffer;
                         clients.Publish(key + "-room", code);
-                        // Host-start rooms enable this button once the minimum player count is reached.
+                        // 人数达到下限后，由房主手动开局的房间会启用此按钮。
                         await Wait(() => Field<Button>("Add point") != null || Ready("StartRoom"), "start condition");
                         if (Ready("StartRoom")) { await Press("StartRoom"); }
                     }

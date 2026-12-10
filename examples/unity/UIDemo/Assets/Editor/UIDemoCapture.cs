@@ -25,7 +25,7 @@ namespace AiNative.UIDemo.Editor
                 await UniTask.Delay(TimeSpan.FromSeconds(0.1), ignoreTimeScale: true);
                 EditorApplication.isPaused = true;
             }
-            // Resume Play after the screen capture. Errors still propagate to Console.
+            // 截图后继续 Play。发生错误时仍在 Console 报告。
             await opening;
         }
     }

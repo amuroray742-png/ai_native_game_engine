@@ -100,7 +100,7 @@ public sealed class RealtimeMatchRoomTests
         await room.BindAsync(guest.PlayerId, newLink);
         Assert.Equal(1, (await room.SynchronizeAsync(guest.PlayerId, newLink)).Seat);
         await Denied("StaleConnection", () => room.DisconnectAsync(guest.PlayerId, guest.Connection));
-        // A newer binding can also supersede a still-online connection.
+        // 新绑定也能替换尚在线的旧连接。
         var thirdLink = newLink with { ConnectionGeneration = 3 };
         await room.BindAsync(guest.PlayerId, thirdLink);
         await room.SynchronizeAsync(guest.PlayerId, thirdLink);

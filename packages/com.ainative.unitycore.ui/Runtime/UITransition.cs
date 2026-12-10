@@ -44,7 +44,7 @@ namespace AiNative.UnityCore.UI
                 _run.Commit(() => { Apply(entering ? 0 : 1); token.ThrowIfCancellationRequested(); });
                 _ticket = _run.Time.RegisterUpdate(Tick, "UI.Transition");
                 _cancellation = token.Register(() => Finish(new OperationCanceledException(token)));
-                // Registration invokes synchronously if a callback already cancelled the token.
+                // 若回调已取消该令牌，注册时就会同步调用取消回调。
                 if (_finished) { _cancellation.Dispose(); }
             }
             catch (Exception error) { Finish(error); }

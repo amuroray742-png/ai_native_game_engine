@@ -154,8 +154,8 @@ namespace AiNative.UIDemo.Editor
         private static void CreateScenes()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            // Overlay UI does not clear the Player backbuffer. A persistent clear-only
-            // camera avoids trails in areas exposed by transitions or scene changes.
+            // Overlay UI 不会清除 Player 的后备缓冲。
+            // 持续运行的清屏摄像机可避免过渡或切场景时裸露区域残留上一帧。
             var camera = new GameObject("Background camera").AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.025f, 0.04f, 0.07f);

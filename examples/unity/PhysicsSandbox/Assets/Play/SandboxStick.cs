@@ -23,7 +23,7 @@ namespace AiNative.Examples.PhysicsPlay
             Vector2 value = Vector2.zero;
             if (isActiveAndEnabled)
             {
-                // Focus/pause clears an old finger. A fresh down may precede the resume callback.
+                // 失焦或暂停会清除旧的触摸指针。新的按下事件可能早于恢复回调。
                 if (_pointer.HasValue) { value = _touch; }
                 else if (_focused && !_paused) { value = keys; }
             }
@@ -88,7 +88,7 @@ namespace AiNative.Examples.PhysicsPlay
         private void InterruptInput()
         {
             ResetStick();
-            // The OS may suspend Update immediately after this callback.
+            // 系统可能在此回调结束后立即暂停 Update。
             InputInterrupted?.Invoke();
         }
     }

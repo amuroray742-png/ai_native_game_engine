@@ -21,7 +21,7 @@ public sealed class RoomTimingTests
         var rows = new List<object>();
         try
         {
-            // Warm the driver and the service path with a separate pair.
+            // 用单独一对客户端预热驱动器和服务流程。
             for (int pair = -1; pair < 6; pair++)
             {
                 await using var a = new GatewayTestClientProcess(cluster.Root, limit.Token);

@@ -1,6 +1,6 @@
 namespace AiNative.UnityCore.UI
 {
-    /// <summary>Immutable counts for one captured UI state; not a rendering batch prediction.</summary>
+    /// <summary>捕获时的不可变 UI 状态计数。仅用于所有权诊断与状态观察。</summary>
     public sealed class UIDiagnostics
     {
         public int WindowCount { get; }

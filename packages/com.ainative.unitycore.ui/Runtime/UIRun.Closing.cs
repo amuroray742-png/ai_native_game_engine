@@ -122,7 +122,7 @@ namespace AiNative.UnityCore.UI
                 record.Transitioning = false;
                 if (navigating) { Navigation.Busy = false; }
             }
-            // Awaiters can start another navigation immediately; finish outside both guards.
+            // 等待者可立即开始下一次导航，因此在退出两层保护后再结算。
             if (failure == null) { completion.TrySetResult(UIResult.Success()); }
             else { completion.TrySetException(failure); }
         }
@@ -159,8 +159,8 @@ namespace AiNative.UnityCore.UI
                         catch (Exception rollback)
                         {
                             failures.Add(rollback);
-                            // A synchronous reorder cannot await scope cleanup. Retire this run;
-                            // Core.CloseAsync remains responsible for draining its Assets scope.
+                            // 同步重排不能等待资源作用域清理。此处退役本轮，
+                            // 由 Core.CloseAsync 负责排空本轮的 Assets 作用域。
                             try { Retire(); }
                             catch (Exception retirement) { failures.Add(retirement); }
                         }

@@ -57,7 +57,7 @@ def merge_network_packages(changes):
         deps = read_json(packages / name, "package.json")["dependencies"]
         dependencies[name] = current
         required[name] = dict(version=current, depth=0, source="local", dependencies=deps)
-    # Keep framework packages together so restoring a removed entry reproduces the committed manifest.
+    # 集中记录框架包，使恢复被移除的条目后能重现已提交的清单。
     for name in required:
         dependencies[name] = dependencies.pop(name)
     assets = required[CORE + ".assets"]["dependencies"]
@@ -83,7 +83,7 @@ def merge_network_packages(changes):
         locked[name] = {**previous, **entry}
     if manifest != read_json(root, MANIFEST):
         changes.json(MANIFEST, manifest)
-    # An existing game can let UPM resolve its complete graph from the manifest.
+    # 已有游戏可直接让 UPM 按清单解析完整依赖图。
     if lock_path.exists() and lock != read_json(root, PACKAGE_LOCK):
         changes.json(PACKAGE_LOCK, lock)
 
@@ -117,12 +117,12 @@ def install_features(changes, features):
     if "physics" in features:
         install_physics_runner(changes)
     if "multiplayer" in features:
-        # Older games compile these sources directly in Runner. The generated
-        # server can reference the same files without rewriting the user's project.
+        # 旧游戏在 Runner 中直接编译这些源文件。
+        # 生成的服务器可以引用同一份文件，避免重写用户工程。
         project = "Rules/Game.Rules.csproj"
         if not (root / project).exists():
             changes.write(project, (root / "Framework/templates/singleplayer" / project).read_bytes(), new=True)
-        # Upgrade only untouched files from the original starter; keep the game's authored UI and tests.
+        # 只升级仍与初版模板一致的文件，保留游戏已编写的 UI 与测试。
         originals = {
             "Unity/Assets/Game/ScoreScreen.cs": "9ba09744897a9ce2b2fa8035e2d601ff6ee421e0309a3f7c80ba107ace0b0015",
             "Unity/Assets/Tests/ScorePlayTests.cs": "072c39b7070823a220abf453a4e20aa4c38584d7cc5971f8ffe84f6da251b1ba",
@@ -139,7 +139,7 @@ def install_features(changes, features):
         refs = asm["references"]
         names = ("AiNative.UnityCore", "AiNative.UnityCore.Network", "UniTask")
         if any(ref.startswith("GUID:") for ref in refs):
-            # UniTask's runtime .asmdef GUID is pinned by its package version.
+            # UniTask 的运行时 .asmdef GUID 由包版本锁定。
             guids = []
             for package in (CORE, NETWORK):
                 meta, = (root / "Framework/packages" / package / "Runtime").glob("*.asmdef.meta")

@@ -23,6 +23,7 @@ namespace AiNative.UnityCore.UI
                 });
                 while (Accepting && Cache.Count >= Cache.Capacity)
                 {
+                    // 打开失败后恢复缓存时沿用原顺序，最旧的候选可以直接淘汰。
                     if (restore && record.CacheOrder < Cache.Oldest.CacheOrder)
                     {
                         await BeginCleanup(record);
@@ -55,6 +56,7 @@ namespace AiNative.UnityCore.UI
                 for (int i = 0; i < candidates.Length; i++)
                 {
                     var record = candidates[i];
+                    // 前一项清理期间可能重开窗口。只处理仍属于本次快照的展示身份。
                     if (!Cache.Contains(record) || record.Opening || !record.Handle.Equals(handles[i])) { continue; }
                     try { await BeginCleanup(record); }
                     catch (Exception error) { failures.Add(error); }

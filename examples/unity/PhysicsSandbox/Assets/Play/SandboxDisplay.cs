@@ -33,7 +33,7 @@ namespace AiNative.Examples.PhysicsPlay
             float fraction, IReadOnlyList<ArenaSeat> players, ArenaPlayback arenaPlayback = null)
         {
             _visible.Clear();
-            // Both observations are sorted by stable ID. Skip bodies removed between the two ticks.
+            // 两份观察均按稳定 ID 排序。跳过两个 Tick 之间已移除的刚体。
             ArenaFloor = MatchBounds(current);
             int prior = 0;
             for (int index = 0; index < current.Count; ++index)
@@ -47,7 +47,7 @@ namespace AiNative.Examples.PhysicsPlay
                     { if (player.BodyId == body.Id) { seat = player.Seat; break; } }
                 }
                 var appearance = (body.Shape, body.Size, seat);
-                // A rollback may reuse an allocated ID for a different spawn.
+                // 回算后，同一个已分配 ID 可能被另一轮生成的刚体复用。
                 if (_appearance.TryGetValue(body.Id, out var shown) && shown != appearance)
                 { Remove(body.Id, arenaPlayback); }
                 bool created = !_objects.TryGetValue(body.Id, out var item);
@@ -69,7 +69,7 @@ namespace AiNative.Examples.PhysicsPlay
                 var from = !created && prior < previous.Count && previous[prior].Id == body.Id ? previous[prior] : body;
                 var position = Vector3.Lerp(Vector(from.Position), Vector(body.Position), fraction);
                 var rotation = Quaternion.Slerp(Rotation(from.Rotation), Rotation(body.Rotation), fraction);
-                // Draw the tall collision rails as low curbs so the near wall cannot hide the balls.
+                // 将高碰撞护栏画成低路缘，以免近侧墙遮住球。
                 if (!body.Dynamic && body.Size.Y > 1f)
                 {
                     position.y = .10f;

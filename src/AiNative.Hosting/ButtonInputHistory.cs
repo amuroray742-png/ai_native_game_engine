@@ -2,8 +2,7 @@ using System.Collections.Generic;
 
 namespace AiNative.Hosting
 {
-    /// <summary>One player's immutable input samples. Bits in holdMask repeat through missing ticks.
-    /// Other bits are released. The last sample also supplies game-specific data for held buttons.</summary>
+    /// <summary>单席的不可变输入采样。缺帧时只延续 holdMask 指定的位，并用最近采样提供持续按键的玩法数据。</summary>
     public sealed class ButtonInputHistory<T> where T : class
     {
         private readonly ulong _holdMask;

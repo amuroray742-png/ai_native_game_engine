@@ -40,13 +40,13 @@ def create(target, framework_url=None, features=()):
     revision = git(ROOT, "rev-parse", "HEAD")
     origin = framework_origin(framework_url)
     target.parent.mkdir(parents=True, exist_ok=True)
-    # Stage alongside the target. A failed restore leaves the requested directory untouched.
+    # 在与目标同级的目录暂存。还原失败时请求的目标目录不受影响。
     with tempfile.TemporaryDirectory(prefix=".new-game-", dir=target.parent) as temporary:
         project = Path(temporary) / "game"
         project.mkdir()
         git(project, "init", "-q")
-        # Clone from the checkout so local commits work too. Store the shareable origin
-        # in .gitmodules; the parent repository's gitlink pins the exact revision.
+        # 从当前检出克隆，使本地提交也可用。可共享的远程地址保存在 .gitmodules 中，
+        # 父仓库的 gitlink 记录精确的提交。
         git(project, "-c", "protocol.file.allow=always", "submodule", "add", "--quiet", "--", str(ROOT), "Framework")
         git(project / "Framework", "checkout", "--quiet", "--detach", revision)
         git(project, "submodule", "set-url", "Framework", origin)
@@ -58,7 +58,7 @@ def create(target, framework_url=None, features=()):
         action = ["add", *features] if features else ["prepare"]
         subprocess.run([sys.executable, "Framework/scripts/game.py", *action], cwd=project, check=True)
         git(project, "add", "--all")
-        # Claim the destination exclusively immediately before publication.
+        # 发布前立即取得目标路径的独占创建权。
         if target.exists():
             target.rmdir()  # succeeds only if it is still empty
         project.rename(target)
