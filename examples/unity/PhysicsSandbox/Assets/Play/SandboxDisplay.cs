@@ -94,6 +94,12 @@ namespace AiNative.Examples.PhysicsPlay
                         if (created) { item.transform.localScale = visible.size; }
                     }
                 }
+                // Draw the tall collision rails as low curbs so the near wall cannot hide the balls.
+                if (players != null && !body.Dynamic && body.Size.Y > 1f)
+                {
+                    position.y = .10f;
+                    if (created) { item.transform.localScale = new Vector3(body.Size.X * 2, .20f, body.Size.Z * 2); }
+                }
                 if (!created && body.Dynamic && playback != null)
                 {
                     var pose = playback.Present(index, body, new Pose(position, rotation),
@@ -139,7 +145,7 @@ namespace AiNative.Examples.PhysicsPlay
             Bounds? result = null;
             foreach (var body in bodies)
             {
-                if (body.Dynamic) { continue; }
+                if (body.Dynamic || body.Size.Y > 1f) { continue; }
                 var block = new Bounds(Vector(body.Position), Vector(body.Size) * 2);
                 if (result is Bounds bounds) { bounds.Encapsulate(block); result = bounds; }
                 else { result = block; }

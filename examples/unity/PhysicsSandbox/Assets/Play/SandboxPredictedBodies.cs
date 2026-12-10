@@ -18,6 +18,8 @@ namespace AiNative.Examples.PhysicsPlay
         internal readonly IPhysicsWorld World;
         private readonly IReadOnlyList<ArenaSeat>? _players;
         private readonly ulong _localBody;
+        internal bool PredictsLocalBall => BeforeImpact.ContainsKey(_localBody);
+        private long _nextJumpTick;
         private int _stickX, _stickZ;
 
         public SandboxPredictedBodies(JoltWorldFactory factory, IReadOnlyList<ObservedBody> bodies,
@@ -33,7 +35,10 @@ namespace AiNative.Examples.PhysicsPlay
                 _localBody = player.BodyId;
                 _stickX = player.StickX;
                 _stickZ = player.StickZ;
-                if (_stickX != 0 || _stickZ != 0) { MarkAffected(_localBody); }
+                _nextJumpTick = player.NextJumpTick;
+                Affected.Add(_localBody);
+                foreach (var body in bodies)
+                { if (body.Id == _localBody) { BeforeImpact.Add(body.Id, body); break; } }
                 break;
             }
         }
@@ -47,6 +52,11 @@ namespace AiNative.Examples.PhysicsPlay
                     _stickX = command.StickX;
                     _stickZ = command.StickZ;
                     MarkAffected(_localBody);
+                    if ((command.Buttons & SandboxInputFrame.JumpMask) != 0 && command.TargetTick >= _nextJumpTick)
+                    {
+                        World.ApplyImpulse(_localBody, ArenaRules.JumpImpulse);
+                        _nextJumpTick = command.TargetTick + ArenaRules.JumpCooldownSteps;
+                    }
                 }
                 return;
             }
@@ -109,11 +119,13 @@ namespace AiNative.Examples.PhysicsPlay
                     if (x != 0 || z != 0) { World.ApplyImpulse(player.BodyId, ArenaRules.StickImpulse(x, z)); }
                 }
             }
-            var before = Affected.Count < _dynamic.Count ? World.GetBodies() : null;
+            // Free-play observers anchor a takeover to the pre-impact pose. In a match the
+            // local ball is already predicted; read the world only when a new contact joins it.
+            var before = _players == null && Affected.Count < _dynamic.Count ? World.GetBodies() : null;
             IncludeContacts(Affected, StepContacts());
-            if (before != null && BeforeImpact.Count != Affected.Count)
+            if (BeforeImpact.Count != Affected.Count)
             {
-                foreach (var body in before)
+                foreach (var body in before ?? World.GetBodies())
                 { if (Affected.Contains(body.Id) && !BeforeImpact.ContainsKey(body.Id)) { BeforeImpact.Add(body.Id, body); } }
             }
         }

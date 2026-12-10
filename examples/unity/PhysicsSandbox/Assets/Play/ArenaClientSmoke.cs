@@ -84,6 +84,13 @@ namespace AiNative.Examples.PhysicsPlay
                 await Until(() => _session.CanSteer && _session.MotionFrame?.Players.Count == 4 && view.stick.isActiveAndEnabled, "four players");
                 int seat = _session.Seat!.Value;
                 ulong ball = _session.MotionFrame!.Players.Single(p => p.Seat == seat).BodyId;
+                if (PhysicsPlayerSmoke.Argument("-arenaBenchmark") == "yes")
+                {
+                    using var benchmark = new ArenaPredictionBenchmark(game, ball, seat, _output);
+                    await TwoClientRun.WaitUntilAsync(() => benchmark.Complete, "prediction benchmark", 210);
+                    benchmark.Save();
+                    await Barrier("measured");
+                }
                 var rect = (RectTransform)view.stick.transform;
                 var point = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center + Vector2.right * 27));
                 var input = new PointerEventData(EventSystem.current) { position = point, pointerId = 1 };
@@ -91,6 +98,24 @@ namespace AiNative.Examples.PhysicsPlay
                 await Until(() => _session.MotionFrame!.Players.Single(p => p.Seat == seat).StickX > 0, "applied stick");
                 ExecuteEvents.Execute(view.stick.gameObject, input, ExecuteEvents.pointerUpHandler);
                 await Until(() => _session.MotionFrame!.Players.Single(p => p.Seat == seat).StickX == 0, "released");
+                if (client == 1)
+                {
+                    await SandboxClientSmoke.Click(view.arenaNetwork);
+                    view.arenaDelay.value = 6;
+                    view.arenaDownlink.value = 8;
+                    if (_session.SimulatedUplinkMs != 60 || _session.SimulatedDownlinkMs != 80)
+                    { throw new InvalidDataException("In-match delay sliders did not update the transport."); }
+                    await SandboxClientSmoke.Click(view.arenaNetwork);
+                    await SandboxClientSmoke.Click(view.arenaJump);
+                    await Until(() => _session.JumpCooldownSeconds > 0 &&
+                        _session.Bodies.Any(b => b.Id == ball && b.Position.Y > 1f), "network jump");
+                    await SandboxClientSmoke.Click(view.arenaAuto);
+                    await Until(() => _session.MotionFrame!.Players.Any(p => p.Seat == seat &&
+                        (p.StickX != 0 || p.StickZ != 0)), "random movement");
+                    await SandboxClientSmoke.Click(view.arenaAuto);
+                    await Until(() => _session.MotionFrame!.Players.Any(p => p.Seat == seat &&
+                        p.StickX == 0 && p.StickZ == 0), "stop random movement");
+                }
                 await Barrier("released");
                 if (client == 3)
                 {
@@ -111,6 +136,14 @@ namespace AiNative.Examples.PhysicsPlay
                     Publish("continued", "ok");
                 }
                 await Until(() => _session.Tick >= 423, "first neutral drop");
+                long before = _session.Tick!.Value;
+                await Until(() => game.ClientFrame > before && _session.Tick > before &&
+                    view.arenaFrames.isActiveAndEnabled &&
+                    _session.ArenaInputTarget is long target && target > _session.Tick &&
+                    view.arenaFrames.text == $"客户端帧 {game.ClientFrame}    服务端帧（已收） {_session.Tick}    帧差 " +
+                        (game.ClientFrame > _session.Tick ? "+" : "") + (game.ClientFrame - _session.Tick) +
+                        $"\n输入目标帧 {target}    输入帧差 +{target - _session.Tick}",
+                    "live frame counters after idle or reconnect");
                 File.WriteAllLines(FileFor("frames-" + client + ".txt"), _frames.ToArray());
                 if (client == 0 && !Application.isBatchMode)
                 {
@@ -127,6 +160,9 @@ namespace AiNative.Examples.PhysicsPlay
                 {
                     await Until(() => _session.Status == "Finished" && _session.MotionFrame?.HasWinnerSeat == true, "winner confirmed");
                     if (_session.MotionFrame!.WinnerSeat != seat) { throw new InvalidDataException("Wrong winner."); }
+                    if (game.ClientFrame != _session.Tick ||
+                        view.arenaFrames.text != $"客户端帧 {_session.Tick}    服务端帧（已收） {_session.Tick}    帧差 0\n输入目标帧 —    输入帧差 —")
+                    { throw new InvalidDataException("The scoreboard did not stop at the deciding frame."); }
                 }
                 Publish("passed" + client, seat.ToString());
                 Application.Quit(0);

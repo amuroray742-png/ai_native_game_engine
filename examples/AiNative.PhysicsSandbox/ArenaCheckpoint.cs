@@ -5,13 +5,14 @@ namespace AiNative.PhysicsSandbox
 {
     public readonly struct ArenaPlayer
     {
-        internal ArenaPlayer(int seat, int lives, ulong bodyId, int stickX, int stickZ)
+        internal ArenaPlayer(int seat, int lives, ulong bodyId, int stickX, int stickZ, long nextJumpTick = 0)
         {
             Seat = seat;
             Lives = lives;
             BodyId = bodyId;
             StickX = stickX;
             StickZ = stickZ;
+            NextJumpTick = nextJumpTick;
         }
 
         public int Seat { get; }
@@ -19,6 +20,7 @@ namespace AiNative.PhysicsSandbox
         public ulong BodyId { get; }
         public int StickX { get; }
         public int StickZ { get; }
+        public long NextJumpTick { get; }
     }
 
     /// <summary>一次完整物理步结束时的独立状态，包含下一批掉落所用的随机状态。</summary>

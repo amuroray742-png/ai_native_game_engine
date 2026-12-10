@@ -24,7 +24,9 @@ namespace AiNative.Examples.PhysicsPlay
         private ulong _world;
         private Text _pauseLabel = null!;
         private Text _predictionLabel = null!;
+        private Text _jumpLabel = null!, _autoLabel = null!;
         private Text _arenaPredictionLabel = null!;
+        private long? _shownClientFrame, _shownServerFrame, _shownInputTarget;
         private enum Confirmation { None, Leave, Restart }
         private Confirmation _confirmation;
         private SandboxRemoteSession Session => _game.Session;
@@ -48,6 +50,8 @@ namespace AiNative.Examples.PhysicsPlay
             _app.ApplyFont(_view);
             _pauseLabel = _view.pause.GetComponentInChildren<Text>(true);
             _predictionLabel = _view.prediction.GetComponentInChildren<Text>(true);
+            _jumpLabel = _view.arenaJump.GetComponentInChildren<Text>(true);
+            _autoLabel = _view.arenaAuto.GetComponentInChildren<Text>(true);
             _arenaPredictionLabel = _view.arenaPrediction.GetComponentInChildren<Text>(true);
             Listen(_view.single, _game.Single);
             Listen(_view.online, () => { _error = ""; _game.Online(); });
@@ -60,6 +64,9 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.copy, () => GUIUtility.systemCopyBuffer = RoomCode);
             Listen(_view.leaveLobby, () => Ask(Confirmation.Leave));
             Listen(_view.leave, () => Ask(Confirmation.Leave));
+            Listen(_view.arenaJump, _game.Jump);
+            Listen(_view.arenaAuto, () => { _game.SetAutomaticInput(!_game.AutomaticInput); Refresh(); });
+            Listen(_view.arenaNetwork, () => _view.arenaNetworkPanel.SetActive(!_view.arenaNetworkPanel.activeSelf));
             Listen(_view.arenaLeave, () => Ask(Confirmation.Leave));
             Listen(_view.startMatch, () => Run(Session.StartMatchAsync).Forget());
             Listen(_view.arenaPrediction, () => { Session.SetPredictionEnabled(!Session.PredictionEnabled); Refresh(); });
@@ -75,6 +82,10 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.restart, () => Ask(Confirmation.Restart));
             Listen(_view.confirm, Confirm);
             Listen(_view.cancel, () => Ask(Confirmation.None));
+            _view.arenaDownlink.onValueChanged.AddListener(SetDownlink);
+            _view.arenaDelay.onValueChanged.AddListener(SetDelay);
+            _unbind.Add(() => _view.arenaDownlink.onValueChanged.RemoveListener(SetDownlink));
+            _unbind.Add(() => _view.arenaDelay.onValueChanged.RemoveListener(SetDelay));
             _view.lobbyDownlink.onValueChanged.AddListener(SetDownlink);
             _view.playDownlink.onValueChanged.AddListener(SetDownlink);
             _unbind.Add(() => _view.lobbyDownlink.onValueChanged.RemoveListener(SetDownlink));
@@ -94,22 +105,39 @@ namespace AiNative.Examples.PhysicsPlay
         public override void Resume()
         {
             _game.Changed += Refresh;
-            _game.MatchUpdated += UpdatePush;
+            _game.MatchUpdated += UpdateMatch;
             Refresh();
         }
 
         public override void Suspend()
         {
             _game.Changed -= Refresh;
-            _game.MatchUpdated -= UpdatePush;
-            if (_view != null) { _random.Stop(); }
+            _game.MatchUpdated -= UpdateMatch;
+            if (_view != null) { _random.Stop(); _game.SetAutomaticInput(false); }
         }
 
-        private void UpdatePush()
+        private void UpdateMatch()
         {
             if (_view.play.activeInHierarchy) { _random.Update(); }
             else { _random.Wait(); }
+            if (_view.arena.activeInHierarchy) { UpdateFrames(); }
         }
+
+        private void UpdateFrames()
+        {
+            var client = _game.ClientFrame;
+            var server = Session.Tick;
+            var input = Session.ArenaInputTarget;
+            if (client == _shownClientFrame && server == _shownServerFrame && input == _shownInputTarget) { return; }
+            _shownClientFrame = client;
+            _shownServerFrame = server;
+            _shownInputTarget = input;
+            _view.arenaFrames.text = $"客户端帧 {client}    服务端帧（已收） {server}    帧差 {SignedDelta(client - server)}\n" +
+                $"输入目标帧 {input?.ToString() ?? "—"}    输入帧差 {SignedDelta(input - server)}";
+        }
+
+        private static string SignedDelta(long? difference) => difference?.ToString("+0;-0;0") ?? "—";
+
         public override void Unbind()
         {
             _bound = false;
@@ -195,6 +223,8 @@ namespace AiNative.Examples.PhysicsPlay
             _view.lobby.SetActive(online && !live && !arena && !dialog);
             _view.play.SetActive(live && !arena && !dialog);
             _view.arena.SetActive(arena && !dialog);
+            if (!arena || dialog || !Session.CanSteer) { _game.SetAutomaticInput(false); }
+            if (!arena || dialog) { _view.arenaNetworkPanel.SetActive(false); }
             _view.dialog.SetActive(dialog);
             if (!online) { return; }
             bool ready = !Session.Busy && !_writing;
@@ -223,11 +253,13 @@ namespace AiNative.Examples.PhysicsPlay
             _view.lobbyUplink.text = connected ? uplink : "";
             _view.playUplink.text = uplink;
             _view.lobbyDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
+            _view.arenaDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
+            _view.arenaDownlink.SetValueWithoutNotify(Session.SimulatedDownlinkMs / 10);
             _view.playDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
             _view.lobbyDownlink.SetValueWithoutNotify(Session.SimulatedDownlinkMs / 10);
             _view.playDownlink.SetValueWithoutNotify(Session.SimulatedDownlinkMs / 10);
-            _view.lobbyDownlinkLabel.text = _view.playDownlinkLabel.text = $"模拟下行 +{Session.SimulatedDownlinkMs} ms";
-            _view.lobbyDelayLabel.text = _view.playDelayLabel.text = $"模拟上行 +{Session.SimulatedUplinkMs} ms";
+            _view.arenaDownlinkLabel.text = _view.lobbyDownlinkLabel.text = _view.playDownlinkLabel.text = $"模拟下行 +{Session.SimulatedDownlinkMs} ms";
+            _view.arenaDelayLabel.text = _view.lobbyDelayLabel.text = _view.playDelayLabel.text = $"模拟上行 +{Session.SimulatedUplinkMs} ms";
             _view.status.text = problem.Length > 0 ? problem : !connected ? (room ? "已掉线，请重连" : "连接服务器后可建房或加入") :
                 !room ? "已连接，可建房或加入" : Session.Status == "WaitingForReconnect" ? "等待玩家重连" :
                 $"已就绪 {Session.ReadyPlayerCount}/{Session.PlayerCount} · 2–4 人，由房主开始";
@@ -241,6 +273,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         private void RefreshArena(string problem)
         {
+            UpdateFrames();
             var world = Session.MotionFrame!;
             var seats = _view.lives;
             int visible = 0;
@@ -259,6 +292,11 @@ namespace AiNative.Examples.PhysicsPlay
                 alive <= 1 ? "等待比赛结果" : Session.CanSteer ? "滚动球赛" : "观战中";
             _view.arenaStatus.text = problem.Length != 0 ? problem : status;
             _view.stick.gameObject.SetActive(Session.CanSteer && alive > 1);
+            int cooldown = Session.JumpCooldownSeconds;
+            _view.arenaJump.interactable = Session.CanSteer && cooldown == 0 && !_game.AutomaticInput;
+            _jumpLabel.text = cooldown > 0 ? $"跳跃 · {cooldown} 秒" : "跳跃";
+            _view.arenaAuto.interactable = Session.CanSteer;
+            _autoLabel.text = _game.AutomaticInput ? "停止随机" : "随机操作";
             _arenaPredictionLabel.text = JoltWorldFactory.SupportsPrediction ? _predictionLabel.text : "服务器同步";
             _view.arenaPrediction.interactable = JoltWorldFactory.SupportsPrediction;
             _view.arenaLeave.interactable = !_writing && !Session.Busy;

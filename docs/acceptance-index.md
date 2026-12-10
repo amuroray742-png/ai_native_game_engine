@@ -8,6 +8,34 @@
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-09 四人球赛本机按输入目标步起跳
+
+在同一 Windows x64 主机上顺序运行旧、新 IL2CPP Player，每版四个客户端、每席 20 次起跳，使用同一版本的服务端、种子 42 和三组网络设置。两版服务端各将 80/80 次起跳归入输入目标步。客户端首次预测恰好落在目标步的次数从 2/80 增至 80/80。两版各有 41 份共同快照逐份一致，断线重连和终局均通过。
+
+| 网络条件 | 起跳画面延迟 P95（毫秒，旧 → 新） | 每次起跳的同一步位置误差峰值 P95（毫米，旧 → 新） | 每画面帧预测耗时 P95（毫秒，旧 → 新） |
+| --- | ---: | ---: | ---: |
+| 本机直连 | 3.76 → 2.91 | 191.58 → 0.044 | 0.005 → 1.002 |
+| 上行 60 ms、下行 80 ms | 4.40 → 1.68 | 97.19 → 0.031 | 0.007 → 1.315 |
+| 下行 350 ms，抖动 ±30 ms | 3.45 → 1.63 | 191.58 → <0.001 | 0.128 → 1.187 |
+
+场上有 60 个中立物时，新版三组每帧预测耗时 P95 分别为 1.057、1.390、1.194 毫秒。两场采样期间服务端分别补算 28 和 26 步。这是按相同按键脚本实跑的两局，各自的消息到达时刻会有变化。Android 本地预测留待下一阶段。[测量口径、版本指纹与原始记录](evidence/windows-clients/20261209-target-prediction/README.md) · [玩法接入](realtime-prediction.md#四人球赛按目标步预测)
+
+Windows x64 Release 通过 290 项引擎测试和 442 项服务端测试。Unity 6000.3.23f1 图形 Editor 的 65 项 PlayMode 测试全部通过，包含输入预约在第 55、60 步的边界用例。首次用 batchmode 运行时，旧有的存档恢复截图用例等待截图超时；按项目的图形 Editor 方式重跑后，两张截图均已生成。原始采样包解压后重新统计，逐字节复现了归档的对照结果。
+
+### 2026-12-09 球赛视角、跳跃和单人陪测
+
+基于 `b03b637` 的本地工作区。Windows x64 Release 通过 290 项引擎测试、441 项服务端测试，Unity 6000.3.23f1 通过 64 项 PlayMode 测试，均为零失败、零跳过。迟到的跳跃与准时输入产生相同的完整快照。第 16 步跳起，冷却期内的重复输入没有延长冷却，第 316 步可再次起跳。PlayMode 检查了转向与跳跃共用一条输入、后续摇杆帧不携带跳跃。[服务端回算测试](../tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs) · [Unity 输入测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
+
+`arena-controls-final` 运行使用四个独立的 Windows IL2CPP Player 和两个网关。客户端在局内将上行调到 60 ms、下行调到 80 ms，点击跳跃后收到球心高度超过 1 米的权威快照；开启随机操作后观察到非零摇杆，关闭后收到零摇杆。第 300～420 步的 41 份共同快照逐份一致，单客户端断线重连和终局检查通过。截图可见 52° 斜视、四个 3×3 洞口、跳跃按钮和网络延迟入口。Player 的 `GameAssembly.dll` SHA-256 为 `23ce663489d0357f5084ddfcd60d93bafce41aa23e84056a12ce212397860591`。[四客户端驱动](../examples/unity/PhysicsSandbox/Assets/Play/ArenaClientSmoke.cs) · [试玩与复验](../examples/unity/PhysicsSandbox/README.md#联机球赛)
+
+Android ARM64 IL2CPP APK 构建通过，两个资源包的 SHA-256 与 Android 资源目录一致。APK 的 SHA-256 为 `3474d0c5c36cbb842c2d5dfbba8bf23d364285bc46e37d07e6ad4832cd5666fd`，真机触屏体验待实测。
+
+加入帧号后，`arena-frame-hud` 用四个 Windows IL2CPP 客户端验证了空闲与重连后数字继续更新，胜负确定后两个数字停在同一步。截图中客户端为 425 帧，最近收到的服务端快照为 426 帧。四端第 300～420 步的 41 份共同快照一致。Unity PlayMode 64 项通过，其中预测用例在服务端快照为第 0 帧时读到了本机预测的第 3 帧。该版 Windows `GameAssembly.dll` SHA-256 为 `97693ccf435c75226d38bc941cfea9722fa526902f503531c8136ff6785c3a51`。Android ARM64 APK 构建通过，SHA-256 为 `303c2e9f8e21628623343440e00308576e9222b62e0caa69b9e064a2c4d4cf76`，真机显示待验。[帧号说明](../examples/unity/PhysicsSandbox/README.md#联机球赛)
+
+`arena-frame-delta` 用四个 Windows IL2CPP 客户端复验帧差显示。对局截图中客户端 426 帧、已收服务端 429 帧，界面显示 `-3`。重连后数字继续更新，终局帧差为 `0`。Android ARM64 APK 构建通过，真机显示待验。[四客户端验收用例](../examples/unity/PhysicsSandbox/Assets/Play/ArenaClientSmoke.cs)
+
+`arena-input-target-final` 用四个 Windows IL2CPP 客户端和独立构建的服务端验证了输入目标帧。截图中客户端画面为 468 帧，已收服务端快照为 471 帧，输入目标为 475 帧，两个差值分别是 `-3` 和 `+4`。重连后目标继续更新，终局显示 `—`。14 项输入相关 .NET 测试和 64 项 Unity PlayMode 测试全部通过。PlayMode 对照了跳跃和紧接着转向的两条命令，两次预览值都等于命令携带的目标帧。Android ARM64 APK 构建通过，真机显示待验。[输入测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
+
 ### 2026-12-09 PhysicsSandbox 四人联机球赛
 
 工作区基于 `07c23d9`，本次验收源码为 `42038da`。Windows x64 Release 通过 290 项引擎测试和 440 项服务端测试，Unity 6000.3.23f1 通过 64 项 PlayMode 测试，均为零失败、零跳过。

@@ -15,6 +15,7 @@ enum Action {
   PUSH_HORIZONTAL = 9;
   MOVE = 10;
   START_MATCH = 11;
+  JUMP = 12;
 }
 message Command {
   optional uint64 generation = 1;
@@ -63,6 +64,7 @@ message ArenaSeat {
   int32 lives = 3;
   sint32 stick_x = 4;
   sint32 stick_z = 5;
+  int64 next_jump_tick = 6;
 }
 
 // Consecutive authoritative poses (xyz, quaternion xyzw) for one affected body.

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.Json;
 using AiNative.Hosting;
 using AiNative.Physics.Jolt;
@@ -32,9 +33,12 @@ public sealed class ArenaRoomGameTests
         StickZ = z
     };
 
-    private void Send(ArenaRoomGame room, int seat, long tick, int x, int z, Action<string?, long?>? reply = null)
+    private void Send(ArenaRoomGame room, int seat, long tick, int x, int z, Action<string?, long?>? reply = null, bool jump = false)
     {
-        var bytes = Stick(tick, x, z).ToByteString();
+        var frame = Stick(tick, x, z);
+        if (jump)
+        { frame.Buttons |= SandboxInputFrame.JumpMask; }
+        var bytes = frame.ToByteString();
         var relay = _fixture.Relay(_fixture.A, ++_sequence, room.Tick, bytes);
         room.Submit(RoomInput.FromPayload(relay, bytes, true), seat, reply ?? ((error, _) => Assert.Null(error)));
     }
@@ -73,52 +77,63 @@ public sealed class ArenaRoomGameTests
         Assert.Equal(4, Frame(late).Players.Count);
     }
 
-    [Fact]
-    public void LateTurnCanUndoAnAlreadyPublishedFall()
-    {
-        using var early = Room(1000, 0);
-        using var late = Room(1000, 0);
-        Send(early, 0, 1, 0, 22);
-        Send(late, 0, 1, 0, 22);
-        for (int tick = 1; tick <= 221; tick++)
-        {
-            if (tick == 116)
-            { Send(early, 0, 116, 0, -100); }
-            if (tick == 162)
-            {
-                Assert.Equal(4, Frame(late).Players[0].Lives);
-                Send(late, 0, 116, 0, -100);
-            }
-            early.Step();
-            late.Step();
-        }
-        Assert.Equal(5, Frame(late).Players[0].Lives);
-        Assert.Equal(early.Capture(), late.Capture());
-    }
-
-    [Fact]
-    public void LastLifeRestoredByLateTurnKeepsTheMatchRunning()
+    [Theory]
+    [InlineData(4)]
+    [InlineData(0)]
+    public void LateTurnRestoresPublishedLifeAndMatchContinues(int livesAfterFall)
     {
         using var early = Room(1000, 0, [0, 1]);
         using var late = Room(1000, 0, [0, 1]);
         Send(early, 0, 1, 0, 22);
         Send(late, 0, 1, 0, 22);
-        for (int tick = 1; tick <= 866; tick++)
+        while (late.Tick < 1500 && Frame(late).Players[0].Lives > livesAfterFall)
+        { late.Step(); }
+        Assert.Equal(livesAfterFall, Frame(late).Players[0].Lives);
+        Assert.False(Frame(late).HasWinnerSeat);
+        long turn = late.Tick - 45;
+        while (early.Tick < turn - 1)
+        { early.Step(); }
+        Send(early, 0, turn, 0, -100);
+        Send(late, 0, turn, 0, -100);
+        long end = late.Tick + 66;
+        while (early.Tick < end)
+        { early.Step(); }
+        while (late.Tick < end)
+        { late.Step(); }
+        Assert.Equal(livesAfterFall + 1, Frame(late).Players[0].Lives);
+        Assert.Null(late.FinishReason);
+        Assert.Equal(early.Capture(), late.Capture());
+    }
+
+    [Fact]
+    public void DelayedJumpWithHeldStickReplaysOnceAndCooldownExpiresOnStep300()
+    {
+        using var early = Room(cap: 0);
+        using var late = Room(cap: 0);
+        for (int tick = 1; tick <= 320; tick++)
         {
-            if (tick == 756)
-            { Send(early, 0, 756, 0, -100); }
-            if (tick == 801)
+            if (tick == 16)
+            { Send(early, 0, 16, 10, 0, jump: true); }
+            if (tick == 23)
+            { Send(late, 0, 16, 10, 0, jump: true); }
+            if (tick is 24 or 315 or 316)
             {
-                Assert.Equal(0, Frame(late).Players[0].Lives);
-                Assert.False(Frame(late).HasWinnerSeat);
-                Send(late, 0, 756, 0, -100);
+                Send(early, 0, tick, 10, 0, jump: true);
+                Send(late, 0, tick, 10, 0, jump: true);
             }
             early.Step();
             late.Step();
+            if (tick < 23)
+            { continue; }
+            Assert.Equal(early.Capture(), late.Capture());
+            var world = SandboxWire.ReadWorld(late.Capture(), out var bodies);
+            var player = world.Players[0];
+            Assert.Equal(tick < 316 ? 316 : 616, player.NextJumpTick);
+            Assert.Equal(0, world.Players[1].NextJumpTick);
+            if (tick is 23 or 316)
+            { Assert.True(bodies.Single(b => b.Id == player.BodyId).Velocity.Y > 1); }
         }
-        Assert.Equal(1, Frame(late).Players[0].Lives);
-        Assert.Null(late.FinishReason);
-        Assert.Equal(early.Capture(), late.Capture());
+        Assert.True(late.ReplayedSteps > 0);
     }
 
     [Fact]

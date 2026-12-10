@@ -8,19 +8,19 @@ namespace AiNative.Examples.PhysicsPlay
         private Camera? _camera;
         private Vector3 _originalPosition;
         private Quaternion _originalRotation;
-        private bool _topDown;
+        private bool _matchView;
         private float _originalSize;
         private Rect _lastScreen, _lastPlayArea;
         private Bounds _lastFloor;
 
-        internal void Fit(Camera camera, RectTransform panel, Bounds floor, bool topDown = false)
+        internal void Fit(Camera camera, RectTransform panel, Bounds floor, bool matchView = false)
         {
             Rect screen = camera.pixelRect;
             Rect safe = Screen.safeArea;
             // Both HUDs use a screen-space overlay canvas.
             var area = Rect.MinMaxRect(Mathf.Max(screen.xMin, safe.xMin), Mathf.Max(screen.yMin, safe.yMin),
                 Mathf.Min(screen.xMax, safe.xMax), Mathf.Min(screen.yMax, safe.yMax));
-            if (topDown)
+            if (matchView)
             {
                 float headerBottom = RectTransformUtility.WorldToScreenPoint(null, panel.TransformPoint(panel.rect.min)).y;
                 area.yMax = Mathf.Min(area.yMax, headerBottom);
@@ -31,16 +31,16 @@ namespace AiNative.Examples.PhysicsPlay
                 area.xMin = Mathf.Max(area.xMin, panelRight);
             }
             if (area.width <= 1 || area.height <= 1) { return; }
-            if (_camera == camera && _topDown == topDown && _lastScreen == screen && _lastPlayArea == area && _lastFloor == floor) { return; }
-            if (_camera != camera || _topDown != topDown)
+            if (_camera == camera && _matchView == matchView && _lastScreen == screen && _lastPlayArea == area && _lastFloor == floor) { return; }
+            if (_camera != camera || _matchView != matchView)
             {
                 Restore();
                 _camera = camera;
                 _originalPosition = camera.transform.position;
                 _originalRotation = camera.transform.rotation;
                 _originalSize = camera.orthographicSize;
-                _topDown = topDown;
-                if (topDown) { camera.transform.rotation = Quaternion.Euler(90, 0, 0); }
+                _matchView = matchView;
+                if (matchView) { camera.transform.rotation = Quaternion.Euler(52, 0, 0); }
             }
             _lastScreen = screen;
             _lastPlayArea = area;
@@ -55,7 +55,7 @@ namespace AiNative.Examples.PhysicsPlay
             float unitsPerPixel = Mathf.Max(width / area.width, height / area.height) / .9f;
             camera.orthographicSize = unitsPerPixel * screen.height / 2;
             Vector2 offset = (screen.center - area.center) * unitsPerPixel;
-            float depth = topDown ? bounds.size.magnitude + 2 : Vector3.Dot(bounds.center - _originalPosition, rig.forward);
+            float depth = matchView ? bounds.size.magnitude + 2 : Vector3.Dot(bounds.center - _originalPosition, rig.forward);
             rig.position = bounds.center - rig.forward * depth + rig.right * offset.x + rig.up * offset.y;
         }
 

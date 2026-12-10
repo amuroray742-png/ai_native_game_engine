@@ -6,6 +6,8 @@ namespace AiNative.PhysicsSandbox
     public sealed class ArenaRules
     {
         public const int TicksPerSecond = 60;
+        public const int JumpCooldownSteps = 5 * TicksPerSecond;
+        public static readonly Vector3 JumpImpulse = new Vector3(0, 6, 0);
         public const int StartingLives = 5;
         public const int MaxPlayers = 4;
         internal const int SceneryBodies = 13;

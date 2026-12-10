@@ -299,6 +299,17 @@ public sealed class SandboxInputFrameTests(ITestOutputHelper output)
         Assert.InRange(clock.Target(30), 18, 21);
     }
 
+    [Fact]
+    public void ReadingAnInputTargetDoesNotAdvanceTheClock()
+    {
+        var clock = new InputTargetClock(60, 60);
+        clock.Observe(100, 0, 0);
+        Assert.Equal(108, clock.Target(.1));
+        Assert.Equal(102, clock.Target(0));
+        clock.Reset();
+        Assert.False(clock.HasSnapshot);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
