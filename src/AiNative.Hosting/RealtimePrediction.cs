@@ -108,7 +108,8 @@ namespace AiNative.Hosting
             _pending.Add(new Input(requestSequence, command, step));
             if (_useTargetSteps)
             {
-                if (step > _baseline && step <= Tick) { Rebuild(Tick); }
+                if (step > _baseline && step <= Tick)
+                { Rebuild(Tick); }
                 return;
             }
             if (step <= Tick)

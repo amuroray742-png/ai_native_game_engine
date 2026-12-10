@@ -96,7 +96,8 @@ namespace AiNative.Examples.GameServer
                                             var bodies = world.Bodies;
                                             foreach (var player in world.Players)
                                             {
-                                                if (player.BodyId == 0) { continue; }
+                                                if (player.BodyId == 0)
+                                                { continue; }
                                                 var p = bodies.First(b => b.Id == player.BodyId).Position;
                                                 arenaTrace.WriteLine(FormattableString.Invariant(
                                                     $"{roomId},{world.Tick},{player.Seat},{p.X:R},{p.Y:R},{p.Z:R},{replayed}"));

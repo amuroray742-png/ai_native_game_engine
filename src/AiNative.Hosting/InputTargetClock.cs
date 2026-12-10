@@ -19,7 +19,8 @@ namespace AiNative.Hosting
             { throw new ArgumentOutOfRangeException(); }
             _rate = ticksPerSecond;
             _maximumLead = maximumLead;
-            if (slackSteps < 0) { throw new ArgumentOutOfRangeException(nameof(slackSteps)); }
+            if (slackSteps < 0)
+            { throw new ArgumentOutOfRangeException(nameof(slackSteps)); }
             _slackSteps = slackSteps;
         }
 
