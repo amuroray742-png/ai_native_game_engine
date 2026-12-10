@@ -1,15 +1,9 @@
-"""Build and run the PhysicsSandbox single-player and two multiplayer clients on Windows x64 or Apple Silicon."""
+"""Build and run the PhysicsSandbox single-player and four arena clients on Windows x64 or Apple Silicon."""
 import argparse
-from collections import deque
-import contextlib
 from pathlib import Path
 import platform
 import plistlib
-import select
 import shutil
-import socket
-import socketserver
-import threading
 import subprocess
 import sys
 import time
@@ -22,95 +16,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import unity_physics
 from unity_packages import copy_verification_project, verification_workspace
 from verify_unity_players import run_unity, sha256
-
-
-@contextlib.contextmanager
-def delayed_gateways(ports, delay):
-    """Add a fixed one-way delay; probes and gameplay bytes can be in flight together."""
-    class Relay(socketserver.BaseRequestHandler):
-        def handle(self):
-            with socket.create_connection(("127.0.0.1", self.server.gateway_port)) as upstream:
-                def receive():
-                    try:
-                        while data := upstream.recv(65536):
-                            self.request.sendall(data)
-                    except OSError:
-                        pass
-                    finally:
-                        with contextlib.suppress(OSError):
-                            self.request.shutdown(socket.SHUT_RDWR)
-
-                sender = threading.Thread(target=receive, daemon=True)
-                sender.start()
-                try:
-                    pending = deque()
-                    reading = True
-                    while reading or pending:
-                        if pending:
-                            remaining = pending[0][0] - time.monotonic()
-                            if remaining <= 0:
-                                upstream.sendall(pending.popleft()[1])
-                                continue
-                            if not reading or len(pending) >= 64:
-                                time.sleep(remaining)
-                                continue
-                            if not select.select([self.request], [], [], remaining)[0]:
-                                continue
-                        data = self.request.recv(65536)
-                        if data:
-                            pending.append((time.monotonic() + delay, data))
-                        else:
-                            reading = False
-                except OSError:
-                    pass
-                finally:
-                    with contextlib.suppress(OSError):
-                        upstream.shutdown(socket.SHUT_RDWR)
-                sender.join()
-
-    with contextlib.ExitStack() as stack:
-        proxies = {}
-        for name, port in ports.items():
-            proxy = stack.enter_context(socketserver.ThreadingTCPServer(("127.0.0.1", 0), Relay))
-            proxy.gateway_port = port
-            threading.Thread(target=proxy.serve_forever, daemon=True).start()
-            stack.callback(proxy.shutdown)
-            proxies[name] = proxy.server_address[1]
-        yield proxies
-
-
-def play_pair(executable, report, ports, graphics, prediction=False):
-    clients = []
-    try:
-        for seat in ("A", "B"):
-            args = [str(executable), graphics, "-screen-fullscreen", "0", "-screen-width", "900",
-                    "-screen-height", "600", "-sandboxSeat", seat, "-sandboxOutput", str(report),
-                    "-sandboxPort1", str(ports["gateway-1"]), "-sandboxPort2", str(ports["gateway-2"]),
-                    "-logFile", str(report / (seat + ".log"))]
-            if prediction:
-                args.extend(["-sandboxPrediction", "yes"])
-            clients.append(subprocess.Popen(args, cwd=ROOT))
-        deadline = time.monotonic() + 300
-        while any(client.poll() is None for client in clients):
-            if time.monotonic() >= deadline or any(client.poll() not in (None, 0) for client in clients):
-                raise RuntimeError(f"Two-client check failed; see {report}")
-            time.sleep(.25)
-        if any(client.returncode for client in clients) or not all((report / ("passed-" + s)).is_file() for s in ("A", "B")):
-            raise RuntimeError(f"Incomplete multiplayer run: {report}")
-    finally:
-        for client in clients:
-            if client.poll() is None:
-                client.kill()
-            client.wait()
-    checks = [(report / (stage + "-world-" + seat)).read_text() for stage in ("paused", "restored") for seat in ("A", "B")]
-    if len(set(checks)) != 1:
-        raise RuntimeError(f"The two paused worlds or their recovered frames differ: {checks}")
-    if prediction:
-        for stage in ("downlink", "rapid", "auto"):
-            frames = [(report / (stage + "-world-" + seat)).read_text() for seat in ("A", "B")]
-            if frames[0] != frames[1]:
-                raise RuntimeError(f"Clients disagreed after {stage}: {frames}")
-    return checks[0]
 
 
 def play_arena(player, report, ports, graphics, benchmark=False):
@@ -151,7 +56,7 @@ def play_arena(player, report, ports, graphics, benchmark=False):
             client.wait()
 
 
-def verify(run_id, built_player, prediction=False, arena=False, benchmark=False):
+def verify(run_id, built_player, benchmark=False):
     system, machine = platform.system(), platform.machine().lower()
     mac = (system, machine) == ("Darwin", "arm64")
     if not mac and (system, machine) not in (("Windows", "amd64"), ("Windows", "x86_64")):
@@ -193,37 +98,32 @@ def verify(run_id, built_player, prediction=False, arena=False, benchmark=False)
     subprocess.run([str(player), graphics, "-screen-fullscreen", "0", "-screen-width", "900", "-screen-height", "600",
                     "-playerSmokeResult", str(report / "single.json"), "-logFile", str(report / "single.log")],
                    cwd=ROOT, check=True, timeout=120)
-    if not load(report / "single.json")["success"]:
-        raise RuntimeError("Single-player check failed.")
-    manifest = start(run_id, dynamic_ports=True, game="physics-sandbox", free_play=not arena, arena_benchmark=benchmark)
+    single = load(report / "single.json")
+    if (not single["success"] or single["players"] != 4 or single["tick"] < 300 or
+            not 1 <= single["neutrals"] <= 12 or single["worldsAfterDisconnect"] != 0):
+        raise RuntimeError(f"Offline arena check failed: {single}")
+    manifest = start(run_id, dynamic_ports=True, game="physics-sandbox", arena_benchmark=benchmark)
     try:
         ports = {s["serviceId"]: s["clientPort"] for s in load(manifest.parent / "deployment.json")["services"] if s["role"] == "gateway"}
-        if arena:
-            match = play_arena(player, report, ports, graphics, benchmark)
-        else:
-            frozen = play_pair(player, report, ports, graphics, prediction=prediction)
-        if prediction:
-            a, b = [load(report / ("prediction-" + seat + ".json")) for seat in ("A", "B")]
-            if a["authority"] != b["authority"] or a["tick"] != b["tick"]:
-                raise RuntimeError("Predicted clients disagreed at the final authoritative tick")
+        match = play_arena(player, report, ports, graphics, benchmark)
     finally:
         stop(manifest)
     check_service_logs(manifest.parent, load(manifest)["services"])
     if benchmark:
         for trace in manifest.parent.glob("authority-*.csv"):
             shutil.copyfile(trace, report / trace.name)
-    multiplayer_logs = [f"arena-{i}.log" for i in range(4)] if arena else ["A.log", "B.log"]
+    multiplayer_logs = [f"arena-{i}.log" for i in range(4)]
     for log in ["single.log", *multiplayer_logs]:
         lines = (report / log).read_text(encoding="utf-8", errors="replace").splitlines()
         if any("Exception:" in line or "DllNotFoundException" in line for line in lines):
             raise RuntimeError(f"Runtime error in {log}")
-    for name in ("menu.png", "arena.png" if arena else "shared-world.png"):
+    for name in ("single.png", "arena.png"):
         if (report / name).read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
             raise RuntimeError(f"Missing screenshot: {name}")
     save(report / "summary.json", {"app": str(app), "backend": "IL2CPP", "graphics": "Metal" if mac else "Direct3D11",
-         "architecture": "arm64" if mac else "x64", "prediction": prediction,
-         "sha256": {p.name: sha256(p) for p in binaries}, "single": load(report / "single.json"),
-         **({"arena": match, "arenaBenchmark": benchmark} if arena else {"pausedAndRecoveredWorld": frozen, "secondRoom": True}),
+         "architecture": "arm64" if mac else "x64",
+         "sha256": {p.name: sha256(p) for p in binaries}, "single": single,
+         "arena": match, "arenaBenchmark": benchmark,
          "services": load(manifest)["state"]})
     print(report / "summary.json")
 
@@ -232,9 +132,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", default=new_id())
     parser.add_argument("--built-player", type=Path, help="Verify an existing IL2CPP .exe or .app.")
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--prediction", action="store_true", help="delay client requests and verify simultaneous predicted pushes and collision correction")
-    modes.add_argument("--arena", action="store_true", help="verify four arena Players through two gateways")
-    modes.add_argument("--arena-benchmark", action="store_true", help="measure 20 jumps on each of four arena Players")
+    parser.add_argument("--arena", action="store_true", help="verify four arena players (the default)")
+    parser.add_argument("--arena-benchmark", action="store_true", help="measure 20 jumps on each of four arena players")
     args = parser.parse_args()
-    verify(args.run_id, args.built_player, args.prediction, args.arena or args.arena_benchmark, args.arena_benchmark)
+    verify(args.run_id, args.built_player, args.arena_benchmark)

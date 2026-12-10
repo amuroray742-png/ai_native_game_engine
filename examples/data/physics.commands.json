@@ -4,30 +4,21 @@
     {
       "op": "submit",
       "command": {
-        "type": "Spawn",
-        "shape": "Box",
-        "size": [
-          0.4,
-          0.4,
-          0.4
-        ],
-        "position": [
-          2,
-          4,
-          0
-        ]
+        "type": "Input",
+        "seat": 0,
+        "stickX": 0,
+        "stickZ": 22,
+        "jump": false
       }
     },
     {
       "op": "submit",
       "command": {
-        "type": "Impulse",
-        "id": "2",
-        "impulse": [
-          1,
-          0,
-          0
-        ]
+        "type": "Input",
+        "seat": 1,
+        "stickX": 0,
+        "stickZ": 0,
+        "jump": true
       }
     },
     {
@@ -303,25 +294,21 @@
     {
       "op": "submit",
       "command": {
-        "type": "Remove",
-        "id": "8"
+        "type": "Input",
+        "seat": 1,
+        "stickX": -80,
+        "stickZ": 0,
+        "jump": false
       }
     },
     {
       "op": "submit",
       "command": {
-        "type": "Spawn",
-        "shape": "Sphere",
-        "size": [
-          0.4,
-          0.4,
-          0.4
-        ],
-        "position": [
-          3,
-          4,
-          0
-        ]
+        "type": "Input",
+        "seat": 2,
+        "stickX": 100,
+        "stickZ": 0,
+        "jump": true
       }
     },
     {

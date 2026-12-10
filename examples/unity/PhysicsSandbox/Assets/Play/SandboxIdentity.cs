@@ -58,7 +58,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
 #if !ENABLE_IL2CPP
             var assemblies = new List<Assembly> { typeof(JsonDocument).Assembly, typeof(RuntimeState).Assembly,
-                typeof(IGameModule).Assembly, typeof(SandboxScene).Assembly, typeof(PlayHost<,>).Assembly,
+                typeof(IGameModule).Assembly, typeof(SandboxFrontend).Assembly, typeof(PlayHost<,>).Assembly,
                 typeof(Application).Assembly, typeof(UnityEngine.UI.Button).Assembly, typeof(System.Text.Encodings.Web.JavaScriptEncoder).Assembly,
                 typeof(System.IO.Pipelines.PipeReader).Assembly };
             assemblies.AddRange(module.CodeTypes.Select(t => t.Assembly));

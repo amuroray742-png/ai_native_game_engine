@@ -155,7 +155,7 @@ def provision(run, dynamic_ports, ports, game="grid-game", project=None):
 
 
 class Child:
-    def __init__(self, run, service, dotnet, room_evidence=False, project=None, free_play=False, arena_benchmark=False):
+    def __init__(self, run, service, dotnet, room_evidence=False, project=None, arena_benchmark=False):
         self.name = service["serviceId"]
         role = service["role"]
         assembly = dll("AiNative.Examples.GameServer" if role == "game" else "AiNative.Server.Host")
@@ -172,8 +172,6 @@ class Child:
             args += ["--scenario", str(ROOT / "examples/data" / scenario), "--seed", "42"]
             if service["gameId"] == "physics-sandbox":
                 args += ["--room-settings", str(ROOT / "examples/server/PhysicsSandbox/room.json")]
-                if free_play:
-                    args.append("--free-play")
                 if arena_benchmark:
                     args.extend(["--arena-benchmark-file", str(run / ("authority-" + self.name + ".csv"))])
             if room_evidence:

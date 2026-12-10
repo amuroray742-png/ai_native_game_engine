@@ -4,15 +4,7 @@ option csharp_namespace = "AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire";
 
 enum Action {
   NONE = 0;
-  SPAWN_SPHERE = 1;
-  SPAWN_BOX = 2;
-  PUSH_X = 3;
-  PUSH_Y = 4;
-  REMOVE = 5;
-  PAUSE = 6;
-  RESUME = 7;
-  RESTART = 8;
-  PUSH_HORIZONTAL = 9;
+  reserved 1 to 9;
   MOVE = 10;
   START_MATCH = 11;
   JUMP = 12;
@@ -20,25 +12,13 @@ enum Action {
 message Command {
   optional uint64 generation = 1;
   optional Action action = 2;
-  optional uint64 target = 3;
-  // Estimated server physics step at the click, retained while queued.
-  optional int64 push_tick = 4;
-  // Unit horizontal impulse chosen once by the clicking player.
-  optional float horizontal_x = 5;
-  optional float horizontal_z = 6;
+  reserved 3 to 6, 9;
   // One bit per Action, indexed by its enum value. Zero is an explicit released frame.
   optional fixed64 buttons = 7;
   optional int64 target_tick = 8;
-  repeated ButtonTarget targets = 9;
   // Complete horizontal stick sample, quantized to the unit disk of radius 100.
   sint32 stick_x = 10;
   sint32 stick_z = 11;
-}
-message ButtonTarget {
-  Action button = 1;
-  uint64 body = 2;
-  optional float horizontal_x = 3;
-  optional float horizontal_z = 4;
 }
 // Packed columns keep the full 1024-body scene within the public 64 KiB envelope.
 // Per body: id, flags (box=1, dynamic=2), then size xyz, position xyz, rotation xyzw.
@@ -51,8 +31,7 @@ message World {
   // Optional per-visible-body correction: velocity xyz, angular velocity xyz, mass, friction, restitution.
   // The active bit lives in flags. A large room still receives its complete display frame.
   repeated float prediction_motion = 6;
-  optional int64 trail_first_tick = 7;
-  repeated BodyTrail trails = 8;
+  reserved 7, 8;
   repeated ArenaSeat players = 9;
   // Present only after the deciding tick leaves the rollback window; -1 denotes a draw.
   optional int32 winner_seat = 10;
@@ -65,15 +44,4 @@ message ArenaSeat {
   sint32 stick_x = 4;
   sint32 stick_z = 5;
   int64 next_jump_tick = 6;
-}
-
-// Consecutive authoritative poses (xyz, quaternion xyzw) for one affected body.
-// Each seat has a separate push stamp so simultaneous pushes preserve local prediction.
-message BodyTrail {
-  fixed64 id = 1;
-  int64 settled_a = 2;
-  int64 pushed_a = 3;
-  int64 settled_b = 4;
-  int64 pushed_b = 5;
-  repeated float poses = 6;
 }

@@ -192,13 +192,19 @@ def validate(host, output):
         physics, psaved, precord = evidence.run("physics", pscene, pcommands)
         require(physics["finalCheckpoint"]["runtime"]["tick"] == "240", "physics tick vector")
         require(any(event["type"] == "ContactStarted" for cp in physics["checkpoints"] for event in cp["result"].get("events", [])), "missing real collision evidence")
+        players = physics["observation"]["players"]
+        require([p["seat"] for p in players] == [0, 1, 2, 3] and players[0]["lives"] < 5 and
+                players[1]["nextJumpTick"] == "301" and players[2]["nextJumpTick"] == "391",
+                "arena ownership, fall or jump cooldown differs")
         evidence.invoke("physics-replay", "replay", "--input", precord, code="ReplayMatched")
         physics2, _, precord2 = evidence.run("physics-repeat", pscene, pcommands)
         require(physics2["checkpoints"] == physics["checkpoints"], "physics independent processes differ")
         evidence.invoke("physics-compare", "compare", "--expected", precord, "--actual", precord2, code="HostTracesMatched")
         pops = read(pcommands)["operations"]
         advance_positions = [index + 1 for index, operation in enumerate(pops) if operation["op"] == "advance"]
-        for tick in (0, 1, 30, 90, 91, 240):
+        respawn_tick = next(int(cp["runtime"]["tick"]) for cp in physics["checkpoints"]
+                            if cp["result"]["kind"] == "tick" and cp["state"]["removed"] and cp["state"]["added"])
+        for tick in sorted({0, 1, 30, 90, 91, respawn_tick, 240}):
             boundary = 0 if tick == 0 else advance_positions[tick - 1]
             prefix = write(inputs / f"physics-prefix-{tick}.json", {"formatVersion": 2, "operations": pops[:boundary]})
             suffix = write(inputs / f"physics-suffix-{tick}.json", {"formatVersion": 2, "operations": pops[boundary:]})
@@ -211,27 +217,23 @@ def validate(host, output):
         for workers in (0, 2, 4):
             threaded = copy.deepcopy(read(pscene))
             threaded["configuration"]["workerThreads"] = workers
-            template = threaded["configuration"]["bodies"][1]
-            threaded["configuration"]["bodies"] = [threaded["configuration"]["bodies"][0]]
-            for index in range(64):
-                body = copy.deepcopy(template)
-                body["id"] = str(index + 2)
-                body["position"] = [index % 8 - 4, 0.5 + index // 32 * 1.1, index // 8 % 4 - 2]
-                threaded["configuration"]["bodies"].append(body)
+            # Rapid seeded drops exercise both shape types, contacts and the arena's cap.
+            threaded["configuration"].update(dropIntervalSteps=3, maxDropBatch=12)
             worker_scene = write(inputs / f"workers-{workers}.scenario.json", threaded)
             worker_ops = []
             for tick in range(150):
-                if tick == 30:
-                    worker_ops.append({"op": "submit", "command": {"type": "Impulse", "id": "2", "impulse": [2, 6, 0]}})
-                if tick == 70:
-                    worker_ops.append({"op": "submit", "command": {"type": "Remove", "id": "3"}})
-                    worker_ops.append({"op": "submit", "command": {"type": "Spawn", "shape": "Box", "size": [0.5, 0.5, 0.5], "position": [0, 5, 0]}})
+                if tick in (0, 30, 70):
+                    worker_ops.append({"op": "submit", "command": {"type": "Input", "seat": 0,
+                        "stickX": 0, "stickZ": 22 if tick == 0 else 0, "jump": tick == 30}})
                 worker_ops.append({"op": "advance"})
             worker_commands = write(inputs / f"workers-{workers}.commands.json", {"formatVersion": 2, "operations": worker_ops})
             expected, _, worker_record = evidence.run(f"workers-{workers}", worker_scene, worker_commands)
             actual, _, repeated_record = evidence.run(f"workers-{workers}-repeat", worker_scene, worker_commands)
             require(expected["checkpoints"] == actual["checkpoints"], "threaded process replay differs")
             require(expected["finalCheckpoint"]["state"]["physics"]["workerThreads"] == workers, "thread setting not recorded")
+            dynamics = [b for b in expected["observation"]["bodies"] if b["dynamic"]]
+            require(50 <= len(dynamics) <= 64 and {"Sphere", "Box"} == {b["shape"] for b in dynamics},
+                    "dense arena scenario did not exercise both shapes and neutral cap")
             threaded_records[workers] = worker_record
             evidence.invoke(f"workers-{workers}-replay", "replay", "--input", worker_record, code="ReplayMatched")
             evidence.invoke(f"workers-{workers}-compare", "compare", "--expected", worker_record, "--actual", repeated_record, code="HostTracesMatched")
@@ -254,8 +256,13 @@ def validate(host, output):
             invalid_scene = write(inputs / f"invalid-workers-{index}.json", invalid)
             evidence.invoke(f"invalid-workers-{index}", "run", "--scenario", invalid_scene, "--seed", "42",
                             "--commands", inputs / "empty.commands.json", exit_code=2)
+        bad_stick = {"type": "Input", "seat": 0, "stickX": 100, "stickZ": 100, "jump": False}
+        invalid_commands = write(inputs / "invalid-arena-stick.json", {"formatVersion": 2, "operations": [
+            {"op": "submit", "command": bad_stick}, {"op": "advance"}]})
+        evidence.invoke("invalid-arena-stick", "run", "--scenario", pscene, "--seed", "42",
+                        "--commands", invalid_commands, exit_code=2, code="InvalidProtocol")
         old_physics = copy.deepcopy(read(pscene))
-        old_physics["gameVersion"] = 1
+        old_physics["gameVersion"] = 2
         old_physics_scene = write(inputs / "old-physics-version.json", old_physics)
         evidence.invoke("old-physics-version", "run", "--scenario", old_physics_scene, "--seed", "42",
                         "--commands", inputs / "empty.commands.json", exit_code=2)

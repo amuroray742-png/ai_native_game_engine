@@ -23,7 +23,7 @@
       "certificateIdentity": "worker-1",
       "gameId": "physics-sandbox",
       "gameVersion": "2",
-      "configurationDigest": "69c11e57ff14b4bb6c72f914528987df3c053f07c1356f7bf10c8b3866974cef"
+      "configurationDigest": "c6b455136bcdf9ee49b19311607da11b522b331b41dbc7a8276ff285cc1a6c57"
     },
     {
       "serviceId": "worker-2",
@@ -33,7 +33,7 @@
       "certificateIdentity": "worker-2",
       "gameId": "physics-sandbox",
       "gameVersion": "2",
-      "configurationDigest": "69c11e57ff14b4bb6c72f914528987df3c053f07c1356f7bf10c8b3866974cef"
+      "configurationDigest": "c6b455136bcdf9ee49b19311607da11b522b331b41dbc7a8276ff285cc1a6c57"
     },
     {
       "serviceId": "gateway-1",

@@ -48,7 +48,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (_trial >= Trials || _session.Tick < First + _trial * Period) { return; }
             if (_trial > 0 && (!_visible || !_applied)) { return; }
-            if (!_session.CanSteer || !_session.CanPush || _session.JumpCooldownSeconds != 0) { return; }
+            if (!_session.CanSendInput || _session.JumpCooldownSeconds != 0) { return; }
             _trial++;
             _target = _session.ArenaInputTarget!.Value;
             _startY = _game.ArenaBody(_ball).position.y;

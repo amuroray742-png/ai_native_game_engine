@@ -3,7 +3,6 @@ using System.Linq;
 using AiNative.UnityCore.Assets.Editor;
 using AiNative.UnityCore.UI;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,7 +12,6 @@ namespace AiNative.Examples.PhysicsPlay.Editor
     {
         private const string Directory = "Assets/Presentation/";
         private const string MenuScene = "Assets/Scenes/PhysicsSandbox.unity";
-        private const string SingleScene = "Assets/Scenes/PhysicsSandboxSingle.unity";
         private static readonly Color Surface = new Color(.08f, .15f, .18f, .97f);
         private static readonly Color ActionColor = new Color(.13f, .33f, .35f);
         private static Font Font => Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -21,17 +19,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
         [MenuItem("PhysicsSandbox/Rebuild menu and room views")]
         public static void BuildViews()
         {
-            var scene = EditorSceneManager.OpenScene(MenuScene);
-            var local = UnityEngine.Object.FindFirstObjectByType<SandboxScene>();
-            if (local != null)
-            {
-                EditorSceneManager.SaveScene(scene, SingleScene, true);
-                var owner = local.gameObject;
-                UnityEngine.Object.DestroyImmediate(local);
-                owner.AddComponent<SandboxFrontend>();
-                EditorSceneManager.SaveScene(scene);
-            }
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MenuScene, true), new EditorBuildSettingsScene(SingleScene, true) };
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MenuScene, true) };
             var root = new GameObject("SandboxFrontView", typeof(RectTransform), typeof(CanvasGroup), typeof(SandboxFrontView));
             var rootRect = (RectTransform)root.transform;
             rootRect.anchorMin = Vector2.zero;
@@ -43,7 +31,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 var safe = Stretch("SafeArea", root.transform);
                 var visual = Stretch("Visual", safe);
                 view.menu = Panel("Menu", visual, 360, 220, true);
-                Label(view.menu, "Title", "物理沙盒", 28, 22, 300, 48, 32);
+                Label(view.menu, "Title", "四人球赛", 28, 22, 300, 48, 32);
                 view.single = Button(view.menu, "Single", "单机游戏", 30, 92, 300);
                 view.online = Button(view.menu, "Online", "联机游戏", 30, 146, 300);
 
@@ -69,31 +57,6 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.lobbyDownlinkLabel = Label(view.lobby, "DownlinkLabel", "", 20, 417, 150, 28, 15);
                 view.lobbyDownlink = DelaySlider(view.lobby, "Downlink", 170, 417, 282);
 
-                view.play = Panel("World", visual, 274, 462, false);
-                Label(view.play, "Title", "双人物理沙盒", 14, 5, 132, 35, 21);
-                view.prediction = Button(view.play, "Prediction", "本地预测：开", 151, 2, 108);
-                view.counters = Label(view.play, "WorldStatus", "", 14, 39, 250, 27, 15);
-                view.feedback = Label(view.play, "Feedback", "", 14, 61, 248, 29, 15);
-                view.sphere = Button(view.play, "Sphere", "生成球", 14, 89, 117);
-                view.box = Button(view.play, "Box", "生成方块", 141, 89, 117);
-                Label(view.play, "TargetLabel", "物体编号", 14, 130, 113, 36);
-                view.target = Input(view.play, "Target", "2", 141, 130, 117);
-                view.pushX = Button(view.play, "PushX", "向右推", 14, 171, 77);
-                view.pushY = Button(view.play, "PushY", "向上推", 98, 171, 77);
-                view.remove = Button(view.play, "Remove", "删除", 182, 171, 76);
-                view.randomPush = Button(view.play, "RandomPush", "随机推一下", 14, 212, 117);
-                view.autoPush = Button(view.play, "AutoPush", "自动随机推", 141, 212, 117);
-                Label(view.play, "ClickHint", "点球或箱子可选中编号", 14, 249, 244, 19, 13);
-                view.pause = Button(view.play, "Pause", "暂停", 14, 268, 117);
-                view.restart = Button(view.play, "Restart", "重开", 141, 268, 117);
-                view.playUplink = Label(view.play, "Uplink", "", 14, 309, 110, 26, 15);
-                view.playDelayLabel = Label(view.play, "DelayLabel", "", 130, 309, 135, 26, 15);
-                view.playDelay = DelaySlider(view.play, "Delay", 14, 334, 244);
-                view.playDownlinkLabel = Label(view.play, "DownlinkLabel", "", 14, 362, 244, 21, 15);
-                view.playDownlink = DelaySlider(view.play, "Downlink", 14, 383, 244);
-                view.drop = Button(view.play, "Drop", "断开连接", 14, 414, 117);
-                view.leave = Button(view.play, "Leave", "离开房间", 141, 414, 117);
-
                 view.dialog = Panel("Confirmation", visual, 390, 158, true);
                 view.question = Label(view.dialog, "Question", "", 20, 17, 350, 65, 21);
                 view.cancel = Button(view.dialog, "Cancel", "取消", 20, 99, 165);
@@ -106,7 +69,6 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 fields.FindProperty("_defaultSelection").objectReferenceValue = view.single;
                 fields.ApplyModifiedPropertiesWithoutUndo();
                 view.lobby.SetActive(false);
-                view.play.SetActive(false);
                 view.dialog.SetActive(false);
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, Directory + "SandboxFrontView.prefab");
                 var groups = AssetDatabase.LoadAssetAtPath<AssetGroups>(Directory + "ResourceGroups.asset");
@@ -116,35 +78,14 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 EditorUtility.SetDirty(groups);
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
-            UpdateHud();
             AssetDatabase.SaveAssets();
-        }
-
-        // Also used to update the existing serialized view without recreating the menu or single-player HUD.
-        [MenuItem("PhysicsSandbox/Add match controls to existing view")]
-        public static void UpgradeArenaView()
-        {
-            string path = Directory + "SandboxFrontView.prefab";
-            var root = PrefabUtility.LoadPrefabContents(path);
-            try
-            {
-                var view = root.GetComponent<SandboxFrontView>();
-                if (view.arena == null) { AddArenaView(view); }
-                else
-                {
-                    if (view.arenaJump == null) { AddMatchActions(view); }
-                    ConfigureMatchFrames(view);
-                }
-                PrefabUtility.SaveAsPrefabAsset(root, path);
-            }
-            finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
         private static void AddArenaView(SandboxFrontView view)
         {
             view.startMatch = Button(view.lobby, "StartMatch", "开始球赛", 326, 287, 125);
             view.startMatch.gameObject.SetActive(false);
-            var root = Stretch("Arena", view.play.transform.parent);
+            var root = Stretch("Arena", view.menu.transform.parent);
             view.arena = root.gameObject;
             var header = Stretch("Scoreboard", root);
             header.anchorMin = new Vector2(0, 1);
@@ -225,35 +166,6 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             view.arenaDownlinkLabel = Label(panel.gameObject, "DownlinkLabel", "", 12, 59, 215, 26, 15);
             view.arenaDownlink = DelaySlider(panel.gameObject, "Downlink", 12, 84, 216);
             panel.gameObject.SetActive(false);
-        }
-
-        private static void UpdateHud()
-        {
-            string path = Directory + "SandboxHud.prefab";
-            var root = PrefabUtility.LoadPrefabContents(path);
-            try
-            {
-                var hud = root.GetComponent<SandboxHud>();
-                var panel = hud.restart.transform.parent.gameObject;
-                if (hud.menu == null) { hud.menu = Button(panel, "Menu", "返回菜单", 12, 319, 232); }
-                var hint = panel.transform.Find(panel.name + " ClickHint");
-                if (hint == null) { Label(panel, "ClickHint", "点球或箱子可选中编号", 12, 358, 232, 22, 14); }
-                else { hint.GetComponent<Text>().text = "点球或箱子可选中编号"; }
-                if (hud.randomPush == null) { hud.randomPush = Button(panel, "RandomPush", "随机推一下", 12, 383, 112); }
-                if (hud.autoPush == null) { hud.autoPush = Button(panel, "AutoPush", "自动随机推", 132, 383, 112); }
-                ((RectTransform)panel.transform).sizeDelta = new Vector2(256, 433);
-                foreach (var label in root.GetComponentsInChildren<Text>(true))
-                {
-                    label.text = label.text switch
-                    {
-                        "Physics Sandbox" => "物理沙盒", "Spawn sphere" => "生成球", "Spawn box" => "生成方块",
-                        "Impulse X" => "向右推", "Impulse Y" => "向上推", "Remove" => "删除", "Pause" => "暂停",
-                        "Body ID" => "物体编号", "Save" => "存档", "Load" => "读档", "New world" => "重开", _ => label.text
-                    };
-                }
-                PrefabUtility.SaveAsPrefabAsset(root, path);
-            }
-            finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
         private static RectTransform Rect(string name, Transform parent)

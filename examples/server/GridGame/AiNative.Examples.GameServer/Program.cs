@@ -31,7 +31,7 @@ namespace AiNative.Examples.GameServer
         {
             try
             {
-                var physics = new PhysicsSandboxModule(new JoltWorldFactory(), "ainative_jolt");
+                var physics = new ArenaModule(new JoltWorldFactory(), "ainative_jolt");
                 var registry = new GameRegistry(new GridGameModule(), physics);
                 if (args.Length > 0 && args[0] is "replay" or "compare")
                 {
@@ -43,23 +43,30 @@ namespace AiNative.Examples.GameServer
                 DeploymentConfiguration deployment = DeploymentConfiguration.Parse(ReadFile(options["--deployment"]));
                 ServiceConfiguration service = deployment.Services.Single(item => item.ServiceId == options["--service"] && item.Role == ServerRole.Game);
                 var (module, configuration) = registry.ReadScenario(JsonData.Parse(ReadFile(options["--scenario"])));
-                if (module.Id != service.GameId || module.Version.ToString(CultureInfo.InvariantCulture) != service.GameVersion ||
+                // The multiplayer room contract and CLI save format have independent versions.
+                string roomVersion = module == physics ? SandboxWire.MatchVersion : module.Version.ToString(CultureInfo.InvariantCulture);
+                if (module.Id != service.GameId || roomVersion != service.GameVersion ||
                     JsonData.Hash(configuration) != service.ConfigurationDigest)
                 { throw new ArgumentException("服务器场景与部署游戏身份、版本或配置摘要不匹配。"); }
 
                 Func<SandboxRoomSettings> readSettings = () => SandboxRoomSettings.Default;
-                if (options.TryGetValue("--room-settings", out string? settingsPath))
-                {
-                    if (module != physics)
-                    { throw new ArgumentException("--room-settings 只用于物理沙盒。"); }
-                    readSettings = () => SandboxRoomSettings.Read(JsonData.Parse(ReadFile(settingsPath)));
-                    _ = readSettings();
-                }
+                int physicsWorkers = 0;
                 if (module == physics)
                 {
+                    var arenaRules = ArenaModule.ReadRules(configuration);
+                    physicsWorkers = ArenaModule.ReadWorkerThreads(configuration);
+                    var settings = new SandboxRoomSettings(arenaRules);
+                    readSettings = () => settings;
+                    if (options.TryGetValue("--room-settings", out string? settingsPath))
+                    {
+                        readSettings = () => SandboxRoomSettings.Read(JsonData.Parse(ReadFile(settingsPath)), arenaRules);
+                        _ = readSettings();
+                    }
                     // Surface a missing native bridge at startup, before Lobby allocates a player to this Worker.
                     _ = JoltWorldFactory.ActiveWorldCount;
                 }
+                else if (options.ContainsKey("--room-settings"))
+                { throw new ArgumentException("--room-settings is only supported for physics-sandbox."); }
 
                 string? password = options.TryGetValue("--password-env", out string? variable) ?
                     Environment.GetEnvironmentVariable(variable) ?? throw new ArgumentException("证书密码环境变量未设置。") : null;
@@ -80,12 +87,6 @@ namespace AiNative.Examples.GameServer
                                 return RoomInput.FromPayload(message, command.ToByteString(), command.HasButtons,
                                     startsMatch: command.Generation == 1 && command.Action == AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action.StartMatch);
                             }
-                            if (options.ContainsKey("--free-play"))
-                            {
-                                return RoomWorkerService.CreateRealtime(local, epoch, lobby, send, service,
-                                    readSettings, settings => new SandboxRoomGame(physics, configuration, seed, settings), ReadCommand,
-                                    physics.Timing.TicksPerSecond, snapshotIntervalTicks: 3, log);
-                            }
                             return RoomWorkerService.CreateRealtimeMatch(local, epoch, lobby, send, service,
                                 readSettings, (settings, seats, roomId) =>
                                 {
@@ -102,12 +103,12 @@ namespace AiNative.Examples.GameServer
                                                 arenaTrace.WriteLine(FormattableString.Invariant(
                                                     $"{roomId},{world.Tick},{player.Seat},{p.X:R},{p.Y:R},{p.Z:R},{replayed}"));
                                             }
-                                        });
+                                        }, physicsWorkers);
                                     }
                                     byte[] id = roomId.ToByteArray();
                                     ulong roomSeed = seed ^ BinaryPrimitives.ReadUInt64LittleEndian(id) ^
                                         BinaryPrimitives.ReadUInt64LittleEndian(id.AsSpan(8));
-                                    return new ArenaRoomGame(new JoltWorldFactory(), seats, roomSeed, settings);
+                                    return new ArenaRoomGame(new JoltWorldFactory(), seats, roomSeed, settings, workerThreads: physicsWorkers);
                                 }, ReadCommand,
                                 physics.Timing.TicksPerSecond, snapshotIntervalTicks: 3, log);
                         }
@@ -184,7 +185,7 @@ namespace AiNative.Examples.GameServer
             {
                 string key = args[index];
                 string value = "true";
-                if (key is not ("--control-stdin" or "--free-play"))
+                if (key != "--control-stdin")
                 {
                     if (key is not ("--deployment" or "--service" or "--role" or "--scenario" or "--seed" or "--room-settings" or "--certificate" or "--password-env" or "--evidence-dir" or "--arena-benchmark-file" or "--log-dir" or "--log-level"))
                     { throw new ArgumentException("未知参数。"); }

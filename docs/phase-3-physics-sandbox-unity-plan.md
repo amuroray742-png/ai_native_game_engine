@@ -1,5 +1,7 @@
 # 第三阶段：PhysicsSandbox 接入 Unity Play 实施与验收
 
+本文归档 2026-11 的自由沙盒实施与验收。2026-12-10 起桌面单机、CLI 和联机入口均使用球赛。[当前试玩与验收方法](../examples/unity/PhysicsSandbox/README.md#验证)
+
 2026-11-18 的 HUD 和刚体资源接入见[本文的 UnityCore 迁移验收](#unitycore-迁移验收)。
 
 当前场景已迁移为 URP 17.3.0 的 3D Forward，使用显式共享 Lit 材质与 `_BaseColor`。本轮双 Domain Reload、暂停、读档续跑及十组 CLI 比较已重跑，仍限 Windows Editor。新增记录见 [资源增强与 URP 示例](assets-enhancement-urp.md)；下文保留原阶段证据。
@@ -27,7 +29,7 @@
 
 ## 二、读档后的第一帧
 
-接入前，沙盒观察只提供实体的位姿、速度和活动状态，生成事件只有实体 ID。现由物理适配已持有的刚体定义生成沙盒的只读表现数据。每个存活实体至少提供稳定 ID、形状、尺寸、位置和旋转，以及动静类型和活动状态。正常创建、运行中生成及恢复后首次观察都使用同一入口。Unity 只按 ID 创建、更新、移除显示物体。球的半径取 `size.x`，盒的三轴全长取 `2 × size`。形状和尺寸不依赖历史点击、生成事件、旧 GameObject 或 Unity 对物理快照字节的解析。[沙盒状态与事件](../examples/AiNative.PhysicsSandbox/SandboxSimulation.cs) · [刚体定义的所有者](../src/AiNative.Physics.Jolt/BodyRegistry.cs)
+接入前，沙盒观察只提供实体的位姿、速度和活动状态，生成事件只有实体 ID。现由物理适配已持有的刚体定义生成沙盒的只读表现数据。每个存活实体至少提供稳定 ID、形状、尺寸、位置和旋转，以及动静类型和活动状态。正常创建、运行中生成及恢复后首次观察都使用同一入口。Unity 只按 ID 创建、更新、移除显示物体。球的半径取 `size.x`，盒的三轴全长取 `2 × size`。形状和尺寸不依赖历史点击、生成事件、旧 GameObject 或 Unity 对物理快照字节的解析。[沙盒状态与事件](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/AiNative.PhysicsSandbox/SandboxSimulation.cs) · [刚体定义的所有者](../src/AiNative.Physics.Jolt/BodyRegistry.cs)
 
 读档沿用 v2 恢复流程。先校验模块、配置、同环境身份及完整快照，恢复候选会话，在隐藏的候选画面中应用初始观察。两者就绪才替换旧局，清除旧局的待处理输入、插值、积压和待播事件，使旧回调失效。读档后先呈现存档 Tick，验收时保持暂停直到截图完成。读档和画面重建均不得调用 `Advance`。[恢复校验](../src/AiNative.Hosting/StateCodec.cs)
 

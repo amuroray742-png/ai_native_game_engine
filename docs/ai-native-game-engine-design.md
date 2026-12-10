@@ -1,6 +1,6 @@
 # AI Native 游戏引擎设计思路
 
-模拟、时间、快照和回放遵循[通用框架 v2 契约](framework-v2.md)。GridGame 与 PhysicsSandbox 的 Windows Editor 轨迹可与 CLI 逐 Tick 对照，Windows 单机 Player 与人工试玩另有阶段 4 记录。[GridGame 宿主](unity-play-host.md) · [PhysicsSandbox 宿主](phase-3-physics-sandbox-unity-plan.md) · [阶段 4 交付](phase-4-delivery.md)
+模拟、时间、快照和回放遵循[通用框架 v2 契约](framework-v2.md)。GridGame 与 PhysicsSandbox 球赛都有 Unity 和 CLI 入口。历史阶段 4 的记录注明了当时使用的 Windows Player 和玩法版本。[GridGame 宿主](unity-play-host.md) · [PhysicsSandbox 球赛](../examples/unity/PhysicsSandbox/README.md) · [阶段 4 交付](phase-4-delivery.md)
 
 实现同时遵循[架构与代码规范](engineering-guidelines.md)。边界变化必须同步契约、验证与验收说明。
 
@@ -12,15 +12,15 @@
 
 模拟内核 AiNative.Core 保持纯 C#，不依赖 Unity、文件、网络、JSON、物理实现或任何 Example。物理由需要它的游戏显式调用。Unity 表现层可以通过[可选 FMOD 模块](../packages/com.ainative.unitycore.audio/README.md)播放音效和音乐，游戏负责声音资源与触发时机。通用 ECS、模拟系统调度与插件发现均在当前范围之外。Unity 应用侧由 Assets 管理资源，uGUI 模块基于 UnityCore 与 Assets 管理窗口和输入，两款游戏均已接入。[资源契约](unitycore-assets.md) · [UI 契约与验收](unitycore-ui.md)
 
-GridGame 和 PhysicsSandbox 都通过 Gateway、Auth、Lobby、GameWorker 分进程联机。两席房间共用准入、离房和跨网关恢复，PhysicsSandbox 的专用 Worker 在房间线程推进 Jolt，Unity 客户端按权威快照插值。Actor 各自拥有业务状态，Worker 的每个房间独占线程推进权威模拟。S1–S6 已验证角色基础、房间分配、故障隔离与跨网关恢复；迁移后的 Protobuf v2 双客户端在 Windows Editor 和 IL2CPP Player 中完成对局。[服务器架构](server-architecture.md) · [分阶段证据](acceptance-index.md#gridgame-联机服务器) · [迁移验收](server-protobuf-acceptance.md)
+GridGame 和 PhysicsSandbox 都通过 Gateway、Auth、Lobby、GameWorker 分进程联机。房间共用准入、离房和跨网关恢复，PhysicsSandbox 的专用 Worker 在房间线程推进 Jolt，Unity 客户端结合本地预测和权威快照插值显示球场。Actor 各自拥有业务状态，Worker 的每个房间独占线程推进权威模拟。S1–S6 已验证角色基础、房间分配、故障隔离与跨网关恢复；迁移后的 Protobuf v2 双客户端在 Windows Editor 和 IL2CPP Player 中完成对局。[服务器架构](server-architecture.md) · [分阶段证据](acceptance-index.md#gridgame-联机服务器) · [迁移验收](server-protobuf-acceptance.md)
 
-固定步游戏可以分别接入两项能力。客户端的 `RealtimePrediction` 支持局中关闭和恢复本机预测。服务端的 `FixedStepRollback` 按房间保存检查点、补入迟到输入并重放，由玩法负责发布修订后的结果。客户端可以用公共的 `ButtonInputSender` 在持续键变化时提交，并按可配置的步数补发到松手获得确认。沙盒提前提交包含各键状态的目标步输入帧，房间缓存到期帧，只在迟到输入改变已模拟的按键时回算。沙盒创建房间时固定窗口，各玩家可以分别选择是否预测。[本地预测](realtime-prediction.md) · [服务端回算](server-rollback.md)
+固定步游戏可以分别接入两项能力。客户端的 `RealtimePrediction` 支持局中关闭和恢复本机预测。服务端的 `FixedStepRollback` 按房间保存检查点、补入迟到输入并重放，由玩法负责发布修订后的结果。客户端可以用公共的 `ButtonInputSender` 在持续键变化时提交，并按可配置的步数补发到松手获得确认。球赛提前提交包含各键状态的目标步输入帧，房间缓存到期帧，只在迟到输入改变已模拟的按键时回算。球赛创建房间时固定窗口，各玩家可以分别选择是否预测。[本地预测](realtime-prediction.md) · [服务端回算](server-rollback.md)
 
 Unity 应用侧的 [Network 包](../packages/com.ainative.unitycore.network/README.md)管理 HTTP 请求与 TCP 消息连接。应用层按完整消息消费数据，游戏宿主拥有命令解释和推进权。
 
-PhysicsSandbox 的默认联机入口是 2～4 人球赛。`RoomWorkerService.CreateRealtimeMatch` 在房主开始后固定参赛席位，每人控制自己的球。玩家掉线时只撤销该席位的输入。服务器重演移动、随机掉落和生命变化，并在回算窗口结束时确认最终胜负。双人自由沙盒保留为独立的兼容和验收入口。[球赛协议](server-protocol.md#physicssandbox-实时房间)
+PhysicsSandbox 桌面单机由一名玩家和三个电脑对手参赛，联机由 2～4 名玩家参赛。`RoomWorkerService.CreateRealtimeMatch` 在房主开始后固定参赛席位，每人控制自己的球。玩家掉线时只撤销该席位的输入。服务器重演移动、随机掉落和生命变化，并在回算窗口结束时确认最终胜负。单机、CLI 与联机共用球场、掉洞、生命、跳跃和中立物规则。[球赛协议](server-protocol.md#physicssandbox-实时房间)
 
-Unity 联机包的 [RoomInvitation](../packages/com.ainative.unity.multiplayer/Runtime/RoomInvitation.cs) 和 [RoomEndpoint](../packages/com.ainative.unity.multiplayer/Runtime/RoomEndpoint.cs) 供两个示例及新游戏模板解析房间码和地址。棋盘沿用两段码，沙盒与模板带游戏 ID。双客户端验收通过 [TwoClientRun](../packages/com.ainative.unity.multiplayer/Acceptance/TwoClientRun.cs) 原子发布邀请码并等待双方完成指定步骤。示例的 Editor 构建入口将场景与准备动作传给 [StandaloneAcceptanceBuild](../packages/com.ainative.unitycore.assets/Editor/StandaloneAcceptanceBuild.cs)，由它设置后端、图形 API、构建 Player 并恢复工程设置。
+Unity 联机包的 [RoomInvitation](../packages/com.ainative.unity.multiplayer/Runtime/RoomInvitation.cs) 和 [RoomEndpoint](../packages/com.ainative.unity.multiplayer/Runtime/RoomEndpoint.cs) 供两个示例及新游戏模板解析房间码和地址。棋盘沿用两段码，球赛与模板带游戏 ID。双客户端验收通过 [TwoClientRun](../packages/com.ainative.unity.multiplayer/Acceptance/TwoClientRun.cs) 原子发布邀请码并等待双方完成指定步骤。示例的 Editor 构建入口将场景与准备动作传给 [StandaloneAcceptanceBuild](../packages/com.ainative.unitycore.assets/Editor/StandaloneAcceptanceBuild.cs)，由它设置后端、图形 API、构建 Player 并恢复工程设置。
 
 Unity 应用层另有 `AiNative.UnityCore`，用于显式模块装配、日志和表现回调调度。仅其 `Core` 允许应用级单例，模块由该实例拥有，在明确的依赖绑定阶段按接口查询服务。该例外不扩展到纯 C# 内核与玩法，也不接管每局 PlayHost、物理世界或权威 Tick。[UnityCore 生命周期](unitycore-lifecycle.md)
 
@@ -38,9 +38,9 @@ flowchart TD
     Scene --> PlayHost[AiNative.Unity]
     PlayHost --> Hosting
     Runner --> PhysicsAdapter[PhysicsSandbox.Hosting]
-    SandboxScene[PhysicsSandbox Play 场景] --> PlayHost
-    SandboxScene --> PhysicsAdapter
-    SandboxScene --> Jolt
+    ArenaMatch[LocalArenaMatch] --> PlayHost
+    ArenaMatch --> PhysicsAdapter
+    ArenaMatch --> Jolt
     GridAdapter --> Hosting
     GridAdapter --> Grid[GridGame 规则]
     Grid --> Core
@@ -63,7 +63,7 @@ flowchart TD
 
 输入序号、已处理输入数、模拟 Tick、玩法回合相互独立。Submit 只排队。Advance 按序消费调用开始时全部输入，然后调用游戏推进一次，再发布绑定 Tick 的不可变观察、有序输入结果和事件。空输入也推进；调用期间不可重入。Core 不读系统时间。
 
-时间设置在创建时固定并进入记录。GridGame 的手动模式步长为零，回合由 EndTurn 规则决定。PhysicsSandbox 以 60 Hz 推进，每步依次处理输入、执行一次 Jolt 更新、消费排好序的碰撞事件。Unity 宿主每个渲染帧最多补四步，输入归入提交后下一个尚未执行的 Tick。游戏内暂停保留待处理输入和已有积压，继续后的第一步按提交序号消费队列。
+时间设置在创建时固定并进入记录。GridGame 的手动模式步长为零，回合由 EndTurn 规则决定。PhysicsSandbox 以 60 Hz 推进，每步依次处理输入、执行一次 Jolt 更新、消费排好序的碰撞事件。Unity 宿主每个渲染帧最多补四步，输入归入提交后下一个尚未执行的 Tick。支持暂停的固定步宿主会保留待处理输入和已有积压，继续后的第一步按提交序号消费队列。
 
 业务拒绝不修改该输入的状态、不消耗随机数，后续输入与物理仍执行。意外异常使运行时进入故障状态，不能继续推进或保存；CLI 保留最后可信检查点，不把故障步骤算作已完成。
 
@@ -162,7 +162,7 @@ Windows 与 Linux 无头作业覆盖规则、随机状态、快照连续性、�
 
 ## 6. 验收场景与收益测量
 
-以下是各阶段实现必须验证的行为；已完成项与测试证据见阶段验收记录。快照、跨进程恢复和回放的本地证据见第二阶段 P2-T3–T5 记录；P2-T6 的[验收入口与证据索引](phase-2-acceptance.md)已有本地及远端 CI 证据，上传制品已核验。GridGame 的快慢表现对照见 [GridGame Play 验收](unity-play-host.md)。PhysicsSandbox 的暂停输入、读档首帧和独立 CLI 续跑见 [PhysicsSandbox Play 验收](phase-3-physics-sandbox-unity-plan.md)。
+以下是各阶段实现必须验证的行为；已完成项与测试证据见阶段验收记录。快照、跨进程恢复和回放的本地证据见第二阶段 P2-T3–T5 记录；P2-T6 的[验收入口与证据索引](phase-2-acceptance.md)已有本地及远端 CI 证据，上传制品已核验。GridGame 的快慢表现对照见 [GridGame Play 验收](unity-play-host.md)。旧自由沙盒的暂停与读档记录见[阶段 3 历史验收](phase-3-physics-sandbox-unity-plan.md)。当前球赛另有[CLI、Editor 和 Windows Player 验证入口](../examples/unity/PhysicsSandbox/README.md#验证)。
 
 | 场景 | 预期结果 |
 | --- | --- |

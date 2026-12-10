@@ -1,6 +1,6 @@
 # 工程路线图
 
-2026-12-01 已完成 JSON v1 与 Protobuf v2 的六对 Windows 六进程业务负载对照，并对首次登录和入房分别补测。查房帧缩小约 71%，两版的断线恢复耗时接近。当前保留服务器实现与重连策略。PhysicsSandbox 双人自由沙盒的 Mac 客户端与本地部署见[试玩说明](../examples/unity/PhysicsSandbox/README.md)。[实测报告与原始证据](server-protocol-load-comparison.md) · [全仓验收索引](acceptance-index.md)
+2026-12-01 已完成 JSON v1 与 Protobuf v2 的六对 Windows 六进程业务负载对照，并对首次登录和入房分别补测。查房帧缩小约 71%，两版的断线恢复耗时接近。当前保留服务器实现与重连策略。PhysicsSandbox 单机球赛与本地联机部署见[试玩说明](../examples/unity/PhysicsSandbox/README.md)。[实测报告与原始证据](server-protocol-load-comparison.md) · [全仓验收索引](acceptance-index.md)
 
 ## 1. 六进程性能基线与复测口径
 
@@ -19,12 +19,12 @@
 
 ## 3. 按交付目标安排复验与扩展
 
-独立游戏可在创建时选择或随后添加 Jolt、联机开发依赖。[新项目入口](../templates/singleplayer/README.md)给出命令及接入说明。PhysicsSandbox 已作为第二款游戏接入双席房间，验证了两人开局、实时物理 Worker 和按玩法启动本地部署。独立游戏的通用房间支持 1 到 8 个席位、自动或房主手动开局。跨游戏混合部署与按需启停各服务角色仍待具体部署需求。六进程性能对照继续使用上表指定的两个历史版本。
+独立游戏可在创建时选择或随后添加 Jolt、联机开发依赖。[新项目入口](../templates/singleplayer/README.md)给出命令及接入说明。PhysicsSandbox 的房主可在 2～4 人就绪后开始球赛。桌面单机和 CLI 共用相同的球赛规则。Windows／Linux 的存档、回放和物理对比是球赛交付的复验入口。独立游戏的通用房间支持 1 到 8 个席位、自动或房主手动开局。跨游戏混合部署与按需启停各服务角色仍待具体部署需求。六进程性能对照继续使用上表指定的两个历史版本。
 
 | 触发条件 | 下次交付需取得的证据 |
 | --- | --- |
 | Core、Hosting、CLI、规则或物理实现变更 | 在对应提交运行 Windows／Linux 无头回归、真实 CLI 和平台比较。物理变更覆盖固定线程配置、快照连续性与原生探针。宿主行为受影响时追加对应 Unity 对照。[框架验收](v2-acceptance.md) |
-| 联机协议、路由或房间行为变更 | 运行受影响协议反例、服务器集成与六进程故障用例。客户端契约变更还要覆盖双 Editor、双 Windows IL2CPP Player 的重连棋盘和 Worker 回放。[联机验收](server-protobuf-acceptance.md) |
+| 联机协议、路由或房间行为变更 | 运行受影响协议反例、服务器集成与六进程故障用例。客户端契约变更还要覆盖GridGame 的双人重连与回放，以及受影响的球赛开局、断线和权威快照。[联机验收](server-protobuf-acceptance.md) |
 | Unity 宿主、UI、资源或 Network 包变更 | 由受影响的游戏或 Demo 承担双 Domain Reload、对应 Player／后端、日志及必要的画面和人工检查。Unity CI 待接入，前提是具备可用 Windows 执行机、匹配版本的 Editor、授权和所需构建／图形环境。[模块验收矩阵](acceptance-index.md) |
 | 提出生产容量或长期稳定性目标 | 先约定并发房间／连接、到达速率、延迟与错误预算、运行时长和跨机网络条件，再开展多机及持续负载测量。当前六进程回环结果仅适用于该配置。 |
 | 需要控制面接管、结果持久交付或崩溃恢复 | H1 先明确 Auth／Lobby 接管语义与 RTO；H2 明确终局事实的持久确认与幂等消费；H3 明确房间状态的 RPO、恢复环境与旧所有者隔离；H4 需有获批的容量 SLO、故障域及灰度／回滚要求。各项按需求单独立项。[服务器演进与退出条件](server-architecture.md#12-实施顺序与验收) |

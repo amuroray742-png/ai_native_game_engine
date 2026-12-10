@@ -1,6 +1,6 @@
 # AI Native 游戏框架
 
-GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 模拟内核、快照、回放和无头 CLI。GridGame 支持双人联机，PhysicsSandbox 支持 2～4 人联机球赛和桌面单机自由沙盒。掉线后可以换网关重连。公开 TCP 与服务间双向 TLS 使用 Protobuf v2，部署配置、CLI 文本、场景、快照与回放使用 JSON。[框架契约](docs/framework-v2.md) · [联机协议](docs/server-protocol.md)
+GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 模拟内核、快照、回放和无头 CLI。GridGame 支持双人联机，PhysicsSandbox 提供桌面单机球赛和 2～4 人联机球赛。掉线后可以换网关重连。公开 TCP 与服务间双向 TLS 使用 Protobuf v2，部署配置、CLI 文本、场景、快照与回放使用 JSON。[框架契约](docs/framework-v2.md) · [联机协议](docs/server-protocol.md)
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
@@ -15,7 +15,7 @@ GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 
 
 脚本化创建可用 `python scripts/game.py create ../MyGame --mode multiplayer --physics --non-interactive`。默认配置是单人、无物理。以后在游戏根目录运行 `python Framework/scripts/game.py add physics multiplayer` 即可补装，重新克隆后运行 `python Framework/scripts/game.py prepare`。旧生成器 `new_game.py` 仍可直接创建默认项目。联机模板自带主菜单、房间界面和服务端。游戏在同一份规则里定义操作和可见结果。运行 `dotnet run --project Server -- demo` 可以先看服务端算出的分数；运行 `python Framework/scripts/game.py server start` 后可以用两个客户端建房试玩。[物理接入](templates/features/physics/docs/physics.md) · [联机接入](templates/features/multiplayer/docs/multiplayer.md)
 
-物理后端锁定 Jolt/joltc，支持 0–16 个工作线程。PhysicsSandbox 游戏版本为 2，示例配置 `workerThreads=2`。恢复与回放要求构建、环境及物理线程配置匹配。源码、NuGet 锁定恢复和 ABI 4 的迁移证据分别见[依赖说明](third_party/README.md)与[物理分层迁移](docs/managed-physics-migration.md)。[总设计](docs/ai-native-game-engine-design.md)
+物理后端锁定 Jolt/joltc，支持 0–16 个工作线程。PhysicsSandbox 的场景、存档和回放使用球赛游戏版本 3，示例配置 `workerThreads=2`。恢复与回放要求构建、环境及物理线程配置匹配。源码、NuGet 锁定恢复和 ABI 4 的迁移证据分别见[依赖说明](third_party/README.md)与[物理分层迁移](docs/managed-physics-migration.md)。[总设计](docs/ai-native-game-engine-design.md)
 
 ## 运行
 
@@ -57,7 +57,7 @@ dotnet run --project examples/AiNative.Examples.Runner --no-build -- replay --in
 | examples/server/GridGame | Worker 入口、玩法服务端适配、六进程部署模板与双人操作序列。[部署与日志](examples/server/GridGame/README.md) |
 | examples/AiNative.GridGame / GridGame.Hosting | 网格规则与专属协议 |
 | examples/AiNative.PhysicsSandbox / PhysicsSandbox.Hosting | 实时物理规则与专属协议 |
-| examples/AiNative.PhysicsSandbox.Multiplayer.Protocol / examples/server/PhysicsSandbox | 沙盒操作和物体快照格式、驱动 Jolt 的房间和本机部署配置 |
+| examples/AiNative.PhysicsSandbox.Multiplayer.Protocol / examples/server/PhysicsSandbox | 球赛输入和权威快照格式、驱动 Jolt 的房间和本机部署配置 |
 | examples/AiNative.Examples.Runner | 无头示例可执行入口，显式注册游戏与物理工厂 |
 | packages/com.ainative.unity | 场景生命周期、手动与固定步长推进、类型化 Tick 交付 |
 | packages/com.ainative.unity.multiplayer | 两个示例共用的登录、房间与重连会话 |
@@ -70,7 +70,7 @@ dotnet run --project examples/AiNative.Examples.Runner --no-build -- replay --in
 | examples/unity/NetworkDemo | 独立 HTTP/TCP 回环示例、双 Domain Reload 验收与 Windows IL2CPP 冒烟。[启动与验收](examples/unity/NetworkDemo/README.md) |
 | examples/unity/AssetsDemo | 独立资源示例及 Windows Player 冒烟入口，不依赖 Jolt |
 | examples/unity/GridGame | 独立 Unity 工程，含 Play 场景、Sprite 棋盘、UGUI HUD 和 PlayMode 验收 |
-| examples/unity/PhysicsSandbox | 独立 Unity 工程，提供单机存读档、双人 Jolt 沙盒和逐 Tick 对照 |
+| examples/unity/PhysicsSandbox | 独立 Unity 工程，提供单机四席球赛、2～4 人联机球赛和预测画面 |
 | native/jolt | 原生资源聚合、BodyID 批量接口、内部状态验证及必要 joltc 扩展 |
 | third_party | 下载的 Jolt/joltc 源码与 NuGet 包；版本锁定，下载内容不提交 Git |
 
@@ -105,7 +105,7 @@ unity open examples/unity/GridGame
 
 使用 `python scripts/unity_grid.py verify --output TestResults/grid-play` 执行 PlayMode 和 CLI 对照。脚本使用临时工程副本，分别验证开启和关闭 Domain Reload 的情况，输出目录必须是新的。[验收方式与证据](docs/unity-play-host.md)
 
-**试玩 PhysicsSandbox**。在 Windows x64 或 Apple Silicon Mac 上准备 Jolt 原生库和沙盒工程，再打开场景按 Play。
+**试玩 PhysicsSandbox**。在 Windows x64 或 Apple Silicon Mac 上准备 Jolt 原生库和球赛工程，再打开场景按 Play。
 
 ```sh
 python scripts/build_native.py
@@ -114,9 +114,9 @@ unity run examples/unity/PhysicsSandbox -- -executeMethod AiNative.Examples.Phys
 unity open examples/unity/PhysicsSandbox
 ```
 
-打开 [PhysicsSandbox 场景](examples/unity/PhysicsSandbox/Assets/Scenes/PhysicsSandbox.unity)。从桌面主菜单选择「单机游戏」可以生成球或方块、按编号推动或删除物体，也可以存档、读档。选择「联机游戏」可以创建或加入最多四人的球赛，房主在至少两人就绪后点开始。用摇杆或 WASD 控制自己的小球，避开四个洞，最后存活的玩家获胜。[开服与操作说明](examples/unity/PhysicsSandbox/README.md#联机球赛)
+打开 [PhysicsSandbox 场景](examples/unity/PhysicsSandbox/Assets/Scenes/PhysicsSandbox.unity)。从桌面主菜单选择「单机游戏」即可与三个电脑对手开赛。选择「联机游戏」可以创建或加入最多四人的球赛，房主在至少两人就绪后点开始。用摇杆或 WASD 控制自己的小球，避开四个洞，最后存活的玩家获胜。[开服与操作说明](examples/unity/PhysicsSandbox/README.md#联机球赛)
 
-运行 `python scripts/unity_physics.py verify --output TestResults/physics-play` 可在临时工程中复现两种 Domain Reload 设置的 PlayMode、退出 Play 和独立 CLI 验收。使用新的输出目录。[通过条件与原始证据](docs/phase-3-physics-sandbox-unity-plan.md)
+运行 `python scripts/unity_physics.py verify --output TestResults/physics-play` 可在临时工程中复现球赛的 Editor PlayMode、退出 Play，以及两种 Domain Reload 设置下与 CLI 的逐步比较。使用新的输出目录。[当前球赛验收入口](examples/unity/PhysicsSandbox/README.md#验证)
 
 **无头回归**按下列顺序运行。
 

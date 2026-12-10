@@ -1,6 +1,6 @@
 # PhysicsSandbox
 
-桌面主菜单提供单机物理沙盒和 2–4 人联机球赛。手机主菜单直接提供联机入口。Editor 入口是 `Assets/Scenes/PhysicsSandbox.unity`，使用 Unity 6000.3.23f1、URP 17.3.0。
+桌面主菜单提供单机四人球赛和 2–4 人联机球赛。手机主菜单直接提供联机入口。Editor 入口是 `Assets/Scenes/PhysicsSandbox.unity`，使用 Unity 6000.3.23f1、URP 17.3.0。
 
 ## 运行
 
@@ -12,7 +12,9 @@ python scripts/unity_physics.py prepare
 unity run examples/unity/PhysicsSandbox -- -executeMethod AiNative.Examples.PhysicsPlay.Editor.SandboxContent.BuildContent
 ```
 
-打开入口场景并按 Play。选择单机后，可以生成球或方块、按编号推动或删除物体，也可以暂停、存读档、重开或回菜单。在自由沙盒里可以点场上的球或箱子，把编号填入「物体编号」。点空地或墙会保留原选择。「随机推一下」沿地面随机推当前目标一次，力度与「向右推」相同。「自动随机推」开启时立即推一次，之后每隔 0.2～0.8 秒重新选方向，点「停止自动推」即可关闭。换目标后，下一推作用在新编号上。暂停期间停推，恢复后重新计时。删除目标、重开或离房会关闭自动推。初始球是 2 号，新生成的第一个物体是 8 号。自由沙盒里有四面固定墙，球和箱子都能碰到。四面墙在地面上用细线标出碰撞边界，贴墙的球和箱子可以直接点选。操作面板在左侧，摄像机按右侧可用空间自动取景，调整窗口大小后仍能看见场地四角。新场地从新局开始，单机旧场地的存档只能用对应场地版本读取。修改 HUD 或刚体预制体后可在 Editor 选择 **PhysicsSandbox / Build and deploy presentation content** 重新构建。
+打开入口场景并按 Play，选择「单机游戏」。你控制 1P，另外三球由电脑控制。拖摇杆或按 WASD 移动，点「跳跃」或按空格起跳。每球初始有 5 点生命，掉洞扣 1 点，有剩余生命时回到安全出生点。最后一球存活即胜。退出后再次进入会从新的一局开始。桌面单机直接运行本地 Jolt，整局可以离线玩。单机从打包的 `physics.scenario.json` 读取掉落规则和物理线程数，固定使用四个席位。
+
+修改界面或刚体预制体后，在 Editor 选择 **PhysicsSandbox / Build and deploy presentation content** 重新构建。
 
 ## 联机球赛
 
@@ -43,7 +45,7 @@ Windows 开启本地预测时，自己的球持续按 60 Hz 的固定物理步�
 python3 scripts/server/stop_local.py artifacts/server/sandbox-manual/manifest.json
 ```
 
-每次启动使用新的 run-id。双人自由沙盒可以在上述开服命令末尾加上 `--free-play`，用于复测两人共同点选同一物体、手动生成、推球、暂停和重开的旧场景。
+每次启动使用新的 run-id。
 
 ## Android 球赛
 
@@ -70,39 +72,32 @@ python scripts/server/compare_arena_prediction.py TestResults/server/arena-befor
 
 [Windows 四客户端起跳实测与原始样本](../../../docs/evidence/windows-clients/20261209-target-prediction/README.md)
 
-## Windows 双客户端验证
+## Windows 双客户端碰撞复验
 
-在装有 Unity 6000.3.23f1、Windows IL2CPP 模块和 C++ 构建工具的 Windows x64 机器上，从仓库根目录运行以下命令。测试会构建一个 Direct3D 11 客户端，先跑单机存读档，再用两个独立窗口运行联机、断线重连和模拟延迟下的推球检查。
+先按「联机球赛」一节启动服务器，再用同版本的 Windows Player 跑两局。第一局持续推对手的球，第二局碰撞后反向移动。脚本比较两端权威轨迹，并测量画面回退和重新接触时的位置跳变。
 
 ```powershell
-python scripts/build_native.py
-python scripts/server/verify_physics_clients.py --prediction --run-id sandbox-win-01
+python scripts/server/verify_arena_contact.py TestResults/arena-contact-push --player C:/build/PhysicsSandbox.exe --scenario push
+python scripts/server/verify_arena_contact.py TestResults/arena-contact-reverse --player C:/build/PhysicsSandbox.exe --scenario reverse
 ```
-
-结果在 `TestResults/server/sandbox-win-01/`，构建目录见其中的 `workspace.txt`。复测同一个程序时可加 `--built-player <PhysicsSandbox.exe 的完整路径>` 并指定新的 run-id。
-
-2026-12-07 的 Windows 实测用了同一个 IL2CPP 程序跑两轮。两次都在模拟 350 ms 下行时连推四次，并在暂停、换网关重连和双方自动推球后核对两端状态。[被测文件和两轮结果](../../../docs/evidence/windows-clients/20261207/summary.json) · [首次随机推球的逐帧位置](../../../docs/evidence/windows-clients/20261207/downlink-click.csv) · [首次连续推球的逐帧位置](../../../docs/evidence/windows-clients/20261207/rapid-push.csv)
-
-## Mac 打包和双客户端测试
-
-准备好原生库后，以下命令会在独立工程打包、测一局单机，并启动服务器和两个真实 Mac 客户端。客户端会测试两人操作同一物体、房主权限、运行中及暂停时重连、重开、离房和第二局。结束后测试服务器自动关闭。
-
-```sh
-python3 scripts/server/verify_physics_clients.py --run-id sandbox-mac-01
-open TestResults/server/sandbox-mac-01/workspace/player/PhysicsSandbox.app
-open -n TestResults/server/sandbox-mac-01/workspace/player/PhysicsSandbox.app
-```
-
-手动试玩时先按上节开服。已有应用可用 `--built-player /路径/PhysicsSandbox.app` 复测。每轮的应用指纹、双方暂停和恢复时的物体状态摘要、日志及截图写在 `TestResults/server/<run-id>/`。
 
 ## 资源与生命周期
 
-`Assets/Presentation/ResourceGroups.asset` 收集主菜单、联机窗口、单机 HUD、Box 和 Sphere。两个刚体预制体共用 `Assets/Rendering/Body.mat`。SandboxDisplay 根据 Jolt 观察结果设置位置、缩放和每个实例的颜色。HUD 由 UnityCore UI 打开，Presenter 负责命令绑定。
+`Assets/Presentation/ResourceGroups.asset` 收集主菜单、房间和球赛界面，以及 Box 和 Sphere 两种刚体预制体。两个刚体预制体共用 `Assets/Rendering/Body.mat`。SandboxDisplay 根据 Jolt 观察结果设置位置、缩放和每个实例的颜色。HUD 由 UnityCore UI 打开，Presenter 负责命令绑定。
 
-SandboxApplication 在场景连接时创建资源作用域，加载两种预制体，进入单机后创建本地 Jolt 世界。联机客户端接收每秒 20 次的权威快照，在两帧之间插值。启用本地预测时，按摇杆状态逐步预测本机小球和受其碰撞影响的物体。房间服务器每秒推进 60 个物理步。场景停用时同步撤销按钮绑定和释放物理世界，随后清理窗口及资源作用域。重进须等待前一次清理结束。重开或读档可复用已加载的预制体，准备新世界期间保留当前对局。
+SandboxApplication 在场景连接时创建资源作用域，加载两种预制体，进入单机后创建本地 Jolt 世界。联机客户端接收每秒 20 次的权威快照，在两帧之间插值。启用本地预测时，按摇杆状态逐步预测本机小球和受其碰撞影响的物体。房间服务器每秒推进 60 个物理步。场景停用时同步撤销按钮绑定和释放物理世界，随后清理窗口及资源作用域。重进须等待前一次清理结束。
 
 ## 验证
 
-`python scripts/unity_physics.py verify --output TestResults/physics-new` 创建独立工程副本，构建并部署内容，运行双 Domain Reload、HUD 点击、资源释放、暂停、读档、续跑与 CLI 逐 Tick 对照。输出目录必须是新目录，隔离工程位置记录在 `workspace.txt`。Player 构建使用同一内容与裁剪保留信息。
+从仓库根目录执行。先按「运行」构建 Jolt，并运行 `dotnet build`。每次验收使用新的输出目录。
 
-[Mac 单机与双客户端验收](../../../docs/acceptance-index.md#physicssandbox-统一菜单与-macos-双人沙盒) · [单机 Windows Player 自动与人工验收](../../../docs/phase-4-delivery.md) · [PhysicsSandbox 实施与验收](../../../docs/phase-3-physics-sandbox-unity-plan.md) · [资源增强与 URP 示例](../../../docs/assets-enhancement-urp.md)
+| 要验证的内容 | 命令 |
+| --- | --- |
+| 球赛场景、存档续跑、回放和物理快照 | `python scripts/verify_v2.py --output TestResults/arena-cli` |
+| Windows Unity Editor 双 Domain Reload、退出 Play、均匀推进与补步、从第 90／91 步续跑，对照 CLI | `python scripts/unity_physics.py verify --output TestResults/arena-editor` |
+| Windows 单机 Player 的菜单开局、电脑席位、跳跃、掉落、退出和重进 | `python scripts/verify_unity_players.py TestResults/arena-player --examples physics --backends Il2Cpp` |
+| 单机冒烟及 Windows 四个独立客户端的建房、开赛、同步和重连 | `python scripts/server/verify_physics_clients.py --arena --run-id arena-four` |
+
+命令行示例使用 `physics-sandbox` 的游戏版本 3。一次 `Input` 包含席位、两个整数摇杆分量和本步是否跳跃。例如 `{"type":"Input","seat":0,"stickX":100,"stickZ":0,"jump":true}` 让 1P 向右施力并尝试跳跃。球赛存档保存玩家、随机掉落、待增删的物体及 Jolt 状态。跨平台验收分别在 Windows 和 Linux 运行 CLI，再比较两边的产物。[运行、保存与回放命令](../../../README.md#运行) · [球赛输入文件](../../data/physics.commands.json) · [跨平台工作流](../../../.github/workflows/build.yml)
+
+2026-11 至 2026-12-09 的自由沙盒验收按日期保留在历史索引。2026-12-09 和 12-10 的 Windows 球赛报告记录各自被测版本。[分版本验收记录](../../../docs/acceptance-index.md)

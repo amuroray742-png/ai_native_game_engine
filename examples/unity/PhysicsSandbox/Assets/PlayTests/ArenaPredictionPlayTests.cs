@@ -12,7 +12,9 @@ using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Multiplayer.Protocol.Wire;
 using AiNative.Physics;
 using AiNative.Physics.Jolt;
+using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
+using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.UnityCore.Network;
 using Cysharp.Threading.Tasks;
 using Google.Protobuf;
@@ -22,11 +24,10 @@ using UnityEngine.TestTools;
 using V = System.Numerics.Vector3;
 using Q = System.Numerics.Quaternion;
 using Action = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action;
-using Object = UnityEngine.Object;
 
 namespace AiNative.Examples.PhysicsPlayTests
 {
-    public sealed class SandboxPredictionPlayTests
+    public sealed class ArenaPredictionPlayTests
     {
         private sealed class Link : IMessageClient, IMessageConnection
         {
@@ -70,8 +71,6 @@ namespace AiNative.Examples.PhysicsPlayTests
                 }));
                 Snapshot(ByteString.CopyFromUtf8("0"), config, tick, processed, reply, revision);
             }
-            public void Snapshot(IReadOnlyList<ObservedBody> bodies, long tick, long processed, bool reply) =>
-                Snapshot(SandboxWire.EncodeWorld(bodies, 1, false, prediction: true), ByteString.Empty, tick, processed, reply);
             public void Snapshot(ByteString observation, ByteString configuration, long tick, long processed, bool reply, long? revision = null)
             {
                 var frame = new RoomSnapshot { Match = Match, Status = "Running", Tick = tick, Seat = 0, Revision = revision ?? tick + 2,
@@ -145,22 +144,23 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.True(link.Requests.Any(request => request.Pong?.Nonce == 19));
             yield return client.CreateRoomAsync().ToCoroutine();
 
-            using var world = new JoltWorldFactory().Create();
-            world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), new V(0, 3, 0), Q.Identity));
+            var world = ArenaFrame();
             client.SimulatedDownlinkMs = 500;
-            link.Snapshot(world.GetBodies(), 100, 0, true);
+            link.Snapshot(world.ToByteString(), ByteString.Empty, 100, 0, true);
             Assert.IsNull(client.Tick);
             yield return new WaitForSecondsRealtime(.51f);
             client.UpdateNetwork();
             Assert.AreEqual(100, client.Tick);
-            yield return client.PushHorizontalAsync(2, new V(-.6f, 0, .8f)).ToCoroutine();
-            var command = SandboxWire.ReadCommand(link.Requests.Last().SubmitCommand.Command);
-            Assert.GreaterOrEqual(command.PushTick, 130, "Synthetic downlink must not backdate the actual click");
-            Assert.AreEqual(new V(-.6f, 0, .8f), SandboxWire.PushImpulse(SandboxInputFrame.Actions(command).Single()));
-            var predicted = client.PredictThrough(101)![0];
-            Assert.Less(predicted.Position.X, 0);
-            Assert.Greater(predicted.Position.Z, 0);
-            link.Ack(1, true, 131);
+            client.PressButton(Action.Jump);
+            client.PollHeldButtons();
+            var request = link.Requests.Last(r => r.SubmitCommand != null).SubmitCommand;
+            var command = SandboxWire.ReadCommand(request.Command);
+            Assert.True(request.ScheduledInput);
+            Assert.Greater(command.TargetTick, 100);
+            Assert.AreEqual(SandboxInputFrame.JumpMask, command.Buttons);
+            var predicted = client.PredictThrough(command.TargetTick)!.Single(b => b.Id == world.Players[0].BodyId);
+            Assert.Greater(predicted.Velocity.Y, 0);
+            link.Ack(1, true, command.TargetTick);
             Assert.Zero(client.LastRequestSequence);
             yield return client.DisconnectAsync().ToCoroutine();
             client.SimulatedDownlinkMs = 0;
@@ -173,81 +173,6 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
-        public IEnumerator MovingBallReachesNearbyBoxBeforeItMovesWith350msDownlink()
-        {
-            var link = new Link();
-            using var client = new SandboxRemoteSession(link);
-            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
-            link.Hello();
-            yield return client.CreateRoomAsync().ToCoroutine();
-            using var server = new JoltWorldFactory().Create();
-            server.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.25f), V.Zero, Q.Identity));
-            server.Add(new BodyDefinition(3, ShapeKind.Box, true, new V(.25f), V.UnitX, Q.Identity));
-            server.ApplyImpulse(2, V.UnitX);
-            client.SimulatedDownlinkMs = 350;
-            link.Snapshot(server.GetBodies(), 100, 0, true);
-            yield return new WaitForSecondsRealtime(.36f);
-            client.UpdateNetwork();
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
-            var playback = new SandboxObserverPlayback();
-            Pose ball = new Pose(Vector3.zero, Quaternion.identity), box = new Pose(Vector3.right, Quaternion.identity);
-            for (int step = 1; step <= 30; step++)
-            {
-                var poses = client.PredictThrough(100 + step);
-                playback.BeginDraw(step / 60d, 100 + step, poses, client.LocalPrediction);
-                ball = playback.Present(0, client.Bodies[0], new Pose(Vector3.zero, Quaternion.identity), ball, 1);
-                box = playback.Present(1, client.Bodies[1], new Pose(Vector3.right, Quaternion.identity), box, 1);
-                if (step == 1) { Assert.That(ball.position.x, Is.InRange(.01f, .04f)); }
-                if (box.position.x > 1.001f)
-                {
-                    Assert.Less(box.position.x - ball.position.x - .5f, .02f, "First box motion must coincide with contact.");
-                    yield break;
-                }
-            }
-            Assert.Fail("The predicted ball never moved the box.");
-        }
-
-        [UnityTest]
-        public IEnumerator PartialDownlinkSnapshotKeepsTheRemainingClickAtItsOriginalStep()
-        {
-            var link = new Link();
-            using var client = new SandboxRemoteSession(link);
-            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
-            link.Hello();
-            yield return client.CreateRoomAsync().ToCoroutine();
-            using var initial = new JoltWorldFactory().Create();
-            initial.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
-            client.SimulatedDownlinkMs = 100;
-            link.Snapshot(initial.GetBodies(), 100, 0, true);
-            yield return new WaitForSecondsRealtime(.11f);
-            client.UpdateNetwork();
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
-            yield return new WaitForSecondsRealtime(.10f);
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
-            long[] steps = link.Requests.Where(r => r.SubmitCommand != null)
-                .Select(r => SandboxWire.ReadCommand(r.SubmitCommand.Command).TargetTick).ToArray();
-            Assert.AreEqual(2, steps.Length);
-            Assert.Greater(steps[1], steps[0] + 1);
-            var local = client.PredictThrough(steps[1] + 2)![0];
-            float originalX = local.Position.X;
-
-            // A correction to the base position must reach the new world. Its velocity
-            // already includes the first push; only the second one remains to replay.
-            using var server = new JoltWorldFactory().Create();
-            server.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), new V(5, 0, 0), Q.Identity));
-            for (long tick = 101; tick <= steps[0] + 1; tick++)
-            {
-                if (tick == steps[0]) { server.ApplyImpulse(2, V.UnitX); }
-                server.Step(1f / 60);
-            }
-            client.SimulatedDownlinkMs = 0;
-            link.Ack(1, true, steps[0]);
-            link.Snapshot(server.GetBodies(), steps[0] + 1, 1, false);
-            var replayed = client.PredictThrough(steps[1] + 2)![0];
-            Assert.That(replayed.Position.X, Is.EqualTo(originalX + 5).Within(.001f));
-        }
-
-        [UnityTest]
         public IEnumerator RejectedPipelinedWriteDrainsRepliesAndRecoversTheServersSequence()
         {
             var link = new Link();
@@ -255,36 +180,39 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello();
             yield return client.CreateRoomAsync().ToCoroutine();
-            using var world = new JoltWorldFactory().Create();
-            world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
-            link.Snapshot(world.GetBodies(), 0, 0, true);
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            var world = ArenaFrame();
+            link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
+            client.PressButton(Action.Jump);
+            client.PollHeldButtons();
+            client.PressButton(Action.Jump);
+            client.PollHeldButtons();
             var first = link.Requests.Single(r => r.SubmitCommand?.RequestSequence == 1);
             // A later write can be rate-limited before the previous Worker reply has returned.
             link.Receive(new ClientEnvelope { Error = new Error { MatchNull = true, Code = "RateLimited" } }, true);
             Assert.True(client.Welcomed);
-            Assert.False(client.CanPush);
+            Assert.False(client.CanSendInput);
             Assert.False(link.Requests.Any(r => r.GetRoom != null));
             link.Ack(1, true, 1);
             Assert.NotNull(link.Requests.Last().GetRoom);
             string refresh = link.Requests.Last().RequestId;
             link.Receive(new ClientEnvelope { Error = new Error { MatchNull = true, Code = "RateLimited" } }, true);
             Assert.True(client.Welcomed);
-            Assert.False(client.CanPush);
+            Assert.False(client.CanSendInput);
             yield return new WaitForSecondsRealtime(.2f);
             Assert.AreEqual(2, link.Requests.Count(r => r.GetRoom != null && r.RequestId == refresh));
-            link.Snapshot(world.GetBodies(), 1, 1, true);
-            Assert.True(client.CanPush);
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            link.Snapshot(world.ToByteString(), ByteString.Empty, 1, 1, true);
+            Assert.True(client.CanSendInput);
+            client.PressButton(Action.Jump);
+            client.PollHeldButtons();
             Assert.AreEqual(2, link.Requests.Last().SubmitCommand.RequestSequence);
             yield return client.DisconnectAsync().ToCoroutine();
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello(2, resume: true);
-            link.Snapshot(world.GetBodies(), 2, 2, true);
-            Assert.True(client.CanPush);
+            link.Snapshot(world.ToByteString(), ByteString.Empty, 2, 2, true);
+            Assert.True(client.CanSendInput);
             link.Receive(new ClientEnvelope { RequestId = first.RequestId, Error = new Error { Code = "Busy", MatchNull = true } }, false);
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
+            client.PressButton(Action.Jump);
+            client.PollHeldButtons();
             Assert.AreEqual(3, link.Requests.Last().SubmitCommand.RequestSequence);
         }
 
@@ -332,11 +260,11 @@ namespace AiNative.Examples.PhysicsPlayTests
         {
             yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("PhysicsSandbox");
             double deadline = Time.realtimeSinceStartupAsDouble + 30;
-            while (Object.FindFirstObjectByType<SandboxFrontView>() == null && Time.realtimeSinceStartupAsDouble < deadline)
+            while (UnityEngine.Object.FindFirstObjectByType<SandboxFrontView>() == null && Time.realtimeSinceStartupAsDouble < deadline)
             { yield return null; }
-            var view = Object.FindFirstObjectByType<SandboxFrontView>();
+            var view = UnityEngine.Object.FindFirstObjectByType<SandboxFrontView>();
             Assert.NotNull(view);
-            var frontend = Object.FindFirstObjectByType<SandboxFrontend>();
+            var frontend = UnityEngine.Object.FindFirstObjectByType<SandboxFrontend>();
             var link = new Link();
             frontend.Online(link);
             try
@@ -345,65 +273,49 @@ namespace AiNative.Examples.PhysicsPlayTests
                 yield return client.ConnectAsync("fixture", 1).ToCoroutine();
                 link.Hello();
                 yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-                using var world = new JoltWorldFactory().Create();
-                world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
-                link.Snapshot(world.GetBodies(), 0, 0, true);
-                Assert.True(view.prediction.isActiveAndEnabled);
-                var label = view.prediction.GetComponentInChildren<UnityEngine.UI.Text>();
-                view.prediction.onClick.Invoke();
+                var world = ArenaFrame();
+                link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
+                Assert.True(view.arenaPrediction.isActiveAndEnabled);
+                var label = view.arenaPrediction.GetComponentInChildren<UnityEngine.UI.Text>();
+                view.arenaPrediction.onClick.Invoke();
                 Assert.AreEqual("本地预测：关", label.text);
-                view.pushX.onClick.Invoke();
+                view.arenaJump.onClick.Invoke();
                 frontend.Update();
                 Assert.IsNull(client.LocalPrediction);
-                view.prediction.onClick.Invoke();
+                var command = SandboxWire.ReadCommand(link.Requests.Single(r => r.SubmitCommand != null).SubmitCommand.Command);
+                Assert.Greater(command.TargetTick, 0);
+
+                world.Players[0].StickX = 100;
+                link.Ack(1, true, command.TargetTick);
+                link.Snapshot(world.ToByteString(), ByteString.Empty, command.TargetTick, 1, false);
+                view.arenaPrediction.onClick.Invoke();
                 Assert.AreEqual("本地预测：开", label.text);
-                Assert.NotNull(client.LocalPrediction);
-                Assert.AreEqual(1, link.Requests.Count(frame => frame.SubmitCommand != null));
+                var predicted = client.PredictThrough(command.TargetTick + 1)!.Single(b => b.Id == world.Players[0].BodyId);
+                Assert.Greater(predicted.Velocity.X, 0);
+                Assert.AreEqual(1, link.Requests.Count(r => r.SubmitCommand != null));
             }
             finally { frontend.enabled = false; }
-            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            var app = UnityEngine.Object.FindFirstObjectByType<SandboxApplication>();
             while (!app.Idle && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
             Assert.True(app.Idle);
-        }
-
-        [UnityTest]
-        public IEnumerator TwoButtonsInOneSampleUseOneFutureServerStep()
-        {
-            var link = new Link();
-            using var client = new SandboxRemoteSession(link);
-            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
-            link.Hello();
-            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-            using var world = new JoltWorldFactory().Create();
-            world.Add(new BodyDefinition(2, ShapeKind.Box, true, new V(.5f), V.Zero, Q.Identity));
-            link.Snapshot(world.GetBodies(), 100, 0, true);
-            client.PressButton(Action.PushX, 2);
-            client.PressButton(Action.PushY, 2);
-            client.UpdateNetwork();
-            var request = link.Requests.Single(message => message.SubmitCommand != null).SubmitCommand;
-            var frame = SandboxWire.ReadCommand(request.Command);
-            Assert.True(request.ScheduledInput);
-            Assert.Greater(frame.TargetTick, 100);
-            CollectionAssert.AreEqual(new[] { Action.PushX, Action.PushY }, SandboxInputFrame.Actions(frame).Select(a => a.Action));
-            Assert.NotNull(client.LocalPrediction);
         }
 
         [UnityTest]
         public IEnumerator ArenaStickChangesDirectionImmediatelyAndConfirmedHoldPredictsUntilRelease()
         {
             var link = new Link();
-            var held = new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command
+            var held = new Command
                 { Buttons = SandboxInputFrame.MoveMask, StickX = 100 };
             using var client = new SandboxRemoteSession(link, readHeldInput: () => held);
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello();
             yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-            using var server = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
-                new[] { 0, 1, 2, 3 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
-            var world = SandboxWire.CreateWorld(server.Bodies, 1, false, prediction: true, arena: true);
+            using var server = ArenaSimulation.Create(new JoltWorldFactory(),
+                new[] { 0, 1, 2, 3 }, 42, new ArenaRules());
+            var world = SandboxWire.CreateWorld(server.Bodies, 1, false, prediction: true);
             foreach (var seat in server.Players)
             {
-                world.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                world.Players.Add(new ArenaSeat
                     { Seat = seat.Seat, BodyId = seat.BodyId, Lives = 5 });
             }
             link.Snapshot(world.ToByteString(), ByteString.Empty, 100, 0, true);
@@ -428,7 +340,6 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(SandboxInputFrame.MoveMask, sent[1].Buttons);
             Assert.AreEqual(50, sent[1].StickZ);
             Assert.Greater(sent[1].TargetTick, sent[0].TargetTick);
-            Assert.False(sent[1].HasTarget || sent[1].HasPushTick);
             var id = world.Players[0].BodyId;
             long tick = sent[1].TargetTick;
             world.Players[0].StickZ = 50;
@@ -457,18 +368,18 @@ namespace AiNative.Examples.PhysicsPlayTests
         public IEnumerator ProvisionalVictoryFreezesPredictionAndARevisionKeepsPastInputAtItsTarget()
         {
             var link = new Link();
-            var held = new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command
+            var held = new Command
                 { Buttons = SandboxInputFrame.MoveMask, StickX = 100 };
             using var client = new SandboxRemoteSession(link, readHeldInput: () => held);
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello();
             yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-            using var arena = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
-                new[] { 0, 1 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
-            var live = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true, arena: true);
+            using var arena = ArenaSimulation.Create(new JoltWorldFactory(),
+                new[] { 0, 1 }, 42, new ArenaRules());
+            var live = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true);
             foreach (var player in arena.Players)
             {
-                live.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                live.Players.Add(new ArenaSeat
                     { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Seat == 0 ? 5 : 1 });
             }
             link.Snapshot(live.ToByteString(), ByteString.Empty, 0, 0, true);
@@ -507,12 +418,12 @@ namespace AiNative.Examples.PhysicsPlayTests
                 yield return client.ConnectAsync("fixture", 1).ToCoroutine();
                 link.Hello();
                 yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-                using var arena = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
-                    new[] { 0, 1 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
-                var world = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true, arena: true);
+                using var arena = ArenaSimulation.Create(new JoltWorldFactory(),
+                    new[] { 0, 1 }, 42, new ArenaRules());
+                var world = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true);
                 foreach (var seat in arena.Players)
                 {
-                    world.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                    world.Players.Add(new ArenaSeat
                         { Seat = seat.Seat, BodyId = seat.BodyId, Lives = 5 });
                 }
                 link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
@@ -543,16 +454,16 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello();
             yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-            using var arena = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
-                new[] { 0, 1 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
-            var initial = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true, arena: true);
+            using var arena = ArenaSimulation.Create(new JoltWorldFactory(),
+                new[] { 0, 1 }, 42, new ArenaRules());
+            var initial = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true);
             foreach (var player in arena.Players)
             {
-                initial.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                initial.Players.Add(new ArenaSeat
                     { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Lives });
             }
             link.Snapshot(initial.ToByteString(), ByteString.Empty, 0, 0, true);
-            var third = SandboxWire.CreateWorld(client.PredictThrough(3)!, 1, false, prediction: true, arena: true);
+            var third = SandboxWire.CreateWorld(client.PredictThrough(3)!, 1, false, prediction: true);
             third.Players.Add(initial.Players);
             var live = client.LocalPrediction;
             client.PredictThrough(8);
@@ -580,7 +491,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             using var source = new JoltWorldFactory().Create();
             for (int i = 0; i < 3; i++)
             { source.Add(new BodyDefinition((ulong)i + 1, ShapeKind.Sphere, true, new V(.5f), new V(i * .94f, 0, 0), Q.Identity)); }
-            var seats = new[] { new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat { Seat = 0, BodyId = 1, Lives = 5 } };
+            var seats = new[] { new ArenaSeat { Seat = 0, BodyId = 1, Lives = 5 } };
             using var forecast = new SandboxPredictedBodies(new JoltWorldFactory(), source.GetBodies(), seats, 0);
             var playback = new ArenaPlayback();
             var history = new List<IReadOnlyList<ObservedBody>> { forecast.CurrentBodies };
@@ -662,89 +573,38 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
-        public IEnumerator ButtonRefreshReadsLiveStateAndStopsOnlyAfterTheReleaseReceipt()
+        public IEnumerator ArenaRetriesReleasedStickUntilConfirmedWithoutRepeatingJump()
         {
             var link = new Link();
-            var held = new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command { Buttons = 0 };
-            SandboxInputFrame.Press(held, Action.PushX, 2);
+            var held = new Command { Buttons = SandboxInputFrame.MoveMask, StickX = 100 };
             using var client = new SandboxRemoteSession(link, resendIntervalSteps: 3, readHeldInput: () => held);
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello();
             yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-            using var world = new JoltWorldFactory().Create();
-            world.Add(new BodyDefinition(2, ShapeKind.Box, true, new V(.5f), V.Zero, Q.Identity));
-            var bodies = world.GetBodies();
-            link.Snapshot(bodies, 100, 0, true);
-            client.PressButton(Action.PushX, 99);
-            client.PressButton(Action.PushY, 2);
+            var world = ArenaFrame().ToByteString();
+            link.Snapshot(world, ByteString.Empty, 100, 0, true);
+            client.PressButton(Action.Jump);
             client.UpdateNetwork();
 
-            void Poll(long step)
+            void Poll(long tick)
             {
-                link.Snapshot(bodies, step, 0, false);
+                link.Snapshot(world, ByteString.Empty, tick, 0, false);
                 client.UpdateNetwork();
             }
-            Poll(102);
             Poll(103);
-            held.Targets[0].Body = 3;
-            Poll(104);
-            // Only change the state returned by polling. No key-up event reaches the session.
+            held.StickX = 0;
             held.Buttons = 0;
-            held.Targets.Clear();
-            Poll(105);
-            link.Ack(4, false, 105);
-            Poll(108);
-            Poll(111);
-            link.Ack(5, true, 108);
+            Poll(104);
+            link.Ack(3, false, 105);
+            Poll(107);
+            Poll(110);
+            link.Ack(4, true, 108);
             Poll(120);
             var frames = link.Requests.Where(r => r.SubmitCommand != null)
                 .Select(r => SandboxWire.ReadCommand(r.SubmitCommand.Command)).ToArray();
-            ulong x = SandboxInputFrame.Bit(Action.PushX), y = SandboxInputFrame.Bit(Action.PushY);
-            CollectionAssert.AreEqual(new[] { x | y, x, x, 0UL, 0UL, 0UL }, frames.Select(frame => frame.Buttons));
-            Assert.AreEqual(2UL, frames[0].Targets.Single(target => target.Button == Action.PushX).Body);
-            Assert.AreEqual(3UL, frames[2].Targets.Single().Body);
-        }
-
-        [UnityTest]
-        public IEnumerator SwitchingPredictionKeepsWireTicksAndUsesTheLatestPartiallyConfirmedFrame()
-        {
-            var link = new Link();
-            using var client = new SandboxRemoteSession(link);
-            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
-            link.Hello();
-            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-            using var world = new JoltWorldFactory().Create();
-            world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity));
-            world.Add(new BodyDefinition(3, ShapeKind.Box, true, new V(.5f), new V(20, 0, 0), Q.Identity));
-            link.Snapshot(world.GetBodies(), 0, 0, true);
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
-            yield return client.SubmitAsync(Action.PushY, 2).ToCoroutine();
-            Assert.NotNull(client.LocalPrediction);
-            world.ApplyImpulse(2, V.UnitX);
-            world.ApplyImpulse(3, V.UnitX * 10);
-            world.Step(1f / 60);
-            link.Ack(1, true, 1);
-            link.Snapshot(world.GetBodies(), 1, 1, false);
-
-            client.SetPredictionEnabled(false);
-            Assert.IsNull(client.PredictThrough(3));
-            yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
-            Assert.IsNull(client.LocalPrediction);
-            var requests = link.Requests.Where(frame => frame.SubmitCommand != null).Select(frame => frame.SubmitCommand).ToArray();
-            CollectionAssert.AreEqual(new long[] { 1, 2, 3 }, requests.Select(request => request.RequestSequence));
-            Assert.GreaterOrEqual(SandboxWire.ReadCommand(requests[2].Command).PushTick, 2);
-            client.SetPredictionEnabled(true);
-            var preview = client.PredictThrough(4)!;
-            Assert.Greater(preview.Single(body => body.Id == 3).Position.X, 20,
-                "Resuming prediction must include the remote push in the latest frame.");
-            Assert.Greater(preview.Single(body => body.Id == 2).Velocity.Y, 0);
-            client.SetPredictionEnabled(false);
-            link.Ack(2, false, 2);
-            link.Ack(3, true, 3);
-            link.Snapshot(world.GetBodies(), 3, 3, false);
-            client.SetPredictionEnabled(true);
-            Assert.IsNull(client.LocalPrediction);
-            Assert.AreEqual(3, link.Requests.Count(frame => frame.SubmitCommand != null));
+            CollectionAssert.AreEqual(new[] { SandboxInputFrame.MoveMask | SandboxInputFrame.JumpMask,
+                SandboxInputFrame.MoveMask, 0UL, 0UL, 0UL }, frames.Select(frame => frame.Buttons));
+            CollectionAssert.AreEqual(new[] { 100, 100, 0, 0, 0 }, frames.Select(frame => frame.StickX));
         }
 
         [UnityTest]
@@ -871,257 +731,15 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.True(client.CanAct);
         }
 
-        [UnityTest]
-        public IEnumerator BallMovesBothBoxesItHitsBeforeAnotherServerFrame()
+        private static World ArenaFrame()
         {
-            // The space between the two boxes is wide enough to stop them touching each other.
-            return CheckPredictedCollisions(new[] { new V(.99f, .5f, -.65f), new V(.99f, .5f, .65f) },
-                new[] { (2UL, 3UL), (2UL, 4UL) });
-        }
-
-        [UnityTest]
-        public IEnumerator BallMovesThreeBoxesThroughSuccessiveContactsBeforeAnotherServerFrame()
-        {
-            return CheckPredictedCollisions(
-                new[] { new V(1.015f, .5f, 0), new V(2.035f, .5f, 0), new V(3.055f, .5f, 0) },
-                new[] { (2UL, 3UL), (3UL, 4UL), (4UL, 5UL) });
-        }
-
-        private static IEnumerator CheckPredictedCollisions(V[] boxes, (ulong, ulong)[] expectedContacts)
-        {
-            var link = new Link();
-            var owner = new GameObject("Predicted collision display");
-            owner.SetActive(false);
-            var frontend = owner.AddComponent<SandboxFrontend>();
-            var boxPrefab = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            var ballPrefab = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            try
+            using var arena = ArenaSimulation.Create(new JoltWorldFactory(), new[] { 0, 1 }, 42, new ArenaRules());
+            var frame = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true);
+            foreach (var player in arena.Players)
             {
-                frontend.Initialize(boxPrefab, ballPrefab);
-                frontend.Online(link);
-                var client = frontend.Session;
-                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
-                link.Hello();
-                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-
-                using var world = new JoltWorldFactory().Create();
-                world.Add(new BodyDefinition(1, ShapeKind.Box, false, new V(6, .5f, 6),
-                    new V(0, -.5f, 0), Q.Identity, friction: 0));
-                world.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f),
-                    new V(0, .5f, 0), Q.Identity, friction: 0));
-                for (int i = 0; i < boxes.Length; i++)
-                {
-                    world.Add(new BodyDefinition((ulong)i + 3, ShapeKind.Box, true, new V(.5f),
-                        boxes[i], Q.Identity, friction: 0));
-                }
-                world.Add(new BodyDefinition(10, ShapeKind.Box, true, new V(.5f),
-                    new V(0, .5f, 3), Q.Identity, friction: 0));
-                link.Snapshot(world.GetBodies(), 0, 0, true);
-                var rendered = boxes.Select((_, i) => owner.transform.Find($"Physics bodies/Body {i + 3}")).ToArray();
-                var untouched = owner.transform.Find("Physics bodies/Body 10");
-                var displacements = new float[boxes.Length];
-                yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
-                double deadline = Time.realtimeSinceStartupAsDouble + 2;
-                do
-                {
-                    frontend.Update();
-                    for (int i = 0; i < boxes.Length; i++)
-                    {
-                        displacements[i] = rendered[i].position.x - boxes[i].X;
-                    }
-                    if (displacements.All(distance => distance > .005f)) { break; }
-                    yield return null;
-                } while (Time.realtimeSinceStartupAsDouble < deadline);
-                Assert.AreEqual(0, client.Tick, "The client has only the pre-push frame.");
-                Assert.AreEqual(1, link.Requests.Count(frame => frame.SubmitCommand != null));
-                Assert.That(displacements, Has.All.GreaterThan(.005f));
-                Assert.That(untouched.position.x, Is.EqualTo(0).Within(.0001f));
-                Debug.Log("Predicted box X displacements before any server update: " + string.Join(", ", displacements));
-
-                // Check which bodies actually touched in this layout. No further frames are sent to the client.
-                var firstContact = new Dictionary<(ulong, ulong), int>();
-                world.ApplyImpulse(2, SandboxWire.PushImpulse(Action.PushX));
-                for (int step = 1; step <= 24; step++)
-                {
-                    foreach (var contact in world.Step(1f / 60))
-                    {
-                        if (contact.Started && contact.First != 1 && contact.Second != 1)
-                        {
-                            var pair = (contact.First, contact.Second);
-                            if (!firstContact.ContainsKey(pair)) { firstContact.Add(pair, step); }
-                        }
-                    }
-                }
-                CollectionAssert.AreEquivalent(expectedContacts, firstContact.Keys);
-                if (expectedContacts.All(pair => pair.Item1 == 2))
-                {
-                    Assert.AreEqual(1, firstContact.Values.Distinct().Count(), "The ball hits both boxes on the same step.");
-                }
+                frame.Players.Add(new ArenaSeat { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Lives });
             }
-            finally
-            {
-                frontend.Menu();
-                Object.Destroy(owner);
-                Object.Destroy(boxPrefab);
-                Object.Destroy(ballPrefab);
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator ConfirmedPushKeepsMovingForwardAcrossUnrevisedFramesAndReceipt() =>
-            CheckForwardMotion(false);
-
-        [UnityTest]
-        public IEnumerator PartialConfirmationPreservesTheSecondQueuedPush() => CheckForwardMotion(true);
-
-        private static IEnumerator CheckForwardMotion(bool twice)
-        {
-            var link = new Link();
-            var owner = new GameObject("Rollback display");
-            owner.SetActive(false);
-            var frontend = owner.AddComponent<SandboxFrontend>();
-            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            try
-            {
-                frontend.Initialize(box, sphere);
-                frontend.Online(link);
-                var client = frontend.Session;
-                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
-                link.Hello();
-                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-                using var revised = new JoltWorldFactory().Create();
-                revised.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity, friction: 0));
-                var old = revised.GetBodies();
-                using var firstOnly = new JoltWorldFactory().CreatePredictionWorld(old);
-                link.Snapshot(old, 0, 0, true);
-                client.SubmitAsync(Action.PushX, 2).GetAwaiter().GetResult();
-                var sent = link.Requests.Last().SubmitCommand;
-                var firstFrame = SandboxWire.ReadCommand(sent.Command);
-                Assert.AreEqual(1, firstFrame.PushTick);
-                long lead = firstFrame.TargetTick - firstFrame.PushTick;
-                long secondTarget = long.MaxValue;
-                var ball = owner.transform.Find("Physics bodies/Body 2");
-                float previous = ball.position.x;
-                for (int tick = 1; tick <= 42; tick++)
-                {
-                    if (tick == firstFrame.TargetTick)
-                    {
-                        revised.ApplyImpulse(2, V.UnitX);
-                        firstOnly.ApplyImpulse(2, V.UnitX);
-                    }
-                    if (twice && tick == 4)
-                    {
-                        client.SubmitAsync(Action.PushX, 2).GetAwaiter().GetResult();
-                        secondTarget = SandboxWire.ReadCommand(link.Requests.Last().SubmitCommand.Command).TargetTick;
-                        Assert.AreEqual(2, link.Requests.Count(r => r.SubmitCommand != null));
-                    }
-                    if (tick == secondTarget) { revised.ApplyImpulse(2, V.UnitX); }
-                    revised.Step(1f / 60);
-                    firstOnly.Step(1f / 60);
-                    if (tick == 22)
-                    {
-                        link.Ack(1, true, tick);
-                        if (twice)
-                        { Assert.AreEqual(4, SandboxWire.ReadCommand(link.Requests.Last().SubmitCommand.Command).PushTick); }
-                    }
-                    if (twice && tick == 28) { link.Ack(2, true, tick); }
-                    frontend.Update();
-                    Assert.GreaterOrEqual(ball.position.x, previous - .0001f, $"before snapshot {tick}");
-                    previous = ball.position.x;
-                    if (tick % 3 == 0)
-                    {
-                        if (tick < 22) { link.Snapshot(old, tick, 0, false); }
-                        else if (twice && tick < 28) { link.Snapshot(firstOnly.GetBodies(), tick, 1, false); }
-                        else { link.Snapshot(revised.GetBodies(), tick, twice ? 2 : 1, false); }
-                    }
-                    frontend.Update();
-                    Assert.GreaterOrEqual(ball.position.x, previous - .0001f, $"after snapshot {tick}");
-                    if (tick == 21) { Assert.Greater(ball.position.x, .05f, "the push is already visible"); }
-                    if (twice && tick == 27)
-                    {
-                        var stillPredicted = client.PredictThrough(tick);
-                        Assert.NotNull(stillPredicted);
-                        using var expected = new JoltWorldFactory().CreatePredictionWorld(revised.GetBodies());
-                        for (long extra = 0; extra < lead; extra++) { expected.Step(1f / 60); }
-                        Assert.That(stillPredicted![0].Position.X, Is.EqualTo(expected.GetBodies()[0].Position.X).Within(.001f),
-                            "Compare both worlds at the same target tick on the leading input timeline.");
-                    }
-                    previous = ball.position.x;
-                }
-            }
-            finally
-            {
-                frontend.Menu();
-                Object.Destroy(owner); Object.Destroy(box); Object.Destroy(sphere);
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator BoxMovesOnScreenBeforeConfirmationAndRejectedPushIsRemoved()
-        {
-            uint active = JoltWorldFactory.ActiveWorldCount;
-            var link = new Link();
-            var owner = new GameObject("Predicted client");
-            // Drive the real frontend in the test loop without mounting the unrelated room menu.
-            owner.SetActive(false);
-            var frontend = owner.AddComponent<SandboxFrontend>();
-            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            try
-            {
-                frontend.Initialize(box, sphere);
-                frontend.Online(link);
-                var client = frontend.Session;
-                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
-                link.Hello();
-                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
-                using var authority = new JoltWorldFactory().Create();
-                authority.Add(new BodyDefinition(1, ShapeKind.Box, false, new V(5,.5f,5), new V(0,-.5f,0), Q.Identity, friction:0));
-                authority.Add(new BodyDefinition(2, ShapeKind.Sphere, true, new V(.5f), new V(0,.5f,0), Q.Identity, friction:0));
-                authority.Add(new BodyDefinition(3, ShapeKind.Box, true, new V(.5f), new V(1.001f,.5f,0), Q.Identity, friction:0));
-                link.Snapshot(authority.GetBodies(), 0, 0, true);
-                var ball = owner.transform.Find("Physics bodies/Body 2");
-                var cube = owner.transform.Find("Physics bodies/Body 3");
-                float x = cube.position.x;
-                float y = ball.position.y;
-                double issued = Time.realtimeSinceStartupAsDouble;
-                yield return client.SubmitAsync(Action.PushX, 2).ToCoroutine();
-                yield return client.SubmitAsync(Action.PushY, 2).ToCoroutine();
-                Assert.AreEqual(2, link.Requests.Count(f => f.SubmitCommand != null && f.SubmitCommand.Pipelined), "both pushes are on the wire before either reply");
-                double deadline = issued + 2;
-                while ((cube.position.x <= x + 0.001f || ball.position.y <= y + 0.001f) &&
-                    Time.realtimeSinceStartupAsDouble < deadline)
-                { frontend.Update(); yield return null; }
-                double response = Time.realtimeSinceStartupAsDouble;
-                Assert.Greater(cube.position.x, x + 0.001f, "box must visibly move before any worker acknowledgement");
-                Assert.Greater(ball.position.y, y + 0.001f, "queued input must also predict");
-                link.Ack(1, false, 1);
-                Assert.AreEqual(2, link.Requests.Count(f => f.SubmitCommand != null));
-                authority.Step(1f / 60);
-                authority.ApplyImpulse(2, V.UnitY);
-                authority.Step(1f / 60);
-                link.Ack(2, true, 2);
-                link.Snapshot(authority.GetBodies(), 2, 2, false);
-                var byId = authority.GetBodies().ToDictionary(body => body.Id);
-                deadline = Time.realtimeSinceStartupAsDouble + 1;
-                while (Time.realtimeSinceStartupAsDouble < deadline)
-                {
-                    frontend.Update();
-                    if (Math.Abs(cube.position.x - byId[3].Position.X) < 0.001f &&
-                        Math.Abs(ball.position.y - byId[2].Position.Y) < 0.001f) { break; }
-                    yield return null;
-                }
-                Assert.That(cube.position.x, Is.EqualTo(byId[3].Position.X).Within(0.001));
-                Assert.That(ball.position.y, Is.EqualTo(byId[2].Position.Y).Within(0.001));
-                Debug.Log($"Prediction visual issued={issued:F6}, box visible={response:F6}, confirmed later, tick=2");
-            }
-            finally
-            {
-                frontend.Menu();
-                Object.Destroy(owner); Object.Destroy(box); Object.Destroy(sphere);
-            }
-            Assert.AreEqual(active, JoltWorldFactory.ActiveWorldCount);
+            return frame;
         }
     }
 }

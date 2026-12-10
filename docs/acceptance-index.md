@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 12361)
+Total output lines: 264
+
 # 当前验收总索引
 
 本页按能力列出实现、对应版本的验收环境与待补证据。复现当前玩法从[项目入口](../README.md)开始，下一轮交付与测量顺序见[工程路线图](roadmap.md)。
@@ -7,6 +10,10 @@
 整理基线为 2026-12-01 的主线 `af47aed`。该提交的 Windows 与 Linux 无头作业各通过 271 项引擎测试、335 项服务器测试，零失败、零跳过，平台比较作业通过。Unity 验收来自各模块列出的本机记录；本次文档整理复核了代码、工作流及已有报告。[主线 CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) · [工作流定义](../.github/workflows/build.yml)
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
+
+### 2026-12-10 单机与联机统一为球赛
+
+桌面单机通过主菜单开始，一人对三个电脑玩家。CLI 的 `physics-sandbox` 场景与存档采用游戏版本 3。本次在 Windows x64 上通过 287 项引擎测试、406 项服务端测试和 112 次真实 CLI 调用。Unity 6000.3.23f1 开启和关闭 Domain Reload 各通过 36 项 PlayMode、26 项 EditMode 测试，8 组球赛回放与 CLI 逐步吻合。IL2CPP Player 从菜单开局，三个电脑席位有输入，第 300 步掉落 3 个中立物体，退出后 Jolt 世界数为 0，再次开局恢复 5 点生命。四个独立客户端在第 300～420 步收到的 41 个共同快照完全一致，完成重连与胜负结算。Linux 实跑和两系统间的比较留待本版 CI。Windows 锁定还原时将已有的 `NU1903` 保留为告警。[Windows 验收数据](evidence/windows-clients/20261210-arena-only/summary.json) · [复现方法](../examples/unity/PhysicsSandbox/README.md#验证)。下方数据对应各条记录注明的被测版本。已删除源码的链接固定到迁移前的 `3154e12`，便于查阅当时的入口。
 
 ### 2026-12-10 四人球赛碰撞分离时的画面回拉
 
@@ -34,7 +41,7 @@ Windows x64 Release 通过 290 项引擎测试和 442 项服务端测试。Unity
 
 ### 2026-12-09 球赛视角、跳跃和单人陪测
 
-基于 `b03b637` 的本地工作区。Windows x64 Release 通过 290 项引擎测试、441 项服务端测试，Unity 6000.3.23f1 通过 64 项 PlayMode 测试，均为零失败、零跳过。迟到的跳跃与准时输入产生相同的完整快照。第 16 步跳起，冷却期内的重复输入没有延长冷却，第 316 步可再次起跳。PlayMode 检查了转向与跳跃共用一条输入、后续摇杆帧不携带跳跃。[服务端回算测试](../tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs) · [Unity 输入测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
+基于 `b03b637` 的本地工作区。Windows x64 Release 通过 290 项引擎测试、441 项服务端测试，Unity 6000.3.23f1 通过 64 项 PlayMode 测试，均为零失败、零跳过。迟到的跳跃与准时输入产生相同的完整快照。第 16 步跳起，冷却期内的重复输入没有延长冷却，第 316 步可再次起跳。PlayMode 检查了转向与跳跃共用一条输入、后续摇杆帧不携带跳跃。[服务端回算测试](../tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs) · [Unity 输入测试](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
 
 `arena-controls-final` 运行使用四个独立的 Windows IL2CPP Player 和两个网关。客户端在局内将上行调到 60 ms、下行调到 80 ms，点击跳跃后收到球心高度超过 1 米的权威快照；开启随机操作后观察到非零摇杆，关闭后收到零摇杆。第 300～420 步的 41 份共同快照逐份一致，单客户端断线重连和终局检查通过。截图可见 52° 斜视、四个 3×3 洞口、跳跃按钮和网络延迟入口。Player 的 `GameAssembly.dll` SHA-256 为 `23ce663489d0357f5084ddfcd60d93bafce41aa23e84056a12ce212397860591`。[四客户端驱动](../examples/unity/PhysicsSandbox/Assets/Play/ArenaClientSmoke.cs) · [试玩与复验](../examples/unity/PhysicsSandbox/README.md#联机球赛)
 
@@ -44,7 +51,7 @@ Android ARM64 IL2CPP APK 构建通过，两个资源包的 SHA-256 与 Android �
 
 `arena-frame-delta` 用四个 Windows IL2CPP 客户端复验帧差显示。对局截图中客户端 426 帧、已收服务端 429 帧，界面显示 `-3`。重连后数字继续更新，终局帧差为 `0`。Android ARM64 APK 构建通过，真机显示待验。[四客户端验收用例](../examples/unity/PhysicsSandbox/Assets/Play/ArenaClientSmoke.cs)
 
-`arena-input-target-final` 用四个 Windows IL2CPP 客户端和独立构建的服务端验证了输入目标帧。截图中客户端画面为 468 帧，已收服务端快照为 471 帧，输入目标为 475 帧，两个差值分别是 `-3` 和 `+4`。重连后目标继续更新，终局显示 `—`。14 项输入相关 .NET 测试和 64 项 Unity PlayMode 测试全部通过。PlayMode 对照了跳跃和紧接着转向的两条命令，两次预览值都等于命令携带的目标帧。Android ARM64 APK 构建通过，真机显示待验。[输入测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
+`arena-input-target-final` 用四个 Windows IL2CPP 客户端和独立构建的服务端验证了输入目标帧。截图中客户端画面为 468 帧，已收服务端快照为 471 帧，输入目标为 475 帧，两个差值分别是 `-3` 和 `+4`。重连后目标继续更新，终局显示 `—`。14 项输入相关 .NET 测试和 64 项 Unity PlayMode 测试全部通过。PlayMode 对照了跳跃和紧接着转向的两条命令，两次预览值都等于命令携带的目标帧。Android ARM64 APK 构建通过，真机显示待验。[输入测试](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
 
 ### 2026-12-09 PhysicsSandbox 四人联机球赛
 
@@ -59,9 +66,9 @@ Android ARM64 IL2CPP APK 构建通过，两个资源包的 SHA-256 与 Android �
 
 本次工作区基于 `d4e675f`。60 Hz 的用例在第 1 步同时按住前进并推一次球，第 7 步只补发前进。第 9 步的松手帧被故意丢弃，第 15 步的全零帧让服务器停止前进。延迟到第 22 步才交付该帧的成功回执，期间第 21 步又发了一次全零，确认后直到第 40 步均无操作消息。全过程只执行了一次推球。[输入包、服务器位移与推力次数断言](../tests/AiNative.Tests/ButtonInputSenderTests.cs)
 
-另有一组用真实 Jolt 沙盒房间丢弃第 3 步的松手输入，第 9 步收到补发后，箱子的最终位姿和速度与准时在第 9 步停止持续施力的对照逐项一致。Unity PlayMode 用 3 步间隔读取现场状态，覆盖漏掉松键通知、空帧遭拒后继续补发、稍早的空帧获确认后停发，以及同一个键的目标改变。[Jolt 房间用例](../tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs) · [Unity 实际发包用例](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
+另有一组用真实 Jolt 沙盒房间丢弃第 3 步的松手输入，第 9 步收到补发后，箱子的最终位姿和速度与准时在第 9 步停止持续施力的对照逐项一致。Unity PlayMode 用 3 步间隔读取现场状态，覆盖漏掉松键通知、空帧遭拒后继续补发、稍早的空帧获确认后停发，以及同一个键的目标改变。[Jolt 房间用例](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs) · [Unity 实际发包用例](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
 
-Windows x64 Release 通过 282 项引擎测试和 424 项服务端测试，Unity 6000.3.23f1 通过 44 项沙盒 PlayMode 测试。Windows x64 IL2CPP 双客户端在 `sandbox-button-refresh-20261209` 运行中到达第 376 步，权威状态一致，两端位置误差为零。重连、第二局及服务停机通过。`GameAssembly.dll` 的 SHA-256 为 `beb470f7ffc348c10a7df1cfcb5deab11f07c012f1f3c74bd90a9b75510b0e70`。[双客户端复验方法](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
+Windows x64 Release 通过 282 项引擎测试和 424 项服务端测试，Unity 6000.3.23f1 通过 44 项沙盒 PlayMode 测试。Windows x64 IL2CPP 双客户端在 `sandbox-button-refresh-20261209` 运行中到达第 376 步，权威状态一致，两端位置误差为零。重连、第二局及服务停机通过。`GameAssembly.dll` 的 SHA-256 为 `beb470f7ffc348c10a7df1cfcb5deab11f07c012f1f3c74bd90a9b75510b0e70`。[双客户端复验方法](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
 
 ### 2026-12-08 物理沙盒按目标步推箱子
 
@@ -74,81 +81,19 @@ Windows x64 Release、Jolt、60 Hz，同一个动态箱子，每组按 X 推 8 �
 
 同进程用单调时钟从点击采样量到结算回调，稳定组平均 54.12 → 83.98 ms，波动组平均 74.03 → 96.30 ms。该对照在新版代码上同时运行旧格式和目标步格式。另从原主线独立跑旧格式，稳定组和波动组分别回算 44、55 步，每次施力所在的步都与同进程旧格式一致。毫秒实测会随 Windows 调度有所波动。
 
-波动组 8 次上行耗时依次为 3、3、8、3、4、8、3、3 步。新版两次最慢的输入都在点击后第 8 步生效，与旧版相同。回算数只统计以前已经算过、这次重新执行的物理步，包含从检查点恢复后必须重跑的步。两席同时输入、迟到但与预测相同、同一帧多个按键、持续键松开及目标无效均有单独用例。[可复现的对照测试](../tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs) · [输入时钟与按键约定](realtime-prediction.md)
+波动组 8 次上行耗时依次为 3、3、8、3、4、8、3、3 步。新版两次最慢的输入都在点击后第 8 步生效，与旧版相同。回算数只统计以前已经算过、这次重新执行的物理步，包含从检查点恢复后必须重跑的步。两席同时输入、迟到但与预测相同、同一帧多个按键、持续键松开及目标无效均有单独用例。[可复现的对照测试](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/tests/AiNative.Server.Tests/Game/SandboxInputFrameTests.cs) · [输入时钟与按键约定](realtime-prediction.md)
 
-Windows 上 `dotnet test AiNative.sln -c Release --no-restore` 通过 279 项引擎测试和 423 项服务端测试，零失败、零跳过。Unity 6000.3.23f1 通过沙盒 43 项 PlayMode 测试，含同一次采样按两键只发一个目标步命令。Windows x64 IL2CPP、Direct3D 11 双客户端运行 `sandbox-input-frames-release`，两端在第 254 步的权威状态一致，位置误差均为零。另一段测试把模拟上行从 350 ms 突增到 500 ms，输入比目标步晚到 9 步，另一端收到修订并显示后续箱子运动。单机、重连、第二局及服务停机通过。`GameAssembly.dll` 的 SHA-256 为 `6062360123ae07432140dade256e8d67cd2c4d0f994b0655315ffcf4887b6fbe`。[Unity 测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs) · [双客户端复验](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
+Windows 上 `dotnet test AiNative.sln -c Release --no-restore` 通过 279 项引擎测试和 423 项服务端测试，零失败、零跳过。Unity 6000.3.23f1 通过沙盒 43 项 PlayMode 测试，含同一次采样按两键只发一个目标步命令。Windows x64 IL2CPP、Direct3D 11 双客户端运行 `sandbox-input-frames-release`，两端在第 254 步的权威状态一致，位置误差均为零。另一段测试把模拟上行从 350 ms 突增到 500 ms，输入比目标步晚到 9 步，另一端收到修订并显示后续箱子运动。单机、重连、第二局及服务停机通过。`GameAssembly.dll` 的 SHA-256 为 `6062360123ae07432140dade256e8d67cd2c4d0f994b0655315ffcf4887b6fbe`。[Unity 测试](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs) · [双客户端复验](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
 
 ### 2026-12-08 客户端预测与房间回算独立开关
 
-基于 `487f8ce` 的 Windows x64 工作区，用同一笔第 1 步点击、第 8 步到达的推球测试四种组合。预测开启时球在回执前移动。窗口为零时推力在第 8 步执行，窗口为 400 毫秒时补到第 1 步。四组各收到一次回执，最终物理状态分别与对应的按时执行对照一致。另用两个先后分配的房间核对设置在分配时固定。[四组合对照](../tests/AiNative.Server.Tests/Game/SandboxRollbackTests.cs) · [房间配置隔离](../tests/AiNative.Server.Tests/Game/RealtimeRoomLifecycleTests.cs)
+基于 `487f8ce` 的 Windows x64 工作区，用同一笔第 1 步点击、第 8 步到达的推球测试四种组合。预测开启时球在回执前移动。窗口为零时推力在第 8 步执行，窗口为 400 毫秒时补到第 1 步。四组各收到一次回执，最终物理状态分别与对应的按时执行对照一致。另用两个先后分配的房间核对设置在分配时固定。[四组合对照](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/tests/AiNative.Server.Tests/Game/SandboxRollbackTests.cs) · [房间配置隔离](../tests/AiNative.Server.Tests/Game/RealtimeRoomLifecycleTests.cs)
 
-Unity 6000.3.23f1 的 41 项沙盒 PlayMode 用例全部通过。真实对局菜单可以在推球等待回执时关、开预测。最新快照已包含第一笔推球和另一个箱子的移动时，恢复预测保留该移动，并只重放剩余输入。新游戏模板的联机运行时脚本另用该 Editor 的 C# 编译器和项目程序集编译通过。[Unity 切换与回执测试](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
+Unity 6000.3.23f1 的 41 项沙盒 PlayMode 用例全部通过。真实对局菜单可以在推球等待回执时关、开预测。最新快照已包含第一笔推球和另一个箱子的移动时，恢复预测保留该移动，并只重放剩余输入。新游戏模板的联机运行时脚本另用该 Editor 的 C# 编译器和项目程序集编译通过。[Unity 切换与回执测试](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxPredictionPlayTests.cs)
 
-Windows 上 `dotnet test AiNative.sln --no-restore` 通过 279 项引擎测试和 410 项服务端测试。用 `python scripts/server/verify_physics_clients.py --prediction --run-id sandbox-switches-20261208` 重新构建 Windows x64 IL2CPP Player，默认窗口下两个独立客户端在第 361 步取得相同权威状态，双方位置误差均为零。重连、第二个房间和服务停机通过。该次 `GameAssembly.dll` 的 SHA-256 为 `1723396e1c9f322dbbf6e366e94511f4c8379d9d9a252a524914f18ec410dc95`。[双客户端复现步骤](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
+Windows 上 `dotnet test AiNative.sln --no-restore` 通过 279 项引擎测试和 410 项服务端测试。用 `python scripts/server/verify_physics_clients.py --prediction --run-id sandbox-switches-20261208` 重新构建 Windows x64 IL2CPP Player，默认窗口下两个独立客户端在第 361 步取得相同权威状态，双方位置误差均为零。重连、第二个房间和服务停机通过。该次 `GameAssembly.dll` 的 SHA-256 为 `1723396e1c9f322dbbf6e366e94511f4c8379d9d9a252a524914f18ec410dc95`。[双客户端复现步骤](https://github.com/amuroray742-png/ai_native_game_engine/blob/3154e126ac4ecad16afc9f25930590d8062d26eb/examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
 
-Windows x64 Release 对比了 `487f8ce` 的原沙盒历史和本次公共组件。场景为 64 个动态球、60 步窗口、检查点间隔 6 步，第 84 步收到第 24 步的推力。先预热一次，再交替运行两种实现各 10 次。双方都从第 18 步检查点重放 66 步，保留 11 个检查点，物理状态字节合计 156,783（仅计物理载荷），发布的 6,288 字节世界快照逐字节一致。单次回算耗时原实现平均 4.83 ms、最大 7.51 ms，公共实现平均 4.61 ms、最大 7.22 ms。这些数值对应本机这一固定场景。[沙盒适配](../examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/SandboxPushHistory.cs) · [公共组件](../src/AiNative.Server.Rooms/FixedStepRollback.cs)
-
-### 2026-12-08 沙盒推球回看与命中改判
-
-基于 `88ed8b1` 的本次工作区在 Windows x64 通过全部 398 项服务端测试。窗口用例覆盖 0、16、17、199、400、1000 毫秒及无效配置。两席房间在第 21 步向双方发布碰撞，第 24 步补入 B 在第 2 步推开箱子的操作。两席随后都读到落空，最终位姿和速度与按时执行一致，A 重发原请求仍取得第 12 步的回执。[窗口与按时执行对照](../tests/AiNative.Server.Tests/Game/SandboxRollbackTests.cs) · [两席命中改判用例](../tests/AiNative.Server.Tests/Game/SandboxRoomTests.cs)
-
-另用默认 400 毫秒配置执行 `python scripts/server/verify_physics_clients.py --prediction --run-id sandbox-rewind-20261208`。Unity 6000.3.23f1 重新构建 Windows x64 IL2CPP Player，两端在模拟延迟下推球，最终同在第 365 步，位置误差为零。单机存读档、联机重连与第二局通过。该次 Player 的 `GameAssembly.dll` SHA-256 为 `065558ce47260a0bcb65198a59964581e459af3c9eda899576c5c6fc83ef548f`。[双客户端复现步骤](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
-
-### 2026-12-08 公共联机能力复验
-
-在 Windows x64 和 Unity 6000.3.23f1 上验证本轮提取。279 项引擎测试、387 项服务器测试全部通过，包含新玩法在一步中自行暂停，以及房间带着未结输入关闭的场景。棋盘的两个 IL2CPP Player 断线恢复后，16 份客户端观察和 13 个 Worker 检查点与 CLI 一致。沙盒在 350 毫秒模拟延迟下双人推球，最终两端都停在第 358 步，位置误差为零。沙盒开启与关闭域重载各通过 55 项 PlayMode 和 26 项 EditMode，10 组 CLI 对照通过。独立生成的游戏通过 3 项 PlayMode 测试。[被测版本、Player 指纹与复现入口](evidence/shared-multiplayer/20261208/summary.json)
-
-### 2026-12-07 Windows 新版复验
-
-主线 `30e1e80` 的 Windows、Linux CI 各通过 278 项引擎测试、376 项服务器测试和 108 次独立 CLI 调用。已核对两平台 TRX 及比较制品，五组回放均为 `HostTracesMatched`。[主线 CI](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/47300778498)
-
-本机使用 Windows 10 x64、Unity 6000.3.23f1 和 Direct3D 11。GridGame 首轮完成对局后，客人退出时仍访问了已销毁的棋盘。修复后，Windows IL2CPP 单机能结算、返回菜单并再开一局。双 Player 和双独立 Editor 都在断线换网关后完成对局，每轮两端的 16 份棋盘记录和服务器回放的 13 个检查点都与 CLI 相符。双独立 Editor 另修正了首次进入 Play 模式的时机，两侧退出日志均通过异常检查。开启和关闭域重载各通过 18 项 PlayMode，另通过 2 项 EditMode，四组快慢表现轨迹与 CLI 一致。[GridGame 复验入口](../examples/unity/GridGame/README.md) · [被测文件与结果](evidence/windows-clients/20261207/summary.json)
-
-PhysicsSandbox 在 `30e1e80` 上开启和关闭域重载各通过 55 项 PlayMode、26 项 EditMode，10 组轨迹与 CLI 一致。双 Player 首轮发现联机测试读取邀请码文件时与写入方冲突，改为写完后再发布。用同一个修复后 IL2CPP 包执行两轮单机和双人联机，覆盖存读档、运行中及暂停时换网关、交换房主再开局、模拟延迟下随机推球和连续四次推球。两轮双方在同一服务器步的最终位置误差均为零，六个本地服务均正常退出。[Windows 操作步骤及逐帧记录](../examples/unity/PhysicsSandbox/README.md#windows-双客户端验证)
-
-Unity 结果来自本机自动操作。合并提交的 CI 与本次工作区的 Unity 修复分别保留版本和指纹，本轮未做人工试玩。
-
-### 统一游戏模板与联机房间
-
-2026-12-03，Apple M4 Pro、macOS 26.7.3、Unity 6000.3.23f1 和 .NET SDK 10.0.202。外部游戏的规则从每次加 1 改为加 2 后，Unity 场景、Runner 和服务端演示都算出了新分数。直接创建联机游戏、给定制单机游戏添加联机、换目录递归克隆后执行 `prepare` 三条路径，都各用两个独立 Mac 玩家进程建房、加入、执行操作、离房，再交换房主开第二局。测试同时替换过房间预制体上的建房按钮，并在旧版生成器的原始项目升级后通过了 PlayMode。每组结束后检查了四个本地服务正常关闭。[三条路径的版本、程序指纹和逐玩家结果](evidence/unified-template/20261203/summary.json) · [复验脚本](../scripts/test_generated_room_clients.py)
-
-定制项目从 10 分开始，新增接受数量参数的 Deduct 操作。A、B 依次扣 2 分时，两端都显示 10 → 8 → 6。另用真实网络重复提交 A 的序号 1，服务端返回了相同的第 1 步回执，B 刷新仍为 8。随后 B 用自己的序号 1 扣分，双方在第 2 步看到 6。[网关回执及双方权威快照](evidence/unified-template/20261203/deduct-retry.json)
-
-房间回归检查了四人到齐自动开始、达到最低人数由房主开始、锁定名单、掉线和正式退出、按加入顺序移交房主、初始即结束时保留第 0 步。私牌用例解码了双方实际收到的协议字节。固定步预测另外用两个带延迟的 Mac 客户端验证了球和箱子在回执前移动，并量化了校正效果。[房间测试](../tests/AiNative.Server.Tests/Game/HostedRoomTests.cs) · [双人碰撞实测](evidence/physics-sandbox-macos/20261203/realtime-prediction.json)
-
-本次在 `73c5805` 通过 273 项引擎测试、363 项服务端测试。Mac 通过 3 项基础生成器测试和 6 项功能测试。选装 Jolt 的脚手架矩阵在 `8195dfa`、Ubuntu 24.04.4 x64 容器中通过全部 6 项，容器运行在 Apple Silicon 上。Windows x64 本次未复验。GridGame 双 Mac 玩家对局及 Worker 回放与 CLI 一致，PhysicsSandbox 在两种域重载设置下的 PlayMode、EditMode 和读档续局比较通过。
-
-### PhysicsSandbox 统一菜单与 macOS 双人沙盒
-
-两个 Mac 客户端的自动测试给上行请求增加了 350 毫秒延迟。A 单独推球后，B 收到修订快照时，服务器上的球已移动 6.34 厘米，B 画面里的球在这一帧的位移为 0。约 8 毫秒后 B 看到球动，约 59 毫秒后看到箱子动。Unity PlayMode 另验证了碰撞链平滑追赶、无关物体照常显示，以及另一位玩家接手推球时的本地响应。[程序指纹及实测数据](evidence/physics-sandbox-macos/20261203/observer-catchup.json)
-
-2026-12-03 在同一局打开两个 Mac 客户端人工复测。A 增加 350 毫秒上行延迟，B 直连本地服务器。试玩确认推球和箱子的表现符合预期。
-
-2026-12-03 在 `d0d35e2` 加本次回滚改动的工作区重新构建了 Mac IL2CPP 客户端。双人同时推球、上行额外延迟 350 毫秒时，A 在 99.6 毫秒看到箱子移动，383.7 毫秒收到回执。两人最终停在第 228 步，画面位置与服务器快照的误差均为 0。Unity PlayMode 另验证了球同时撞动两个箱子和三个箱子的连锁碰撞；两次都只给 A 发送过推球前的服务器快照。[被测版本、程序指纹及实测数据](evidence/physics-sandbox-macos/20261203/push-rollback.json) · [服务器回滚及窗口边界](realtime-prediction.md#晚到的推球怎样补算)
-
-在 Apple M4 Pro、macOS 26.7.3、Unity 6000.3.23f1 上打包并运行了 arm64 IL2CPP 客户端。交付的应用先从主菜单进入单机，完成暂停、输入、存档、读档和返回。随后打开两个客户端，通过联机界面建房、加入并共同操作物体。房主可以暂停、继续和重开，客人的重开请求被服务器拒绝。分别在运行中和暂停时断开连接并切换网关，双方看到同一份恢复结果。第一局离房后双方回到大厅，原客人建房，原房主加入了第二局。[应用和源码指纹](evidence/physics-sandbox-macos/20261203/summary.json) · [主菜单](evidence/physics-sandbox-macos/20261203/menu.png) · [双人沙盒](evidence/physics-sandbox-macos/20261203/shared-world.png) · [复现步骤](../examples/unity/PhysicsSandbox/README.md)
-
-2026-12-03 在本机用两个 Mac 客户端人工试玩，确认可以建房、加入，离房后也能再开第二局。
-
-PhysicsSandbox 在开启、关闭 Domain Reload 时各通过 29 项 PlayMode 和 26 项 EditMode 测试，10 组回放与 CLI 逐 Tick 对照通过。本机 .NET 引擎和服务器测试分别通过 273 项和 341 项。共用的联机代码也用 GridGame 双 Editor 和两个 Mac 客户端复测，双方棋盘与 CLI 的 16 份记录、Worker 的 13 个检查点吻合。该轮使用 Mac。其后的 Windows 客户端及 Windows／Linux 无头验证见[12 月 7 日复验](#2026-12-07-windows-新版复验)。
-
-### GridGame 统一菜单与 macOS 客户端
-
-2026-12-02 在 Apple Silicon Mac、Unity 6000.3.23f1 上验证了中文菜单、单机和双人联机。Mac Editor 开启、关闭 Domain Reload 各通过 18 项 PlayMode 检查，另有 2 项 EditMode 检查。四组单机记录各与 CLI 的 16 个检查点一致。两名联机客户端在每轮均完成跨网关恢复和对局。
-
-同一个 arm64、IL2CPP、Metal 的 `.app` 先独立完成移动、攻击、结束回合、重开和返回菜单，再启动两个进程，通过联机 UI 创建和加入房间，在第 1 步断开后换网关重连。双方 16 份棋盘记录和 Worker 回放的 13 个检查点与 CLI 相符。取消离房后可以继续对局，在第二场进行中确认离房后对方收到结束通知。两个客户端正常退出，六个服务均正常停机。输入框由程序填入，UI 按钮用 Unity 事件操作。最终包补充了等待启动画面淡出后再截图的处理，并重新执行了单机和联机验证。后续 Windows 编辑器和客户端结果见[12 月 7 日复验](#2026-12-07-windows-新版复验)。[源码与制品指纹、实测结果](evidence/gridgame-macos/20261202/summary.json) · [菜单截图](evidence/gridgame-macos/20261202/menu.png) · [联机窗口](evidence/gridgame-macos/20261202/lobby.png) · [复现命令](../examples/unity/GridGame/README.md#在-mac-上打包和测试)
-
-同日在 Mac 上复验了胜负后的自动返回。单机显示胜方 3 秒后回到主菜单，可以重新开局。联机双方都看到胜方后自动回到仍保持连接的大厅，随后成功建房、加入第二局。复测还覆盖了对手最后一击时已打开离房确认框，以及在终局断线后重连。两种 Domain Reload 设置各通过 18 项 PlayMode 检查，2 项 EditMode 检查通过。[结算修复的实测记录和客户端指纹](evidence/gridgame-macos/20261202-result-return/summary.json)
-
-### 独立单机游戏模板
-
-2026-12-01 在 Windows、.NET SDK 10.0.202、Unity 6000.3.23f1 验证了 `3462d7d`。从框架仓库外生成游戏，PlayMode 测试向 Main 场景的按钮发送点击，分数从 0 变为 1。只改游戏规则的一行后分数变为 2。将游戏递归克隆到另一路径，按 README 准备 DLL，点击仍得 2。三轮 CLI 的分数、回放与读档续局均符合预期，框架子模块保持干净。迁移使用本地 Git 对象提供被测提交。无头用例已加入 Windows/Linux 工作流，本次结果来自本机。[操作步骤](../templates/singleplayer/README.md) · [仓库迁移测试](../scripts/test_new_game.py) · [场景测试](../templates/singleplayer/Unity/Assets/Tests/ScorePlayTests.cs)
-
-### 可选物理与联机依赖
-
-2026-12-01 在 Windows x64 和 Ubuntu 24.04.3 x64（WSL 1）本机验证了 `7c1f003`。每个平台均通过 5 项脚手架用例和 3 项原模板用例。覆盖四种新建组合、两种添加顺序、PR #54 项目升级、跨目录克隆恢复、冲突重试和写入失败回滚。测试实际推进 Jolt 世界，往返编解码公开 Protobuf 消息，并用游戏 Runner 提供的身份和配置摘要生成并校验本机部署清单。复现命令为 `python scripts/test_game_features.py` 和 `python scripts/test_new_game.py`。[无头矩阵](../scripts/test_game_features.py)
-
-同一提交在 Windows Unity 6000.3.23f1 通过 3 项 PlayMode 检查。本次先将单机规则改为每次加 2，再添加两种依赖。原场景点击后显示 2，Jolt 步进和网络协议往返均通过。运行 `python scripts/verify_game_editor.py <框架仓库外的新目录>` 可在新游戏上复验这三项检查。[Editor 验收](../scripts/verify_game_editor.py)
+Windows x64 Release 对比了 `487f8ce` 的原沙盒历史和本次公共组件。场景为 64 个动态球、60 步窗口、检查点间隔 6 步，第 84 步收到第 24 步的推力。先预热一次，再交替运行两种实现各 10 次。双方都从第 18 步检查点重放 66 步，保留 11 个检查点，物理状态字节…3361 tokens truncated…目录>` 可在新游戏上复验这三项检查。[Editor 验收](../scripts/verify_game_editor.py)
 
 ### GridGame 联机服务器
 

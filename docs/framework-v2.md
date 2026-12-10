@@ -31,7 +31,7 @@ Submit 分配连续输入序号并入队。Advance 消费调用开始时全部�
 
 手动模式 ticksPerSecond=0、DeltaSeconds=0；固定频率为创建时确定的整数频率，PhysicsSandbox 为60。Core 不访问墙上时间。宿主决定何时调用 Advance，并负责采样与追赶，不在 Core 引入累积器或系统调度。
 
-固定频率宿主把实时输入交给提交后下一个尚未执行的 Tick。同一 Tick 开始前的多条输入按提交序号消费一次，补步和暂停均沿用这条规则。PhysicsSandbox 的暂停输入策略、具体帧序列和检查点见[Unity 实施与验收](phase-3-physics-sandbox-unity-plan.md)。
+固定频率宿主把实时输入交给提交后下一个尚未执行的 Tick。同一 Tick 开始前的多条输入按提交序号消费一次，补步和暂停均沿用这条规则。桌面单机球赛在本机采样摇杆和跳跃，联机球赛按命令携带的目标步执行。[球赛操作说明](../examples/unity/PhysicsSandbox/README.md)
 
 业务拒绝须保证该输入不改变游戏状态或消耗随机数；Core 检查随机不变量，游戏测试验证状态不变量。后续输入、计时与物理继续运行。意外异常使实例故障，后续正常操作失败，只有释放可继续。计数溢出明确失败；Submit 溢出发生在入队之前。
 
@@ -55,9 +55,9 @@ Jolt 原始 BodyManager::RestoreState 使用手动锁，不保证读取异常时
 
 原生复用 joltc 的 Update2、TempAllocator 及物理设置 Get/Set；临时分配器初始 16 MiB，使用上游 malloc fallback，配置进入构建清单。专用扩展仅保留完整内部状态、单线程 jobs、异常安全创建与最终 registry 清理。
 
-沙盒的强类型 Play 会话和 CLI 视图共享同一实例。托管 `IPhysicsWorld.GetBodies()` 现在返回 `IReadOnlyList<ObservedBody>`。每个观察从世界登记的不可变定义复制形状与尺寸，并附带本 Tick 的位姿、速度及活动状态。已有物理接口实现需更新签名并重新编译。v2 存档的 `state.bodies` 仍写入原有诊断字段，几何定义仍由原物理快照恢复。[几何观察](../src/AiNative.Physics/PhysicsTypes.cs)
+球赛的 `ArenaModule` 将 Unity 的强类型会话和 CLI 接到 `ArenaSimulation`。游戏版本 3 的单机状态保存席位、生命、摇杆、跳跃冷却、终局步、随机数、下个实体编号、待增删刚体及完整物理快照。刚落洞或掉落时，待变更列表描述已经公布、将在下一次物理步同步到 Jolt 的物体，读档会恢复这一边界。[球赛状态编码](../examples/AiNative.PhysicsSandbox.Hosting/ArenaData.cs) · [物理观察](../src/AiNative.Physics/PhysicsTypes.cs)
 
-PhysicsSandbox 游戏 JSON 中的有限 binary32 数值沿用 .NET CLI 的最短可往返十进制表示。Mono 的写入长度、负零及接近两个浮点值中点时的读取结果会与 .NET 不同，沙盒适配在 Mono 中使用显式的最近值、同距取偶规则，保留负零。原生 ABI、快照字段和游戏版本沿用 v2。[数值编解码](../examples/AiNative.PhysicsSandbox.Hosting/PhysicsJsonFloat.cs)
+PhysicsSandbox 游戏 JSON 中的有限 binary32 数值沿用 .NET CLI 的最短可往返十进制表示。Mono 的写入长度、负零及接近两个浮点值中点时的读取结果会与 .NET 不同，球赛适配在 Mono 中使用显式的最近值、同距取偶规则，保留负零。物理后端使用 ABI 4。[数值编解码](../examples/AiNative.PhysicsSandbox.Hosting/PhysicsJsonFloat.cs)
 
 ## v2 文件协议
 
@@ -69,7 +69,7 @@ PhysicsSandbox 游戏 JSON 中的有限 binary32 数值沿用 .NET CLI 的最短
 {"formatVersion":2,"gameId":"grid-game","gameVersion":1,"configuration":{"width":5,"height":5,"obstacles":[],"units":[{"id":1,"side":"A","position":{"x":0,"y":0},"health":4},{"id":2,"side":"B","position":{"x":2,"y":0},"health":4}],"actionPointsPerTurn":2,"attackDamage":2}}
 ```
 
-具体配置与操作以[GridGame](../examples/data/grid.scenario.json)、[PhysicsSandbox](../examples/data/physics.scenario.json)为可执行材料，games/describe 提供模块与能力描述。协议版本与游戏版本是两个不同维度：外层保持2，GridGame为1，PhysicsSandbox因新增必填线程配置和快照ABI升为2。旧物理记录明确拒绝，按新场景重新生成。
+具体配置与操作以[GridGame](../examples/data/grid.scenario.json)、[PhysicsSandbox](../examples/data/physics.scenario.json)为可执行材料，games/describe 提供模块与能力描述。协议版本与游戏版本是两个不同维度：JSON 外层为 2，GridGame 游戏版本为 1，PhysicsSandbox 球赛游戏版本为 3。球赛场景包含 2～4 个席位、掉落间隔、每批和全场上限及物理工作线程数。旧游戏版本 2 的自由沙盒材料可在对应旧提交读取。
 
 命令文件：
 
@@ -86,7 +86,7 @@ PhysicsSandbox 游戏 JSON 中的有限 binary32 数值沿用 .NET CLI 的最短
 | formatVersion / gameId / gameVersion | 外层协议与显式模块注册身份 |
 | configuration / configHash | 内嵌规范化配置及内容摘要 |
 | runtime | tick、submitted、processed、pending、ticksPerSecond、randomAlgorithm、randomState |
-| state | 模块完整恢复状态；物理示例含 nextId、physics.backend/data/hash、bodies 诊断 |
+| state | 模块完整恢复状态，球赛包含玩家、掉落和 Jolt 检查点 |
 | stateHash | gameId/gameVersion/configHash/runtime/state 的规范 JSON 摘要 |
 | environment | runtime、os、architecture、buildHash、components（实际加载代码/原生材料摘要） |
 
@@ -117,7 +117,7 @@ SequentialPresentationQueue要求同实例连续Tick，BeginNext→检查IsActiv
 
 [Unity Play](unity-play-host.md) 与 CLI 共用 `GameRegistry.ReadScenario`。GridGame 的 `CreatePlay` 返回同一会话的强类型入口和工具协议视图。场景宿主向 `IPlaySession` 提交类型化命令并接收 `AdvanceTick` 的帧，CLI 从 `IGameModule.Create` 取得 `IHostedGame`。GridGame 的跨帧验收使用 `HostVerification.RecordSteps`，通过实际场景入口执行每个操作，在交还最后一个检查点前冻结终局状态。
 
-固定频率 Unity 会话由 `PlayHost.Pump` 独占推进。验收模式在实际提交返回后和每个单步完成后调用 `HostTraceRecorder`，从同一会话捕获状态并核对相邻操作。单步观察回调内禁止再次推进、提交、替换或释放宿主。CLI 的主动驱动与 Unity 的被动记录使用同一检查点与回放编码。帧日志单列实际绘制的前后 Tick 与插值比例。[PhysicsSandbox 验收](phase-3-physics-sandbox-unity-plan.md)
+固定频率 Unity 会话由 `PlayHost.Pump` 独占推进。验收模式在实际提交返回后和每个单步完成后调用 `HostTraceRecorder`，从同一会话捕获状态并核对相邻操作。单步观察回调内禁止再次推进、提交、替换或释放宿主。CLI 的主动驱动与 Unity 的被动记录使用同一检查点与回放编码。球赛的运行和验证入口见[PhysicsSandbox](../examples/unity/PhysicsSandbox/README.md#验证)。
 
 RealtimePresentationBuffer保留Previous/Current两个观察，插值由表现适配按时间设置完成。PresentationEvents独立FIFO，含输入结果和事件，不附带历史完整观察。TakeEvents只取一次，延迟回调执行前检查IsActive；Reset清空旧批次并更换generation。IsAt检查当前指定Tick及该Tick事件已取出，宿主仍负责应用完成与相机/UI刷新。不会无限保存历史画面，也不会为截图清空未来所有表现。
 
