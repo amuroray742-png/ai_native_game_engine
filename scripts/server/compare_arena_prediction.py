@@ -64,6 +64,19 @@ def summarize(report):
             "peakPoseErrorMm": stats(peaks.values()), "predictionMsPerFrame": stats(cpu),
             "predictionMsAt60Neutrals": stats(full), "firstForecastAtTarget": first_at_target,
             "executedAtTarget": sum(int(r["tick"]) == int(r["target"]) for r in applied)}
+        frames = [r for r in events if r["kind"] == "cpu_ms"]
+        if "rebased" in frames[0]:
+            predicted = [r for r in events if r["kind"] == "predicted_jump"]
+            result["profiles"][profile]["predictionWork"] = {
+                "forwardSteps": sum(int(r["forward_steps"]) for r in frames),
+                "replayedSteps": sum(int(r["replay_steps"]) for r in frames),
+                "forwardMs": sum(float(r["forward_ms"]) for r in frames),
+                "replayMs": sum(float(r["replay_ms"]) for r in frames),
+                "matchedSnapshots": sum(int(r["matched"]) for r in frames),
+                "rebasedSnapshots": sum(int(r["rebased"]) for r in frames),
+                "observedLocalJumps": len(predicted),
+                "localJumpsAtTarget": sum(int(r["tick"]) == int(r["target"]) for r in predicted),
+            }
     return result
 
 

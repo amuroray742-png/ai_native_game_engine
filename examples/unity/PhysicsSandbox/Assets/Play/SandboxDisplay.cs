@@ -42,7 +42,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Draw(long fromTick, IReadOnlyList<ObservedBody> previous,
             long toTick, IReadOnlyList<ObservedBody> current, float fraction, float correctionBlend = 1f,
-            SandboxObserverPlayback playback = null, IReadOnlyList<ArenaSeat> players = null)
+            SandboxObserverPlayback playback = null, IReadOnlyList<ArenaSeat> players = null, ArenaPlayback arenaPlayback = null)
         {
             _visible.Clear();
             // Both observations are sorted by stable ID. Skip bodies removed between the two ticks.
@@ -61,7 +61,7 @@ namespace AiNative.Examples.PhysicsPlay
                 var appearance = (body.Shape, body.Size, seat);
                 // A rollback may reuse an allocated ID for a different spawn.
                 if (_appearance.TryGetValue(body.Id, out var shown) && shown != appearance)
-                { Remove(body.Id, playback); }
+                { Remove(body.Id, playback, arenaPlayback); }
                 bool created = !_objects.TryGetValue(body.Id, out var item);
                 if (created)
                 {
@@ -100,7 +100,13 @@ namespace AiNative.Examples.PhysicsPlay
                     position.y = .10f;
                     if (created) { item.transform.localScale = new Vector3(body.Size.X * 2, .20f, body.Size.Z * 2); }
                 }
-                if (!created && body.Dynamic && playback != null)
+                if (body.Dynamic && arenaPlayback != null)
+                {
+                    var pose = arenaPlayback.Present(index, body, new Pose(item.transform.position, item.transform.rotation), created);
+                    position = pose.position;
+                    rotation = pose.rotation;
+                }
+                else if (!created && body.Dynamic && playback != null)
                 {
                     var pose = playback.Present(index, body, new Pose(position, rotation),
                         new Pose(item.transform.position, item.transform.rotation), correctionBlend);
@@ -115,20 +121,21 @@ namespace AiNative.Examples.PhysicsPlay
                 if (!_visible.Contains(id)) { _removed.Add(id); }
             }
             foreach (ulong id in _removed)
-            { Remove(id, playback); }
+            { Remove(id, playback, arenaPlayback); }
             _drawn = current;
             FromTick = fromTick;
             ToTick = toTick;
             Fraction = fraction;
         }
 
-        private void Remove(ulong id, SandboxObserverPlayback playback)
+        private void Remove(ulong id, SandboxObserverPlayback playback, ArenaPlayback arenaPlayback)
         {
             _objects[id].SetActive(false);
             Object.Destroy(_objects[id]);
             _objects.Remove(id);
             _appearance.Remove(id);
             playback?.Remove(id);
+            arenaPlayback?.Remove(id);
         }
 
         internal static Color PlayerColor(int seat) => seat switch

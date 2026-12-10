@@ -1,0 +1,67 @@
+{
+  "platform": "Windows x64 / Unity 6000.3.23f1 / IL2CPP / D3D11",
+  "simulatedUplinkMs": 0,
+  "simulatedDownlinkMs": 0,
+  "gameAssemblySha256": "5145fd350c2253bd0c76d09a607f9c2c96cb5cd02ee112e267f9ee022379a40a",
+  "zipSha256": "c4e089bbd373a8749b097649e5092ff570f4ff49bd0665a68e137db7cdcc9f44",
+  "sourceSha256": {
+    "ArenaPlayback.cs": "720eaa7953bd2095e6e32a0dc51e40373c6b054a8744775fee778c9d8bc77b77",
+    "ArenaContactSmoke.cs": "133221707c730ddc723d254087b0fd57c69b487324930e97460e41f6b6aff488",
+    "ArenaClientSmoke.cs": "cdd50de6a7b11609fc49b2a9c83277db24e99b38990f44a5a7503fe94b22bf77",
+    "SandboxFrontend.cs": "ab34285138edf5213e48a8af7f6adbdcf01d8e47d88d8249db5bbe8ed236e743"
+  },
+  "matches": {
+    "push-1": {
+      "frames": 60,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 81,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0
+    },
+    "push-2": {
+      "frames": 60,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 81,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.0,
+      "rejoined": false,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0
+    },
+    "reverse-1": {
+      "frames": 101,
+      "releases": 1,
+      "slowedFrames": 23,
+      "commonSnapshots": 81,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 216.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0
+    },
+    "reverse-2": {
+      "frames": 93,
+      "releases": 1,
+      "slowedFrames": 26,
+      "commonSnapshots": 80,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 216.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0
+    }
+  }
+}

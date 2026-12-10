@@ -71,6 +71,12 @@ namespace AiNative.Hosting
         /// snapshot between input changes, even after its last pending request has been confirmed.</summary>
         public void Correct(long tick, long processedRequest, Func<TWorld> restoreVisibleState, Func<TCommand, long>? serverStep,
             bool predictFromBaseline)
+            => Reconcile(tick, processedRequest, restoreVisibleState, serverStep, predictFromBaseline, false);
+
+        /// <summary>Advance the authoritative baseline without losing the live world when its saved
+        /// state at this exact tick matches. The new restore point is still needed for later rejection.</summary>
+        public void Reconcile(long tick, long processedRequest, Func<TWorld> restoreVisibleState,
+            Func<TCommand, long>? serverStep, bool predictFromBaseline, bool matchesAtTick)
         {
             if (tick < _baseline || processedRequest < _processed)
             { return; }
@@ -84,13 +90,19 @@ namespace AiNative.Hosting
             foreach (var input in _pending)
             {
                 if (serverStep != null)
-                { input.Step = input.AppliedAt ?? serverStep(input.Command); }
+                {
+                    long revised = input.AppliedAt ?? serverStep(input.Command);
+                    if (input.Step != revised && Math.Min(input.Step, revised) <= Tick)
+                    { matchesAtTick = false; }
+                    input.Step = revised;
+                }
                 if (!_useTargetSteps && input.Step <= tick)
                 { input.Step = checked(tick + 1); }
             }
             _restore = restoreVisibleState;
             _predictFromBaseline = predictFromBaseline;
-            Rebuild(Tick);
+            if (!(matchesAtTick && _useTargetSteps && World != null && tick <= Tick))
+            { Rebuild(Tick); }
         }
 
         public void Predict(long requestSequence, TCommand command) =>

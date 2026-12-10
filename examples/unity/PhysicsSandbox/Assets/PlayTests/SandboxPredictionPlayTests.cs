@@ -516,6 +516,8 @@ namespace AiNative.Examples.PhysicsPlayTests
                         { Seat = seat.Seat, BodyId = seat.BodyId, Lives = 5 });
                 }
                 link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
+                // At the edge of the lead window the paced clock has already simulated the preceding tick.
+                Assert.Less(client.PredictThrough(lead - 1)!.Single(b => b.Id == arena.Players[0].BodyId).Velocity.Y, .2f);
                 client.PressButton(Action.Jump);
                 client.UpdateNetwork();
                 var command = SandboxWire.ReadCommand(link.Requests.Single(r => r.SubmitCommand != null).SubmitCommand.Command);
@@ -531,6 +533,132 @@ namespace AiNative.Examples.PhysicsPlayTests
                 yield return null;
                 Assert.Less(client.PredictThrough(lead + 2)!.Single(b => b.Id == id).Velocity.Y, .2f);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator ArenaMatchingHistoryKeepsLiveWorldAndVelocityMismatchReplaysOnlyTheOverlap()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            using var arena = AiNative.PhysicsSandbox.ArenaSimulation.Create(new JoltWorldFactory(),
+                new[] { 0, 1 }, 42, new AiNative.PhysicsSandbox.ArenaRules());
+            var initial = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true, arena: true);
+            foreach (var player in arena.Players)
+            {
+                initial.Players.Add(new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat
+                    { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Lives });
+            }
+            link.Snapshot(initial.ToByteString(), ByteString.Empty, 0, 0, true);
+            var third = SandboxWire.CreateWorld(client.PredictThrough(3)!, 1, false, prediction: true, arena: true);
+            third.Players.Add(initial.Players);
+            var live = client.LocalPrediction;
+            client.PredictThrough(8);
+            link.Snapshot(third.ToByteString(), ByteString.Empty, 3, 0, false);
+            Assert.AreSame(live, client.LocalPrediction);
+            Assert.AreEqual(8, client.PredictedBallTick);
+            Assert.AreEqual(1, client.MatchedSnapshots);
+            Assert.AreEqual(0, client.CorrectionSteps);
+            var ninthBodies = client.PredictThrough(9)!;
+            // Deliver a revised observation of the very same tick. Position is identical, velocity differs.
+            int ball = third.Ids.IndexOf(arena.Players[0].BodyId);
+            third.PredictionMotion[ball * 9] += 2f;
+            link.Snapshot(third.ToByteString(), ByteString.Empty, 3, 0, false, revision: 6);
+            var corrected = client.PredictThrough(10)!.Single(b => b.Id == arena.Players[0].BodyId);
+            Assert.AreNotSame(live, client.LocalPrediction);
+            Assert.AreEqual(6, client.CorrectionSteps);
+            Assert.AreEqual(10, client.ForwardSteps);
+            Assert.Greater(corrected.Velocity.X, ninthBodies[ball].Velocity.X + .5f);
+        }
+
+        [TestCase(2)]
+        [TestCase(6)]
+        public void ArenaReleasePlaysForwardUntilNetworkCatchesUpAndRecontactStartsAtShownPose(int delaySteps)
+        {
+            using var source = new JoltWorldFactory().Create();
+            for (int i = 0; i < 3; i++)
+            { source.Add(new BodyDefinition((ulong)i + 1, ShapeKind.Sphere, true, new V(.5f), new V(i * .94f, 0, 0), Q.Identity)); }
+            var seats = new[] { new AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.ArenaSeat { Seat = 0, BodyId = 1, Lives = 5 } };
+            using var forecast = new SandboxPredictedBodies(new JoltWorldFactory(), source.GetBodies(), seats, 0);
+            var playback = new ArenaPlayback();
+            var history = new List<IReadOnlyList<ObservedBody>> { forecast.CurrentBodies };
+            var shown = Pose.identity;
+            void Step()
+            {
+                forecast.Step();
+                history.Add(forecast.CurrentBodies);
+            }
+            void Draw()
+            {
+                int head = (int)forecast.Tick - 2;
+                double now = head / 60d;
+                if (head % 3 == 0) { playback.Observe(head, history[head], now); }
+                playback.Begin(now, delaySteps / 60f, .5f, forecast, forecast.CurrentBodies);
+                shown = playback.Present(1, forecast.CurrentBodies[1], shown, head == 0);
+            }
+
+            Step();
+            CollectionAssert.AreEquivalent(new ulong[] { 1, 2, 3 }, forecast.Affected);
+            Step();
+            Draw();
+            // Keep B moving right. Drive the contact membership explicitly to exercise two
+            // releases separated by exactly one displayed contact.
+            forecast.World.ApplyImpulse(2, new V(12, 0, 0));
+            for (int i = 0; i < 20; i++) { Step(); forecast.Affected.Add(2); Draw(); }
+            double last = forecast.Tick;
+            for (int i = 0; i <= 5; i++)
+            {
+                float before = shown.position.x;
+                Step();
+                forecast.Affected.Remove(2);
+                Draw();
+                double sampled = playback.PresentedTick(2);
+                Assert.That(sampled - last, Is.InRange(.499, 1.001));
+                Assert.GreaterOrEqual(shown.position.x, before - .00001f);
+                last = sampled;
+            }
+            Pose previous = shown;
+            Step();
+            forecast.Affected.Add(2);
+            Draw();
+            Assert.AreEqual(previous.position, shown.position);
+            last = forecast.Tick;
+
+            int duration = 3 * (2 + delaySteps);
+            for (int i = 0; i <= duration; i++)
+            {
+                Step();
+                forecast.Affected.Remove(2);
+                Draw();
+                double sampled = playback.PresentedTick(2);
+                Assert.That(sampled - last, Is.InRange(.499, 1.001));
+                if (i < duration) { Assert.Greater(sampled, playback.Tick); }
+                last = sampled;
+            }
+            Assert.AreEqual(playback.Tick, last, .0001);
+        }
+
+        [Test]
+        public void ArenaNetworkPlaybackAdvancesBetweenPacketsWithAConfigurableHistoryDelay()
+        {
+            var playback = new ArenaPlayback();
+            var definition = new BodyDefinition(1, ShapeKind.Sphere, true, new V(.5f), V.Zero, Q.Identity);
+            for (int i = 0; i <= 12; i += 3)
+            {
+                var b = new ObservedBody(definition, new V(i, 0, 0), Q.Identity, V.Zero, V.Zero, true);
+                playback.Observe(i, new[] { b }, i / 60d);
+                playback.Begin(i / 60d, .1f, .5f, null, null);
+            }
+            Assert.AreEqual(6, playback.Tick, .001);
+            playback.Begin(13d / 60, .1f, .5f, null, null);
+            Assert.AreEqual(7, playback.Tick, .001);
+            var latest = new ObservedBody(definition, new V(12, 0, 0), Q.Identity, V.Zero, V.Zero, true);
+            var shown = playback.Present(0, latest, Pose.identity, true);
+            Assert.AreEqual(7, shown.position.x, .001);
+            playback.Begin(5, .1f, .5f, null, null);
+            Assert.AreEqual(12, playback.Tick, .001);
         }
 
         [UnityTest]

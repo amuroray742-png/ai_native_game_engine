@@ -14,7 +14,7 @@ namespace AiNative.Examples.PhysicsPlay
 {
     internal sealed class ArenaClientSmoke : MonoBehaviour
     {
-        private int _client;
+        private int _client, _participants = 4;
         private string _output = "";
         private readonly List<string> _frames = new List<string>();
         private SandboxRemoteSession _session = null!;
@@ -39,7 +39,7 @@ namespace AiNative.Examples.PhysicsPlay
         private async UniTask Barrier(string name)
         {
             Publish(name + _client, "ok");
-            await Until(() => Enumerable.Range(0, 4).All(i => File.Exists(FileFor(name + i))), name);
+            await Until(() => Enumerable.Range(0, _participants).All(i => File.Exists(FileFor(name + i))), name);
         }
 
         private void Record()
@@ -53,6 +53,8 @@ namespace AiNative.Examples.PhysicsPlay
         private async UniTask Run(int client)
         {
             _client = client;
+            string? contactScenario = PhysicsPlayerSmoke.Argument("-arenaContact");
+            if (contactScenario != null) { _participants = 2; }
             _output = PhysicsPlayerSmoke.Argument("-sandboxOutput")!;
             try
             {
@@ -81,7 +83,15 @@ namespace AiNative.Examples.PhysicsPlay
                 _session.Frame += Record;
                 await Barrier("joined");
                 if (client == 0) { await SandboxClientSmoke.Click(view.startMatch); }
-                await Until(() => _session.CanSteer && _session.MotionFrame?.Players.Count == 4 && view.stick.isActiveAndEnabled, "four players");
+                await Until(() => _session.CanSteer && _session.MotionFrame?.Players.Count == _participants && view.stick.isActiveAndEnabled, "arena players");
+                if (contactScenario != null)
+                {
+                    await ArenaContactSmoke.Run(game, view.stick, contactScenario, _output);
+                    await Barrier("recorded");
+                    Publish("passed" + client, _session.Seat!.Value.ToString());
+                    Application.Quit(0);
+                    return;
+                }
                 int seat = _session.Seat!.Value;
                 ulong ball = _session.MotionFrame!.Players.Single(p => p.Seat == seat).BodyId;
                 if (PhysicsPlayerSmoke.Argument("-arenaBenchmark") == "yes")

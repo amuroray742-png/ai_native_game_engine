@@ -1,0 +1,254 @@
+{
+  "before": {
+    "sha256": {
+      "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "8ab292b08c3bcbef9dcb649f716e7af1fbbf2217f72dc873a1a463f77010e893",
+      "ainative_jolt.dll": "98518705b93dfd730caf3a906d50b34b0614160b859729201ec55e661d15d27d"
+    },
+    "arena": {
+      "seats": [
+        0,
+        3,
+        1,
+        2
+      ],
+      "commonFrames": 41,
+      "firstTick": 300,
+      "lastTick": 420,
+      "lastWorldSha256": "033e6744711379aa6cc63ba6e453ef32be4b4353b80fe5927217d126401d83bf",
+      "winnerSeat": 0,
+      "reconnectedClient": 3
+    },
+    "replayedSteps": 23,
+    "profiles": {
+      "LAN": {
+        "jumpMs": {
+          "n": 40,
+          "median": 1.3221500000000002,
+          "p95": 3.1923
+        },
+        "firstPoseErrorMm": {
+          "n": 40,
+          "median": 0.0,
+          "p95": 1.999999943436137e-06
+        },
+        "peakPoseErrorMm": {
+          "n": 40,
+          "median": 5.000000014021566e-05,
+          "p95": 0.026331000000046068
+        },
+        "predictionMsPerFrame": {
+          "n": 13947,
+          "median": 0.1285,
+          "p95": 1.093
+        },
+        "predictionMsAt60Neutrals": {
+          "n": 8509,
+          "median": 0.1332,
+          "p95": 1.1556
+        },
+        "firstForecastAtTarget": 40,
+        "executedAtTarget": 40
+      },
+      "up60_down80": {
+        "jumpMs": {
+          "n": 20,
+          "median": 0.92655,
+          "p95": 1.8671
+        },
+        "firstPoseErrorMm": {
+          "n": 20,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "peakPoseErrorMm": {
+          "n": 20,
+          "median": 0.0004075000000214324,
+          "p95": 0.03063999999997069
+        },
+        "predictionMsPerFrame": {
+          "n": 7192,
+          "median": 0.1197,
+          "p95": 1.0806
+        },
+        "predictionMsAt60Neutrals": {
+          "n": 4377,
+          "median": 0.1231,
+          "p95": 1.1492
+        },
+        "firstForecastAtTarget": 20,
+        "executedAtTarget": 20
+      },
+      "down350_jitter30": {
+        "jumpMs": {
+          "n": 20,
+          "median": 1.3173,
+          "p95": 2.2972
+        },
+        "firstPoseErrorMm": {
+          "n": 20,
+          "median": 0.0,
+          "p95": 0.0
+        },
+        "peakPoseErrorMm": {
+          "n": 20,
+          "median": 5.000000014021566e-05,
+          "p95": 5.000000014021566e-05
+        },
+        "predictionMsPerFrame": {
+          "n": 6977,
+          "median": 0.1225,
+          "p95": 1.7177
+        },
+        "predictionMsAt60Neutrals": {
+          "n": 4256,
+          "median": 0.1274,
+          "p95": 1.7177
+        },
+        "firstForecastAtTarget": 20,
+        "executedAtTarget": 20
+      }
+    }
+  },
+  "after": {
+    "sha256": {
+      "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "1780c27d6918b87e563b9346c3d5479c2713173bb3870abdcbcf07648ff9c7e2",
+      "ainative_jolt.dll": "98518705b93dfd730caf3a906d50b34b0614160b859729201ec55e661d15d27d"
+    },
+    "arena": {
+      "seats": [
+        0,
+        2,
+        1,
+        3
+      ],
+      "commonFrames": 41,
+      "firstTick": 300,
+      "lastTick": 420,
+      "lastWorldSha256": "324552193680d8dd09638c78d274a0036734da62045ad2e6d4a8da69b7bcb74f",
+      "winnerSeat": 0,
+      "reconnectedClient": 3
+    },
+    "replayedSteps": 8,
+    "profiles": {
+      "LAN": {
+        "jumpMs": {
+          "n": 40,
+          "median": 1.52895,
+          "p95": 3.048
+        },
+        "firstPoseErrorMm": {
+          "n": 40,
+          "median": 0.0,
+          "p95": 1.999999943436137e-06
+        },
+        "peakPoseErrorMm": {
+          "n": 40,
+          "median": 5.000000014021566e-05,
+          "p95": 0.0026520000000473942
+        },
+        "predictionMsPerFrame": {
+          "n": 14176,
+          "median": 0.1082,
+          "p95": 0.2444
+        },
+        "predictionMsAt60Neutrals": {
+          "n": 8638,
+          "median": 0.1163,
+          "p95": 0.2466
+        },
+        "firstForecastAtTarget": 40,
+        "executedAtTarget": 40,
+        "predictionWork": {
+          "forwardSteps": 14253,
+          "replayedSteps": 326,
+          "forwardMs": 1777.8916,
+          "replayMs": 99.8891,
+          "matchedSnapshots": 4527,
+          "rebasedSnapshots": 275,
+          "observedLocalJumps": 40,
+          "localJumpsAtTarget": 40
+        }
+      },
+      "up60_down80": {
+        "jumpMs": {
+          "n": 20,
+          "median": 1.5951499999999998,
+          "p95": 2.5071
+        },
+        "firstPoseErrorMm": {
+          "n": 20,
+          "median": 0.0,
+          "p95": 2.0000000544584395e-06
+        },
+        "peakPoseErrorMm": {
+          "n": 20,
+          "median": 5.000000014021566e-05,
+          "p95": 0.00010000000005838672
+        },
+        "predictionMsPerFrame": {
+          "n": 6985,
+          "median": 0.1118,
+          "p95": 0.2897
+        },
+        "predictionMsAt60Neutrals": {
+          "n": 4263,
+          "median": 0.12,
+          "p95": 0.2857
+        },
+        "firstForecastAtTarget": 19,
+        "executedAtTarget": 20,
+        "predictionWork": {
+          "forwardSteps": 7202,
+          "replayedSteps": 841,
+          "forwardMs": 950.0806,
+          "replayMs": 98.5813,
+          "matchedSnapshots": 2316,
+          "rebasedSnapshots": 84,
+          "observedLocalJumps": 20,
+          "localJumpsAtTarget": 20
+        }
+      },
+      "down350_jitter30": {
+        "jumpMs": {
+          "n": 20,
+          "median": 1.48415,
+          "p95": 18.0463
+        },
+        "firstPoseErrorMm": {
+          "n": 20,
+          "median": 0.0,
+          "p95": 1.999999943436137e-06
+        },
+        "peakPoseErrorMm": {
+          "n": 20,
+          "median": 5.000000014021566e-05,
+          "p95": 5.000000014021566e-05
+        },
+        "predictionMsPerFrame": {
+          "n": 6978,
+          "median": 0.1132,
+          "p95": 0.2827
+        },
+        "predictionMsAt60Neutrals": {
+          "n": 4264,
+          "median": 0.12065000000000001,
+          "p95": 0.2847
+        },
+        "firstForecastAtTarget": 17,
+        "executedAtTarget": 20,
+        "predictionWork": {
+          "forwardSteps": 7204,
+          "replayedSteps": 1816,
+          "forwardMs": 939.4757,
+          "replayMs": 171.2339,
+          "matchedSnapshots": 2309,
+          "rebasedSnapshots": 91,
+          "observedLocalJumps": 20,
+          "localJumpsAtTarget": 20
+        }
+      }
+    }
+  }
+}
