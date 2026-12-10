@@ -92,7 +92,8 @@ namespace AiNative.Hosting
                 if (serverStep != null)
                 {
                     long revised = input.AppliedAt ?? serverStep(input.Command);
-                    if (input.Step != revised && Math.Min(input.Step, revised) <= Tick) { matchesAtTick = false; }
+                    if (input.Step != revised && Math.Min(input.Step, revised) <= Tick)
+                    { matchesAtTick = false; }
                     input.Step = revised;
                 }
                 if (!_useTargetSteps && input.Step <= tick)
@@ -119,7 +120,8 @@ namespace AiNative.Hosting
             _pending.Add(new Input(requestSequence, command, step));
             if (_useTargetSteps)
             {
-                if (step > _baseline && step <= Tick) { Rebuild(Tick); }
+                if (step > _baseline && step <= Tick)
+                { Rebuild(Tick); }
                 return;
             }
             if (step <= Tick)

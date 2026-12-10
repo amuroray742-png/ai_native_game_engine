@@ -19,7 +19,8 @@ namespace AiNative.Hosting
             { throw new ArgumentOutOfRangeException(); }
             _rate = ticksPerSecond;
             _maximumLead = maximumLead;
-            if (slackSteps < 0) { throw new ArgumentOutOfRangeException(nameof(slackSteps)); }
+            if (slackSteps < 0)
+            { throw new ArgumentOutOfRangeException(nameof(slackSteps)); }
             _slackSteps = slackSteps;
         }
 
@@ -36,7 +37,8 @@ namespace AiNative.Hosting
             { _tick = HasSnapshot ? Math.Clamp(Project(now), serverTick, serverTick + (double)_maximumLead) : serverTick; }
             else if (!HasSnapshot || Math.Abs(Project(now) - target) >= _maximumLead / 2d)
             { _tick = target; }
-            else { _tick = Project(now); }
+            else
+            { _tick = Project(now); }
             _desired = target;
             _time = now;
             HasSnapshot = true;

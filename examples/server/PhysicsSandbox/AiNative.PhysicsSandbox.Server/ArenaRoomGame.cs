@@ -39,7 +39,8 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         long AdvanceObserved(ArenaSimulation world, IReadOnlyList<RollbackInput<Stick>> inputs)
         {
             long tick = Advance(world, inputs);
-            if (tick <= head) { repeated++; }
+            if (tick <= head)
+            { repeated++; }
             head = Math.Max(head, tick);
             observeStep!(world, repeated);
             return tick;
