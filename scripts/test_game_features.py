@@ -251,7 +251,20 @@ class FeatureTests(unittest.TestCase):
             run(parent, "git", "clone", "--no-hardlinks", "--no-checkout", "--", str(ROOT), str(old))
             run(old, "git", "checkout", "--detach", LEGACY)
             game = parent / "Earlier game"
-            run(old, sys.executable, "scripts/new_game.py", str(game), "--framework-url", ORIGIN)
+            # Recreate the original PR54 game with its exact locked DLLs. Only this
+            # historical restore is exempt from the advisory fixed by the upgrade.
+            legacy_audit = parent / "pr54-restore.targets"
+            legacy_audit.write_text(
+                """<Project>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'AiNative.Hosting'">
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-jhxf-6qff-p2jg" />
+  </ItemGroup>
+</Project>
+""", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"CustomAfterMicrosoftCommonTargets": str(legacy_audit)}):
+                run(old, sys.executable, "scripts/new_game.py", str(game), "--framework-url", ORIGIN)
+            json_dll = game / "Unity/Assets/Plugins/Framework/System.Text.Json.dll"
+            legacy_json = json_dll.read_bytes()
             run(game / "Framework", "git", "fetch", str(ROOT), run(ROOT, "git", "rev-parse", "HEAD"))
             run(game / "Framework", "git", "checkout", "--detach", "FETCH_HEAD")
             readme = (game / "README.md").read_bytes()
@@ -293,6 +306,7 @@ class FeatureTests(unittest.TestCase):
             self.assertEqual(json.loads((game / "game.json").read_bytes())["features"], selected)
             for path in ("Unity/Assets/Game/ScoreScreen.cs", "Unity/Assets/Tests/ScorePlayTests.cs"):
                 self.assertEqual((game / path).read_bytes(), (game / "Framework/templates/singleplayer" / path).read_bytes())
+            self.assertNotEqual(legacy_json, json_dll.read_bytes())
             self.assertEqual(readme, (game / "README.md").read_bytes())
             self.assertEqual(run(game / "Framework", "git", "status", "--porcelain"), "")
 
