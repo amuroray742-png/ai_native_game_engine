@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-10",
+  "baseCommit": "597801d9727a5c0cfb4e8572460b726ac682e25d",
+  "platform": "Windows x64",
+  "dotnetSdk": "10.0.202",
+  "unity": "6000.3.23f1",
+  "dotnetTestsPassed": {
+    "AiNative.Tests": 287,
+    "AiNative.Server.Tests": 411
+  },
+  "serverRegressionCases": [
+    "DelayedTurnAcrossRandomDropMatchesOnTimeWorldAndUnchangedSampleSkipsReplay",
+    "LostReleaseIsRefreshedWithoutRepeatingJump",
+    "UnchangedLateSampleSkipsReplayAndTwoLateSeatsShareOneRestore",
+    "DisconnectCancelsOneSeatAndReconnectCannotChangeAPreDisconnectStep"
+  ],
+  "unityTestsPassedByDomainReload": {
+    "on": {
+      "playMode": 37,
+      "editMode": 26
+    },
+    "off": {
+      "playMode": 37,
+      "editMode": 26
+    }
+  },
+  "unityRegressionCases": [
+    "ReducingDelayKeepsWireOrderAndDisconnectDiscardsQueuedFrames",
+    "RetiringDelayedWriteAllowsItsCallerToReconnectImmediately",
+    "DownlinkDelaysWelcomeAndGameplayInOrderAndClearsOnDisconnect",
+    "ArenaRetriesReleasedStickUntilConfirmedWithoutRepeatingJump"
+  ],
+  "unityCliComparisons": 8,
+  "player": {
+    "backend": "IL2CPP",
+    "graphics": "Direct3D11",
+    "delayedClient": {
+      "client": 1,
+      "uplinkMilliseconds": 60,
+      "downlinkMilliseconds": 80
+    },
+    "arena": {
+      "seats": [
+        0,
+        3,
+        1,
+        2
+      ],
+      "commonFrames": 41,
+      "firstTick": 300,
+      "lastTick": 420,
+      "lastWorldSha256": "b4902984dbfaba245faacea280835d73b40965c6e7925a7367f3792050b1d634",
+      "winnerSeat": 0,
+      "reconnectedClient": 3
+    },
+    "servicesAfterRun": "stopped",
+    "binarySha256": {
+      "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "0942f0364179350761506fd3971486e6012b1d40d788d13f5da39125ff88e109",
+      "ainative_jolt.dll": "98518705b93dfd730caf3a906d50b34b0614160b859729201ec55e661d15d27d"
+    }
+  },
+  "restore": "Locked dependencies, NU1903 retained as a local warning for System.Text.Json 10.0.14.",
+  "changedCSharpSourcesSha256Lf": {
+    "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaRoomGame.cs": "b08b2b3b56beb17b6d9fc6a4494c07b4352a0dd23e4979b49d0cea25f2378d3e",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaClientSmoke.cs": "3defc0853dbf622f14b5261cce473544d83ff68b3980b77954fd00cb8150298d",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaContactSmoke.cs": "b3f9998f68fbdba0f9b19b27e2bf1dbe8d4853a18833b10f20f4c1a6659f42f9",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaPredictionBenchmark.cs": "b85ead87d890bf4265a9256f84eb8fea3c2b408dc018ec0a615535a83e14975f",
+    "examples/unity/PhysicsSandbox/Assets/Play/Editor/SandboxUiBuilder.cs": "4291dd236bc345a9c8fe38b73079d4cec5ba382265f00041b0e9bb3264e71957",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs": "eff0a0a465ca3306fddbd5aac8932243f606fcbc4804557cf6622b4de83dd08d",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs": "f1c0f8507ba394bda70b761183a2ae1f6fdc8cef543a705034d5a601103fb192",
+    "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaPredictionPlayTests.cs": "d35511194e0e528475ed7037329540892d540ad5ae28ed978546f0de8f5cf4bf",
+    "packages/com.ainative.unity.multiplayer/Runtime/RoomClientSession.cs": "45ba3fe244e574214dadf1c1254f3abf116057e5592f153e81a93e242775cd01",
+    "packages/com.ainative.unity.multiplayer/Runtime/RoomLatencySimulator.cs": "9f6f5cda5adf68ab1c76dbfea7fab7c3c3d3100aaa3ec6ef1c97f92d586fceb6",
+    "src/AiNative.Server.Rooms/TargetStepInputQueue.cs": "bd283a33d129fac364bfe64f65fd6a08edf286a00f2e97b416483d64f669491e",
+    "tests/AiNative.Server.Tests/Game/TargetStepInputQueueTests.cs": "46e6323b462e3d135018390d6718b7ff3520c9424daf8742bf7eaf312ca860e9"
+  }
+}

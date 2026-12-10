@@ -52,7 +52,19 @@ else { DrawAuthoritativeView(session.Observation); }
 
 同一房间里，发送下一个操作使用已确认的最大请求序号。例如第 2 条操作的回执先到，而随后送到的画面只处理过第 1 条操作，下一条仍发第 3 号。该画面的预测校正只移除第 1 条。客户端按步呈现可见事件；同一步在成员变化或重连后重发时，只刷新观察。
 
+## 每个画面帧的预测预算
+
+`RealtimePrediction` 可以接收 `maximumStepsPerFrame` 和返回当前画面帧号的 `frameNumber`。同一画面内，正常前推、输入提交和权威修正触发的物理步共享这个预算。预算用完后，宿主在下一帧继续调用 `AdvanceTo`。关闭预测时不会消耗物理步数。旧构造方式继续沿用既有的最大领先步限制。
+
+球赛每个画面帧最多执行 60 步。新游戏模板的 `UsePrediction(..., maximumStepsPerFrame: 24)` 默认给 24 步。两者都可以读取 `FrameForwardSteps` 和 `FrameReplaySteps` 查看本帧实际新算和重算的步数。预测器上的 `ForwardSteps` 和 `ReplaySteps` 是本局累计值。收到快照时直接跳到权威基线不计入这两项。[公共预测器](../src/AiNative.Hosting/RealtimePrediction.cs) · [模板入口](../templates/features/multiplayer/Unity/Assets/Multiplayer/RoomApplication.cs)
+
 ## 球赛输入
+
+### 在 Unity 模拟上行和下行延迟
+
+每个 `RoomClientSession` 都可以单独设置 `session.SimulatedLatency.UplinkMilliseconds` 和 `DownlinkMilliseconds`。两项默认都是 0。例如设为 60 和 80，发往网关的消息多等 60 毫秒，客户端收到的消息多等 80 毫秒。球赛的大厅滑条、局内滑条和自动化测试都通过这个入口生效。[公共延迟模拟器](../packages/com.ainative.unity.multiplayer/Runtime/RoomLatencySimulator.cs)
+
+启用后，在宿主的 Unity `Update` 中调用 `session.SimulatedLatency.ProcessDueFrames()`，从发起连接时开始处理，包括等待欢迎消息或回执期间。两个方向各自按序交付，调低延迟时旧包仍先走。断线会撤销旧连接的等待并保留滑条设置。这个工具只模拟延迟，测试丢失松键时可在测试驱动中有意跳过那份采样。[球赛接入](../examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs) · [收发顺序和重连用例](../examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaPredictionPlayTests.cs)
 
 ### 持续按键怎样补发
 
@@ -61,6 +73,22 @@ else { DrawAuthoritativeView(session.Observation); }
 完全松开后，继续按上述间隔发全零帧，直到服务器接受本轮松手的任意一份全零帧。把每笔回执的请求序号和是否成功传给 `Confirm`，包括网关拒绝。旧一轮的确认不会停止新一轮补发。失去连接用 `Resynchronize()` 作废旧回执并安排恢复时重采。切换世界或房间已清空输入时用 `Reset()`。
 
 跳跃只写入按下时的采样。按 W 时点了一次跳跃，下一份定期包只含移动。只有单次点击的玩法可以保持空闲静默。后续采样能纠正漏发的松手。原始松手帧没有送达时，服务器只能按后续样本的目标步停止移动输入。[公共组件回归](../tests/AiNative.Tests/ButtonInputSenderTests.cs) · [球赛接入](../examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs)
+
+## 按延迟播放权威快照
+
+固定步玩法可以用 Hosting 的 `SnapshotPlayback<T>` 显示远端物体。构造时传入服务器每秒步数和要保留的历史步数，历史长度应覆盖预期延迟。例如球赛每秒 60 步，保存最近 60 步及插值所需的前一份快照，默认延迟 0.1 秒。[公共播放器](../src/AiNative.Hosting/Presentation/SnapshotPlayback.cs)
+
+1. 收包时调用 `Observe(tick, snapshot, receivedAt)`，交给它一份之后不会再修改的快照。最新一步的修订会替换原快照，更旧的包会被忽略。
+2. 每次绘制前先处理已收到的包，再调用 `Advance(now, delaySeconds)`。两个时间参数 `receivedAt` 和 `now` 取自同一个单调时钟。播放帧可以有小数，播放速度最多上下调整 10%。到达最新快照就等待，调大延迟也保持向前播放。
+3. 调用 `TrySample(playback.Tick, out var sample)`。例如在第 100 和 103 步之间播放到 101.5，返回这两份快照和 0.5 的比例。玩法决定如何插值位置、旋转，以及如何显示新生成的物体。也可以查询其他已保留的步，超出范围返回 `false`。开始新一局或切换世界时调用 `Reset()`。
+
+球赛每个画面帧为走网络时间线的物体共用一次选帧。自己的球、受到碰撞影响的物体以及分离后的过渡仍由球赛选择显示位置。[球赛接入](../examples/unity/PhysicsSandbox/Assets/Play/ArenaPlayback.cs)
+
+### 从预测步并回网络播放步
+
+物体分离时创建 `new PlaybackHandoff(networkTick, presentedTick, minimumSpeed)`。随后给 `Sample` 传同一代持续向前的网络播放步，返回该物体本帧应采样的步号。网络暂停时过渡也暂停，重新接触后由玩法决定何时再次开始过渡。最低速度在分离时确定，途中改变配置从下一次分离生效。[公共过渡算法](../src/AiNative.Hosting/Presentation/PlaybackHandoff.cs)
+
+球赛把重碰的第一帧放在上一次画面的位置。之后，远端物体照常播放自己的运动，额外的位置误差每秒最多消除 0.6 米，每张实际渲染的画面最多消除 1 厘米。长时间未渲染也沿用单帧上限。重碰后，如果纠偏方向与球的当前速度相反，本帧最多用掉球已经移动的那部分距离。在同一物理步重复渲染时也遵守这个限制。小误差通常在 0.1 秒内消除，大误差需要更久。本机球依旧可以立即显示跳跃。是否纳入碰撞预测、重生后显示在哪里，均由球赛决定。
 
 ## 四人球赛按目标步预测
 

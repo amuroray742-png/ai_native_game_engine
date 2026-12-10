@@ -19,7 +19,7 @@ flowchart TD
 
 新增项目解决第二个宿主必须复用实际协议实现的问题。移动已有快照/回放编解码、规范化与差异实现，避免为跨宿主比较复制严格校验器；没有新增插件注册、通用序列化接口或服务框架。仅面向宿主实际需要的能力公开 API，协议实现细节仍为 internal。Headless 与现有测试通过友元程序集复用内部编排类型，未来宿主使用下表公共入口。
 
-共享库固定引用 [System.Text.Json 10.0.14](https://www.nuget.org/packages/System.Text.Json/10.0.14)，该包提供 netstandard2.0 目标。选择它是为了保留已验证的 JSON DOM/显式 writer 行为，避免自研解析器或维护第二套格式。所有传递依赖由 `packages.lock.json` 固定；解析场景改为显式字段读取，不使用反射反序列化。net10.0 消费方可能由 SDK 将平台自带包剪枝，实际加载程序集始终进入构建身份检查。
+共享库固定引用 [System.Text.Json 10.0.16](https://www.nuget.org/packages/System.Text.Json/10.0.16)，该包提供 netstandard2.0 目标。选择它是为了保留已验证的 JSON DOM/显式 writer 行为，避免自研解析器或维护第二套格式。所有传递依赖由 `packages.lock.json` 固定；解析场景改为显式字段读取，不使用反射反序列化。net10.0 消费方可能由 SDK 将平台自带包剪枝，实际加载程序集始终进入构建身份检查。
 
 Unity 接入时须验证锁定依赖的导入、冲突和 AOT 行为。当前 netstandard 构建和 .NET 测试不替代 Unity 编译或 Player 验收。第三阶段不得直接引用 net10.0 Headless，也不得复制共享库源码形成第二份实现。
 

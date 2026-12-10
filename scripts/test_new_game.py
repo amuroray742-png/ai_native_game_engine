@@ -9,8 +9,8 @@ import unittest
 from new_game import ROOT, create, framework_origin
 
 
-def run(directory, *args):
-    result = subprocess.run(args, cwd=directory, capture_output=True)
+def run(directory, *args, env=None):
+    result = subprocess.run(args, cwd=directory, env=env, capture_output=True)
     if result.returncode:
         raise AssertionError(result.stdout.decode(errors="replace") + result.stderr.decode(errors="replace"))
     return result.stdout.decode("utf-8").strip()

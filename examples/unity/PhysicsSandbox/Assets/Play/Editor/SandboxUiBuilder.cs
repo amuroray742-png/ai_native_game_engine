@@ -11,6 +11,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
     public static class SandboxUiBuilder
     {
         private const string Directory = "Assets/Presentation/";
+        private const int MaximumSimulatedDelayMilliseconds = 500;
         private const string MenuScene = "Assets/Scenes/PhysicsSandbox.unity";
         private static readonly Color Surface = new Color(.08f, .15f, .18f, .97f);
         private static readonly Color ActionColor = new Color(.13f, .33f, .35f);
@@ -235,7 +236,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             slider.fillRect = fill;
             slider.handleRect = handle;
             slider.targetGraphic = thumb;
-            slider.maxValue = SandboxRemoteSession.MaxSimulatedDelayMs / 10;
+            slider.maxValue = MaximumSimulatedDelayMilliseconds / 10;
             slider.wholeNumbers = true;
             return slider;
         }

@@ -11,6 +11,20 @@ Total output lines: 264
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-10 球赛墙边校正、预测预算与分离过渡
+
+球赛接入公共预测预算和分离播放算法，新游戏联机模板也可配置每个画面帧的预测步数。Windows 验收分别记录两客户端墙边校正前后的单帧位移、最终误差，以及四客户端实际前推和重算的步数。[验收记录与原始轨迹](evidence/windows-clients/20261210-playback-handoff/README.md) · [接入方法](realtime-prediction.md#每个画面帧的预测预算)
+
+### 2026-12-10 公共快照播放器
+
+Windows 双客户端在零模拟延迟、上行 60 毫秒与下行 80 毫秒两种设置下分别完成持续推球和撞后反向，每组两局。两端共 3,735 个连续渲染帧，网络播放帧和 B 球显示帧均无倒退。按服务器运动方向核对，A 画面中的 B 球逆向位移为 0 毫米。静止段的收敛和偏离单独记录。[验收记录与原始轨迹](evidence/windows-clients/20261210-snapshot-playback/README.md) · [公共播放器接入](realtime-prediction.md#按延迟播放权威快照)
+
+### 2026-12-10 服务端目标步输入与 Unity 双向延迟模拟
+
+基于主线 `597801d` 的 Windows x64 验收通过。球赛回归中，同方向、同力度的迟到采样产生 0 步回算。故意漏掉第 3 步的松键后，第 9 步的补发让服务器停止施力，第 1 步的跳跃只触发一次。另用整数世界验证两个席位同时迟到且输入有变化时只恢复一次检查点。[球赛用例](../tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs) · [公共队列用例](../tests/AiNative.Server.Tests/Game/TargetStepInputQueueTests.cs)
+
+四个独立的 Windows IL2CPP 客户端完成开局、操控、重连和胜负结算，其中一个通过局内滑条增加上行 60 毫秒、下行 80 毫秒。第 300 至 420 步的 41 份共同快照在四端完全一致。引擎 287 项、服务端 411 项测试全部通过。Unity 6000.3.23f1 在两种 Domain Reload 设置下各通过 37 项 PlayMode、26 项 EditMode 测试。8 组 Unity 与 CLI 的回放对照均一致。本机锁定还原依赖时，将既有的 `NU1903` 保留为告警。[验收数据与源码指纹](evidence/shared-multiplayer/20261210-target-input-latency/summary.json) · [复现命令](../examples/unity/PhysicsSandbox/README.md#验证)
+
 ### 2026-12-10 单机与联机统一为球赛
 
 桌面单机通过主菜单开始，一人对三个电脑玩家。CLI 的 `physics-sandbox` 场景与存档采用游戏版本 3。本次在 Windows x64 上通过 287 项引擎测试、406 项服务端测试和 112 次真实 CLI 调用。Unity 6000.3.23f1 开启和关闭 Domain Reload 各通过 36 项 PlayMode、26 项 EditMode 测试，8 组球赛回放与 CLI 逐步吻合。IL2CPP Player 从菜单开局，三个电脑席位有输入，第 300 步掉落 3 个中立物体，退出后 Jolt 世界数为 0，再次开局恢复 5 点生命。四个独立客户端在第 300～420 步收到的 41 个共同快照完全一致，完成重连与胜负结算。Linux 实跑和两系统间的比较留待本版 CI。Windows 锁定还原时将已有的 `NU1903` 保留为告警。[Windows 验收数据](evidence/windows-clients/20261210-arena-only/summary.json) · [复现方法](../examples/unity/PhysicsSandbox/README.md#验证)。下方数据对应各条记录注明的被测版本。已删除源码的链接固定到迁移前的 `3154e12`，便于查阅当时的入口。

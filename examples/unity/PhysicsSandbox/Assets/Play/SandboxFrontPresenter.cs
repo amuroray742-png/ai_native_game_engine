@@ -123,12 +123,12 @@ namespace AiNative.Examples.PhysicsPlay
         private string RoomCode => RoomInvitation.Format("physics-sandbox", Session.ControlEpoch!, Session.RoomId!);
         private void SetDownlink(float value)
         {
-            Session.SimulatedDownlinkMs = Mathf.RoundToInt(value) * 10;
+            Session.SimulatedLatency.DownlinkMilliseconds = Mathf.RoundToInt(value) * 10;
             Refresh();
         }
         private void SetDelay(float value)
         {
-            Session.SimulatedUplinkMs = Mathf.RoundToInt(value) * 10;
+            Session.SimulatedLatency.UplinkMilliseconds = Mathf.RoundToInt(value) * 10;
             Refresh();
         }
         private void Disconnect() => Run(Session.DisconnectAsync).Forget();
@@ -203,12 +203,12 @@ namespace AiNative.Examples.PhysicsPlay
             string problem = _error.Length > 0 ? _error : Explain(Session.LastError);
             string uplink = Session.UplinkMilliseconds is long ms ? $"上行约 {ms} ms" : "上行 --";
             _view.lobbyUplink.text = connected ? uplink : "";
-            _view.lobbyDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
-            _view.arenaDelay.SetValueWithoutNotify(Session.SimulatedUplinkMs / 10);
-            _view.arenaDownlink.SetValueWithoutNotify(Session.SimulatedDownlinkMs / 10);
-            _view.lobbyDownlink.SetValueWithoutNotify(Session.SimulatedDownlinkMs / 10);
-            _view.arenaDownlinkLabel.text = _view.lobbyDownlinkLabel.text = $"模拟下行 +{Session.SimulatedDownlinkMs} ms";
-            _view.arenaDelayLabel.text = _view.lobbyDelayLabel.text = $"模拟上行 +{Session.SimulatedUplinkMs} ms";
+            _view.lobbyDelay.SetValueWithoutNotify(Session.SimulatedLatency.UplinkMilliseconds / 10);
+            _view.arenaDelay.SetValueWithoutNotify(Session.SimulatedLatency.UplinkMilliseconds / 10);
+            _view.arenaDownlink.SetValueWithoutNotify(Session.SimulatedLatency.DownlinkMilliseconds / 10);
+            _view.lobbyDownlink.SetValueWithoutNotify(Session.SimulatedLatency.DownlinkMilliseconds / 10);
+            _view.arenaDownlinkLabel.text = _view.lobbyDownlinkLabel.text = $"模拟下行 +{Session.SimulatedLatency.DownlinkMilliseconds} ms";
+            _view.arenaDelayLabel.text = _view.lobbyDelayLabel.text = $"模拟上行 +{Session.SimulatedLatency.UplinkMilliseconds} ms";
             _view.status.text = problem.Length > 0 ? problem : !connected ? (room ? "已掉线，请重连" : "连接服务器后可建房或加入") :
                 !room ? "已连接，可建房或加入" : Session.Status == "WaitingForReconnect" ? "等待玩家重连" :
                 $"已就绪 {Session.ReadyPlayerCount}/{Session.PlayerCount} · 2–4 人，由房主开始";

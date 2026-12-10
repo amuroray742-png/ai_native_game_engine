@@ -8,6 +8,8 @@ namespace GameRooms
     internal interface IRoomPreview : IDisposable
     {
         bool CanSubmit { get; }
+        int FrameForwardSteps { get; }
+        int FrameReplaySteps { get; }
         void SetPredictionEnabled(bool enabled);
         UniTask SubmitAsync(JsonElement input);
         bool Advance(long targetTick);
@@ -22,13 +24,15 @@ namespace GameRooms
         private long displayedTick;
 
         internal RoomPreview(JsonRoomSession session, Func<JsonElement, TWorld> restore, Action<TWorld, JsonElement> apply,
-            Action<TWorld> step, Func<TWorld, JsonElement> observe)
+            Action<TWorld> step, Func<TWorld, JsonElement> observe, int maximumStepsPerFrame)
         {
             this.observe = observe ?? throw new ArgumentNullException(nameof(observe));
-            room = new PredictedRoom<TWorld>(session, restore, apply, step);
+            room = new PredictedRoom<TWorld>(session, restore, apply, step, maximumLead: 24, maximumStepsPerFrame: maximumStepsPerFrame);
         }
 
         public bool CanSubmit => room.CanSubmit;
+        public int FrameForwardSteps => room.Simulation.FrameForwardSteps;
+        public int FrameReplaySteps => room.Simulation.FrameReplaySteps;
         public void SetPredictionEnabled(bool enabled) => room.Simulation.SetEnabled(enabled);
         public UniTask SubmitAsync(JsonElement input) => room.SubmitAsync(input);
 

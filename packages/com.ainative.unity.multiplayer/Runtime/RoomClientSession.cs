@@ -17,6 +17,7 @@ namespace AiNative.Unity.Multiplayer
     public abstract class RoomClientSession : IDisposable
     {
         private readonly IMessageClient _client;
+        private RoomLatencySimulator? _simulatedLatency;
         private IMessageConnection? _connection;
         private CancellationTokenSource? _connecting;
         private CancellationTokenSource? _deadline;
@@ -60,6 +61,8 @@ namespace AiNative.Unity.Multiplayer
         /// <summary>Estimated time from this client to its Gateway, assuming synchronized UTC clocks.</summary>
         public long? UplinkMilliseconds { get; private set; }
         public double? RoundTripMilliseconds { get; private set; }
+        /// <summary>可选的双向延迟模拟。设置延迟后，宿主需每帧调用 ProcessDueFrames。</summary>
+        public RoomLatencySimulator SimulatedLatency => _simulatedLatency ??= new RoomLatencySimulator(ReceiveFrame);
         public bool HasBaseline { get; private set; }
         public bool Busy => _connecting != null || _requestId != null || _inFlight.Count != 0;
         protected bool ControlAvailable => _controlAvailable;
@@ -97,7 +100,9 @@ namespace AiNative.Unity.Multiplayer
                 _connection = next;
                 next.MessageReceived += bytes =>
                 {
-                    if (_generation == generation) { ReceiveFrame(generation, bytes); }
+                    if (_generation != generation) { return; }
+                    if (_simulatedLatency == null) { ReceiveFrame(generation, bytes); }
+                    else { _simulatedLatency.ReceiveFrame(generation, bytes); }
                 };
                 next.Disconnected += reason =>
                 {
@@ -133,6 +138,7 @@ namespace AiNative.Unity.Multiplayer
         {
             ++_generation;
             _connection = null;
+            var cancelRetiredWrites = _simulatedLatency?.DetachConnection();
             ClearPipelinedCommands();
             _connecting?.Cancel();
             _connecting = null;
@@ -145,6 +151,7 @@ namespace AiNative.Unity.Multiplayer
             _controlAvailable = true;
             LastError = error;
             OnDisconnected();
+            cancelRetiredWrites?.Invoke();
             Changed?.Invoke();
         }
 
@@ -279,11 +286,16 @@ namespace AiNative.Unity.Multiplayer
         private async UniTask SendAsync(byte[] bytes)
         {
             var connection = _connection!;
-            try { await WriteFrameAsync(connection, bytes); }
+            long generation = _generation;
+            try
+            {
+                if (_simulatedLatency != null) { await _simulatedLatency.WaitForUplinkAsync(); }
+                await WriteFrameAsync(connection, bytes);
+            }
             catch (Exception)
             {
                 // An interrupted write has an unknown outcome. Resume from the server's high-water mark.
-                if (ReferenceEquals(_connection, connection)) { await CloseAsync("SendFailed"); }
+                if (_generation == generation) { await CloseAsync("SendFailed"); }
             }
         }
 

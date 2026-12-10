@@ -20,18 +20,12 @@ namespace AiNative.Examples.PhysicsPlay
 {
     internal sealed class SandboxRemoteSession : RoomClientSession
     {
-        private readonly Queue<(double Due, UniTaskCompletionSource Ready)> _outbound = new();
-        private readonly Queue<(double Arrival, double Due, long Generation, byte[] Bytes)> _inbound = new();
-        internal const int MaxSimulatedDelayMs = 500;
-        internal int SimulatedDownlinkMs { get; set; }
-        internal int SimulatedUplinkMs { get; set; }
         private readonly JoltWorldFactory _factory = new JoltWorldFactory();
         private readonly RealtimePrediction<SandboxPredictedBodies, Command> _prediction =
-            new((world, command) => world.ApplyInput(command), world => world.Step(), SandboxInputFrame.MaximumLead, useTargetSteps: true);
-        private int _budgetFrame = -1, _stepsRemaining;
-        private long _furthestPredicted;
-        internal long ForwardSteps { get; private set; }
-        internal long CorrectionSteps { get; private set; }
+            new((world, command) => world.ApplyInput(command), world => world.Step(), SandboxInputFrame.MaximumLead,
+                useTargetSteps: true, maximumStepsPerFrame: SandboxInputFrame.MaximumLead, frameNumber: () => UnityEngine.Time.frameCount);
+        internal long ForwardSteps => _prediction.ForwardSteps;
+        internal long CorrectionSteps => _prediction.ReplaySteps;
         internal long MatchedSnapshots { get; private set; }
         internal long RebasedSnapshots { get; private set; }
         private readonly InputTargetClock _inputClock;
@@ -42,7 +36,6 @@ namespace AiNative.Examples.PhysicsPlay
         private Command? _collected;
         private long _collectedLocalStep, _collectedSequence;
         private long _next, _processed;
-        private double _frameQueueSeconds;
         internal SnapshotClock Clock { get; private set; }
         private bool _hasMotion;
         internal SandboxRemoteSession(IMessageClient client, int resendIntervalSteps = ButtonInputSender.DefaultResendIntervalSteps,
@@ -86,82 +79,34 @@ namespace AiNative.Examples.PhysicsPlay
             _prediction.SetEnabled(enabled && !ArenaStopped);
         }
 
-        protected override async UniTask WriteFrameAsync(IMessageConnection connection, byte[] bytes)
-        {
-            if (SimulatedUplinkMs > 0 || _outbound.Count > 0)
-            {
-                var ready = new UniTaskCompletionSource();
-                _outbound.Enqueue((UnityEngine.Time.realtimeSinceStartupAsDouble + SimulatedUplinkMs / 1000d, ready));
-                await ready.Task;
-            }
-            await connection.SendAsync(bytes);
-        }
-
-        protected override void ReceiveFrame(long generation, ReadOnlySpan<byte> bytes)
-        {
-            if (SimulatedDownlinkMs == 0 && _inbound.Count == 0)
-            {
-                _frameQueueSeconds = 0;
-                DeliverFrame(generation, bytes);
-                return;
-            }
-            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
-            _inbound.Enqueue((now, now + SimulatedDownlinkMs / 1000d, generation, bytes.ToArray()));
-        }
-
         internal void UpdateNetwork()
         {
-            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
-            // Lowering the slider cannot let a newer frame overtake an older frame.
-            while (_outbound.Count > 0 && _outbound.Peek().Due <= now)
-            {
-                _outbound.Dequeue().Ready.TrySetResult();
-            }
-            while (_inbound.Count > 0 && _inbound.Peek().Due <= now)
-            {
-                var frame = _inbound.Dequeue();
-                _frameQueueSeconds = now - frame.Arrival;
-                DeliverFrame(frame.Generation, frame.Bytes);
-            }
+            SimulatedLatency.ProcessDueFrames();
             FlushButtons(pollHeld: true);
             PollUplinkLatency();
         }
 
-        protected override void OnDisconnected()
-        {
-            _inputSender.Resynchronize();
-            _inbound.Clear();
-            while (_outbound.Count > 0) { _outbound.Dequeue().Ready.TrySetCanceled(); }
-        }
+        protected override void OnDisconnected() => _inputSender.Resynchronize();
 
         internal IReadOnlyList<ObservedBody>? PredictThrough(long tick)
         {
             using var timing = Benchmark?.Measure();
             if (!CanSteer || !_hasMotion || !PredictionEnabled) { return null; }
-            if (_budgetFrame != UnityEngine.Time.frameCount)
+            if (Benchmark == null) { _prediction.AdvanceTo(tick); }
+            else
             {
-                _budgetFrame = UnityEngine.Time.frameCount;
-                _stepsRemaining = SandboxInputFrame.MaximumLead;
+                long replayEnd = Math.Min(tick, _prediction.FurthestSimulatedTick);
+                if (_prediction.Tick < replayEnd)
+                {
+                    using var replayTime = Benchmark.MeasureSteps(replay: true);
+                    _prediction.AdvanceTo(replayEnd);
+                }
+                if (_prediction.Tick < tick)
+                {
+                    using var forwardTime = Benchmark.MeasureSteps(replay: false);
+                    _prediction.AdvanceTo(tick);
+                }
             }
-            long start = _prediction.Tick;
-            long target = Math.Min(tick, start + _stepsRemaining);
-            long replayEnd = Math.Min(_furthestPredicted, target);
-            if (start < replayEnd)
-            {
-                using var replayTime = Benchmark?.MeasureSteps(replay: true);
-                _prediction.AdvanceTo(replayEnd);
-            }
-            if (_prediction.Tick < target)
-            {
-                using var forwardTime = Benchmark?.MeasureSteps(replay: false);
-                _prediction.AdvanceTo(target);
-            }
-            long end = _prediction.Tick;
-            long repeated = Math.Max(0, Math.Min(end, _furthestPredicted) - start);
-            CorrectionSteps += repeated;
-            ForwardSteps += end - start - repeated;
-            _furthestPredicted = Math.Max(_furthestPredicted, end);
-            _stepsRemaining -= (int)(end - start);
             return _prediction.World?.CurrentBodies;
         }
 
@@ -251,8 +196,7 @@ namespace AiNative.Examples.PhysicsPlay
         private void ClearPrediction()
         {
             _prediction.Reset();
-            _furthestPredicted = 0;
-            ForwardSteps = CorrectionSteps = MatchedSnapshots = RebasedSnapshots = 0;
+            MatchedSnapshots = RebasedSnapshots = 0;
             _hasMotion = false;
             _inputClock.Reset();
             _lastTarget = 0;
@@ -306,7 +250,7 @@ namespace AiNative.Examples.PhysicsPlay
             Bodies = bodies;
             Clock = new SnapshotClock(snapshot.Tick, UnityEngine.Time.unscaledTimeAsDouble, ArenaRules.TicksPerSecond);
             if (Paused || snapshot.Status != "Running") { return; }
-            double roundTrip = (RoundTripMilliseconds ?? (SimulatedUplinkMs + _frameQueueSeconds * 1000)) / 1000d;
+            double roundTrip = (RoundTripMilliseconds ?? (SimulatedLatency.UplinkMilliseconds + SimulatedLatency.LastDownlinkSeconds * 1000)) / 1000d;
             _inputClock.Observe(snapshot.Tick, Clock.ReceivedAt, roundTrip, paced: true);
             if (world.PredictionMotion.Count == 0 || !JoltWorldFactory.SupportsPrediction)
             {

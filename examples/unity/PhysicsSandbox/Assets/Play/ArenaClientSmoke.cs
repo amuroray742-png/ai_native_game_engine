@@ -63,6 +63,11 @@ namespace AiNative.Examples.PhysicsPlay
                 var game = FindFirstObjectByType<SandboxFrontend>();
                 await ArenaSmokeUi.Click(view.online);
                 _session = game.Session;
+                if (contactScenario != null)
+                {
+                    _session.SimulatedLatency.UplinkMilliseconds = int.Parse(ArenaPlayerSmoke.Argument("-arenaUplinkMs") ?? "0");
+                    _session.SimulatedLatency.DownlinkMilliseconds = int.Parse(ArenaPlayerSmoke.Argument("-arenaDownlinkMs") ?? "0");
+                }
                 view.port.text = ArenaPlayerSmoke.Argument("-arenaPort")!;
                 await ArenaSmokeUi.Click(view.connect);
                 await Until(() => _session.Welcomed && !_session.Busy, "connected");
@@ -113,7 +118,7 @@ namespace AiNative.Examples.PhysicsPlay
                     await ArenaSmokeUi.Click(view.arenaNetwork);
                     view.arenaDelay.value = 6;
                     view.arenaDownlink.value = 8;
-                    if (_session.SimulatedUplinkMs != 60 || _session.SimulatedDownlinkMs != 80)
+                    if (_session.SimulatedLatency.UplinkMilliseconds != 60 || _session.SimulatedLatency.DownlinkMilliseconds != 80)
                     { throw new InvalidDataException("In-match delay sliders did not update the transport."); }
                     await ArenaSmokeUi.Click(view.arenaNetwork);
                     await ArenaSmokeUi.Click(view.arenaJump);
