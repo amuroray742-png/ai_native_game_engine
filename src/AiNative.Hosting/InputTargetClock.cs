@@ -23,13 +23,20 @@ namespace AiNative.Hosting
             _slackSteps = slackSteps;
         }
 
-        public void Observe(long serverTick, double now, double roundTripSeconds)
+        public void Observe(long serverTick, double now, double roundTripSeconds) =>
+            Observe(serverTick, now, roundTripSeconds, false);
+
+        // A paced client starts at the baseline and earns its lead by running fixed ticks
+        // slightly more often. Even a large change in RTT must not jump the playhead.
+        public void Observe(long serverTick, double now, double roundTripSeconds, bool paced)
         {
             _latestSnapshot = serverTick;
             double target = serverTick + Math.Min(_maximumLead, Math.Max(0, roundTripSeconds) * _rate + _slackSteps);
-            _tick = HasSnapshot ? Project(now) : target;
-            if (Math.Abs(_tick - target) >= _maximumLead / 2d)
+            if (paced)
+            { _tick = HasSnapshot ? Math.Clamp(Project(now), serverTick, serverTick + (double)_maximumLead) : serverTick; }
+            else if (!HasSnapshot || Math.Abs(Project(now) - target) >= _maximumLead / 2d)
             { _tick = target; }
+            else { _tick = Project(now); }
             _desired = target;
             _time = now;
             HasSnapshot = true;

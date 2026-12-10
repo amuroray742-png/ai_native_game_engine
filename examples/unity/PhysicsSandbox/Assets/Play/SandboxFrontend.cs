@@ -13,6 +13,9 @@ namespace AiNative.Examples.PhysicsPlay
     {
         [SerializeField, Min(1)] private int _inputResendIntervalSteps = AiNative.Hosting.ButtonInputSender.DefaultResendIntervalSteps;
         [SerializeField, Range(0, SandboxInputFrame.MaximumLead)] private int _inputSlackSteps = AiNative.Hosting.InputTargetClock.DefaultSlackSteps;
+        [SerializeField, Range(0, .5f)] private float _networkPlaybackDelay = .1f;
+        [SerializeField, Range(.1f, .95f)] private float _minimumSeparationPlaybackSpeed = .5f;
+        private readonly ArenaPlayback _arenaPlayback = new();
         private SandboxApplication _app = null!;
         private GameObject _box = null!, _sphere = null!;
         private SandboxDisplay? _display;
@@ -29,6 +32,8 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly SandboxObserverPlayback _playback = new SandboxObserverPlayback();
         internal SandboxRemoteSession Session { get; private set; } = null!;
         internal Bounds? ArenaFloor => _display?.ArenaFloor;
+        internal double NetworkPlaybackTick => _arenaPlayback.Tick;
+        internal double PresentedTick(ulong body) => _arenaPlayback.PresentedTick(body);
         internal long? ClientFrame { get; private set; }
         internal Transform ArenaBody(ulong id) => _display!.Body(id).transform;
         internal bool OnlineMode { get; private set; }
@@ -143,6 +148,7 @@ namespace AiNative.Examples.PhysicsPlay
             _arenaStopped = false;
             ClientFrame = null;
             _playback.Reset(0);
+            _arenaPlayback.Reset();
             _previous = _current = Array.Empty<ObservedBody>();
         }
 
@@ -163,7 +169,12 @@ namespace AiNative.Examples.PhysicsPlay
             _generation = Session.Generation;
             _arenaStopped = Session.ArenaStopped;
             _current = Session.Bodies;
-            if (reset || !_running) { _playback.Reset(_to); }
+            if (reset || !_running)
+            {
+                _playback.Reset(_to);
+                _arenaPlayback.Reset();
+            }
+            if (Session.ArenaMatch) { _arenaPlayback.Observe(_to, _current, Session.Clock.ReceivedAt); }
             _running = Session.Status == "Running" && !Session.Paused;
             if (_running && !Session.ArenaMatch && Session.MotionFrame != null && Session.Seat.HasValue)
             { _playback.Frame(Session.MotionFrame, Session.Seat.Value, _to, Session.Clock.ReceivedAt); }
@@ -205,12 +216,20 @@ namespace AiNative.Examples.PhysicsPlay
             { Session.Benchmark?.Forecast(predictedTick, prediction); }
             float fraction = _to == _from ? 1 : Mathf.Clamp01((float)(clock.ElapsedSteps(now) / (_to - _from)));
             double ordinaryTick = _from + (_to - _from) * (double)fraction;
+            if (Session.ArenaMatch)
+            {
+                _arenaPlayback.Begin(now, _networkPlaybackDelay, _minimumSeparationPlaybackSpeed,
+                    Session.LocalPrediction, prediction);
+                ClientFrame = Session.PredictedBallTick ?? (long)_arenaPlayback.Tick;
+                _display.Draw(_from, _previous, _to, _current, fraction, players: Session.MotionFrame!.Players,
+                    arenaPlayback: _arenaPlayback);
+                return;
+            }
             ClientFrame = Session.PredictedBallTick ?? (long)ordinaryTick;
-            if (!Session.ArenaMatch) { Session.SampleConfirmed(_from, _previous, ordinaryTick, now); }
+            Session.SampleConfirmed(_from, _previous, ordinaryTick, now);
             _playback.BeginDraw(now, ordinaryTick, prediction, Session.LocalPrediction, Session.ConfirmedPlayback);
             float blend = 1f - Mathf.Exp(-Mathf.Max(Time.unscaledDeltaTime, 0.001f) * 45f);
-            _display.Draw(_from, _previous, _to, _current, fraction, blend, _playback,
-                Session.ArenaMatch ? Session.MotionFrame!.Players : null);
+            _display.Draw(_from, _previous, _to, _current, fraction, blend, _playback);
         }
 
         private void OnDisable()

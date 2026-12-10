@@ -22,11 +22,12 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly string _output;
         private readonly HashSet<long> _forecasts = new();
         private readonly List<string> _poses = new() { "trial,tick,target,x,y,z" };
-        private readonly List<string> _rows = new() { "kind,trial,tick,target,neutral,value" };
+        private readonly List<string> _rows = new() { "kind,trial,tick,target,neutral,value,forward_steps,replay_steps,matched,rebased,forward_ms,replay_ms" };
         private int _trial, _neutral, _lastRender = -1;
         private long _sampleTime, _cpu, _target;
+        private long _forwardTime, _replayTime, _lastForward, _lastReplay, _lastMatched, _lastRebased;
         private float _startY;
-        private bool _visible, _applied;
+        private bool _visible, _applied, _localJump;
         internal bool Complete => _session.Tick >= First + Trials * Period;
 
         internal ArenaPredictionBenchmark(SandboxFrontend game, ulong ball, int seat, string output)
@@ -51,7 +52,7 @@ namespace AiNative.Examples.PhysicsPlay
             _trial++;
             _target = _session.ArenaInputTarget!.Value;
             _startY = _game.ArenaBody(_ball).position.y;
-            _visible = _applied = false;
+            _visible = _applied = _localJump = false;
             _sampleTime = Stopwatch.GetTimestamp();
             _game.Jump();
             Row("input", _session.Tick!.Value, 0);
@@ -73,6 +74,11 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Forecast(long tick, IReadOnlyList<ObservedBody> bodies)
         {
+            if (!_localJump && _trial > 0 && _session.LocalPrediction?.LastPredictedJump is long jumped && jumped >= _target)
+            {
+                Row("predicted_jump", jumped, jumped - _target);
+                _localJump = true;
+            }
             if (_trial == 0 || tick < _target - 24 || tick > _target + 60 || tick <= _session.Tick ||
                 !_forecasts.Add(tick)) { return; }
             foreach (var body in bodies)
@@ -93,20 +99,38 @@ namespace AiNative.Examples.PhysicsPlay
                 Row("jump_ms", _session.Tick!.Value, Milliseconds(Stopwatch.GetTimestamp() - _sampleTime));
                 _visible = true;
             }
-            if (_trial > 0) { Row("cpu_ms", _session.Tick!.Value, Milliseconds(_cpu)); }
-            _cpu = 0;
+            if (_trial > 0)
+            {
+                long forward = _session.ForwardSteps - _lastForward, replay = _session.CorrectionSteps - _lastReplay;
+                long matched = _session.MatchedSnapshots - _lastMatched, rebased = _session.RebasedSnapshots - _lastRebased;
+                _rows.Add(FormattableString.Invariant($"cpu_ms,{_trial},{_session.Tick!.Value},{_target},{_neutral},{Milliseconds(_cpu):R},{forward},{replay},{matched},{rebased},{Milliseconds(_forwardTime):R},{Milliseconds(_replayTime):R}"));
+            }
+            _lastForward = _session.ForwardSteps;
+            _lastReplay = _session.CorrectionSteps;
+            _lastMatched = _session.MatchedSnapshots;
+            _lastRebased = _session.RebasedSnapshots;
+            _cpu = _forwardTime = _replayTime = 0;
         }
 
         private void Row(string kind, long tick, double value) =>
-            _rows.Add(FormattableString.Invariant($"{kind},{_trial},{tick},{_target},{_neutral},{value:R}"));
+            _rows.Add(FormattableString.Invariant($"{kind},{_trial},{tick},{_target},{_neutral},{value:R},,,,,,"));
         private static double Milliseconds(long ticks) => ticks * 1000d / Stopwatch.Frequency;
-        internal Timing Measure() => new Timing(this);
+        internal Timing Measure() => new Timing(this, null);
+        internal Timing MeasureSteps(bool replay) => new Timing(this, replay);
         internal readonly struct Timing : IDisposable
         {
             private readonly ArenaPredictionBenchmark _owner;
             private readonly long _begin;
-            internal Timing(ArenaPredictionBenchmark owner) { _owner = owner; _begin = Stopwatch.GetTimestamp(); }
-            public void Dispose() => _owner._cpu += Stopwatch.GetTimestamp() - _begin;
+            private readonly bool? _replay;
+            internal Timing(ArenaPredictionBenchmark owner, bool? replay)
+            { _owner = owner; _replay = replay; _begin = Stopwatch.GetTimestamp(); }
+            public void Dispose()
+            {
+                long elapsed = Stopwatch.GetTimestamp() - _begin;
+                if (_replay == true) { _owner._replayTime += elapsed; }
+                else if (_replay == false) { _owner._forwardTime += elapsed; }
+                else { _owner._cpu += elapsed; }
+            }
         }
 
         internal void Save()

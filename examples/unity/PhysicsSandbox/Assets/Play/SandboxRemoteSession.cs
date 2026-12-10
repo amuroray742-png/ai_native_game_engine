@@ -32,6 +32,11 @@ namespace AiNative.Examples.PhysicsPlay
         private RealtimePrediction<SandboxPredictedBodies, Command> _prediction = CreatePrediction(false);
         private bool _usesArenaPredictor;
         private int _budgetFrame = -1, _stepsRemaining;
+        private long _furthestPredicted;
+        internal long ForwardSteps { get; private set; }
+        internal long CorrectionSteps { get; private set; }
+        internal long MatchedSnapshots { get; private set; }
+        internal long RebasedSnapshots { get; private set; }
         private readonly InputTargetClock _inputClock;
         private readonly ButtonInputSender _inputSender;
         private readonly Func<Command?>? _readHeldInput;
@@ -161,19 +166,33 @@ namespace AiNative.Examples.PhysicsPlay
                     _stepsRemaining = SandboxInputFrame.MaximumLead;
                 }
                 long start = _prediction.Tick;
-                _prediction.AdvanceTo(Math.Min(tick, start + _stepsRemaining));
-                _stepsRemaining -= (int)(_prediction.Tick - start);
+                long target = Math.Min(tick, start + _stepsRemaining);
+                long replayEnd = Math.Min(_furthestPredicted, target);
+                if (start < replayEnd)
+                {
+                    using var replayTime = Benchmark?.MeasureSteps(replay: true);
+                    _prediction.AdvanceTo(replayEnd);
+                }
+                if (_prediction.Tick < target)
+                {
+                    using var forwardTime = Benchmark?.MeasureSteps(replay: false);
+                    _prediction.AdvanceTo(target);
+                }
+                long end = _prediction.Tick;
+                long repeated = Math.Max(0, Math.Min(end, _furthestPredicted) - start);
+                CorrectionSteps += repeated;
+                ForwardSteps += end - start - repeated;
+                _furthestPredicted = Math.Max(_furthestPredicted, end);
+                _stepsRemaining -= (int)(end - start);
             }
             else { _prediction.AdvanceTo(_replayingServerSteps ? checked(tick + _localToServerSteps) : tick); }
-            return _prediction.World?.World.GetBodies();
+            return _prediction.World?.CurrentBodies;
         }
 
         internal long DisplayTarget(double now)
         {
             if (!ArenaMatch || !_inputClock.HasSnapshot) { return Clock.EstimateTick(now, 24); }
-            // Reserve the last admissible tick for a fresh edge even if snapshots stall.
-            long idleTarget = Math.Min(_inputClock.Target(now), Clock.Tick + SandboxInputFrame.MaximumLead - 1);
-            return Math.Max(_lastTarget, idleTarget);
+            return _inputClock.Target(now);
         }
 
         internal void SampleConfirmed(long from, IReadOnlyList<ObservedBody> previous, double ordinaryTick, double now)
@@ -181,7 +200,8 @@ namespace AiNative.Examples.PhysicsPlay
             if (Tick.HasValue) { ConfirmedPlayback.Sample(_factory, from, previous, Tick.Value, Bodies, ordinaryTick, now); }
         }
 
-        private long LocalStep => checked(Clock.EstimateTick(UnityEngine.Time.unscaledTimeAsDouble, SandboxWire.PushHistorySteps - 1) + 1);
+        private long LocalStep => ArenaMatch && _inputClock.HasSnapshot ? _inputClock.Target(UnityEngine.Time.unscaledTimeAsDouble) :
+            checked(Clock.EstimateTick(UnityEngine.Time.unscaledTimeAsDouble, SandboxWire.PushHistorySteps - 1) + 1);
         private long LastReservedStep => ArenaMatch && PredictionEnabled ? Math.Max(_prediction.Tick, _lastTarget) : _lastTarget;
         private long NextInputTarget => Math.Max(LastReservedStep + 1, _inputClock.Target(UnityEngine.Time.unscaledTimeAsDouble));
         internal long? ArenaInputTarget => CanSteer && CanPush ? _collected?.TargetTick ?? NextInputTarget : (long?)null;
@@ -340,6 +360,8 @@ namespace AiNative.Examples.PhysicsPlay
         {
             ConfirmedPlayback.Reset();
             _prediction.Reset();
+            _furthestPredicted = 0;
+            ForwardSteps = CorrectionSteps = MatchedSnapshots = RebasedSnapshots = 0;
             _replayingServerSteps = false;
             _localToServerSteps = 0;
             _hasMotion = false;
@@ -415,7 +437,7 @@ namespace AiNative.Examples.PhysicsPlay
             _snapshotQueueSeconds = _frameQueueSeconds;
             if (Paused || snapshot.Status != "Running") { return; }
             double roundTrip = (RoundTripMilliseconds ?? (SimulatedUplinkMs + _snapshotQueueSeconds * 1000)) / 1000d;
-            _inputClock.Observe(snapshot.Tick, Clock.ReceivedAt, roundTrip);
+            _inputClock.Observe(snapshot.Tick, Clock.ReceivedAt, roundTrip, paced: ArenaMatch);
             if (world.PredictionMotion.Count == 0 || !JoltWorldFactory.SupportsPrediction)
             {
                 _hasMotion = false;
@@ -455,8 +477,12 @@ namespace AiNative.Examples.PhysicsPlay
             _processed = processed;
             var players = ArenaMatch ? MotionFrame!.Players : null;
             int seat = _frameSeat;
-            _prediction.Correct(tick, processed, () => new SandboxPredictedBodies(_factory, bodies, players, seat),
-                cmd => cmd.TargetTick, predictFromBaseline: ArenaMatch && CanSteer);
+            bool keep = players != null && CanSteer && PredictionEnabled &&
+                _prediction.World?.Matches(tick, bodies, players) == true;
+            if (keep) { MatchedSnapshots++; }
+            else if (players != null && CanSteer && PredictionEnabled) { RebasedSnapshots++; }
+            _prediction.Reconcile(tick, processed, () => new SandboxPredictedBodies(_factory, bodies, players, seat, tick),
+                cmd => cmd.TargetTick, predictFromBaseline: ArenaMatch && CanSteer, matchesAtTick: keep);
             _replayingServerSteps = !ArenaMatch && _prediction.HasPending;
         }
 
