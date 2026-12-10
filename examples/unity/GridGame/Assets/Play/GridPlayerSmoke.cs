@@ -130,10 +130,17 @@ namespace AiNative.Examples.GridGame.Play
 
         private static async UniTask Presented(GridGameBootstrap game, long tick)
         {
-            for (int frame = 0; game.Frames.Presented.Tick != tick && frame < 300; frame++)
-            { await UniTask.NextFrame(); }
-            Check(game.Session.Tick == tick && game.Frames.Presented.Tick == tick,
-                "Grid tick " + tick + " was not presented.");
+            // 批处理可能在回合动画结束前跑完大量帧，因此按实际经过时间限制等待。
+            const double timeoutSeconds = 5;
+            double deadline = Time.realtimeSinceStartupAsDouble + timeoutSeconds;
+            while (game.Frames.Presented.Tick < tick && Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                await UniTask.NextFrame();
+            }
+            long simulationTick = game.Session.Tick;
+            long presentedTick = game.Frames.Presented.Tick;
+            Check(simulationTick == tick && presentedTick == tick,
+                $"Expected Grid tick {tick}, simulation reached {simulationTick}, presentation reached {presentedTick}.");
         }
 
         private static void Check(bool condition, string message)
