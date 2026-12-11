@@ -103,13 +103,24 @@ namespace AiNative.Examples.GameServer
                                                 int starts = 0;
                                                 foreach (var contact in world.LastStepContacts)
                                                 {
-                                                    if (!contact.Started) { continue; }
+                                                    if (!contact.Started)
+                                                    {
+                                                        continue;
+                                                    }
+
                                                     ulong other = contact.First == player.BodyId ? contact.Second :
                                                         contact.Second == player.BodyId ? contact.First : 0;
-                                                    if (other == 0) { continue; }
+                                                    if (other == 0)
+                                                    {
+                                                        continue;
+                                                    }
+
                                                     foreach (var peer in players)
                                                     {
-                                                        if (peer.BodyId == other) { starts |= 1 << peer.Seat; }
+                                                        if (peer.BodyId == other)
+                                                        {
+                                                            starts |= 1 << peer.Seat;
+                                                        }
                                                     }
                                                 }
                                                 var p = bodies.First(b => b.Id == player.BodyId).Position;
