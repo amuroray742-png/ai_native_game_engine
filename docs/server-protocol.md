@@ -19,7 +19,7 @@
 
 UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求显式空值时，设置对应 oneof 的空值分支为 true。例如未开局快照有 tick_null，开局快照有值为 0 的 tick。request_id 是可选字段，其存在性由消息种类及方向约束。接收 DTO 拥有其数据，跨回调或 Actor 的读者不持有网络缓冲的借用切片。
 
-客户端登录后可发送 `request_id = uplink-probe-v1` 的 Ping，nonce 取客户端发送时的 Unix 毫秒。Gateway 在 Pong 中回显 nonce，并附上收包时间 `gateway_received_unix_ms`。这两个时间之差是客户端到 Gateway 的上行估值，精度取决于两台机器的时钟同步。普通心跳仍只回显 nonce。旧 Gateway 的 Pong 缺少时间戳，新客户端仍可联机，读数显示为 `--`。
+客户端登录后可发送 `request_id = uplink-probe-v1` 的 Ping，nonce 取客户端发送时的 Unix 毫秒。Gateway 在 Pong 中回显 nonce，并附上收包时间 `gateway_received_unix_ms`。这两个时间之差是客户端到 Gateway 的上行估值，精度取决于两台机器的时钟同步。普通心跳仍只回显 nonce。旧 Gateway 的 Pong 缺少时间戳时，上行估值显示为 `--`。客户端仍可用本机时钟测出发起探测到收到匹配回复的往返耗时，包括双向模拟延迟。收到回复约 2 秒后再次探测，等待 5 秒超时后清除读数并重试。
 
 提交命令的外层错误由 Gateway 处理。Worker 在投递房间前读取游戏正文，未知字段、冲突分支或缺少必填参数返回 InvalidMessage，不消费序号。结构正确的无效意图仍由房间返回 InvalidCommand 并缓存；规则拒绝消耗输入并完成 Tick。Worker 根据 match、expectedTick 和类型化命令映射出原有规范摘要，同义字段重排或换 Gateway 重发仍命中缓存。
 

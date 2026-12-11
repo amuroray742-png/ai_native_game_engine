@@ -78,6 +78,10 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(35, view.arenaDownlink.value);
             Assert.AreEqual("模拟上行 +350 ms", view.lobbyDelayLabel.text);
             Assert.AreEqual(35, view.arenaDelay.value);
+            Assert.AreEqual(0, view.lobbyJitter.value);
+            Drag(view.lobbyJitter);
+            Assert.AreEqual("延迟波动 ±70 ms", view.lobbyJitterLabel.text);
+            Assert.AreEqual(7, view.arenaJitter.value);
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             view.back.onClick.Invoke();
             Assert.True(view.menu.activeInHierarchy);

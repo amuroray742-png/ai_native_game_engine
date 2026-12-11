@@ -11,6 +11,12 @@ Total output lines: 264
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-11 四人球赛延迟波动与往返延迟显示
+
+Windows x64，Unity 6000.3.23f1，IL2CPP。四个客户端完成开局、跳跃、掉线重连和结算，第 300～420 步的 41 份共同快照一致。其中一端在比赛中设置上行 60 ms、下行 80 ms、波动 ±20 ms，一次实测往返为 149 ms，顶部读数与该次探测一致。单机冒烟通过。该版 `GameAssembly.dll` 的 SHA-256 为 `d244ab207bfec31b4698cc4d5b6ffcde5177bff1742c28b1acaf0388e60f8d9d`。
+
+球赛 32 项 PlayMode 测试通过，覆盖大厅滑条、首次测量、过期回复、超时重试和恢复。公共模拟器另通过 1 项 EditMode 测试，用固定时钟和随机样本逐条核对双向波动、最低 0 ms 和交付顺序。[Windows 验收数据](evidence/windows-clients/20261211-arena-network-jitter/summary.json) · [模拟器回归用例](../packages/com.ainative.unity.multiplayer/Tests/RoomLatencySimulatorTests.cs) · [试玩和复验入口](../examples/unity/PhysicsSandbox/README.md#联机球赛)
+
 ### 2026-12-11 四人球赛玩家球连续碰撞
 
 Windows 双客户端各加上行 60、下行 80 毫秒。只给玩家球启用 LinearCast 后，高速迎面撞的服务端最大穿入由 29.19 厘米降到 0.57 厘米，画面由 29.19 厘米降到 0.63 厘米。三局临撞拐开均无服务端碰撞或画面相交。[逐局验收记录](evidence/windows-clients/20261211-player-linear-cast/README.md)

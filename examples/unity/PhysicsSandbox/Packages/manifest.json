@@ -28,6 +28,7 @@
     "com.ainative.unity.multiplayer": "file:../../../../packages/com.ainative.unity.multiplayer"
   },
   "testables": [
-    "com.ainative.unitycore"
+    "com.ainative.unitycore",
+    "com.ainative.unity.multiplayer"
   ]
 }

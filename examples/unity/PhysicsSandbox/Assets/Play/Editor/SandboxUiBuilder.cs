@@ -36,7 +36,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.single = Button(view.menu, "Single", "单机游戏", 30, 92, 300);
                 view.online = Button(view.menu, "Online", "联机游戏", 30, 146, 300);
 
-                view.lobby = Panel("Lobby", visual, 474, 460, true);
+                view.lobby = Panel("Lobby", visual, 474, 492, true);
                 Label(view.lobby, "Title", "联机大厅", 20, 12, 180, 42, 26);
                 view.back = Button(view.lobby, "Back", "返回菜单", 342, 15, 110);
                 view.status = Label(view.lobby, "Status", "", 20, 65, 435, 32);
@@ -57,6 +57,8 @@ namespace AiNative.Examples.PhysicsPlay.Editor
                 view.lobbyDelay = DelaySlider(view.lobby, "Delay", 170, 385, 282);
                 view.lobbyDownlinkLabel = Label(view.lobby, "DownlinkLabel", "", 20, 417, 150, 28, 15);
                 view.lobbyDownlink = DelaySlider(view.lobby, "Downlink", 170, 417, 282);
+                view.lobbyJitterLabel = Label(view.lobby, "JitterLabel", "", 20, 449, 150, 28, 15);
+                view.lobbyJitter = DelaySlider(view.lobby, "Jitter", 170, 449, 282, maximumMilliseconds: 100);
 
                 view.dialog = Panel("Confirmation", visual, 390, 158, true);
                 view.question = Label(view.dialog, "Question", "", 20, 17, 350, 65, 21);
@@ -159,13 +161,15 @@ namespace AiNative.Examples.PhysicsPlay.Editor
 
             var panel = Rect("DelaySettings", view.arena.transform);
             panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one;
-            panel.sizeDelta = new Vector2(240, 118);
+            panel.sizeDelta = new Vector2(240, 175);
             view.arenaNetworkPanel = panel.gameObject;
             panel.gameObject.AddComponent<Image>().color = Surface;
             view.arenaDelayLabel = Label(panel.gameObject, "UplinkLabel", "", 12, 2, 215, 26, 15);
             view.arenaDelay = DelaySlider(panel.gameObject, "Uplink", 12, 27, 216);
             view.arenaDownlinkLabel = Label(panel.gameObject, "DownlinkLabel", "", 12, 59, 215, 26, 15);
             view.arenaDownlink = DelaySlider(panel.gameObject, "Downlink", 12, 84, 216);
+            view.arenaJitterLabel = Label(panel.gameObject, "JitterLabel", "", 12, 116, 215, 26, 15);
+            view.arenaJitter = DelaySlider(panel.gameObject, "Jitter", 12, 141, 216, maximumMilliseconds: 100);
             panel.gameObject.SetActive(false);
         }
 
@@ -221,7 +225,8 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             return button;
         }
 
-        private static Slider DelaySlider(GameObject parent, string name, int x, int y, int width)
+        private static Slider DelaySlider(GameObject parent, string name, int x, int y, int width,
+            int maximumMilliseconds = MaximumSimulatedDelayMilliseconds)
         {
             var root = Place(name, parent.transform, x, y, width, 28);
             root.gameObject.AddComponent<Image>().color = Color.clear;
@@ -236,7 +241,7 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             slider.fillRect = fill;
             slider.handleRect = handle;
             slider.targetGraphic = thumb;
-            slider.maxValue = MaximumSimulatedDelayMilliseconds / 10;
+            slider.maxValue = maximumMilliseconds / 10;
             slider.wholeNumbers = true;
             return slider;
         }

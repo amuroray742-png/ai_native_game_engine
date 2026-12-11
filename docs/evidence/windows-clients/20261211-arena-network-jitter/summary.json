@@ -1,0 +1,55 @@
+{
+  "runId": "arena-jitter-1796979511414",
+  "sourceBaseBeforeChanges": "5c2f523239ed7e7652e967935b9bb37d545093f1",
+  "platform": "Windows x64",
+  "unityVersion": "6000.3.23f1",
+  "backend": "IL2CPP",
+  "graphics": "Direct3D11",
+  "sha256": {
+    "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+    "GameAssembly.dll": "d244ab207bfec31b4698cc4d5b6ffcde5177bff1742c28b1acaf0388e60f8d9d",
+    "ainative_jolt.dll": "dbcce648bff679dee29a3d49bde6c0962555563334172d31b05be2954ec80b72"
+  },
+  "tests": {
+    "playMode": {
+      "total": 32,
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0
+    },
+    "editMode": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "single": {
+    "success": true,
+    "message": "Offline match, computer seats, jump, neutral drop, framing, exit and re-entry passed.",
+    "tick": 300,
+    "players": 4,
+    "neutrals": 6,
+    "worldsAfterDisconnect": 0
+  },
+  "arena": {
+    "seats": [
+      0,
+      2,
+      1,
+      3
+    ],
+    "commonFrames": 41,
+    "firstTick": 300,
+    "lastTick": 420,
+    "lastWorldSha256": "0393c9f83c090f273748ad55b61a55a768f3cc624dc02e2b85213ff65065d067",
+    "winnerSeat": 0,
+    "reconnectedClient": 3
+  },
+  "latencySampleMs": {
+    "uplink": 60,
+    "downlink": 80,
+    "jitterAmplitude": 20,
+    "displayedRoundTrip": 149
+  }
+}

@@ -258,6 +258,7 @@ class FeatureTests(unittest.TestCase):
                 """<Project>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'AiNative.Hosting'">
     <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-jhxf-6qff-p2jg" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-mr7c-36pq-2g89" />
   </ItemGroup>
 </Project>
 """, encoding="utf-8")

@@ -1,0 +1,6 @@
+{
+  "name": "AiNative.Unity.Multiplayer.EditTests",
+  "references": ["AiNative.Unity.Multiplayer", "UniTask"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}
