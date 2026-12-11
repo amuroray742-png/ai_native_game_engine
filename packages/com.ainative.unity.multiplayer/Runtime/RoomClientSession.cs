@@ -60,7 +60,9 @@ namespace AiNative.Unity.Multiplayer
         public bool Welcomed { get; private set; }
         /// <summary>在双方 UTC 时钟同步的前提下，估算客户端到 Gateway 的单程耗时。</summary>
         public long? UplinkMilliseconds { get; private set; }
+        /// <summary>最近一次有效探测到网关的往返毫秒数，包含本机模拟延迟。首次回复前或超时后为空。</summary>
         public double? RoundTripMilliseconds { get; private set; }
+        public bool LatencyProbeTimedOut { get; private set; }
         /// <summary>可选的双向延迟模拟。设置延迟后，宿主需每帧调用 ProcessDueFrames。</summary>
         public RoomLatencySimulator SimulatedLatency => _simulatedLatency ??= new RoomLatencySimulator(ReceiveFrame);
         public bool HasBaseline { get; private set; }
@@ -146,6 +148,7 @@ namespace AiNative.Unity.Multiplayer
             Welcomed = false;
             _probeSentUnixMs = UplinkMilliseconds = null;
             RoundTripMilliseconds = null;
+            LatencyProbeTimedOut = false;
             _nextProbeAt = 0;
             HasBaseline = false;
             _controlAvailable = true;
@@ -168,14 +171,19 @@ namespace AiNative.Unity.Multiplayer
             double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
             if (now < _nextProbeAt) { return; }
 
-            bool expired = _probeSentUnixMs.HasValue && UplinkMilliseconds.HasValue;
+            bool expired = _probeSentUnixMs.HasValue;
             long sent = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             _probeSentUnixMs = sent;
             _probeStartedAt = now;
             _nextProbeAt = now + 5;
             var ping = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version,
                 RequestId = MultiplayerCodec.UplinkProbeRequestId, Ping = new Heartbeat { Nonce = sent } };
-            if (expired) { UplinkMilliseconds = null; }
+            if (expired)
+            {
+                UplinkMilliseconds = null;
+                RoundTripMilliseconds = null;
+                LatencyProbeTimedOut = true;
+            }
             SendAsync(MultiplayerCodec.Encode(ping, MessageDirection.ClientToServer)).Forget();
             if (expired) { Changed?.Invoke(); }
         }
@@ -437,9 +445,12 @@ namespace AiNative.Unity.Multiplayer
             if (_probeSentUnixMs != pong.Nonce) { return; }
             long? sample = null;
             double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
-            if (pong.HasGatewayReceivedUnixMs && now < _nextProbeAt)
+            // 超时由 PollUplinkLatency 统一处理并重试，迟到的回复不能恢复旧读数。
+            if (now >= _nextProbeAt) { return; }
+            RoundTripMilliseconds = (now - _probeStartedAt) * 1000;
+            LatencyProbeTimedOut = false;
+            if (pong.HasGatewayReceivedUnixMs)
             {
-                RoundTripMilliseconds = (now - _probeStartedAt) * 1000;
                 long upstream = pong.GatewayReceivedUnixMs - pong.Nonce;
                 // 单程耗时超出实测往返时长，说明两端时钟无法用于此次估计。
                 if (upstream >= 0 && upstream <= Math.Ceiling((now - _probeStartedAt) * 1000))
@@ -447,7 +458,6 @@ namespace AiNative.Unity.Multiplayer
             }
             _probeSentUnixMs = null;
             _nextProbeAt = now + 2;
-            if (UplinkMilliseconds == sample) { return; }
             UplinkMilliseconds = sample;
             Changed?.Invoke();
         }

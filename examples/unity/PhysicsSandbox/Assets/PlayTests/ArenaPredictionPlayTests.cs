@@ -113,16 +113,30 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return client.ConnectAsync("fixture", 1).ToCoroutine();
             link.Hello();
             client.SimulatedLatency.UplinkMilliseconds = 100;
+            client.SimulatedLatency.JitterMilliseconds = 20;
             client.PollUplinkLatency();
             client.SimulatedLatency.UplinkMilliseconds = 0;
+            client.SimulatedLatency.JitterMilliseconds = 0;
             var create = client.CreateRoomAsync();
             client.SimulatedLatency.ProcessDueFrames();
             Assert.AreEqual(1, link.Requests.Count, "Only Hello should have reached the wire.");
-            yield return new WaitForSecondsRealtime(.12f);
+            yield return new WaitForSecondsRealtime(.15f);
             client.SimulatedLatency.ProcessDueFrames();
             yield return create.ToCoroutine();
             Assert.NotNull(link.Requests[1].Ping);
             Assert.NotNull(link.Requests[2].CreateRoom);
+
+            client.SimulatedLatency.DownlinkMilliseconds = 100;
+            client.SimulatedLatency.JitterMilliseconds = 20;
+            link.Receive(new ClientEnvelope { Ping = new Heartbeat { Nonce = 10 } }, false);
+            client.SimulatedLatency.DownlinkMilliseconds = 0;
+            client.SimulatedLatency.JitterMilliseconds = 0;
+            link.Receive(new ClientEnvelope { Ping = new Heartbeat { Nonce = 11 } }, false);
+            Assert.AreEqual(3, link.Requests.Count);
+            yield return new WaitForSecondsRealtime(.15f);
+            client.SimulatedLatency.ProcessDueFrames();
+            CollectionAssert.AreEqual(new long[] { 10, 11 },
+                link.Requests.Where(request => request.Pong != null).Select(request => request.Pong.Nonce));
 
             client.SimulatedLatency.UplinkMilliseconds = 100;
             link.Receive(new ClientEnvelope { Ping = new Heartbeat { Nonce = 19 } }, false);
@@ -131,8 +145,8 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return client.ConnectAsync("another-gateway", 2).ToCoroutine();
             yield return new WaitForSecondsRealtime(.12f);
             client.SimulatedLatency.ProcessDueFrames();
-            Assert.AreEqual(4, link.Requests.Count);
-            Assert.NotNull(link.Requests[3].Hello);
+            Assert.AreEqual(6, link.Requests.Count);
+            Assert.NotNull(link.Requests[5].Hello);
         }
 
         [UnityTest]
@@ -268,12 +282,15 @@ namespace AiNative.Examples.PhysicsPlayTests
             }
             Pong(sent - 1, sent);
             Assert.IsNull(client.UplinkMilliseconds);
+            Assert.IsNull(client.RoundTripMilliseconds);
             yield return new WaitForSecondsRealtime(.05f);
             Pong(sent, sent + 3);
             Assert.AreEqual(3, client.UplinkMilliseconds);
+            Assert.That(client.RoundTripMilliseconds, Is.GreaterThanOrEqualTo(50));
             Assert.True(client.Busy);
             yield return client.DisconnectAsync().ToCoroutine();
             Assert.IsNull(client.UplinkMilliseconds);
+            Assert.IsNull(client.RoundTripMilliseconds);
             yield return client.ConnectAsync("other-gateway", 2).ToCoroutine();
             link.Hello(2);
             client.PollUplinkLatency();
@@ -286,7 +303,37 @@ namespace AiNative.Examples.PhysicsPlayTests
             client.PollUplinkLatency();
             Pong(link.Requests.Last().Ping.Nonce, null);
             Assert.IsNull(client.UplinkMilliseconds);
+            Assert.NotNull(client.RoundTripMilliseconds);
             Assert.True(client.Welcomed);
+        }
+
+        [UnityTest]
+        public IEnumerator ExpiredLatencyProbeClearsTheSampleUntilItsRetryGetsAReply()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            void Reply(long nonce) => link.Receive(new ClientEnvelope
+                { RequestId = MultiplayerCodec.UplinkProbeRequestId, Pong = new Heartbeat { Nonce = nonce } }, false);
+            Assert.False(client.LatencyProbeTimedOut);
+            client.PollUplinkLatency();
+            Reply(link.Requests.Last().Ping.Nonce);
+            Assert.NotNull(client.RoundTripMilliseconds);
+            yield return new WaitForSecondsRealtime(2.05f);
+            client.PollUplinkLatency();
+            long expired = link.Requests.Last().Ping.Nonce;
+            yield return new WaitForSecondsRealtime(5.05f);
+            Reply(expired);
+            client.PollUplinkLatency();
+            long retry = link.Requests.Last().Ping.Nonce;
+            Assert.AreNotEqual(expired, retry);
+            Reply(expired);
+            Assert.True(client.LatencyProbeTimedOut);
+            Assert.IsNull(client.RoundTripMilliseconds);
+            Reply(retry);
+            Assert.False(client.LatencyProbeTimedOut);
+            Assert.NotNull(client.RoundTripMilliseconds);
         }
 
         [UnityTest]
@@ -310,6 +357,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 var world = ArenaFrame();
                 link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
                 Assert.True(view.arenaPrediction.isActiveAndEnabled);
+                StringAssert.EndsWith("我的往返延迟 测量中", view.arenaFrames.text);
                 var label = view.arenaPrediction.GetComponentInChildren<UnityEngine.UI.Text>();
                 view.arenaPrediction.onClick.Invoke();
                 Assert.AreEqual("本地预测：关", label.text);

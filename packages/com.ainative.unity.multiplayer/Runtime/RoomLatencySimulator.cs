@@ -12,11 +12,20 @@ namespace AiNative.Unity.Multiplayer
         internal delegate void Receive(long generation, ReadOnlySpan<byte> bytes);
 
         private readonly Receive _receive;
+        private readonly Func<double> _now, _nextRandom;
         private Queue<(double Due, UniTaskCompletionSource Ready)> _outbound = new();
         private readonly Queue<(double Arrival, double Due, long Generation, byte[] Bytes)> _inbound = new();
-        private int _uplink, _downlink;
+        private int _uplink, _downlink, _jitter;
 
-        internal RoomLatencySimulator(Receive receive) => _receive = receive;
+        internal RoomLatencySimulator(Receive receive)
+            : this(receive, () => Time.realtimeSinceStartupAsDouble, new System.Random().NextDouble) { }
+
+        internal RoomLatencySimulator(Receive receive, Func<double> now, Func<double> nextRandom)
+        {
+            _receive = receive;
+            _now = now;
+            _nextRandom = nextRandom;
+        }
 
         public int UplinkMilliseconds
         {
@@ -30,34 +39,49 @@ namespace AiNative.Unity.Multiplayer
             set => _downlink = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
 
+        /// <summary>每条收发消息独立采样的正负波动幅度。负延迟取零，同方向仍按原顺序交付。</summary>
+        public int JitterMilliseconds
+        {
+            get => _jitter;
+            set => _jitter = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+        }
+
+        private double SampleDelayMilliseconds(int baseline)
+        {
+            if (_jitter == 0) { return baseline; }
+            return Math.Max(0, baseline + (2 * _nextRandom() - 1) * _jitter);
+        }
+
         /// <summary>刚交付的消息在本机下行队列中实际等待的时长，单位为秒。</summary>
         public double LastDownlinkSeconds { get; private set; }
 
         internal UniTask WaitForUplinkAsync()
         {
-            if (_uplink == 0 && _outbound.Count == 0) { return UniTask.CompletedTask; }
+            double delay = SampleDelayMilliseconds(_uplink);
+            if (delay == 0 && _outbound.Count == 0) { return UniTask.CompletedTask; }
             var ready = new UniTaskCompletionSource();
-            _outbound.Enqueue((Time.realtimeSinceStartupAsDouble + _uplink / 1000d, ready));
+            _outbound.Enqueue((_now() + delay / 1000d, ready));
             return ready.Task;
         }
 
         internal void ReceiveFrame(long generation, ReadOnlySpan<byte> bytes)
         {
-            if (_downlink == 0 && _inbound.Count == 0)
+            double delay = SampleDelayMilliseconds(_downlink);
+            if (delay == 0 && _inbound.Count == 0)
             {
                 LastDownlinkSeconds = 0;
                 _receive(generation, bytes);
                 return;
             }
-            double now = Time.realtimeSinceStartupAsDouble;
+            double now = _now();
             // 网络回调借出的缓冲区只在本次调用内有效。
-            _inbound.Enqueue((now, now + _downlink / 1000d, generation, bytes.ToArray()));
+            _inbound.Enqueue((now, now + delay / 1000d, generation, bytes.ToArray()));
         }
 
         /// <summary>启用模拟的宿主在每次 Update 调用，包括连接和等待回复期间。降低延迟时仍先交付队首。</summary>
         public void ProcessDueFrames()
         {
-            double now = Time.realtimeSinceStartupAsDouble;
+            double now = _now();
             while (_outbound.Count > 0 && _outbound.Peek().Due <= now)
             {
                 _outbound.Dequeue().Ready.TrySetResult();

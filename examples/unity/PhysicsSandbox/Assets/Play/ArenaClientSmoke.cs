@@ -118,7 +118,9 @@ namespace AiNative.Examples.PhysicsPlay
                     await ArenaSmokeUi.Click(view.arenaNetwork);
                     view.arenaDelay.value = 6;
                     view.arenaDownlink.value = 8;
-                    if (_session.SimulatedLatency.UplinkMilliseconds != 60 || _session.SimulatedLatency.DownlinkMilliseconds != 80)
+                    view.arenaJitter.value = 2;
+                    if (_session.SimulatedLatency.UplinkMilliseconds != 60 || _session.SimulatedLatency.DownlinkMilliseconds != 80 ||
+                        _session.SimulatedLatency.JitterMilliseconds != 20 || view.lobbyJitter.value != 2)
                     { throw new InvalidDataException("In-match delay sliders did not update the transport."); }
                     await ArenaSmokeUi.Click(view.arenaNetwork);
                     await ArenaSmokeUi.Click(view.arenaJump);
@@ -130,6 +132,10 @@ namespace AiNative.Examples.PhysicsPlay
                     await ArenaSmokeUi.Click(view.arenaAuto);
                     await Until(() => _session.MotionFrame!.Players.Any(p => p.Seat == seat &&
                         p.StickX == 0 && p.StickZ == 0), "stop random movement");
+                    await Until(() => _session.RoundTripMilliseconds >= 100 &&
+                        view.arenaFrames.text.EndsWith($"我的往返延迟 {_session.RoundTripMilliseconds:F0} ms", StringComparison.Ordinal),
+                        "scoreboard RTT with simulated uplink, downlink and jitter");
+                    Debug.Log($"Arena latency check: uplink 60 ms, downlink 80 ms, jitter ±20 ms, RTT {_session.RoundTripMilliseconds:F0} ms");
                 }
                 await Barrier("released");
                 if (client == 3)
@@ -155,9 +161,10 @@ namespace AiNative.Examples.PhysicsPlay
                 await Until(() => game.ClientFrame > before && _session.Tick > before &&
                     view.arenaFrames.isActiveAndEnabled &&
                     _session.ArenaInputTarget is long target && target > _session.Tick &&
+                    _session.RoundTripMilliseconds.HasValue &&
                     view.arenaFrames.text == $"客户端帧 {game.ClientFrame}    服务端帧（已收） {_session.Tick}    帧差 " +
                         (game.ClientFrame > _session.Tick ? "+" : "") + (game.ClientFrame - _session.Tick) +
-                        $"\n输入目标帧 {target}    输入帧差 +{target - _session.Tick}",
+                        $"\n输入目标帧 {target}    输入帧差 +{target - _session.Tick}    我的往返延迟 {_session.RoundTripMilliseconds:F0} ms",
                     "live frame counters after idle or reconnect");
                 File.WriteAllLines(FileFor("frames-" + client + ".txt"), _frames.ToArray());
                 if (client == 0 && !Application.isBatchMode)
@@ -176,7 +183,7 @@ namespace AiNative.Examples.PhysicsPlay
                     await Until(() => _session.Status == "Finished" && _session.MotionFrame?.HasWinnerSeat == true, "winner confirmed");
                     if (_session.MotionFrame!.WinnerSeat != seat) { throw new InvalidDataException("Wrong winner."); }
                     if (game.ClientFrame != _session.Tick ||
-                        view.arenaFrames.text != $"客户端帧 {_session.Tick}    服务端帧（已收） {_session.Tick}    帧差 0\n输入目标帧 —    输入帧差 —")
+                        view.arenaFrames.text != $"客户端帧 {_session.Tick}    服务端帧（已收） {_session.Tick}    帧差 0\n输入目标帧 —    输入帧差 —    我的往返延迟 {_session.RoundTripMilliseconds:F0} ms")
                     { throw new InvalidDataException("The scoreboard did not stop at the deciding frame."); }
                 }
                 Publish("passed" + client, seat.ToString());

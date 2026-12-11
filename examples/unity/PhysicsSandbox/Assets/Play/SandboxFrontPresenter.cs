@@ -20,6 +20,8 @@ namespace AiNative.Examples.PhysicsPlay
         private Text _jumpLabel = null!, _autoLabel = null!;
         private Text _arenaPredictionLabel = null!;
         private long? _shownClientFrame, _shownServerFrame, _shownInputTarget;
+        private double? _shownRoundTrip;
+        private bool _shownTimeout;
         private enum Confirmation { None, Leave }
         private Confirmation _confirmation;
         private SandboxRemoteSession Session => _game.Session;
@@ -58,20 +60,24 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.arenaPrediction, () => { Session.SetPredictionEnabled(!Session.PredictionEnabled); Refresh(); });
             Listen(_view.confirm, Confirm);
             Listen(_view.cancel, () => Ask(Confirmation.None));
-            _view.arenaDownlink.onValueChanged.AddListener(SetDownlink);
-            _view.arenaDelay.onValueChanged.AddListener(SetDelay);
-            _unbind.Add(() => _view.arenaDownlink.onValueChanged.RemoveListener(SetDownlink));
-            _unbind.Add(() => _view.arenaDelay.onValueChanged.RemoveListener(SetDelay));
-            _view.lobbyDownlink.onValueChanged.AddListener(SetDownlink);
-            _unbind.Add(() => _view.lobbyDownlink.onValueChanged.RemoveListener(SetDownlink));
-            _view.lobbyDelay.onValueChanged.AddListener(SetDelay);
-            _unbind.Add(() => _view.lobbyDelay.onValueChanged.RemoveListener(SetDelay));
+            Listen(_view.arenaDownlink, SetDownlink);
+            Listen(_view.arenaDelay, SetDelay);
+            Listen(_view.arenaJitter, SetJitter);
+            Listen(_view.lobbyDownlink, SetDownlink);
+            Listen(_view.lobbyDelay, SetDelay);
+            Listen(_view.lobbyJitter, SetJitter);
         }
 
         private void Listen(Button button, UnityEngine.Events.UnityAction action)
         {
             button.onClick.AddListener(action);
             _unbind.Add(() => button.onClick.RemoveListener(action));
+        }
+
+        private void Listen(Slider slider, UnityEngine.Events.UnityAction<float> action)
+        {
+            slider.onValueChanged.AddListener(action);
+            _unbind.Add(() => slider.onValueChanged.RemoveListener(action));
         }
 
         public override void Resume()
@@ -100,12 +106,19 @@ namespace AiNative.Examples.PhysicsPlay
             var client = _game.ClientFrame;
             var server = Session.Tick;
             var input = Session.ArenaInputTarget;
-            if (client == _shownClientFrame && server == _shownServerFrame && input == _shownInputTarget) { return; }
+            var roundTrip = Session.RoundTripMilliseconds;
+            bool timedOut = Session.LatencyProbeTimedOut;
+            if (client == _shownClientFrame && server == _shownServerFrame && input == _shownInputTarget &&
+                roundTrip == _shownRoundTrip && timedOut == _shownTimeout) { return; }
             _shownClientFrame = client;
             _shownServerFrame = server;
             _shownInputTarget = input;
+            _shownRoundTrip = roundTrip;
+            _shownTimeout = timedOut;
+            string latency = timedOut ? "超时" : "测量中";
+            if (roundTrip.HasValue) { latency = $"{roundTrip.Value:F0} ms"; }
             _view.arenaFrames.text = $"客户端帧 {client}    服务端帧（已收） {server}    帧差 {SignedDelta(client - server)}\n" +
-                $"输入目标帧 {input?.ToString() ?? "—"}    输入帧差 {SignedDelta(input - server)}";
+                $"输入目标帧 {input?.ToString() ?? "—"}    输入帧差 {SignedDelta(input - server)}    我的往返延迟 {latency}";
         }
 
         private static string SignedDelta(long? difference) => difference?.ToString("+0;-0;0") ?? "—";
@@ -121,6 +134,12 @@ namespace AiNative.Examples.PhysicsPlay
         }
 
         private string RoomCode => RoomInvitation.Format("physics-sandbox", Session.ControlEpoch!, Session.RoomId!);
+        private void SetJitter(float value)
+        {
+            Session.SimulatedLatency.JitterMilliseconds = Mathf.RoundToInt(value) * 10;
+            Refresh();
+        }
+
         private void SetDownlink(float value)
         {
             Session.SimulatedLatency.DownlinkMilliseconds = Mathf.RoundToInt(value) * 10;
@@ -207,6 +226,9 @@ namespace AiNative.Examples.PhysicsPlay
             _view.arenaDelay.SetValueWithoutNotify(Session.SimulatedLatency.UplinkMilliseconds / 10);
             _view.arenaDownlink.SetValueWithoutNotify(Session.SimulatedLatency.DownlinkMilliseconds / 10);
             _view.lobbyDownlink.SetValueWithoutNotify(Session.SimulatedLatency.DownlinkMilliseconds / 10);
+            _view.arenaJitter.SetValueWithoutNotify(Session.SimulatedLatency.JitterMilliseconds / 10);
+            _view.lobbyJitter.SetValueWithoutNotify(Session.SimulatedLatency.JitterMilliseconds / 10);
+            _view.arenaJitterLabel.text = _view.lobbyJitterLabel.text = $"延迟波动 ±{Session.SimulatedLatency.JitterMilliseconds} ms";
             _view.arenaDownlinkLabel.text = _view.lobbyDownlinkLabel.text = $"模拟下行 +{Session.SimulatedLatency.DownlinkMilliseconds} ms";
             _view.arenaDelayLabel.text = _view.lobbyDelayLabel.text = $"模拟上行 +{Session.SimulatedLatency.UplinkMilliseconds} ms";
             _view.status.text = problem.Length > 0 ? problem : !connected ? (room ? "已掉线，请重连" : "连接服务器后可建房或加入") :
