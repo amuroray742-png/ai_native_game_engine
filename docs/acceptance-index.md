@@ -11,6 +11,10 @@ Total output lines: 264
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-11 四人球赛再次追球
+
+Windows 双客户端让 B 匀速移动，测量 A 分开后再追上时两版的画面速度、播放速度和接触帧差。[速度与接触对照、逐画面记录](evidence/windows-clients/20261211-rechase/README.md)
+
 ### 2026-12-10 四人球赛提前显示碰撞
 
 Windows 双客户端对照迎面撞、从后追和贴墙反复推，分别记录渲染接触与 Jolt 接触的帧差、球面间隙和重叠深度。[接触时序与原始轨迹](evidence/windows-clients/20261210-anticipated-contact/README.md)

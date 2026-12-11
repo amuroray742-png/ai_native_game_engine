@@ -37,7 +37,7 @@ python3 scripts/server/start_local.py --game physics-sandbox --run-id sandbox-ma
 
 Windows 开启本地预测时，自己的球持续按 60 Hz 的固定物理步向前模拟。网络延迟升高时，客户端临时缩短两次物理调用之间的等待，逐渐取得输入领先量。比如本机已算完 474、下一步预约在 475，跳跃在 475 生效。服务器快照与同一步预测吻合时，继续向前算。对手球快要撞上时提前切到预测。两球短暂分开仍沿预测轨迹播放，球面间距超过 8 厘米且不再接近，连续 8 个物理步后才开始放慢播放、交回网络位置。中立球和箱子随实际接触链切换。Android 本阶段沿用快照播放。
 
-在场景组件 `SandboxFrontend` 的 Inspector 中，`Input Slack Steps` 默认留 2 步余量；`Network Playback Delay` 默认 0.10 秒；`Minimum Separation Playback Speed` 默认 0.5，表示分离期间最慢以半速播放。分离时领先 8 步约用 0.4 秒接回网络，领先 4 步约用 0.2 秒。过渡中重碰会从当前画面平滑接回预测。
+在场景组件 `SandboxFrontend` 的 Inspector 中，`Input Slack Steps` 默认留 2 步余量；`Network Playback Delay` 默认 0.10 秒；`Minimum Separation Playback Speed` 默认 0.5，表示分离期间最慢以半速播放。分离时领先 8 步约用 0.4 秒接回网络，领先 4 步约用 0.2 秒。再次接近时从 B 当时显示的步号和播放速度接入，按剩余帧差决定追赶时长，最高 1.5 倍。物理接触发生时仍按这个上限播放。
 
 服务器每秒推进 60 个物理步，默认允许回看 400 毫秒。修改 `pushRewindMilliseconds` 或 `drops` 后，新建房间使用新的设置。[房间配置](../../server/PhysicsSandbox/room.json)
 
@@ -94,6 +94,17 @@ python scripts/server/verify_arena_contact_timing.py TestResults/contact-wall --
 ```
 
 模拟延迟时换新的输出目录，并加 `--uplink-ms 60 --downlink-ms 80`。本次两个版本的操作、计算口径和轨迹见 [Windows 接触时序对照](../../../docs/evidence/windows-clients/20261210-anticipated-contact/README.md)。
+
+### 分开后再追上移动中的球
+
+两端先迎面接触，随后 B 用摇杆保持约 2 米/秒，A 先退开再从后方追上。以下命令分别运行直连和模拟延迟，每局记录 A 看 B 的画面速度、两端各自的画面接触和物理接触帧号。对照旧版使用同一套输入和测量代码，省略新版的速度上限断言。省略 `--player` 可复算已有的 CSV。
+
+```powershell
+python scripts/server/verify_arena_contact_timing.py TestResults/rechase-local --scenario rechase --player C:/build/PhysicsSandbox.exe --max-playback-rate 1.5
+python scripts/server/verify_arena_contact_timing.py TestResults/rechase-delay --scenario rechase --player C:/build/PhysicsSandbox.exe --uplink-ms 60 --downlink-ms 80 --max-playback-rate 1.5
+```
+
+[Windows 双客户端速度与接触帧差对照](../../../docs/evidence/windows-clients/20261211-rechase/README.md)
 
 ## 资源与生命周期
 
