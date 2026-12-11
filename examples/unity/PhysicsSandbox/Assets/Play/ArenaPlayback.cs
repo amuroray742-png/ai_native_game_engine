@@ -5,14 +5,19 @@ using AiNative.Hosting;
 using AiNative.Physics;
 using AiNative.PhysicsSandbox;
 using UnityEngine;
+using V = System.Numerics.Vector3;
 
 namespace AiNative.Examples.PhysicsPlay
 {
     // 网络位姿和预测位姿使用各自的显示时钟。两者都只用于绘制。
     internal sealed class ArenaPlayback
     {
-        private const float ApproachSeconds = .55f;
+        private const float ShortApproachSeconds = .55f;
         private const double MaximumApproachSpeed = 1.5;
+        // 输入时钟追赶时最大以正常速度的 1.1 倍推进；估算相遇和追帧须使用同一时间单位。
+        private const double FastPredictionRate = 1.1;
+        private const int VelocityHistorySteps = 4;
+        private const int SpeedBlendSteps = 6;
         private const float NearSurface = .08f;
         private const int ReleaseSteps = 8;
         private sealed class Transition
@@ -22,6 +27,8 @@ namespace AiNative.Examples.PhysicsPlay
             internal ApproachPlayback Approach;
             internal double LastSpeed = 1;
             internal bool WasCatchingUp;
+            internal bool HadContact, CancelledReturn;
+            internal double ReturnStart, ReturnBlend, ReturnStartSpeed, ReturnStartTick;
             internal bool WaitingForPose;
             internal double LastSampleTick = -1;
             internal Pose LastRaw;
@@ -32,11 +39,35 @@ namespace AiNative.Examples.PhysicsPlay
             internal double PositionUpdatedAt;
             internal Quaternion RotationOffset = Quaternion.identity;
 
-            internal bool KeepFollowing(bool separating, long tick)
+            internal void BeginReturn(double network, double shown, double minimumSpeed, bool cancelled, double networkSpeed)
+            {
+                CancelledReturn = cancelled;
+                ReturnStart = network;
+                ReturnStartTick = Math.Max(network, shown);
+                // 拐开时还可能正在加速。先用最多 6 个网络步从当前速度接回一倍，再走通用减速曲线。
+                ReturnBlend = cancelled ? Math.Min(SpeedBlendSteps, ReturnStartTick - network) : 0;
+                ReturnStartSpeed = networkSpeed > 0 ? Math.Clamp(LastSpeed / networkSpeed, 0, MaximumApproachSpeed) : 1;
+                double end = network + ReturnBlend;
+                double travel = ReturnBlend * (1 + ReturnStartSpeed) / 2;
+                Handoff = new PlaybackHandoff(end, Math.Max(end, ReturnStartTick + travel), minimumSpeed);
+            }
+
+            internal double ReturnTick(double network)
+            {
+                double elapsed = network - ReturnStart;
+                if (network >= ReturnStart + ReturnBlend) { return Handoff.Sample(network); }
+                double t = elapsed / ReturnBlend;
+                double integrated = t * t * t * (1 - .5 * t);
+                return ReturnStartTick + elapsed * ReturnStartSpeed + ReturnBlend * (1 - ReturnStartSpeed) * integrated;
+            }
+
+            internal bool KeepFollowing(bool separating, long tick, bool changedPath)
             {
                 if (!separating) { MovingAwaySince = -1; }
                 else if (MovingAwaySince < 0 || MovingAwaySince > tick) { MovingAwaySince = tick; }
-                return MovingAwaySince < 0 || tick - MovingAwaySince < ReleaseSteps;
+                // 路线已错开但仍在径向靠近时，只确认三个预测步。真正接触后的分离仍沿用八步保护。
+                int grace = changedPath ? 3 : ReleaseSteps;
+                return MovingAwaySince < 0 || tick - MovingAwaySince < grace;
             }
         }
 
@@ -51,14 +82,24 @@ namespace AiNative.Examples.PhysicsPlay
                 _startTick = shownTick;
                 _startTime = now;
                 _startSpeed = Math.Clamp(startSpeed, 0, MaximumApproachSpeed);
-                double gain = (_startSpeed + MaximumApproachSpeed) / 2 + MaximumApproachSpeed
-                    + (MaximumApproachSpeed + 1) / 2 - 3;
-                _phaseSteps = Math.Max(0, predictedTick - shownTick) / gain;
+                _phaseSteps = PhaseSteps(predictedTick - shownTick, _startSpeed);
             }
 
-            internal double Sample(double now, long prediction, double previous, double elapsedSteps)
+            internal double DurationSeconds => 3 * _phaseSteps / ArenaRules.TicksPerSecond;
+
+            internal static double PhaseSteps(double gap, double speed)
+            {
+                double gain = (Math.Clamp(speed, 0, MaximumApproachSpeed) + MaximumApproachSpeed) / 2 + MaximumApproachSpeed
+                    + (MaximumApproachSpeed + 1) / 2 - 3;
+                return Math.Max(0, gap) / gain;
+            }
+
+            internal double Sample(double now, long prediction, double previous, double previousSpeed, double elapsedSteps)
             {
                 double elapsed = Math.Max(0, now - _startTime) * ArenaRules.TicksPerSecond;
+                // 调速期间，计划结束时预测头仍可能多出几步；从现有速度补足，
+                // 避免曲线刚恢复一倍就突然以最高速度追赶剩下的两三步。
+                double rateLimit = MaximumApproachSpeed;
                 double tick = prediction;
                 if (elapsed < 3 * _phaseSteps)
                 {
@@ -66,8 +107,12 @@ namespace AiNative.Examples.PhysicsPlay
                         + (MaximumApproachSpeed - _startSpeed) * RampDistance(elapsed, _phaseSteps)
                         + (1 - MaximumApproachSpeed) * RampDistance(elapsed - 2 * _phaseSteps, _phaseSteps);
                 }
+                else
+                {
+                    rateLimit = IncreasingSpeedLimit(previousSpeed, elapsedSteps);
+                }
                 // 一张画面可能推进两个物理步，快照修订也可能使预测步暂时小于已显示步。
-                return Math.Max(previous, Math.Min(Math.Min(tick, prediction), previous + MaximumApproachSpeed * elapsedSteps));
+                return Math.Max(previous, Math.Min(Math.Min(tick, prediction), previous + rateLimit * elapsedSteps));
             }
 
             private static double RampDistance(double elapsed, double duration)
@@ -79,6 +124,9 @@ namespace AiNative.Examples.PhysicsPlay
             }
         }
 
+        private static double IncreasingSpeedLimit(double previousSpeed, double elapsedSteps) =>
+            Math.Clamp(previousSpeed + elapsedSteps * (MaximumApproachSpeed - 1) / SpeedBlendSteps, 0, MaximumApproachSpeed);
+
         private readonly SnapshotPlayback<IReadOnlyList<ObservedBody>> _playback =
             new(ArenaRules.TicksPerSecond, historySteps: ArenaRules.TicksPerSecond);
         private SnapshotInterpolation<IReadOnlyList<ObservedBody>>? _networkSample;
@@ -86,6 +134,7 @@ namespace AiNative.Examples.PhysicsPlay
         private IReadOnlyList<ObservedBody>? _predicted;
         private SandboxPredictedBodies? _world;
         private ObservedBody? _local;
+        private int _localIndex;
         private double _now, _elapsedSteps, _networkSpeed;
         private float _minimumSpeed;
         private bool _worldChanged;
@@ -115,7 +164,8 @@ namespace AiNative.Examples.PhysicsPlay
             _drawTick = world?.Tick ?? -1;
             _world = world;
             _predicted = predicted;
-            _local = world == null || predicted == null ? null : Find(predicted, world.LocalBodyId);
+            _localIndex = world == null || predicted == null ? -1 : FindIndex(predicted, world.LocalBodyId);
+            _local = _localIndex >= 0 ? predicted![_localIndex] : null;
             _minimumSpeed = Mathf.Clamp(minimumSpeed, .1f, .95f);
             if (world == null) { _transitions.Clear(); }
             _networkSpeed = _elapsedSteps > 0 && _previousNetworkTick >= 0
@@ -132,23 +182,67 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Remove(ulong id) => _transitions.Remove(id);
 
-        // Look along the relative trajectory of the two spheres. Nearby parallel traffic and
-        // a fast pass to the side do not qualify. Measured in the predicted 3D world, including jumps.
-        private bool Approaching(ObservedBody other, out bool separating)
+        private bool Approaching(int index, ObservedBody other, Transition? state, out bool clear, out bool movingAway)
         {
-            var separation = other.Position - _local!.Position;
-            var velocity = other.Velocity - _local.Velocity;
-            float radius = other.Size.X + _local.Size.X;
+            V separation = other.Position - _local!.Position;
+            V velocity = other.Velocity - _local.Velocity;
+            float margin = other.Size.X + _local.Size.X + NearSurface;
             float distance = separation.Length();
-            float dot = System.Numerics.Vector3.Dot(separation, velocity);
-            float radialSpeed = dot / Math.Max(.001f, distance);
-            // An abandoned approach can leave both balls parked apart. A clear gap
-            // that stays open for the grace period also hands back to network playback.
-            separating = distance > radius + NearSurface && radialSpeed >= -.03f;
-            if (radialSpeed >= -.03f) { return false; }
-            float closestTime = Math.Clamp(-dot / velocity.LengthSquared(), 0f, ApproachSeconds);
-            float margin = radius + NearSurface;
-            return (separation + velocity * closestTime).LengthSquared() <= margin * margin;
+            clear = distance > margin;
+            movingAway = V.Dot(separation, velocity) >= -.03f * Math.Max(.001f, distance);
+            if (movingAway) { return false; }
+
+            double last = state?.LastSampleTick ?? _previousNetworkTick;
+            double speed = state?.LastSpeed ?? _networkSpeed;
+            double gap = last < 0 ? 0 : Math.Max(0, _drawTick - last);
+            double seconds = 3 * ApproachPlayback.PhaseSteps(gap, speed) / ArenaRules.TicksPerSecond;
+            if (state != null && state.Following) { seconds = Math.Max(seconds, state.Approach.DurationSeconds); }
+            // 正常曲线先追回原来的帧差。期间预测头还可能额外前进，余差以两时钟的相对速度追回。
+            double pacedSeconds = seconds * FastPredictionRate * (MaximumApproachSpeed - 1) / (MaximumApproachSpeed - FastPredictionRate);
+            float horizon = (float)Math.Max(ShortApproachSeconds, pacedSeconds);
+            // 刚开始转向时，修订快照可能暂时抹去几步加速度历史。
+            // 若当前速度仍会相撞，已进入的预测保持到惯性轨迹也能错开，避免来回切换。
+            if (state != null && state.Following && SegmentEntersRange(separation, velocity * horizon, margin))
+            { return true; }
+            V acceleration = RelativeAcceleration(index, other.Id);
+            return PathEntersRange(separation, velocity, acceleration, horizon, margin);
+        }
+
+        private V RelativeAcceleration(int index, ulong otherId)
+        {
+            long end = _drawTick;
+            long start = end - VelocityHistorySteps;
+            var otherBefore = _world!.BodyAt(start, index, otherId);
+            var localBefore = _world.BodyAt(start, _localIndex, _local!.Id);
+            if (otherBefore == null || localBefore == null) { return V.Zero; }
+            var otherNow = _world.CurrentBodies[index];
+            var localNow = _world.CurrentBodies[_localIndex];
+            V change = (otherNow.Velocity - otherBefore.Velocity) - (localNow.Velocity - localBefore.Velocity);
+            V acceleration = change * (ArenaRules.TicksPerSecond / (float)VelocityHistorySteps);
+            // 碰撞和跳跃的瞬时冲量不能当成持续的摇杆加速。
+            return acceleration.LengthSquared() <= 32 * 32 ? acceleration : V.Zero;
+        }
+
+        private static bool PathEntersRange(V start, V velocity, V acceleration, float horizon, float radius)
+        {
+            // 在近处按最近几步的加速度扫过四段短弦，更远处只延续末速度。全程在三维空间判断。
+            float curved = Math.Min(ShortApproachSeconds, horizon);
+            float dt = curved / 4;
+            for (int i = 0; i < 4; i++)
+            {
+                V travel = (velocity + .5f * dt * acceleration) * dt;
+                if (SegmentEntersRange(start, travel, radius)) { return true; }
+                start += travel;
+                velocity += acceleration * dt;
+            }
+            return SegmentEntersRange(start, velocity * (horizon - curved), radius);
+        }
+
+        private static bool SegmentEntersRange(V start, V travel, float radius)
+        {
+            float lengthSquared = travel.LengthSquared();
+            float t = lengthSquared > 0 ? Math.Clamp(-V.Dot(start, travel) / lengthSquared, 0, 1) : 0;
+            return (start + t * travel).LengthSquared() <= radius * radius;
         }
 
         internal Pose Present(int index, ObservedBody body, Pose shown, bool created)
@@ -159,9 +253,10 @@ namespace AiNative.Examples.PhysicsPlay
             bool contact = _world.Affected.Contains(body.Id);
             bool touchedSinceDraw = _world.LastContactStep(body.Id) > _previousDrawTick;
             bool otherPlayer = _local != null && !_world.IsLocalBall(body.Id) && _world.IsPlayerBall(body.Id);
-            bool separating = false;
-            bool approaching = otherPlayer && Approaching(_predicted[index], out separating);
-            if (!_transitions.TryGetValue(body.Id, out var state))
+            _transitions.TryGetValue(body.Id, out var state);
+            bool clear = false, movingAway = false;
+            bool approaching = otherPlayer && Approaching(index, _predicted[index], state, out clear, out movingAway);
+            if (state == null)
             {
                 // 短暂碰撞可能在相邻两次绘制之间开始并结束。
                 if (!approaching && !contact && !touchedSinceDraw)
@@ -170,10 +265,12 @@ namespace AiNative.Examples.PhysicsPlay
             }
 
             bool first = state.LastSampleTick < 0;
+            if (!state.Following) { state.HadContact = false; }
+            state.HadContact |= contact || touchedSinceDraw;
             bool follow = contact || approaching || (otherPlayer && touchedSinceDraw);
             if (otherPlayer && state.Following && !follow)
             {
-                follow = state.KeepFollowing(separating, _drawTick);
+                follow = state.KeepFollowing(clear && (movingAway || !state.HadContact), _drawTick, !state.HadContact && !movingAway);
             }
             else { state.MovingAwaySince = -1; }
             double sampleTick = _drawTick;
@@ -191,7 +288,7 @@ namespace AiNative.Examples.PhysicsPlay
                         double entry = Math.Min(_drawTick, shownTick + Math.Clamp(speed, 0, MaximumApproachSpeed) * _elapsedSteps);
                         state.Approach = new ApproachPlayback(entry, _drawTick, speed, _now);
                     }
-                    sampleTick = state.Approach.Sample(_now, _drawTick, shownTick, _elapsedSteps);
+                    sampleTick = state.Approach.Sample(_now, _drawTick, shownTick, first ? _networkSpeed : state.LastSpeed, _elapsedSteps);
                     if (sampleTick > _drawTick) { return shown; }
                 }
                 pose = PoseOf(_predicted[index]);
@@ -236,9 +333,26 @@ namespace AiNative.Examples.PhysicsPlay
                 if (first || state.Following)
                 {
                     double startTick = otherPlayer && !first ? state.LastSampleTick : Math.Max(_drawTick, state.LastSampleTick);
-                    state.Handoff = new PlaybackHandoff(Tick, Math.Max(Tick, startTick), _minimumSpeed);
+                    bool cancelled = otherPlayer && state.Following && !state.HadContact;
+                    state.BeginReturn(cancelled ? _previousNetworkTick : Tick, startTick, _minimumSpeed,
+                        cancelled, _networkSpeed);
                 }
-                sampleTick = state.Handoff.Sample(Tick);
+                sampleTick = state.ReturnTick(Tick);
+                if (otherPlayer && !first)
+                {
+                    // 预测头可能一帧走一步、下一帧走两步。取未来的步会令本帧停住、下一帧突进。
+                    double available = Math.Max(0, _drawTick - state.LastSampleTick);
+                    // 拐开时可能刚追到最新物理步。留一小段已知轨迹给同一步内的下一张画面，
+                    // 避免渲染间隔忽长忽短时反复停住和追赶。远离预测头后仍按正常交回曲线播放。
+                    double rateLimit = MaximumApproachSpeed;
+                    if (state.CancelledReturn)
+                    {
+                        available *= _elapsedSteps / (1 + _elapsedSteps);
+                        rateLimit = IncreasingSpeedLimit(state.LastSpeed, _elapsedSteps);
+                    }
+                    double advance = Math.Min(available, rateLimit * _elapsedSteps);
+                    sampleTick = Math.Clamp(sampleTick, state.LastSampleTick, state.LastSampleTick + advance);
+                }
                 // 新快照或重建后的世界可能修订上次绘制的步。
                 // 在同一步计算校正量，以保留正常的向前移动。
                 if (!first && TrySample(state.LastSampleTick, index, body, out Pose before) &&
@@ -267,7 +381,7 @@ namespace AiNative.Examples.PhysicsPlay
                 float length = state.Offset.magnitude;
                 float speed = Mathf.Min(.6f, length / .1f);
                 float travel = Mathf.Min(.01f, speed * (float)Math.Max(0, _now - state.PositionUpdatedAt));
-                if (follow && length > 0 && state.PositionWeight > 0)
+                if ((follow || state.CancelledReturn) && length > 0 && state.PositionWeight > 0)
                 {
                     Vector3 direction = state.Offset / length;
                     // 反弹时，反向校正最多抵消本次真实位移，避免使运动反向。
@@ -285,7 +399,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             state.PositionWeight = positionWeight;
             state.PositionUpdatedAt = _now;
-            if (!follow && sampleTick <= Tick && positionWeight == 0 && remaining == 0) { _transitions.Remove(body.Id); }
+            if (!follow && Math.Abs(sampleTick - Tick) < 1e-7 && positionWeight == 0 && remaining == 0) { _transitions.Remove(body.Id); }
             pose.position += state.Offset * positionWeight;
             pose.rotation = Quaternion.Slerp(Quaternion.identity, state.RotationOffset, remaining) * pose.rotation;
             return pose;
@@ -337,14 +451,20 @@ namespace AiNative.Examples.PhysicsPlay
 
         private static ObservedBody? Find(IReadOnlyList<ObservedBody> bodies, ulong id)
         {
+            int index = FindIndex(bodies, id);
+            return index < 0 ? null : bodies[index];
+        }
+
+        private static int FindIndex(IReadOnlyList<ObservedBody> bodies, ulong id)
+        {
             int low = 0, high = bodies.Count - 1;
             while (low <= high)
             {
                 int i = (low + high) / 2;
-                if (bodies[i].Id == id) { return bodies[i]; }
+                if (bodies[i].Id == id) { return i; }
                 if (bodies[i].Id < id) { low = i + 1; } else { high = i - 1; }
             }
-            return null;
+            return -1;
         }
 
         private static Pose PoseOf(ObservedBody body) => new(SandboxDisplay.Vector(body.Position), SandboxDisplay.Rotation(body.Rotation));

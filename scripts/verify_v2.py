@@ -274,7 +274,7 @@ def validate(host, output):
         evidence.invoke("compare-without-native", "compare", "--expected", precord, "--actual", precord2, host=isolated_host)
         native_name = "ainative_jolt.dll" if platform.system() == "Windows" else "libainative_jolt.so"
         library = host.parent / native_name
-        altered_library = library.read_bytes().replace(b"jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4", b"jolt-0.0.0;e77f175;joltc=2bbcf73;abi=4")
+        altered_library = library.read_bytes().replace(b"jolt-5.6.0;e77f175;joltc=2bbcf73;abi=5", b"jolt-0.0.0;e77f175;joltc=2bbcf73;abi=5")
         require(altered_library != library.read_bytes(), "native identity vector missing")
         (isolated / native_name).write_bytes(altered_library)
         wrong_version = evidence.invoke("wrong-native-version", "run", "--scenario", pscene, "--seed", "42", "--commands", inputs / "empty.commands.json", exit_code=1, code="NativeLibraryIncompatible", host=isolated_host)

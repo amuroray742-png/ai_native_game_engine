@@ -15,7 +15,7 @@ GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 
 
 脚本化创建可用 `python scripts/game.py create ../MyGame --mode multiplayer --physics --non-interactive`。默认配置是单人、无物理。以后在游戏根目录运行 `python Framework/scripts/game.py add physics multiplayer` 即可补装，重新克隆后运行 `python Framework/scripts/game.py prepare`。旧生成器 `new_game.py` 仍可直接创建默认项目。联机模板自带主菜单、房间界面和服务端。游戏在同一份规则里定义操作和可见结果。运行 `dotnet run --project Server -- demo` 可以先看服务端算出的分数；运行 `python Framework/scripts/game.py server start` 后可以用两个客户端建房试玩。[物理接入](templates/features/physics/docs/physics.md) · [联机接入](templates/features/multiplayer/docs/multiplayer.md)
 
-物理后端锁定 Jolt/joltc，支持 0–16 个工作线程。PhysicsSandbox 的场景、存档和回放使用球赛游戏版本 3，示例配置 `workerThreads=2`。恢复与回放要求构建、环境及物理线程配置匹配。源码、NuGet 锁定恢复和 ABI 4 的迁移证据分别见[依赖说明](third_party/README.md)与[物理分层迁移](docs/managed-physics-migration.md)。[总设计](docs/ai-native-game-engine-design.md)
+物理后端锁定 Jolt/joltc，支持 0–16 个工作线程。PhysicsSandbox 的场景、存档和回放使用球赛游戏版本 3，示例配置 `workerThreads=2`。恢复与回放要求构建、环境及物理线程配置匹配。当前原生 ABI 为 5。源码、NuGet 锁定恢复和历史 ABI 4 的迁移证据分别见[依赖说明](third_party/README.md)与[物理分层迁移](docs/managed-physics-migration.md)。[总设计](docs/ai-native-game-engine-design.md)
 
 ## 运行
 

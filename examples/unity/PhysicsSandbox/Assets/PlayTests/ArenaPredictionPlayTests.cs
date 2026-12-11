@@ -597,9 +597,10 @@ namespace AiNative.Examples.PhysicsPlayTests
             using var world = new SandboxPredictedBodies(new JoltWorldFactory(), source.GetBodies(), players, 0);
             var playback = new ArenaPlayback();
             var shown = Pose.identity;
-            void Draw(float x, float z, float vx, bool advance = true)
+            void Draw(float x, float z, float vx, bool advance = true, bool contact = false)
             {
                 if (advance) { world.Step(); }
+                if (contact) { world.Affected.Add(2); }
                 var bodies = new[] { new ObservedBody(a, V.Zero, Q.Identity, V.Zero, V.Zero, true),
                     new ObservedBody(b, new V(x, 0, z), Q.Identity, new V(vx, 0, 0), V.Zero, true) };
                 double now = world.Tick / 60d;
@@ -619,6 +620,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(lastShownTick + 8 * speed, playback.PresentedTick(2), .00001,
                 "Continue from the previous display at its existing speed across the long draw interval");
             Assert.False(world.Touching(1, 2));
+            Draw(1.1f, 0, -2, contact: true);
             for (int i = 0; i < 6; i++) { Draw(1.4f, 0, 1); }
             for (int i = 0; i < 12; i++) { Draw(1.4f, 0, 1, advance: false); }
             Assert.True(playback.FollowsPrediction(2), "Repeated renders cannot spend the eight-step grace period");
@@ -647,6 +649,58 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(world.Tick, playback.PresentedTick(2), .00001);
             for (int i = 0; i < 36; i++) { Draw(1.4f, 0, 0); }
             Assert.AreEqual(playback.Tick, playback.PresentedTick(2), .0001);
+        }
+
+        [TestCase(2, false)]
+        [TestCase(18, true)]
+        public void ApproachStartsAccordingToDisplayedGapAndReleasesWhenALateralPassWillMiss(int lag, bool shouldStart)
+        {
+            using var source = new JoltWorldFactory().Create();
+            var a = new BodyDefinition(1, ShapeKind.Sphere, true, new V(.55f), V.Zero, Q.Identity);
+            var b = new BodyDefinition(2, ShapeKind.Sphere, true, new V(.55f), new V(5, 0, 0), Q.Identity);
+            source.Add(a);
+            source.Add(b);
+            var players = new[] { new ArenaSeat { Seat = 0, BodyId = 1 }, new ArenaSeat { Seat = 1, BodyId = 2 } };
+            using var world = new SandboxPredictedBodies(new JoltWorldFactory(), source.GetBodies(), players, 0);
+            var playback = new ArenaPlayback();
+            var shown = Pose.identity;
+            void Draw(float vx, float z = 0)
+            {
+                world.Step();
+                var bodies = new[] { new ObservedBody(a, V.Zero, Q.Identity, V.Zero, V.Zero, true),
+                    new ObservedBody(b, new V(5, 0, z), Q.Identity, new V(vx, 0, 0), V.Zero, true) };
+                double now = world.Tick / 60d;
+                playback.Observe(world.Tick, bodies, now);
+                playback.Begin(now, lag / 60f, .5f, world, bodies);
+                shown = playback.Present(1, bodies[1], shown, false);
+            }
+            for (int i = 0; i < 40; i++) { Draw(0); }
+            // 画面比采样轨迹更靠左。纠偏不能在拐开交回时把仍向左滑的 B 往右拉。
+            shown.position += Vector3.left;
+            Draw(-4);
+            Assert.AreEqual(shouldStart, playback.FollowsPrediction(2));
+            if (!shouldStart) { return; }
+
+            for (int i = 0; i < 10; i++) { Draw(-4); }
+            // 仍在径向靠近，但保持当前方向会从侧面错过，且尚未发生过接触。
+            for (int i = 0; i < 4; i++)
+            {
+                double previous = playback.PresentedTick(2);
+                float beforeX = shown.position.x;
+                Draw(-4, 2);
+                Assert.LessOrEqual(shown.position.x, beforeX + .00001f);
+                Assert.That(playback.PresentedTick(2) - previous, Is.InRange(.01, 1.500001));
+            }
+            Assert.False(playback.FollowsPrediction(2));
+            for (int i = 0; i < 80; i++)
+            {
+                double previous = playback.PresentedTick(2);
+                float beforeX = shown.position.x;
+                Draw(-4, 2);
+                Assert.LessOrEqual(shown.position.x, beforeX + .00001f);
+                Assert.That(playback.PresentedTick(2) - previous, Is.InRange(.01, 1.500001));
+            }
+            Assert.AreEqual(playback.Tick, playback.PresentedTick(2), .00001);
         }
 
         [Test]

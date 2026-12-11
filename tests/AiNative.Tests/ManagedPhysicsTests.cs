@@ -96,13 +96,46 @@ namespace AiNative.Tests
             }
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        public void LinearCastContactCanBeCapturedAndRestoredOnTheImpactStep(int workers)
+        {
+            using var world = Factory.Create(workers);
+            foreach (int side in new[] { -1, 1 })
+            {
+                ulong id = side < 0 ? 1UL : 2UL;
+                world.Add(new BodyDefinition(id, ShapeKind.Sphere, BodyMotion.DynamicLinearCast, new Vector3(.55f),
+                    new Vector3(side * .562f, 1, 0), Quaternion.Identity));
+                world.ApplyImpulse(id, new Vector3(-side * 9.5f, 0, 0));
+            }
+            var contacts = world.Step(1f / 60);
+            Assert.Contains(contacts, c => c.Started && c.First == 1 && c.Second == 2);
+            var bodies = world.GetBodies();
+            Assert.InRange(1.1f - Vector3.Distance(bodies[0].Position, bodies[1].Position), 0, .007f);
+            var snapshot = world.Capture();
+            using var restored = Factory.Restore(snapshot);
+            Assert.All(restored.GetBodies(), body => Assert.Equal(BodyMotion.DynamicLinearCast, body.Motion));
+            for (int i = 0; i < 10; i++)
+            {
+                Assert.Equal(JsonSerializer.Serialize(world.Step(1f / 60)), JsonSerializer.Serialize(restored.Step(1f / 60)));
+                Assert.Equal(world.Capture().GetData(), restored.Capture().GetData());
+            }
+
+            byte[] invalid = snapshot.GetData();
+            // 最后一项空约束列表前是一个 CCD 子形状对。
+            Assert.Equal(1u, BitConverter.ToUInt32(invalid, invalid.Length - 24));
+            Array.Copy(invalid, invalid.Length - 20, invalid, invalid.Length - 12, 4);
+            Assert.Throws<InvalidOperationException>(() => Factory.Restore(new PhysicsSnapshot(Factory.Backend, invalid, workers)));
+        }
+
         [Fact]
         public void OldBackendAndSnapshotFormatAreRejectedBeforeCandidateAllocation()
         {
             using IPhysicsWorld world = Factory.Create();
             byte[] bytes = world.Capture().GetData();
             uint baseline = JoltWorldFactory.ActiveWorldCount;
-            Assert.Throws<ArgumentException>(() => Factory.Restore(new PhysicsSnapshot(Factory.Backend.Replace("abi=4", "abi=3"), bytes)));
+            Assert.Throws<ArgumentException>(() => Factory.Restore(new PhysicsSnapshot(Factory.Backend.Replace("abi=5", "abi=4"), bytes)));
             bytes[3] = 0x33;
             Assert.Throws<ArgumentException>(() => Factory.Restore(new PhysicsSnapshot(Factory.Backend, bytes)));
             Assert.Equal(baseline, JoltWorldFactory.ActiveWorldCount);

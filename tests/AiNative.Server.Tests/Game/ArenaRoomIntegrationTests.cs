@@ -7,6 +7,7 @@ using AiNative.Multiplayer.Protocol.Messages;
 using AiNative.Multiplayer.Protocol.Serialization;
 using AiNative.Physics;
 using AiNative.Physics.Jolt;
+using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.PhysicsSandbox.Server;
@@ -33,6 +34,22 @@ public sealed class ArenaRoomIntegrationTests
         public long Now;
         public override long TimestampFrequency => 60;
         public override long GetTimestamp() => Interlocked.Read(ref Now);
+    }
+
+    [Fact]
+    public void PredictionUsesAuthoritativeMotionQualityForPlayersAndNeutralBodies()
+    {
+        using var match = ArenaSimulation.Create(new JoltWorldFactory(), [0, 1, 2, 3], 42, new ArenaRules(1, 12, 60));
+        match.Step();
+        var frame = SandboxWire.CreateWorld(match.Bodies, 1, false, prediction: true);
+        var players = match.Players.Select(p => p.BodyId).ToHashSet();
+        foreach (var player in match.Players)
+        { frame.Players.Add(new ArenaSeat { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Lives }); }
+        SandboxWire.ReadWorld(frame.ToByteString(), out var observed);
+        using var prediction = new JoltWorldFactory().CreatePredictionWorld(observed);
+        Assert.Contains(observed, b => b.Dynamic && !players.Contains(b.Id));
+        Assert.All(prediction.GetBodies(), b => Assert.Equal(players.Contains(b.Id) ? BodyMotion.DynamicLinearCast :
+            b.Dynamic ? BodyMotion.Dynamic : BodyMotion.Static, b.Motion));
     }
 
     [Fact]

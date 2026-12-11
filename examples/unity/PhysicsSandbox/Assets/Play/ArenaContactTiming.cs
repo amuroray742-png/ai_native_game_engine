@@ -42,7 +42,7 @@ namespace AiNative.Examples.PhysicsPlay
             ulong b = session.MotionFrame.Players.Single(p => p.Seat == 1).BodyId;
             var rect = (RectTransform)stick.transform;
             var pointer = new PointerEventData(EventSystem.current) { pointerId = 1 };
-            var rows = new List<string> { "frame,time,authorityTick,predTick,shownTick,netTick,physical,endContact,shownGapM,predGapM,shownAX,shownBX,predAX,predBX,authAX,authBX,authAvx,authBvx,stickA,stickB,uplinkMs,downlinkMs,downlinkWaitMs,following" };
+            var rows = new List<string> { "frame,time,authorityTick,predTick,shownTick,netTick,physical,endContact,shownGapM,predGapM,shownAX,shownBX,predAX,predBX,authAX,authBX,authAvx,authBvx,stickA,stickB,uplinkMs,downlinkMs,downlinkWaitMs,following,stickAZ,authAZ,authBZ,shownAZ,shownBZ,predAZ,predBZ,predAvx,predBvx,predAvz,predBvz" };
             long lastDrawTick = -1;
             var stepContacts = new Dictionary<long, bool>();
             void RecordStep(SandboxPredictedBodies world)
@@ -51,6 +51,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             int lastFrame = -1;
             bool missing = false;
+            bool changedDirection = false;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 60;
             Application.runInBackground = true;
@@ -64,8 +65,17 @@ namespace AiNative.Examples.PhysicsPlay
                 var pa = world.CurrentBodies.Single(body => body.Id == a);
                 var pb = world.CurrentBodies.Single(body => body.Id == b);
                 float value = StickAt(scenario, seat, tick, pb.Velocity.X);
+                var direction = Vector2.right * value;
+                if (scenario == "swerve" && tick >= 30)
+                {
+                    // 两球先近乎正面相向。A 横向拐开，B 松开摇杆，继续沿原方向滑行。
+                    changedDirection |= seat == 0 ? pa.Position.X >= -3.65f : pb.Position.X <= 3.65f;
+                    direction = seat == 0
+                        ? (changedDirection ? Vector2.up : new Vector2(.996f, .09f))
+                        : (changedDirection ? Vector2.zero : Vector2.left);
+                }
                 float radius = (rect.rect.width - stick.knob.rect.width) * .5f;
-                pointer.position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center + Vector2.right * (radius * value)));
+                pointer.position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center + direction * radius));
                 ExecuteEvents.Execute(stick.gameObject, pointer, ExecuteEvents.pointerDownHandler);
                 ExecuteEvents.Execute(stick.gameObject, pointer, ExecuteEvents.dragHandler);
                 var aa = session.Bodies.Single(body => body.Id == a);
@@ -80,13 +90,13 @@ namespace AiNative.Examples.PhysicsPlay
                 bool physical = endContact || stepContacts.Any(step => step.Key <= world.Tick && step.Value);
                 stepContacts.Clear();
                 lastDrawTick = world.Tick;
-                rows.Add(FormattableString.Invariant($"{lastFrame},{Time.unscaledTimeAsDouble:R},{tick},{world.Tick},{game.PresentedTick(seat == 0 ? b : a):R},{game.NetworkPlaybackTick:R},{(physical ? 1 : 0)},{(endContact ? 1 : 0)},{shownGap:R},{predGap:R},{sa.x:R},{sb.x:R},{pa.Position.X:R},{pb.Position.X:R},{aa.Position.X:R},{ab.Position.X:R},{aa.Velocity.X:R},{ab.Velocity.X:R},{players[0].StickX},{players[1].StickX},{session.SimulatedLatency.UplinkMilliseconds},{session.SimulatedLatency.DownlinkMilliseconds},{session.SimulatedLatency.LastDownlinkSeconds * 1000:R},{(game.FollowsPrediction(seat == 0 ? b : a) ? 1 : 0)}"));
+                rows.Add(FormattableString.Invariant($"{lastFrame},{Time.unscaledTimeAsDouble:R},{tick},{world.Tick},{game.PresentedTick(seat == 0 ? b : a):R},{game.NetworkPlaybackTick:R},{(physical ? 1 : 0)},{(endContact ? 1 : 0)},{shownGap:R},{predGap:R},{sa.x:R},{sb.x:R},{pa.Position.X:R},{pb.Position.X:R},{aa.Position.X:R},{ab.Position.X:R},{aa.Velocity.X:R},{ab.Velocity.X:R},{players[0].StickX},{players[1].StickX},{session.SimulatedLatency.UplinkMilliseconds},{session.SimulatedLatency.DownlinkMilliseconds},{session.SimulatedLatency.LastDownlinkSeconds * 1000:R},{(game.FollowsPrediction(seat == 0 ? b : a) ? 1 : 0)},{players[0].StickZ},{aa.Position.Z:R},{ab.Position.Z:R},{sa.z:R},{sb.z:R},{pa.Position.Z:R},{pb.Position.Z:R},{pa.Velocity.X:R},{pb.Velocity.X:R},{pa.Velocity.Z:R},{pb.Velocity.Z:R}"));
             }
             session.PredictionStepped += RecordStep;
             RenderPipelineManager.endCameraRendering += Rendered;
             try
             {
-                int end = scenario == "rechase" ? 315 : scenario == "wall" ? 345 : scenario == "chase" ? 165 : 127;
+                int end = scenario == "swerve" ? 178 : scenario == "rechase" ? 315 : scenario == "wall" ? 345 : scenario == "chase" ? 165 : 127;
                 await TwoClientRun.WaitUntilAsync(() => session.Tick >= end, "record ball contact timing", 30);
                 File.WriteAllLines(Path.Combine(output, $"timing-{seat}.csv"), rows);
                 if (missing) { throw new InvalidDataException("Missing prediction during the contact measurement."); }

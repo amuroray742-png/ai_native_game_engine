@@ -38,7 +38,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal SnapshotClock Clock { get; private set; }
         private bool _hasMotion;
         internal SandboxRemoteSession(IMessageClient client, int resendIntervalSteps = ButtonInputSender.DefaultResendIntervalSteps,
-            Func<Command?>? readHeldInput = null, int inputSlackSteps = InputTargetClock.DefaultSlackSteps) : base(client, "physics-sandbox", "2")
+            Func<Command?>? readHeldInput = null, int inputSlackSteps = InputTargetClock.DefaultSlackSteps) : base(client, "physics-sandbox", SandboxWire.MatchVersion)
         {
             _prediction = new((world, command) => world.ApplyInput(command), world =>
             {

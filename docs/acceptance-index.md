@@ -11,6 +11,14 @@ Total output lines: 264
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-11 四人球赛玩家球连续碰撞
+
+Windows 双客户端各加上行 60、下行 80 毫秒。只给玩家球启用 LinearCast 后，高速迎面撞的服务端最大穿入由 29.19 厘米降到 0.57 厘米，画面由 29.19 厘米降到 0.63 厘米。三局临撞拐开均无服务端碰撞或画面相交。[逐局验收记录](evidence/windows-clients/20261211-player-linear-cast/README.md)
+
+### 2026-12-11 四人球赛高速迎面撞与临撞拐开
+
+两台 Windows 客户端各加上行 60、下行 80 毫秒，比较提前追帧前后的接触帧差、间隙、穿入，以及拐开时 B 的画面速度和回拉距离。[验收数据与逐画面记录](evidence/windows-clients/20261211-adaptive-approach/README.md)
+
 ### 2026-12-11 四人球赛再次追球
 
 Windows 双客户端让 B 匀速移动，测量 A 分开后再追上时两版的画面速度、播放速度和接触帧差。[速度与接触对照、逐画面记录](evidence/windows-clients/20261211-rechase/README.md)

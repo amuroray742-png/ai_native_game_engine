@@ -1,6 +1,6 @@
-// 此处匹配固定版本 Jolt 5.6.0 的单精度离散刚体 SaveState 布局。
+// 此处匹配固定版本 Jolt 5.6.0 的单精度刚体 SaveState 布局。
 // 在 Jolt 修改候选世界前校验所有数量、引用和有限数值。
-// 部分状态、CCD、关节和软体均不在支持范围内。
+// 部分状态、关节和软体均不在支持范围内。
 template<class T> T ReadValue(Reader &reader)
 {
     T value {};
@@ -48,6 +48,8 @@ void ValidateJoltState(Reader reader, const World &world)
     uint32_t pairCount = ReadValue<uint32_t>(reader), manifoldTotal = 0;
     Require(pairCount <= 4096, "Too many cached body pairs");
     std::set<std::pair<uint32_t, uint32_t>> seenPairs;
+    // Spheres and boxes both have a single subshape, including in the CCD cache.
+    std::set<std::pair<uint32_t, uint32_t>> manifoldPairs;
     for (uint32_t index = 0; index < pairCount; ++index)
     {
         uint32_t first = ReadValue<uint32_t>(reader), second = ReadValue<uint32_t>(reader);
@@ -68,11 +70,25 @@ void ValidateJoltState(Reader reader, const World &world)
                 && pair.GetSubShapeID1().GetValue() == 0xffffffff && pair.GetSubShapeID2().GetValue() == 0xffffffff
                 && seenShapes.emplace(pair.GetSubShapeID1().GetValue(), pair.GetSubShapeID2().GetValue()).second,
                 "Invalid cached subshape pair");
+            manifoldPairs.emplace(std::min(first, second), std::max(first, second));
             uint16_t points = ReadValue<uint16_t>(reader);
             Require(points <= 4, "Too many cached contact points");
             ReadFinite(reader, 6 + 7 * points);
         }
     }
-    Require(ReadValue<uint32_t>(reader) == 0, "CCD state is unsupported");
+    uint32_t ccdCount = ReadValue<uint32_t>(reader);
+    Require(ccdCount <= 4096 - manifoldTotal, "Too many cached CCD manifolds");
+    for (uint32_t index = 0; index < ccdCount; ++index)
+    {
+        auto pair = ReadValue<SubShapeIDPair>(reader);
+        uint32_t a = pair.GetBody1ID().GetIndexAndSequenceNumber();
+        uint32_t b = pair.GetBody2ID().GetIndexAndSequenceNumber();
+        Require(a < b && definitions.count(a) && definitions.count(b)
+            && pair.GetSubShapeID1().GetValue() == 0xffffffff && pair.GetSubShapeID2().GetValue() == 0xffffffff
+            && manifoldPairs.emplace(a, b).second, "Invalid cached CCD pair");
+        Require((definitions.at(a) && JPH_BodyInterface_GetMotionQuality(interface, a) == JPH_MotionQuality_LinearCast)
+            || (definitions.at(b) && JPH_BodyInterface_GetMotionQuality(interface, b) == JPH_MotionQuality_LinearCast),
+            "Cached CCD pair needs a continuous body");
+    }
     Require(ReadValue<uint32_t>(reader) == 0 && reader.IsEOF(), "Constraints or trailing physics state are unsupported");
 }

@@ -11,7 +11,7 @@ namespace AiNative.Physics.Jolt
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         internal struct Definition
         {
-            internal int Shape, Dynamic;
+            internal int Shape, Motion;
             internal Vector3 Size, Position;
             internal Quaternion Rotation;
             internal float Mass, Friction, Restitution;

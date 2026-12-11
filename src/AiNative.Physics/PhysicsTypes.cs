@@ -9,11 +9,24 @@ namespace AiNative.Physics
         Sphere, Box
     }
 
+    public enum BodyMotion
+    {
+        Static = 0,
+        Dynamic = 1,
+        DynamicLinearCast = 2
+    }
+
     public sealed class BodyDefinition
     {
         public BodyDefinition(ulong id, ShapeKind shape, bool dynamic, Vector3 size, Vector3 position,
             Quaternion rotation, float mass = 1, float friction = 0.5f, float restitution = 0)
+            : this(id, shape, dynamic ? BodyMotion.Dynamic : BodyMotion.Static, size, position, rotation, mass, friction, restitution) { }
+
+        public BodyDefinition(ulong id, ShapeKind shape, BodyMotion motion, Vector3 size, Vector3 position,
+            Quaternion rotation, float mass = 1, float friction = 0.5f, float restitution = 0)
         {
+            if (motion != BodyMotion.Static && motion != BodyMotion.Dynamic && motion != BodyMotion.DynamicLinearCast)
+            { throw new ArgumentOutOfRangeException(nameof(motion)); }
             if (id == 0 || (shape != ShapeKind.Sphere && shape != ShapeKind.Box)
                 || !Finite(size) || !Finite(position) || size.X <= 0 || size.Y <= 0 || size.Z <= 0
                 || !Finite(mass) || mass <= 0 || !Finite(friction) || friction < 0
@@ -25,7 +38,7 @@ namespace AiNative.Physics
             }
             Id = id;
             Shape = shape;
-            Dynamic = dynamic;
+            Motion = motion;
             Size = size;
             Position = position;
             Rotation = rotation;
@@ -36,7 +49,8 @@ namespace AiNative.Physics
 
         public ulong Id { get; }
         public ShapeKind Shape { get; }
-        public bool Dynamic { get; }
+        public BodyMotion Motion { get; }
+        public bool Dynamic => Motion != BodyMotion.Static;
         public Vector3 Size { get; }
         public Vector3 Position { get; }
         public Quaternion Rotation { get; }
@@ -76,12 +90,14 @@ namespace AiNative.Physics
             Vector3 angularVelocity, bool active)
             : base(definition.Id, position, rotation, velocity, angularVelocity, active, definition.Dynamic)
         {
+            Motion = definition.Motion;
             Shape = definition.Shape;
             Size = definition.Size;
             Mass = definition.Mass;
             Friction = definition.Friction;
             Restitution = definition.Restitution;
         }
+        public BodyMotion Motion { get; }
         public ShapeKind Shape { get; }
         public Vector3 Size { get; }
         public float Mass { get; }

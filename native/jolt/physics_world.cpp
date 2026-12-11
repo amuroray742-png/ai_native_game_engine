@@ -29,7 +29,7 @@ struct Vec { float x, y, z; };
 struct Rotation { float x, y, z, w; };
 struct Definition
 {
-    int32_t shape, dynamic;
+    int32_t shape, motion;
     Vec size, position;
     Rotation rotation;
     float mass, friction, restitution;
@@ -139,6 +139,9 @@ struct World
         JPH_PhysicsSettings physicsSettings {};
         JPH_PhysicsSystem_GetPhysicsSettings(system.get(), &physicsSettings);
         physicsSettings.deterministicSimulation = true;
+        // Relative to each opted-in shape's inner radius; discrete bodies never request a cast.
+        physicsSettings.linearCastThreshold = 0.10f;
+        physicsSettings.linearCastMaxPenetration = 0.01f;
         JPH_PhysicsSystem_SetPhysicsSettings(system.get(), &physicsSettings);
         listener.reset(JPH_ContactListener_Create(this));
         JPH_PhysicsSystem_SetContactListener(system.get(), listener.get());
@@ -175,7 +178,8 @@ struct World
         Require((rawId & BodyID::cBroadPhaseBit) == 0 && id.GetIndex() < capacity
             && !bodies.count(rawId), "Invalid or duplicate body ID");
         Require(definition.shape == 0 || definition.shape == 1, "Unsupported shape");
-        Require(definition.dynamic == 0 || definition.dynamic == 1, "Unsupported motion");
+        Require(definition.motion >= 0 && definition.motion <= 2, "Unsupported motion");
+        bool dynamic = definition.motion != 0;
         const float values[] = { definition.size.x, definition.size.y, definition.size.z,
             definition.position.x, definition.position.y, definition.position.z,
             definition.rotation.x, definition.rotation.y, definition.rotation.z, definition.rotation.w,
@@ -193,7 +197,9 @@ struct World
         JPH_Quat orientation { definition.rotation.x, definition.rotation.y, definition.rotation.z, definition.rotation.w };
         Owner<JPH_BodyCreationSettings, JPH_BodyCreationSettings_Destroy> settings(
             JPH_BodyCreationSettings_Create3(shape.get(), &position, &orientation,
-                definition.dynamic ? JPH_MotionType_Dynamic : JPH_MotionType_Static, definition.dynamic), JPH_BodyCreationSettings_Destroy);
+                dynamic ? JPH_MotionType_Dynamic : JPH_MotionType_Static, dynamic ? 1 : 0), JPH_BodyCreationSettings_Destroy);
+        if (definition.motion == 2)
+            JPH_BodyCreationSettings_SetMotionQuality(settings.get(), JPH_MotionQuality_LinearCast);
         JPH_BodyCreationSettings_SetFriction(settings.get(), definition.friction);
         JPH_BodyCreationSettings_SetRestitution(settings.get(), definition.restitution);
         JPH_BodyCreationSettings_SetOverrideMassProperties(settings.get(), JPH_OverrideMassProperties_CalculateInertia);
@@ -206,7 +212,7 @@ struct World
         try
         {
             bodies.insert(rawId);
-            JPH_BodyInterface_AddBody(interface, id.GetIndexAndSequenceNumber(), definition.dynamic ? JPH_Activation_Activate : JPH_Activation_DontActivate);
+            JPH_BodyInterface_AddBody(interface, id.GetIndexAndSequenceNumber(), dynamic ? JPH_Activation_Activate : JPH_Activation_DontActivate);
         }
         catch (...)
         {
@@ -275,9 +281,9 @@ API const char *aj_error() { return lastError.c_str(); }
 API const char *aj_version()
 {
 #if defined(__aarch64__) || defined(_M_ARM64)
-    constexpr auto version = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;neon;capacity=1024";
+    constexpr auto version = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=5;float32;workers=0..16;deterministic;neon;capacity=1024";
 #else
-    constexpr auto version = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;sse4;capacity=1024";
+    constexpr auto version = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=5;float32;workers=0..16;deterministic;sse4;capacity=1024";
 #endif
     return version;
 }
