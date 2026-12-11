@@ -22,7 +22,7 @@
       "internalPort": 19201,
       "certificateIdentity": "worker-1",
       "gameId": "physics-sandbox",
-      "gameVersion": "2",
+      "gameVersion": "3",
       "configurationDigest": "c6b455136bcdf9ee49b19311607da11b522b331b41dbc7a8276ff285cc1a6c57"
     },
     {
@@ -32,7 +32,7 @@
       "internalPort": 19202,
       "certificateIdentity": "worker-2",
       "gameId": "physics-sandbox",
-      "gameVersion": "2",
+      "gameVersion": "3",
       "configurationDigest": "c6b455136bcdf9ee49b19311607da11b522b331b41dbc7a8276ff285cc1a6c57"
     },
     {

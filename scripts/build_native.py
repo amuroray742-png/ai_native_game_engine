@@ -123,7 +123,7 @@ def main():
     compiler_files = sorted((build / "CMakeFiles").glob("*/CMakeCXXCompiler.cmake"))
     compiler = compiler_files[-1].read_text(encoding="utf-8")
     revision = native_revision(ROOT)
-    manifest = {"frameworkRevision": revision, "joltCommit": commit, "rid": rid, "abi": 4, "joltcCommit": JOLTC_COMMIT, "workerThreads": {"min": 0, "max": 16},
+    manifest = {"frameworkRevision": revision, "joltCommit": commit, "rid": rid, "abi": 5, "joltcCommit": JOLTC_COMMIT, "workerThreads": {"min": 0, "max": 16},
                 "joltcExtensionHash": hashlib.sha256((ROOT / "native/jolt/joltc_extensions.inl").read_bytes()).hexdigest(),
                 "joltcExtensionHeaderHash": hashlib.sha256((ROOT / "native/jolt/joltc_extensions.h").read_bytes()).hexdigest(),
                 "allocator": {"initialBytes": 16777216, "mallocFallback": True},

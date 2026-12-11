@@ -98,7 +98,7 @@ namespace AiNative.Examples.PhysicsPlay
                 var a = sample.Bodies[i];
                 var b = bodies[i];
                 if (a.Id != b.Id || a.Dynamic != b.Dynamic || a.Active != b.Active || a.Shape != b.Shape ||
-                    a.Size != b.Size || a.Mass != b.Mass || a.Friction != b.Friction || a.Restitution != b.Restitution ||
+                    a.Motion != b.Motion || a.Size != b.Size || a.Mass != b.Mass || a.Friction != b.Friction || a.Restitution != b.Restitution ||
                     V.DistanceSquared(a.Position, b.Position) > .000001f || V.DistanceSquared(a.Velocity, b.Velocity) > .000001f ||
                     V.DistanceSquared(a.AngularVelocity, b.AngularVelocity) > .000001f ||
                     Math.Abs(Q.Dot(a.Rotation, b.Rotation)) < .9999998f) { return false; }

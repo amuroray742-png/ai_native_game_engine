@@ -1,0 +1,1183 @@
+{
+  "baseline": "d39d21216aaa074bcff4aba49149ee2ebdeb7d09",
+  "platform": "Windows x64, Unity 6000.3.23f1, IL2CPP, Direct3D 11, 60 FPS target",
+  "buildsSha256": {
+    "before": {
+      "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "95896c69197b63edad9312538b44883d5c51221f00ca82ea8ca4052c565445d7",
+      "ainative_jolt.dll": "98518705b93dfd730caf3a906d50b34b0614160b859729201ec55e661d15d27d"
+    },
+    "after": {
+      "PhysicsSandbox.exe": "417a4c8880dfbddcd26d0870ec516648df0f1f3281783acbf969c865ee8428db",
+      "GameAssembly.dll": "a0307b6d45e56dbe12fe6ffe8cffe8fc379c86fa4c3494385d44f5d2c4678cc9",
+      "ainative_jolt.dll": "98518705b93dfd730caf3a906d50b34b0614160b859729201ec55e661d15d27d"
+    }
+  },
+  "sourceSha256Lf": {
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaPlayback.cs": {
+      "before": "8cd977023ea36b719d16b4fa3152caaf56e0c2cf373b75eb93652c19c0d1aead",
+      "after": "e8f39c3cd91312c6389869b09f043297ae5889ae36850fed9f06d634e0f41b4a"
+    },
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaContactTiming.cs": "8e007dd0b7576a2e41daeb8ab860bf47775dea4d62b7f5f70d56b46db9fb0859",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaContactSmoke.cs": "9687fccd4e58cdda4ee247c87273c513f58d2e6ae34dea7f39f4bd3d02cabfbc",
+    "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaPredictionPlayTests.cs": "0899b4482df630e30497003f85d6dcb1c517e52eb58852ff634d6c10c6b1c348"
+  },
+  "runs": {
+    "before-head-on-1": {
+      "scenario": "head-on",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 42,
+      "seats": [
+        {
+          "renderFrames": 101,
+          "encounters": [
+            {
+              "physicsFrame": 155,
+              "physicsTickAtRender": 105,
+              "visualFrame": 160,
+              "visualMinusPhysicsFrames": 5,
+              "withinOneCmMinusPhysicsFrames": 5,
+              "minimumShownGapCm": -14.191263900000001,
+              "minimumShownGapDuringFirstEncounterCm": -14.191263900000001,
+              "maxRenderIntervalNearImpactMs": 17.058297902494246,
+              "framesAheadOfNetworkBeforeImpact": 14,
+              "maxGapDuringPhysicsCm": 91.98457,
+              "maxVisualOverlapCm": 14.191263900000001,
+              "maxPredictedOverlapCm": 22.7423668,
+              "maxSurfaceDistanceErrorDuringContactCm": 114.72693679999999,
+              "authorityAX": -1.6055584,
+              "authorityBX": 1.60555911
+            }
+          ],
+          "entryFrame": 131,
+          "entryPredTick": 78,
+          "entryLagSteps": 13.592444604713094,
+          "entryToEventMs": 400.73350340136125,
+          "lagAtEventSteps": 8.818780226394693,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.9000000000000054,
+          "maxRenderIntervalDuringApproachMs": 17.13920068027175
+        },
+        {
+          "renderFrames": 106,
+          "encounters": [
+            {
+              "physicsFrame": 160,
+              "physicsTickAtRender": 105,
+              "visualFrame": 163,
+              "visualMinusPhysicsFrames": 3,
+              "withinOneCmMinusPhysicsFrames": 3,
+              "minimumShownGapCm": -16.0607219,
+              "minimumShownGapDuringFirstEncounterCm": -16.0607219,
+              "maxRenderIntervalNearImpactMs": 17.011104024943435,
+              "framesAheadOfNetworkBeforeImpact": 19,
+              "maxGapDuringPhysicsCm": 47.43005,
+              "maxVisualOverlapCm": 16.0607219,
+              "maxPredictedOverlapCm": 29.1852236,
+              "maxSurfaceDistanceErrorDuringContactCm": 70.17241680000001,
+              "authorityAX": -1.6055584,
+              "authorityBX": 1.60555911
+            }
+          ],
+          "entryFrame": 136,
+          "entryPredTick": 78,
+          "entryLagSteps": 11.993154000971572,
+          "entryToEventMs": 402.42429846938774,
+          "lagAtEventSteps": 5.773269558711547,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 1.0,
+          "maxRenderIntervalDuringApproachMs": 17.011295351473166
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 127,
+        "closestTick": 104,
+        "minSurfaceGapCm": -29.18521999999466,
+        "maxOverlapCm": 29.18521999999466
+      }
+    },
+    "before-head-on-2": {
+      "scenario": "head-on",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 44,
+      "seats": [
+        {
+          "renderFrames": 106,
+          "encounters": [
+            {
+              "physicsFrame": 156,
+              "physicsTickAtRender": 106,
+              "visualFrame": 159,
+              "visualMinusPhysicsFrames": 3,
+              "withinOneCmMinusPhysicsFrames": 3,
+              "minimumShownGapCm": -18.209671999999998,
+              "minimumShownGapDuringFirstEncounterCm": -18.209671999999998,
+              "maxRenderIntervalNearImpactMs": 17.087103174603158,
+              "framesAheadOfNetworkBeforeImpact": 20,
+              "maxGapDuringPhysicsCm": 47.717060000000004,
+              "maxVisualOverlapCm": 18.209671999999998,
+              "maxPredictedOverlapCm": 27.7732074,
+              "maxSurfaceDistanceErrorDuringContactCm": 64.6206333,
+              "authorityAX": -1.61261833,
+              "authorityBX": 1.61261833
+            }
+          ],
+          "entryFrame": 131,
+          "entryPredTick": 78,
+          "entryLagSteps": 12.999972028182498,
+          "entryToEventMs": 418.87879818594075,
+          "lagAtEventSteps": 6.55087319849352,
+          "maxPlaybackSpeed": 1.5000000000000018,
+          "minPlaybackSpeed": 0.9999999999999893,
+          "maxRenderIntervalDuringApproachMs": 17.087103174603158
+        },
+        {
+          "renderFrames": 106,
+          "encounters": [
+            {
+              "physicsFrame": 152,
+              "physicsTickAtRender": 106,
+              "visualFrame": 155,
+              "visualMinusPhysicsFrames": 3,
+              "withinOneCmMinusPhysicsFrames": 3,
+              "minimumShownGapCm": -18.1364655,
+              "minimumShownGapDuringFirstEncounterCm": -18.1364655,
+              "maxRenderIntervalNearImpactMs": 17.067998866212797,
+              "framesAheadOfNetworkBeforeImpact": 20,
+              "maxGapDuringPhysicsCm": 47.7484226,
+              "maxVisualOverlapCm": 18.1364655,
+              "maxPredictedOverlapCm": 27.7732074,
+              "maxSurfaceDistanceErrorDuringContactCm": 64.6519959,
+              "authorityAX": -1.61261833,
+              "authorityBX": 1.61261833
+            }
+          ],
+          "entryFrame": 127,
+          "entryPredTick": 78,
+          "entryLagSteps": 12.999990310495377,
+          "entryToEventMs": 418.87900368480666,
+          "lagAtEventSteps": 6.550877556486668,
+          "maxPlaybackSpeed": 1.5000000000000018,
+          "minPlaybackSpeed": 0.9999999999999964,
+          "maxRenderIntervalDuringApproachMs": 17.067998866212797
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 127,
+        "closestTick": 104,
+        "minSurfaceGapCm": -27.773206000000005,
+        "maxOverlapCm": 27.773206000000005
+      }
+    },
+    "before-head-on-3": {
+      "scenario": "head-on",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 44,
+      "seats": [
+        {
+          "renderFrames": 105,
+          "encounters": [
+            {
+              "physicsFrame": 155,
+              "physicsTickAtRender": 105,
+              "visualFrame": 158,
+              "visualMinusPhysicsFrames": 3,
+              "withinOneCmMinusPhysicsFrames": 3,
+              "minimumShownGapCm": -15.897345500000002,
+              "minimumShownGapDuringFirstEncounterCm": -15.897345500000002,
+              "maxRenderIntervalNearImpactMs": 16.988697562358546,
+              "framesAheadOfNetworkBeforeImpact": 19,
+              "maxGapDuringPhysicsCm": 54.277396200000005,
+              "maxVisualOverlapCm": 15.897345500000002,
+              "maxPredictedOverlapCm": 27.7732074,
+              "maxSurfaceDistanceErrorDuringContactCm": 75.8390188,
+              "authorityAX": -1.61261833,
+              "authorityBX": 1.61261833
+            }
+          ],
+          "entryFrame": 131,
+          "entryPredTick": 79,
+          "entryLagSteps": 13.000420157434164,
+          "entryToEventMs": 401.18679846938755,
+          "lagAtEventSteps": 6.143713334547812,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 1.0,
+          "maxRenderIntervalDuringApproachMs": 17.097902494331407
+        },
+        {
+          "renderFrames": 105,
+          "encounters": [
+            {
+              "physicsFrame": 153,
+              "physicsTickAtRender": 105,
+              "visualFrame": 156,
+              "visualMinusPhysicsFrames": 3,
+              "withinOneCmMinusPhysicsFrames": 3,
+              "minimumShownGapCm": -15.8194,
+              "minimumShownGapDuringFirstEncounterCm": -15.8194,
+              "maxRenderIntervalNearImpactMs": 16.95920493197356,
+              "framesAheadOfNetworkBeforeImpact": 16,
+              "maxGapDuringPhysicsCm": 57.1099758,
+              "maxVisualOverlapCm": 15.8194,
+              "maxPredictedOverlapCm": 27.7732074,
+              "maxSurfaceDistanceErrorDuringContactCm": 78.6715984,
+              "authorityAX": -1.61261833,
+              "authorityBX": 1.61261833
+            }
+          ],
+          "entryFrame": 128,
+          "entryPredTick": 78,
+          "entryLagSteps": 12.878357359815183,
+          "entryToEventMs": 417.8470025510208,
+          "lagAtEventSteps": 6.338976822796525,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.9000000000000018,
+          "maxRenderIntervalDuringApproachMs": 17.057702664399876
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 127,
+        "closestTick": 104,
+        "minSurfaceGapCm": -27.773206000000005,
+        "maxOverlapCm": 27.773206000000005
+      }
+    },
+    "before-swerve-1": {
+      "scenario": "swerve",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 61,
+      "seats": [
+        {
+          "entryFrame": 138,
+          "entryPredTick": 78,
+          "entryLagSteps": 12.754357699951157,
+          "entryToEventMs": 518.6267006802723,
+          "lagAtEventSteps": 4.286828692691415,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.0,
+          "maxRenderIntervalDuringApproachMs": 17.65410289115632,
+          "turnFrame": 140,
+          "releaseFrame": 176,
+          "rejoinedFrame": 210,
+          "minPhysicalClearanceCm": 69.67858,
+          "minVisualClearanceCm": 84.8572969,
+          "maxGapNearPassCm": 153.418767,
+          "maxOverlapCm": 0,
+          "visualContact": false,
+          "peakShownSpeedMps": 9.97759179037509,
+          "releaseSpeedsMps": [
+            6.612686322531748,
+            0.0,
+            5.880159636809786
+          ],
+          "maxSpeedRiseAfterTurnMps": 5.880159636809786,
+          "maxSpeedRiseOnReturnMps": 5.880159636809786,
+          "maxBackwardsMm": 0,
+          "totalBackwardsMm": 0
+        },
+        {
+          "entryFrame": 136,
+          "entryPredTick": 78,
+          "entryLagSteps": 12.563173176141632,
+          "entryToEventMs": 518.6176020408162,
+          "lagAtEventSteps": 4.094430800662849,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.0,
+          "maxRenderIntervalDuringApproachMs": 17.074801587301458,
+          "turnFrame": 151,
+          "releaseFrame": 174,
+          "rejoinedFrame": 208,
+          "minPhysicalClearanceCm": 69.67858,
+          "minVisualClearanceCm": 56.475640000000006,
+          "maxGapNearPassCm": 133.24548000000001,
+          "maxOverlapCm": 0,
+          "visualContact": false
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 178,
+        "closestTick": 112,
+        "minSurfaceGapCm": 69.67858945350072,
+        "maxOverlapCm": 0
+      }
+    },
+    "before-swerve-2": {
+      "scenario": "swerve",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 61,
+      "seats": [
+        {
+          "entryFrame": 127,
+          "entryPredTick": 78,
+          "entryLagSteps": 13.001840438046415,
+          "entryToEventMs": 518.8521045918372,
+          "lagAtEventSteps": 3.406642792834475,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.0,
+          "maxRenderIntervalDuringApproachMs": 17.10679563492068,
+          "turnFrame": 129,
+          "releaseFrame": 165,
+          "rejoinedFrame": 203,
+          "minPhysicalClearanceCm": 69.67858,
+          "minVisualClearanceCm": 81.93108,
+          "maxGapNearPassCm": 142.02827200000002,
+          "maxOverlapCm": 0,
+          "visualContact": false,
+          "peakShownSpeedMps": 10.300514647178424,
+          "releaseSpeedsMps": [
+            9.093052452352001,
+            0.0,
+            5.8992336585041425
+          ],
+          "maxSpeedRiseAfterTurnMps": 5.8992336585041425,
+          "maxSpeedRiseOnReturnMps": 5.8992336585041425,
+          "maxBackwardsMm": 0,
+          "totalBackwardsMm": 0
+        },
+        {
+          "entryFrame": 127,
+          "entryPredTick": 78,
+          "entryLagSteps": 13.000014120019202,
+          "entryToEventMs": 518.8527990362805,
+          "lagAtEventSteps": 3.8740768270849344,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.0,
+          "maxRenderIntervalDuringApproachMs": 17.10339427437635,
+          "turnFrame": 143,
+          "releaseFrame": 165,
+          "rejoinedFrame": 201,
+          "minPhysicalClearanceCm": 69.67858,
+          "minVisualClearanceCm": 56.90056,
+          "maxGapNearPassCm": 131.198776,
+          "maxOverlapCm": 0,
+          "visualContact": false
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 178,
+        "closestTick": 112,
+        "minSurfaceGapCm": 69.67858945350072,
+        "maxOverlapCm": 0
+      }
+    },
+    "before-swerve-3": {
+      "scenario": "swerve",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 59,
+      "seats": [
+        {
+          "entryFrame": 128,
+          "entryPredTick": 78,
+          "entryLagSteps": 12.205296985665456,
+          "entryToEventMs": 519.155505952381,
+          "lagAtEventSteps": 3.0110383616162153,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.0,
+          "maxRenderIntervalDuringApproachMs": 17.062599206348672,
+          "turnFrame": 130,
+          "releaseFrame": 166,
+          "rejoinedFrame": 205,
+          "minPhysicalClearanceCm": 69.67858,
+          "minVisualClearanceCm": 80.85706,
+          "maxGapNearPassCm": 134.40975,
+          "maxOverlapCm": 0,
+          "visualContact": false,
+          "peakShownSpeedMps": 10.532341436116731,
+          "releaseSpeedsMps": [
+            9.085297785567334,
+            0.0,
+            5.786244831575285
+          ],
+          "maxSpeedRiseAfterTurnMps": 5.786244831575285,
+          "maxSpeedRiseOnReturnMps": 5.786244831575285,
+          "maxBackwardsMm": 0,
+          "totalBackwardsMm": 0
+        },
+        {
+          "entryFrame": 131,
+          "entryPredTick": 78,
+          "entryLagSteps": 13.000002215257297,
+          "entryToEventMs": 518.0819019274372,
+          "lagAtEventSteps": 3.935541490725143,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.0,
+          "maxRenderIntervalDuringApproachMs": 17.081505102041206,
+          "turnFrame": 147,
+          "releaseFrame": 169,
+          "rejoinedFrame": 204,
+          "minPhysicalClearanceCm": 69.67858,
+          "minVisualClearanceCm": 56.7989349,
+          "maxGapNearPassCm": 131.80083,
+          "maxOverlapCm": 0,
+          "visualContact": false
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 178,
+        "closestTick": 112,
+        "minSurfaceGapCm": 69.67858945350072,
+        "maxOverlapCm": 0
+      }
+    },
+    "after-head-on-1": {
+      "scenario": "head-on",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 44,
+      "seats": [
+        {
+          "renderFrames": 105,
+          "encounters": [
+            {
+              "physicsFrame": 156,
+              "physicsTickAtRender": 105,
+              "visualFrame": 155,
+              "visualMinusPhysicsFrames": -1,
+              "withinOneCmMinusPhysicsFrames": -1,
+              "minimumShownGapCm": -28.4792542,
+              "minimumShownGapDuringFirstEncounterCm": -28.4792542,
+              "maxRenderIntervalNearImpactMs": 17.017899659864,
+              "framesAheadOfNetworkBeforeImpact": 41,
+              "maxGapDuringPhysicsCm": 0,
+              "maxVisualOverlapCm": 28.4792542,
+              "maxPredictedOverlapCm": 28.4792542,
+              "maxSurfaceDistanceErrorDuringContactCm": 0.8357998999999992,
+              "authorityAX": -1.6055584,
+              "authorityBX": 1.61261833
+            }
+          ],
+          "entryFrame": 111,
+          "entryPredTick": 56,
+          "entryLagSteps": 10.972483932944343,
+          "entryToEventMs": 754.1752976190468,
+          "lagAtEventSteps": 0.0,
+          "maxPlaybackSpeed": 1.5000000000000036,
+          "minPlaybackSpeed": 0.9999498324488664,
+          "maxRenderIntervalDuringApproachMs": 16.994699546486025
+        },
+        {
+          "renderFrames": 105,
+          "encounters": [
+            {
+              "physicsFrame": 154,
+              "physicsTickAtRender": 105,
+              "visualFrame": 154,
+              "visualMinusPhysicsFrames": 0,
+              "withinOneCmMinusPhysicsFrames": 0,
+              "minimumShownGapCm": -25.0456154,
+              "minimumShownGapDuringFirstEncounterCm": -25.0456154,
+              "maxRenderIntervalNearImpactMs": 16.862896825396767,
+              "framesAheadOfNetworkBeforeImpact": 40,
+              "maxGapDuringPhysicsCm": 0,
+              "maxVisualOverlapCm": 25.0456154,
+              "maxPredictedOverlapCm": 22.15203,
+              "maxSurfaceDistanceErrorDuringContactCm": 2.8935853999999983,
+              "authorityAX": -1.6055584,
+              "authorityBX": 1.61261833
+            }
+          ],
+          "entryFrame": 110,
+          "entryPredTick": 56,
+          "entryLagSteps": 10.979995837706262,
+          "entryToEventMs": 737.5243976757364,
+          "lagAtEventSteps": 0.9167069848834615,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.9999502575764745,
+          "maxRenderIntervalDuringApproachMs": 17.10279903628109
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 127,
+        "closestTick": 104,
+        "minSurfaceGapCm": -28.47925299994688,
+        "maxOverlapCm": 28.47925299994688
+      }
+    },
+    "after-head-on-2": {
+      "scenario": "head-on",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 44,
+      "seats": [
+        {
+          "renderFrames": 106,
+          "encounters": [
+            {
+              "physicsFrame": 156,
+              "physicsTickAtRender": 105,
+              "visualFrame": 155,
+              "visualMinusPhysicsFrames": -1,
+              "withinOneCmMinusPhysicsFrames": -1,
+              "minimumShownGapCm": -27.7732074,
+              "minimumShownGapDuringFirstEncounterCm": -27.7732074,
+              "maxRenderIntervalNearImpactMs": 17.37519841269819,
+              "framesAheadOfNetworkBeforeImpact": 41,
+              "maxGapDuringPhysicsCm": 0,
+              "maxVisualOverlapCm": 27.7732074,
+              "maxPredictedOverlapCm": 27.7732074,
+              "maxSurfaceDistanceErrorDuringContactCm": 1.5518009999999998,
+              "authorityAX": -1.61261833,
+              "authorityBX": 1.61261833
+            }
+          ],
+          "entryFrame": 114,
+          "entryPredTick": 59,
+          "entryLagSteps": 10.453595455053232,
+          "entryToEventMs": 705.1705002834465,
+          "lagAtEventSteps": 0.0,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.9824668104164677,
+          "maxRenderIntervalDuringApproachMs": 17.024695294784564
+        },
+        {
+          "renderFrames": 106,
+          "encounters": [
+            {
+              "physicsFrame": 155,
+              "physicsTickAtRender": 105,
+              "visualFrame": 154,
+              "visualMinusPhysicsFrames": -1,
+              "withinOneCmMinusPhysicsFrames": -1,
+              "minimumShownGapCm": -21.7290759,
+              "minimumShownGapDuringFirstEncounterCm": -21.7290759,
+              "maxRenderIntervalNearImpactMs": 17.125403911564696,
+              "framesAheadOfNetworkBeforeImpact": 40,
+              "maxGapDuringPhysicsCm": 0,
+              "maxVisualOverlapCm": 21.7290759,
+              "maxPredictedOverlapCm": 27.7732074,
+              "maxSurfaceDistanceErrorDuringContactCm": 0.16849027000000044,
+              "authorityAX": -2.02629256,
+              "authorityBX": 2.02629256
+            }
+          ],
+          "entryFrame": 114,
+          "entryPredTick": 59,
+          "entryLagSteps": 10.450521943148459,
+          "entryToEventMs": 688.2869047619051,
+          "lagAtEventSteps": 0.054037444433674864,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 1.0200345519800078,
+          "maxRenderIntervalDuringApproachMs": 17.42970521541931
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 127,
+        "closestTick": 104,
+        "minSurfaceGapCm": -27.773206000000005,
+        "maxOverlapCm": 27.773206000000005
+      }
+    },
+    "after-head-on-3": {
+      "scenario": "head-on",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 44,
+      "seats": [
+        {
+          "renderFrames": 105,
+          "encounters": [
+            {
+              "physicsFrame": 156,
+              "physicsTickAtRender": 105,
+              "visualFrame": 155,
+              "visualMinusPhysicsFrames": -1,
+              "withinOneCmMinusPhysicsFrames": -1,
+              "minimumShownGapCm": -28.4792542,
+              "minimumShownGapDuringFirstEncounterCm": -28.4792542,
+              "maxRenderIntervalNearImpactMs": 17.030300453514613,
+              "framesAheadOfNetworkBeforeImpact": 38,
+              "maxGapDuringPhysicsCm": 0,
+              "maxVisualOverlapCm": 28.4792542,
+              "maxPredictedOverlapCm": 28.4792542,
+              "maxSurfaceDistanceErrorDuringContactCm": 1.1765360000000002,
+              "authorityAX": -1.6055584,
+              "authorityBX": 1.61261833
+            }
+          ],
+          "entryFrame": 112,
+          "entryPredTick": 57,
+          "entryLagSteps": 10.7991777679784,
+          "entryToEventMs": 737.7329010770976,
+          "lagAtEventSteps": 0.0,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.8999999999999982,
+          "maxRenderIntervalDuringApproachMs": 17.082199546485377
+        },
+        {
+          "renderFrames": 105,
+          "encounters": [
+            {
+              "physicsFrame": 154,
+              "physicsTickAtRender": 105,
+              "visualFrame": 154,
+              "visualMinusPhysicsFrames": 0,
+              "withinOneCmMinusPhysicsFrames": 0,
+              "minimumShownGapCm": -24.8410881,
+              "minimumShownGapDuringFirstEncounterCm": -24.8410881,
+              "maxRenderIntervalNearImpactMs": 17.026303854875913,
+              "framesAheadOfNetworkBeforeImpact": 37,
+              "maxGapDuringPhysicsCm": 0,
+              "maxVisualOverlapCm": 24.8410881,
+              "maxPredictedOverlapCm": 22.15203,
+              "maxSurfaceDistanceErrorDuringContactCm": 2.6890580999999996,
+              "authorityAX": -2.01923275,
+              "authorityBX": 2.02629256
+            }
+          ],
+          "entryFrame": 111,
+          "entryPredTick": 57,
+          "entryLagSteps": 10.799939034985186,
+          "entryToEventMs": 721.0791028911565,
+          "lagAtEventSteps": 0.8519115779536293,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.9000000000000018,
+          "maxRenderIntervalDuringApproachMs": 17.078798185941046
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 127,
+        "closestTick": 104,
+        "minSurfaceGapCm": -28.47925299994688,
+        "maxOverlapCm": 28.47925299994688
+      }
+    },
+    "after-swerve-1": {
+      "scenario": "swerve",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 61,
+      "seats": [
+        {
+          "entryFrame": 111,
+          "entryPredTick": 56,
+          "entryLagSteps": 11.000162079202852,
+          "entryToEventMs": 853.5134991496598,
+          "lagAtEventSteps": 3.4760237621955383,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.45008069597918027,
+          "maxRenderIntervalDuringApproachMs": 17.08149801587311,
+          "turnFrame": 133,
+          "releaseFrame": 149,
+          "rejoinedFrame": 195,
+          "minPhysicalClearanceCm": 69.26544,
+          "minVisualClearanceCm": 82.89845,
+          "maxGapNearPassCm": 113.121212,
+          "maxOverlapCm": 0,
+          "visualContact": false,
+          "peakShownSpeedMps": 9.964185216181704,
+          "releaseSpeedsMps": [
+            8.299748436113047,
+            7.662303863566026,
+            7.345198800958125
+          ],
+          "maxSpeedRiseAfterTurnMps": 0.8601077679097191,
+          "maxSpeedRiseOnReturnMps": 0.508778848006119,
+          "maxBackwardsMm": 0,
+          "totalBackwardsMm": 0
+        },
+        {
+          "entryFrame": 110,
+          "entryPredTick": 56,
+          "entryLagSteps": 11.000227980563437,
+          "entryToEventMs": 853.5358985260766,
+          "lagAtEventSteps": 3.4788341298781376,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.4500798640129249,
+          "maxRenderIntervalDuringApproachMs": 17.081505102040317,
+          "turnFrame": 146,
+          "releaseFrame": 148,
+          "rejoinedFrame": 194,
+          "minPhysicalClearanceCm": 69.26544,
+          "minVisualClearanceCm": 48.36303,
+          "maxGapNearPassCm": 101.754439,
+          "maxOverlapCm": 0,
+          "visualContact": false
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 178,
+        "closestTick": 112,
+        "minSurfaceGapCm": 69.26544831502217,
+        "maxOverlapCm": 0
+      }
+    },
+    "after-swerve-2": {
+      "scenario": "swerve",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 61,
+      "seats": [
+        {
+          "entryFrame": 114,
+          "entryPredTick": 59,
+          "entryLagSteps": 10.457758422740334,
+          "entryToEventMs": 804.5143990929704,
+          "lagAtEventSteps": 4.82116336523751,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.456680615525872,
+          "maxRenderIntervalDuringApproachMs": 17.137499999999584,
+          "turnFrame": 133,
+          "releaseFrame": 148,
+          "rejoinedFrame": 190,
+          "minPhysicalClearanceCm": 69.67858,
+          "minVisualClearanceCm": 90.18296,
+          "maxGapNearPassCm": 127.6065,
+          "maxOverlapCm": 0,
+          "visualContact": false,
+          "peakShownSpeedMps": 9.09063195628674,
+          "releaseSpeedsMps": [
+            7.762864797848867,
+            7.6856879047995745,
+            7.38596346898045
+          ],
+          "maxSpeedRiseAfterTurnMps": 0.8075307048522298,
+          "maxSpeedRiseOnReturnMps": 0.509674374290674,
+          "maxBackwardsMm": 0,
+          "totalBackwardsMm": 0
+        },
+        {
+          "entryFrame": 112,
+          "entryPredTick": 59,
+          "entryLagSteps": 10.457902045189257,
+          "entryToEventMs": 804.5288973922898,
+          "lagAtEventSteps": 3.7129719761834252,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.45011650874406955,
+          "maxRenderIntervalDuringApproachMs": 17.148901643991188,
+          "turnFrame": 144,
+          "releaseFrame": 147,
+          "rejoinedFrame": 193,
+          "minPhysicalClearanceCm": 69.67858,
+          "minVisualClearanceCm": 49.5337725,
+          "maxGapNearPassCm": 104.22314399999999,
+          "maxOverlapCm": 0,
+          "visualContact": false
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 178,
+        "closestTick": 112,
+        "minSurfaceGapCm": 69.67858945350072,
+        "maxOverlapCm": 0
+      }
+    },
+    "after-swerve-3": {
+      "scenario": "swerve",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 61,
+      "seats": [
+        {
+          "entryFrame": 110,
+          "entryPredTick": 55,
+          "entryLagSteps": 10.888294689747127,
+          "entryToEventMs": 872.3819940476192,
+          "lagAtEventSteps": 3.3095921639686594,
+          "maxPlaybackSpeed": 1.5000000000000036,
+          "minPlaybackSpeed": 0.4558526585173105,
+          "maxRenderIntervalDuringApproachMs": 17.432100340135648,
+          "turnFrame": 133,
+          "releaseFrame": 150,
+          "rejoinedFrame": 197,
+          "minPhysicalClearanceCm": 69.44389340000001,
+          "minVisualClearanceCm": 82.73456999999999,
+          "maxGapNearPassCm": 114.35743599999999,
+          "maxOverlapCm": 0,
+          "visualContact": false,
+          "peakShownSpeedMps": 9.155196136596935,
+          "releaseSpeedsMps": [
+            8.233253484649119,
+            8.153274593283166,
+            7.803608746937965
+          ],
+          "maxSpeedRiseAfterTurnMps": 0.8310830501932838,
+          "maxSpeedRiseOnReturnMps": 0.5056966939914318,
+          "maxBackwardsMm": 0,
+          "totalBackwardsMm": 0
+        },
+        {
+          "entryFrame": 113,
+          "entryPredTick": 56,
+          "entryLagSteps": 10.427902130223302,
+          "entryToEventMs": 856.116198979592,
+          "lagAtEventSteps": 3.4648485420071182,
+          "maxPlaybackSpeed": 1.500000000000007,
+          "minPlaybackSpeed": 0.4840987511063133,
+          "maxRenderIntervalDuringApproachMs": 17.192198129251324,
+          "turnFrame": 148,
+          "releaseFrame": 151,
+          "rejoinedFrame": 195,
+          "minPhysicalClearanceCm": 69.44389340000001,
+          "minVisualClearanceCm": 49.7629046,
+          "maxGapNearPassCm": 99.57751,
+          "maxOverlapCm": 0,
+          "visualContact": false
+        }
+      ],
+      "authority": {
+        "fromTick": 24,
+        "toTick": 178,
+        "closestTick": 112,
+        "minSurfaceGapCm": 69.44389394624055,
+        "maxOverlapCm": 0
+      }
+    }
+  },
+  "excluded": {},
+  "regression": {
+    "regression-push-0": {
+      "frames": 60,
+      "releases": 1,
+      "slowedFrames": 3,
+      "commonSnapshots": 97,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.8125000000003268,
+      "rejoined": false,
+      "heldAcrossRecontacts": 1,
+      "maxPredictionEntryJumpMm": 58.09190000000086,
+      "maxPredictionEntryErrorMm": 0.03920751790609245,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 55,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 3,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 94,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0.009500000000883801,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        286,
+        288
+      ],
+      "scenario": "push",
+      "uplinkMs": 0,
+      "downlinkMs": 0,
+      "maxRecontactGapMm": 0.8125000000003268,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "regression-push-60": {
+      "frames": 57,
+      "releases": 1,
+      "slowedFrames": 2,
+      "commonSnapshots": 97,
+      "firstContactPredictedTick": 125.0,
+      "lastForwardAuthorityTick": 183.0,
+      "recontacts": 1,
+      "maxRecontactJumpMm": 0.06770000000067,
+      "rejoined": false,
+      "heldAcrossRecontacts": 1,
+      "maxPredictionEntryJumpMm": 141.10840000000024,
+      "maxPredictionEntryErrorMm": 0.03256050075428618,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 57,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 0,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 92,
+      "awayWhileStillMm": 0.02630000000003463,
+      "maxRestingMotionMm": 0.010500000000135401,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        284,
+        287
+      ],
+      "scenario": "push",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "maxRecontactGapMm": 0.8125000000003268,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "regression-rechase-0": {
+      "scenario": "rechase",
+      "uplinkMs": 0,
+      "downlinkMs": 0,
+      "commonSnapshots": 106,
+      "seats": [
+        {
+          "firstPhysicsFrame": 125,
+          "reentryFrame": 239,
+          "peakPlaybackRate": 1.5000000000000142,
+          "minPlaybackRate": 0.0,
+          "leadAtReentrySteps": 9.376401577502236,
+          "secondContact": {
+            "physicsFrame": 280,
+            "physicsTickAtRender": 261,
+            "visualFrame": 283,
+            "visualMinusPhysicsFrames": 3,
+            "withinOneCmMinusPhysicsFrames": 0,
+            "minimumShownGapCm": -8.457017,
+            "minimumShownGapDuringFirstEncounterCm": -8.457017,
+            "maxRenderIntervalNearImpactMs": 17.021499433107046,
+            "framesAheadOfNetworkBeforeImpact": 36,
+            "maxGapDuringPhysicsCm": 2.5870204,
+            "maxVisualOverlapCm": 8.457017,
+            "maxPredictedOverlapCm": 0,
+            "maxSurfaceDistanceErrorDuringContactCm": 8.50422388,
+            "authorityAX": 3.213442,
+            "authorityBX": 4.60411739
+          },
+          "peakShownSpeedMps": 2.99177717532925,
+          "meanShownSpeedMps": 2.387667390557144,
+          "minServerSpeedMps": 1.99380064,
+          "maxServerSpeedMps": 1.99464822
+        },
+        {
+          "firstPhysicsFrame": 122,
+          "reentryFrame": 237,
+          "peakPlaybackRate": 1.5000000000000142,
+          "minPlaybackRate": 0.0,
+          "leadAtReentrySteps": 9.631601832604275,
+          "secondContact": {
+            "physicsFrame": 278,
+            "physicsTickAtRender": 261,
+            "visualFrame": null,
+            "visualMinusPhysicsFrames": null,
+            "withinOneCmMinusPhysicsFrames": 0,
+            "minimumShownGapCm": 0.044786929999999996,
+            "minimumShownGapDuringFirstEncounterCm": 0.044786929999999996,
+            "maxRenderIntervalNearImpactMs": 17.02130102040833,
+            "framesAheadOfNetworkBeforeImpact": 35,
+            "maxGapDuringPhysicsCm": 8.050203,
+            "maxVisualOverlapCm": 0,
+            "maxPredictedOverlapCm": 0,
+            "maxSurfaceDistanceErrorDuringContactCm": 7.934224282000001,
+            "authorityAX": 3.213442,
+            "authorityBX": 4.60411739
+          }
+        }
+      ]
+    },
+    "regression-rechase-60": {
+      "scenario": "rechase",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 106,
+      "seats": [
+        {
+          "firstPhysicsFrame": 156,
+          "reentryFrame": 258,
+          "peakPlaybackRate": 1.5000000000000142,
+          "minPlaybackRate": 0.19307137152375914,
+          "leadAtReentrySteps": 19.000078320699515,
+          "secondContact": {
+            "physicsFrame": 320,
+            "physicsTickAtRender": 273,
+            "visualFrame": 319,
+            "visualMinusPhysicsFrames": -1,
+            "withinOneCmMinusPhysicsFrames": -1,
+            "minimumShownGapCm": -5.33059835,
+            "minimumShownGapDuringFirstEncounterCm": -5.33059835,
+            "maxRenderIntervalNearImpactMs": 17.033000283446675,
+            "framesAheadOfNetworkBeforeImpact": 56,
+            "maxGapDuringPhysicsCm": 6.05845451,
+            "maxVisualOverlapCm": 5.33059835,
+            "maxPredictedOverlapCm": 5.2538275699999994,
+            "maxSurfaceDistanceErrorDuringContactCm": 6.993985210000001,
+            "authorityAX": 1.94503891,
+            "authorityBX": 4.406078
+          },
+          "peakShownSpeedMps": 2.9924715635636563,
+          "meanShownSpeedMps": 2.558672611589742,
+          "minServerSpeedMps": 1.99380517,
+          "maxServerSpeedMps": 1.99473417
+        },
+        {
+          "firstPhysicsFrame": 156,
+          "reentryFrame": 254,
+          "peakPlaybackRate": 1.5000000000000142,
+          "minPlaybackRate": 0.24105730439092785,
+          "leadAtReentrySteps": 18.996418031583858,
+          "secondContact": {
+            "physicsFrame": 316,
+            "physicsTickAtRender": 273,
+            "visualFrame": 315,
+            "visualMinusPhysicsFrames": -1,
+            "withinOneCmMinusPhysicsFrames": -1,
+            "minimumShownGapCm": -5.47426939,
+            "minimumShownGapDuringFirstEncounterCm": -5.47426939,
+            "maxRenderIntervalNearImpactMs": 17.066496598639347,
+            "framesAheadOfNetworkBeforeImpact": 56,
+            "maxGapDuringPhysicsCm": 2.134347,
+            "maxVisualOverlapCm": 5.47426939,
+            "maxPredictedOverlapCm": 5.47426939,
+            "maxSurfaceDistanceErrorDuringContactCm": 2.78034214,
+            "authorityAX": 1.94503891,
+            "authorityBX": 4.406078
+          }
+        }
+      ]
+    },
+    "regression-reverse-0": {
+      "frames": 102,
+      "releases": 1,
+      "slowedFrames": 21,
+      "commonSnapshots": 97,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 216.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "heldAcrossRecontacts": 0,
+      "maxPredictionEntryJumpMm": 0.0,
+      "maxPredictionEntryErrorMm": 0,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 99,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 32,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 28,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        287,
+        279
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 0,
+      "downlinkMs": 0,
+      "maxRecontactGapMm": 0,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    },
+    "regression-reverse-60": {
+      "frames": 110,
+      "releases": 1,
+      "slowedFrames": 51,
+      "commonSnapshots": 97,
+      "firstContactPredictedTick": 124.0,
+      "lastForwardAuthorityTick": 216.0,
+      "recontacts": 0,
+      "maxRecontactJumpMm": 0,
+      "rejoined": true,
+      "heldAcrossRecontacts": 0,
+      "maxPredictionEntryJumpMm": 0.0,
+      "maxPredictionEntryErrorMm": 0,
+      "maxBackwardsMm": 0,
+      "totalBackwardsMm": 0,
+      "forwardIntervals": 107,
+      "forwardPullbackMm": 0,
+      "reverseIntervals": 31,
+      "reversePullbackMm": 0,
+      "stationaryIntervals": 30,
+      "awayWhileStillMm": 0,
+      "maxRestingMotionMm": 0,
+      "tickRegressions": {
+        "netTick": 0,
+        "shownTick": 0
+      },
+      "renderFrames": [
+        288,
+        286
+      ],
+      "scenario": "reverse",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "maxRecontactGapMm": 0,
+      "endsAtRest": true,
+      "endAuthorityErrorMm": 0.0
+    }
+  },
+  "unityTests": {
+    "on": {
+      "PlayMode": 47,
+      "EditMode": 26
+    },
+    "off": {
+      "PlayMode": 47,
+      "EditMode": 26
+    }
+  },
+  "pythonTests": 8,
+  "intermediateDiagnostic": {
+    "note": "Before the return correction also respected direction on repeated draws.",
+    "observations": {
+      "scenario": "swerve",
+      "uplinkMs": 60,
+      "downlinkMs": 80,
+      "commonSnapshots": 60,
+      "seats": [
+        {
+          "entryFrame": 111,
+          "entryPredTick": 56,
+          "entryLagSteps": 10.970294307094065,
+          "entryToEventMs": 848.4988024376419,
+          "lagAtEventSteps": 0.0,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.0,
+          "maxRenderIntervalDuringApproachMs": 72.33070436508004,
+          "turnFrame": 129,
+          "releaseFrame": 140,
+          "rejoinedFrame": 193,
+          "minPhysicalClearanceCm": 60.81197,
+          "minVisualClearanceCm": 55.22928,
+          "maxGapNearPassCm": 102.771389,
+          "maxOverlapCm": 0,
+          "visualContact": false,
+          "peakShownSpeedMps": 10.904926024812148,
+          "releaseSpeedsMps": [
+            8.822013946474202,
+            5.8982803575009415,
+            5.813442803407305
+          ],
+          "maxSpeedRiseAfterTurnMps": 6.3339990494308545,
+          "maxSpeedRiseOnReturnMps": 6.3339990494308545,
+          "maxBackwardsMm": 1.488326999999956,
+          "totalBackwardsMm": 1.488326999999956
+        },
+        {
+          "entryFrame": 111,
+          "entryPredTick": 56,
+          "entryLagSteps": 10.967179936345723,
+          "entryToEventMs": 855.2378968253969,
+          "lagAtEventSteps": 0.5943180856536685,
+          "maxPlaybackSpeed": 1.5000000000000053,
+          "minPlaybackSpeed": 0.48386243546374164,
+          "maxRenderIntervalDuringApproachMs": 50.7853954081634,
+          "turnFrame": 150,
+          "releaseFrame": 153,
+          "rejoinedFrame": 202,
+          "minPhysicalClearanceCm": 60.81197,
+          "minVisualClearanceCm": 35.13217,
+          "maxGapNearPassCm": 76.939857,
+          "maxOverlapCm": 0,
+          "visualContact": false
+        }
+      ]
+    }
+  },
+  "tracesSha256": "588087edf2783d82be07ee87a17c4d78afe9707bf67c2950cf4542ba374a3d7a"
+}

@@ -74,7 +74,7 @@ namespace AiNative.Examples.GameServer
                 RoomEvidenceWriter? evidence = null;
                 using var arenaTrace = options.TryGetValue("--arena-benchmark-file", out string? arenaPath)
                     ? TextWriter.Synchronized(new StreamWriter(File.Open(arenaPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read))) : null;
-                arenaTrace?.WriteLine("room,tick,seat,x,y,z,replayed");
+                arenaTrace?.WriteLine("room,tick,seat,x,y,z,replayed,contactStartedWithSeats");
                 using var log = ServerLog.Open(service.ServiceId, options);
                 var host = new RoleHost(deployment, service, certificate, status => Console.WriteLine(JsonSerializer.Serialize(status)),
                     (local, epoch, lobby, send) =>
@@ -95,13 +95,37 @@ namespace AiNative.Examples.GameServer
                                         return new ArenaRoomGame(new JoltWorldFactory(), seats, seed, settings, (world, replayed) =>
                                         {
                                             var bodies = world.Bodies;
-                                            foreach (var player in world.Players)
+                                            var players = world.Players;
+                                            foreach (var player in players)
                                             {
                                                 if (player.BodyId == 0)
                                                 { continue; }
+                                                int starts = 0;
+                                                foreach (var contact in world.LastStepContacts)
+                                                {
+                                                    if (!contact.Started)
+                                                    {
+                                                        continue;
+                                                    }
+
+                                                    ulong other = contact.First == player.BodyId ? contact.Second :
+                                                        contact.Second == player.BodyId ? contact.First : 0;
+                                                    if (other == 0)
+                                                    {
+                                                        continue;
+                                                    }
+
+                                                    foreach (var peer in players)
+                                                    {
+                                                        if (peer.BodyId == other)
+                                                        {
+                                                            starts |= 1 << peer.Seat;
+                                                        }
+                                                    }
+                                                }
                                                 var p = bodies.First(b => b.Id == player.BodyId).Position;
                                                 arenaTrace.WriteLine(FormattableString.Invariant(
-                                                    $"{roomId},{world.Tick},{player.Seat},{p.X:R},{p.Y:R},{p.Z:R},{replayed}"));
+                                                    $"{roomId},{world.Tick},{player.Seat},{p.X:R},{p.Y:R},{p.Z:R},{replayed},{starts}"));
                                             }
                                         }, physicsWorkers);
                                     }

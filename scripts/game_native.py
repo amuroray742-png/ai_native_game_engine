@@ -23,7 +23,7 @@ def host_library():
 def valid_native(directory, revision, rid, library):
     try:
         manifest = json.loads((directory / "native-build.json").read_bytes())
-        return (manifest["frameworkRevision"] == revision and manifest["rid"] == rid and manifest["abi"] == 4
+        return (manifest["frameworkRevision"] == revision and manifest["rid"] == rid and manifest["abi"] == 5
                 and manifest["joltCommit"] == JOLT_COMMIT and manifest["joltcCommit"] == JOLTC_COMMIT
                 and manifest["binaryHash"] == hashlib.sha256((directory / library).read_bytes()).hexdigest()
                 and all((directory / name).is_file() for name in ("Jolt-LICENSE.txt", "joltc-LICENSE.txt")))

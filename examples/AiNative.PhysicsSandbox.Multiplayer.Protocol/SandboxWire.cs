@@ -14,7 +14,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
     {
         // 同时限制 Unity 主线程的解码开销和公开协议的帧大小。
         public const int ArenaPredictionBodyLimit = 128;
-        public const string MatchVersion = "2";
+        public const string MatchVersion = "3";
 
         public static Command ReadCommand(ByteString data)
         {
@@ -40,7 +40,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             {
                 world.Ids.Add(body.Id);
                 world.Flags.Add((body.Shape == ShapeKind.Box ? 1u : 0u) | (body.Dynamic ? 2u : 0u) |
-                    (includeMotion && body.Active ? 4u : 0u));
+                    (includeMotion && body.Active ? 4u : 0u) | (body.Motion == BodyMotion.DynamicLinearCast ? 8u : 0u));
                 Write(world, body.Size);
                 Write(world, body.Position);
                 world.Transforms.Add(body.Rotation.X);
@@ -86,7 +86,10 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
             var values = world.Transforms;
             for (int i = 0; i < result.Length; ++i)
             {
-                if (world.Ids[i] == 0 || (i > 0 && world.Ids[i - 1] >= world.Ids[i]) || world.Flags[i] > (predictive ? 7u : 3u))
+                uint flags = world.Flags[i];
+                bool dynamic = (flags & 2) != 0;
+                bool linearCast = (flags & 8) != 0;
+                if ((linearCast && !dynamic) || (!predictive && (flags & 4) != 0) || world.Ids[i] == 0 || (i > 0 && world.Ids[i - 1] >= world.Ids[i]) || flags > 15)
                 { throw new ProtocolException("InvalidMessage", "Invalid sandbox body."); }
                 int j = i * 10;
                 var size = new Vector3(values[j], values[j + 1], values[j + 2]);
@@ -101,7 +104,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
                     if (!BodyDefinition.Finite(velocity) || !BodyDefinition.Finite(spin))
                     { throw new ProtocolException("InvalidMessage", "Non-finite prediction velocity."); }
                     var definition = new BodyDefinition(world.Ids[i], (world.Flags[i] & 1) == 0 ? ShapeKind.Sphere : ShapeKind.Box,
-                        (world.Flags[i] & 2) != 0, size, position, rotation,
+                        linearCast ? BodyMotion.DynamicLinearCast : dynamic ? BodyMotion.Dynamic : BodyMotion.Static, size, position, rotation,
                         predictive ? motion[m + 6] : 1, predictive ? motion[m + 7] : 0.5f, predictive ? motion[m + 8] : 0);
                     result[i] = new ObservedBody(definition, position, rotation, velocity, spin, (world.Flags[i] & 4) != 0);
                 }

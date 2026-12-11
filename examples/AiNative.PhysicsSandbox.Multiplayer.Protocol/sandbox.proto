@@ -21,7 +21,7 @@ message Command {
   sint32 stick_z = 11;
 }
 // 按列紧凑编码，使包含 1024 个刚体的完整场景仍符合公开信封的 64 KiB 上限。
-// 每个刚体依次包含 ID、标志（盒体为 1、动态为 2）、尺寸 xyz、位置 xyz 和旋转 xyzw。
+// 每个刚体依次包含 ID、标志（盒体 1、动态 2、活动 4、LinearCast 8）、尺寸 xyz、位置 xyz 和旋转 xyzw。
 message World {
   optional uint64 generation = 1;
   optional bool paused = 2;

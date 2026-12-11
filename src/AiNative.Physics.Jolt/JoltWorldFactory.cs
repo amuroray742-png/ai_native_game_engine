@@ -7,7 +7,7 @@ namespace AiNative.Physics.Jolt
 {
     public sealed class JoltWorldFactory : IPhysicsWorldFactory
     {
-        public static string Identity { get; } = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=4;float32;workers=0..16;deterministic;" +
+        public static string Identity { get; } = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=5;float32;workers=0..16;deterministic;" +
             (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "neon" : "sse4") + ";capacity=1024";
         public string Backend => Identity;
         private static readonly Lazy<bool> PredictionAvailable = new Lazy<bool>(() =>

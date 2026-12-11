@@ -24,7 +24,7 @@ namespace AiNative.Physics.Jolt
 
         internal void AddPredictionBody(ObservedBody body)
         {
-            Add(new BodyDefinition(body.Id, body.Shape, body.Dynamic, body.Size, body.Position, body.Rotation,
+            Add(new BodyDefinition(body.Id, body.Shape, body.Motion, body.Size, body.Position, body.Rotation,
                 body.Mass, body.Friction, body.Restitution));
             if (body.Dynamic)
             {
@@ -43,7 +43,7 @@ namespace AiNative.Physics.Jolt
             var native = new JoltNative.Definition
             {
                 Shape = (int)definition.Shape,
-                Dynamic = definition.Dynamic ? 1 : 0,
+                Motion = (int)definition.Motion,
                 Size = definition.Size,
                 Position = definition.Position,
                 Rotation = definition.Rotation,

@@ -100,10 +100,9 @@ namespace AiNative.Physics.Jolt
         {
             ulong entity = reader.ReadUInt64();
             int shape = reader.ReadInt32(), motion = reader.ReadInt32();
-            Require(motion == 0 || motion == 1, "无效刚体运动类型。");
             Vector3 size = ReadVector(reader), position = ReadVector(reader);
             var rotation = new Quaternion(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
-            return new BodyDefinition(entity, (ShapeKind)shape, motion == 1, size, position, rotation,
+            return new BodyDefinition(entity, (ShapeKind)shape, (BodyMotion)motion, size, position, rotation,
                 reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
         }
 
@@ -111,7 +110,7 @@ namespace AiNative.Physics.Jolt
         {
             writer.Write(definition.Id);
             writer.Write((int)definition.Shape);
-            writer.Write(definition.Dynamic ? 1 : 0);
+            writer.Write((int)definition.Motion);
             WriteVector(writer, definition.Size);
             WriteVector(writer, definition.Position);
             writer.Write(definition.Rotation.X);

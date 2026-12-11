@@ -32,6 +32,7 @@ namespace AiNative.PhysicsSandbox
         }
 
         public long Tick { get; private set; }
+        public IReadOnlyList<PhysicsContact> LastStepContacts { get; private set; } = Array.Empty<PhysicsContact>();
         public long? OutcomeTick { get; private set; }
         public int WinnerSeat
         {
@@ -80,7 +81,7 @@ namespace AiNative.PhysicsSandbox
         }
 
         internal static BodyDefinition PlayerBall(ulong id, Vector3 position) => new BodyDefinition(
-            id, ShapeKind.Sphere, true, new Vector3(ArenaRules.PlayerRadius), position, Quaternion.Identity);
+            id, ShapeKind.Sphere, BodyMotion.DynamicLinearCast, new Vector3(ArenaRules.PlayerRadius), position, Quaternion.Identity);
 
         internal static BodyDefinition NeutralBody(ulong id, ShapeKind shape, Vector3 position) =>
             new BodyDefinition(id, shape, true, new Vector3(.45f), position, Quaternion.Identity);
@@ -147,7 +148,7 @@ namespace AiNative.PhysicsSandbox
         {
             Tick = checked(Tick + 1);
             if (OutcomeTick.HasValue)
-            { return Array.Empty<PhysicsContact>(); }
+            { return LastStepContacts = Array.Empty<PhysicsContact>(); }
 
             foreach (ulong id in _removed)
             { _world.Remove(id); }
@@ -185,6 +186,7 @@ namespace AiNative.PhysicsSandbox
             }
             if (visible != null)
             { Bodies = visible.AsReadOnly(); }
+            LastStepContacts = contacts;
             return contacts;
         }
 

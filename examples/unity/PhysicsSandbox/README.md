@@ -35,9 +35,9 @@ python3 scripts/server/start_local.py --game physics-sandbox --run-id sandbox-ma
 
 8. 「输入目标帧」是现在操作时，命令会指定的服务端物理步。空闲时也会更新，查看数字不会发送操作。「输入帧差」用输入目标帧减去已收服务端帧。例如目标 431、已收 429 时显示 `+2`。观战、比赛结束或暂时无法提交输入时，两项都显示 `—`。
 
-Windows 开启本地预测时，自己的球持续按 60 Hz 的固定物理步向前模拟。网络延迟升高时，客户端临时缩短两次物理调用之间的等待，逐渐取得输入领先量。比如本机已算完 474、下一步预约在 475，跳跃在 475 生效。服务器快照与同一步预测吻合时，继续向前算。对手球快要撞上时提前切到预测。两球短暂分开仍沿预测轨迹播放，球面间距超过 8 厘米且不再接近，连续 8 个物理步后才开始放慢播放、交回网络位置。中立球和箱子随实际接触链切换。Android 本阶段沿用快照播放。
+Windows 开启本地预测时，自己的球持续按 60 Hz 的固定物理步向前模拟。网络延迟升高时，客户端临时缩短两次物理调用之间的等待，逐渐取得输入领先量。比如本机已算完 474、下一步预约在 475，跳跃在 475 生效。服务器快照与同一步预测吻合时，继续向前算。对手球快要撞上时提前切到预测。联机版本 3 的玩家球在单步位移超过半径的 10% 时使用 LinearCast，允许穿入系数为半径的 1%。服务端和预测使用同一份物理配置，球与箱子等中立物仍使用离散碰撞。两球实际碰撞后短暂分开，仍沿预测轨迹播放，球面间距超过 8 厘米且不再接近，连续 8 个物理步后才开始放慢播放、交回网络位置。中立球和箱子随实际接触链切换。Android 本阶段沿用快照播放。
 
-在场景组件 `SandboxFrontend` 的 Inspector 中，`Input Slack Steps` 默认留 2 步余量；`Network Playback Delay` 默认 0.10 秒；`Minimum Separation Playback Speed` 默认 0.5，表示分离期间最慢以半速播放。分离时领先 8 步约用 0.4 秒接回网络，领先 4 步约用 0.2 秒。再次接近时从 B 当时显示的步号和播放速度接入，按剩余帧差决定追赶时长，最高 1.5 倍。物理接触发生时仍按这个上限播放。
+在场景组件 `SandboxFrontend` 的 Inspector 中，`Input Slack Steps` 默认留 2 步余量；`Network Playback Delay` 默认 0.10 秒；`Minimum Separation Playback Speed` 默认 0.5，表示分离期间最慢以半速播放。分离时领先 8 步约用 0.4 秒接回网络，领先 4 步约用 0.2 秒。再次接近时从 B 当时显示的步号和播放速度接入，按剩余帧差决定追赶时长，最高 1.5 倍。当预计相撞时间进入追赶所需的时间范围时，就开始提前追帧。中途拐开会从当前速度平滑接回网络。物理接触发生时仍按 1.5 倍上限播放。
 
 服务器每秒推进 60 个物理步，默认允许回看 400 毫秒。修改 `pushRewindMilliseconds` 或 `drops` 后，新建房间使用新的设置。[房间配置](../../server/PhysicsSandbox/room.json)
 
@@ -105,6 +105,19 @@ python scripts/server/verify_arena_contact_timing.py TestResults/rechase-delay -
 ```
 
 [Windows 双客户端速度与接触帧差对照](../../../docs/evidence/windows-clients/20261211-rechase/README.md)
+
+### 高速迎面撞和临撞前拐开
+
+下面的验收服务器使用固定种子。启动后分别运行两条测量命令，两台客户端都施加指定的上下行延迟。迎面撞记录两端第一次画面接触、Jolt 接触、球面间隙和穿入深度。拐开时另测 A 画面中 B 的速度和逆向位移。省略 `--player` 可从归档复算。局目录中带有 `authority-poses.csv` 时，命令还会给出服务端按步计算的最小净间隙和最大穿入。
+
+```powershell
+python scripts/server/start_local.py --game physics-sandbox --arena-benchmark --run-id approach-manual
+python scripts/server/verify_arena_contact_timing.py TestResults/approach-head-on --scenario head-on --player C:/build/PhysicsSandbox.exe --uplink-ms 60 --downlink-ms 80 --max-playback-rate 1.5
+python scripts/server/verify_arena_contact_timing.py TestResults/approach-swerve --scenario swerve --player C:/build/PhysicsSandbox.exe --uplink-ms 60 --downlink-ms 80 --max-playback-rate 1.5
+python scripts/server/stop_local.py artifacts/server/approach-manual/manifest.json
+```
+
+[提前追帧的双端对照](../../../docs/evidence/windows-clients/20261211-adaptive-approach/README.md) · [玩家球连续碰撞的双端对照与权威轨迹](../../../docs/evidence/windows-clients/20261211-player-linear-cast/README.md)
 
 ## 资源与生命周期
 

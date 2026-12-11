@@ -16,7 +16,7 @@ namespace AiNative.Examples.PhysicsPlay
     {
         internal static async UniTask Run(SandboxFrontend game, SandboxStick stick, string scenario, string output)
         {
-            if (scenario == "head-on" || scenario == "chase" || scenario == "wall" || scenario == "rechase")
+            if (scenario == "swerve" || scenario == "head-on" || scenario == "chase" || scenario == "wall" || scenario == "rechase")
             {
                 await ArenaContactTiming.Run(game, stick, scenario, output);
                 return;

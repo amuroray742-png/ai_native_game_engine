@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from server.verify_arena_contact import direction_errors, entry_displacement_error, measure
-from server.verify_arena_contact_timing import encounter
+from server.verify_arena_contact_timing import approach_window, encounter, server_clearance
 
 
 class ContactMeasurementTests(unittest.TestCase):
@@ -34,6 +34,45 @@ class ContactMeasurementTests(unittest.TestCase):
                      authAX=0, authBX=1) for i in range(6)]
         self.assertIsNone(encounter(rows)["visualMinusPhysicsFrames"])
         self.assertEqual(0, encounter(rows)["withinOneCmMinusPhysicsFrames"])
+
+    def test_swerve_records_a_brief_pullback_even_if_b_rejoins_the_network(self):
+        rows = []
+        for frame, gap in enumerate((3, 2.8, 2.5, 1.8, .9, .6, .8, 1.2, 1.7)):
+            rows.append(dict(frame=frame, time=frame / 60, predTick=frame + 10, shownTick=frame, physical=0,
+                             following=2 <= frame < 5, predAX=frame - 7, stickAZ=100 if frame >= 4 else 0,
+                             predGapM=gap, shownGapM=gap, authAX=frame - 4, authAZ=frame / 4,
+                             authBX=4 - frame, authBvx=-2, shownBX=-frame / 60,
+                             netTick=frame if frame >= 7 else frame - 1))
+        rows[6]["shownBX"] = rows[5]["shownBX"] + .002
+        result = approach_window(rows, "swerve", 0)
+        self.assertAlmostEqual(2, result["maxBackwardsMm"])
+        self.assertEqual(5, result["releaseFrame"])
+        self.assertEqual(7, result["rejoinedFrame"])
+        self.assertFalse(result["visualContact"])
+        rows[5]["physical"] = 1
+        with self.assertRaisesRegex(ValueError, "did not avoid"):
+            approach_window(rows, "swerve", 0)
+
+    def test_authority_clearance_uses_final_revision_and_all_three_axes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "authority-poses.csv"
+            path.write_text("room,tick,seat,x,y,z\nr,24,0,0,0,0\nr,24,1,0,0,.5\nr,24,1,0,.6,.8\n")
+            result = server_clearance(path, 24)
+            self.assertAlmostEqual(10, result["maxOverlapCm"])
+            self.assertEqual(24, result["closestTick"])
+
+    def test_authority_contact_uses_both_seats_and_final_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "authority-poses.csv"
+            rows = ("room,tick,seat,x,y,z,contactStartedWithSeats\n"
+                    "r,24,0,0,0,0,2\nr,24,1,1,0,0,1\n"
+                    "r,24,0,0,0,0,0\nr,24,1,2,0,0,0\n"
+                    "r,25,0,0,0,0,2\nr,25,1,1,0,0,1\n")
+            path.write_text(rows)
+            self.assertEqual([25], server_clearance(path, 25)["directContactStartTicks"])
+            path.write_text(rows + "r,25,1,1,0,0,0\n")
+            with self.assertRaisesRegex(ValueError, "Inconsistent"):
+                server_clearance(path, 25)
 
     def motion(self, start_x, end_x, authority):
         frames = [{"shownTick": 0, "shownX": start_x}, {"shownTick": 1, "shownX": end_x}]
