@@ -55,7 +55,7 @@ namespace AiNative.UIDemo.Tests
             Assert.Greater(allocations.Count, 0, "The allocation recorder must detect a positive control.");
             allocations.Reset();
             allocations.Start();
-            // These calls share the same frame/time, so only the first may sample.
+            // 这些调用共享帧编号和时间，只有第一次可采样。
             for (int i = 0; i < 64; i++) { update(); }
             allocations.Stop();
             int allocated = allocations.Count;
@@ -148,18 +148,18 @@ namespace AiNative.UIDemo.Tests
             Assert.AreSame(image, hud.PrefabImage);
             _host.Model.ReleaseImage();
             Assert.IsTrue(image != null);
-            await _host.UI.BackAsync(); // The root must not be removed by Back.
+            await _host.UI.BackAsync(); // 执行 Back 后根页应继续保留。
             Assert.AreEqual(1, _host.UI.GetDiagnostics().PageDepth);
             await _host.UI.ClearAsync();
             Assert.Zero(_host.Assets.GetDiagnostics().Bundles.Count);
-            // A fresh lease supplies the presenter; release it only after both windows bind.
+            // 使用新租约提供 Presenter，等两个窗口都完成绑定后再释放。
             await _host.ReplaceSessionAsync();
             var first = await _host.UI.OpenAsync<FirstModalView>();
             var shared = first.View.Picture.texture;
             await _host.UI.CloseAsync(first.Handle);
             Assert.IsTrue(shared != null);
             Assert.AreEqual(1, _host.UI.GetDiagnostics().ClosedCacheCount);
-            // Clear non-cache owners, then isolate one cached HUD without any other references.
+            // 清理缓存之外的持有者，单独留下一个没有其他引用的缓存 HUD。
             await _host.UI.ClearAsync();
             var only = await _host.UI.OpenAsync<HudView>();
             shared = only.View.Picture.texture;

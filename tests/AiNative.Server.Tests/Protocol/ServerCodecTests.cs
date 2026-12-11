@@ -69,9 +69,9 @@ public sealed class ServerCodecTests
     }
 
     [Theory]
-    [InlineData("08010802")] // duplicate counter
-    [InlineData("0A0131")]   // string wire type
-    [InlineData("08011000")] // additional payload field
+    [InlineData("08010802")] // counter 重复
+    [InlineData("0A0131")]   // 使用了字符串的线类型
+    [InlineData("08011000")] // 正文有额外字段
     public void MalformedBodyIsRejectedAtWireBoundary(string nonce)
     {
         var envelope = ServerEnvelope.Parser.ParseFrom(Heartbeat());

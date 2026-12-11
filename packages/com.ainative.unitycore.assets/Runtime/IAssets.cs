@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.Assets
 {
-    /// <summary>Main-thread local assets. Retain a lease for as long as its Unity object is used.</summary>
+    /// <summary>仅在主线程操作本地资源。只要仍在使用 Unity 对象，就必须持有其租约。</summary>
     public interface IAssets
     {
         AssetScope CreateScope(string name);

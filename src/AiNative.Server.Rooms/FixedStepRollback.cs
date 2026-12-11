@@ -38,7 +38,7 @@ public sealed class FixedStepRollback<TWorld, TCheckpoint, TCommand, TFrame>
         _step = step ?? throw new ArgumentNullException(nameof(step));
     }
 
-    /// <summary>Earliest step that can accept a correction before advancing from currentTick.</summary>
+    /// <summary>从 currentTick 向前推进之前，仍可接收修订输入的最早步。</summary>
     public long EarliestInputTick(long currentTick)
     {
         long next = checked(currentTick + 1);
@@ -66,6 +66,7 @@ public sealed class FixedStepRollback<TWorld, TCheckpoint, TCommand, TFrame>
         if (_window > 0 && (_checkpoints.Count == 0 || (currentTick % _interval == 0 && _checkpoints[^1].Tick != currentTick)))
         {
             _checkpoints.Add((currentTick, _capture(world)));
+            // 保留窗口起点能用的检查点，并清掉已包含在该检查点内的输入。
             while (_checkpoints.Count > 1 && _checkpoints[1].Tick <= currentTick - _window)
             { _checkpoints.RemoveAt(0); }
             _inputs.RemoveAll(input => input.AppliedTick <= _checkpoints[0].Tick);
@@ -92,11 +93,13 @@ public sealed class FixedStepRollback<TWorld, TCheckpoint, TCommand, TFrame>
     private RollbackAdvance<TFrame> Replay(ref TWorld world, RollbackInput<TCommand>[] incoming, long earliest,
         long next, Action<RollbackAdvance<TFrame>>? applyRevision)
     {
+        // 检查点包含该步完成后的状态，因此必须严格早于最早受影响的输入步。
         int index = _checkpoints.FindLastIndex(item => item.Tick < earliest);
         var baseline = _checkpoints[index];
         var replay = new List<RollbackInput<TCommand>>(_inputs);
         foreach (var input in incoming)
         {
+            // 找第一个更晚的步插入，保留同一步原有输入在前、新到输入按接收顺序排列。
             int insert = replay.FindIndex(item => item.AppliedTick > input.AppliedTick);
             replay.Insert(insert < 0 ? replay.Count : insert, input);
         }

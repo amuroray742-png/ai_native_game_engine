@@ -120,14 +120,14 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
             await _order.WaitAsync(token);
             try
             {
-                // Post to the room FIFO before releasing this link's receive queue. Only the definitive reply waits.
+                // 先向房间的 FIFO 投递，再释放链路接收队列。只有最终回复需要另行等待。
                 Task previous = _scheduledReplies.GetValueOrDefault(player, Task.CompletedTask);
                 _scheduledReplies[player] = DeliverScheduledAsync(previous, room.SubmitAsync(input), message, input);
             }
             finally { _order.Release(); }
             return;
         }
-        // A fixed-step room must admit both peers' inputs before waiting for the next simulation step.
+        // 固定步房间必须先接纳双方的输入，再各自等待下一步结算。
         if (room is HostedRoom && message.Envelope.RelayCommand != null)
         {
             RoomInput input;
@@ -431,7 +431,7 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
         await _order.WaitAsync();
         try
         {
-            // The actor may have stopped before its publication task got a chance to drain the final events.
+            // 房间 Actor 可能先停机，投递任务还没来得及排空最后的事件。
             if (room is HostedRoom hosted)
             {
                 var remaining = hosted.FinalEvents.Where(frame => closed.Bindings.Any(binding =>

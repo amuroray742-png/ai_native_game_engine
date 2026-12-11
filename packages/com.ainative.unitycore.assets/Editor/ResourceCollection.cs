@@ -34,7 +34,7 @@ namespace AiNative.UnityCore.Assets.Editor
                 if (!AssetDatabase.IsValidFolder(path)) { throw new AssetException("InvalidFolder", "Expected a project folder in group " + group.Id); }
                 foreach (string assetPath in AssetDatabase.FindAssets("", new[] { path }).Select(AssetDatabase.GUIDToAssetPath).OrderBy(x => x, StringComparer.Ordinal))
                 {
-                    // Explicit entries and overlapping folders collect each source only once.
+                    // 直接条目和重叠目录命中的同一源资源只收集一次。
                     if (!AssetBuildPlan.IsPackable(assetPath))
                     {
                         if (!AssetDatabase.IsValidFolder(assetPath)) { excluded.Add(assetPath); }

@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.Assets
 {
-    /// <summary>One local catalog per run; register before Core.RunAsync. Only main-thread access is supported.</summary>
+    /// <summary>每轮持有一份本地目录。须在 Core.RunAsync 前注册，仅支持主线程访问。</summary>
     public sealed class AssetsModule : IModule, IAsyncShutdownModule, IAssets
     {
         private readonly Func<(AssetCatalog catalog, IAssetBackend backend)> _factory;

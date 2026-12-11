@@ -150,7 +150,7 @@ namespace AiNative.UnityCore.UI.Tests
             _onUnbind = () =>
             {
                 Assert.IsTrue(opened.View != null);
-                // Creating a scope proves Assets is still accepting work during UI teardown.
+                // 成功创建作用域说明 UI 清理期间 Assets 仍在接纳工作。
                 _assets.CreateScope("unbind-order");
             };
             var first = _core.CloseAsync();

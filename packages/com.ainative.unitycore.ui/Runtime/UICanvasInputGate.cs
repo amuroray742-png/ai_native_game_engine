@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.UI
 {
-    // Graphic stops inspecting ancestors at an override-sorting Canvas. Keep the
-    // window's input policy effective there without rewriting authored sorting.
+    // Graphic 遇到启用独立排序的 Canvas 就停止检查祖先节点。
+    // 在该层继续应用窗口输入策略，并保留预设的排序方式。
     internal sealed class UICanvasInputGate : MonoBehaviour, ICanvasRaycastFilter
     {
         internal CanvasGroup Owner;

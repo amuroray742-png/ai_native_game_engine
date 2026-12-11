@@ -27,7 +27,7 @@ namespace AiNative.Examples.GridGame.Play
 
         internal static async UniTask PressAsync(Button button)
         {
-            // A newly opened window becomes visible to the GraphicRaycaster after its first canvas update.
+            // 新窗口首次更新 Canvas 后，GraphicRaycaster 才能检测到它。
             float deadline = Time.realtimeSinceStartup + 5;
             var hits = new List<RaycastResult>();
             var rect = (RectTransform)button.transform;
@@ -54,7 +54,7 @@ namespace AiNative.Examples.GridGame.Play
 
         internal static async UniTask Screenshot(string path)
         {
-            // A Player may already accept UI input while its startup splash is fading over the scene.
+            // 启动画面淡出期间，Player 可能已经接受 UI 输入。
             if (!Application.isEditor)
             {
                 await UniTask.WaitUntil(() => SplashScreen.isFinished).Timeout(TimeSpan.FromSeconds(20));

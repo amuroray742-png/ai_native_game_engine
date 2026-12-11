@@ -291,7 +291,7 @@ namespace AiNative.UnityCore.Tests
             Assert.IsNull(_core.RootGameObject);
             Assert.NotNull(await CaptureFailure(_core.CloseAsync()));
             Assert.AreEqual(1, second.Shuts);
-            // The observed failed close is retained. Reset should not re-log an already observed failure.
+            // 已观察的关闭失败会被保留。重置不重复记录该故障。
         });
 
         [UnityTest]

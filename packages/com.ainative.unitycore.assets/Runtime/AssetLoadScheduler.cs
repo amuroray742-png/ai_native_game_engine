@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore.Assets
 {
-    // Only native work occupies a slot; dependency waits must remain outside this queue.
+    // 只有实际原生加载占用并发槽位。等待依赖必须留在队列外。
     internal sealed class AssetLoadScheduler
     {
         private sealed class Work

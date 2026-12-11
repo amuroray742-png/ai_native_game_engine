@@ -123,7 +123,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         private Command NewFrame() => new Command { Buttons = 0, Generation = Generation, TargetTick = NextInputTarget };
 
-        // Combine the jump edge and current stick state in a single target-step input.
+        // 将本次跳跃按下沿和摇杆现态合并成同一条目标步输入。
         internal void PressButton(SandboxAction key)
         {
             if (!CanSendInput) { return; }
@@ -193,7 +193,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _inputSender.Confirm(result.RequestSequence, result.Accepted && result.Consumed);
             LastAppliedTick = result.TickNull ? null : (long?)result.Tick;
-            // A successful receipt names the revised head, which can precede delivery of its positions.
+            // 成功回执引用修订后的最新步，其位姿可能稍后送达。
             if (!result.Accepted) { _prediction.Confirm(result.RequestSequence, false, null); }
             if (!result.Consumed) { ClearPrediction(); }
         }
@@ -249,7 +249,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             ArenaStopped = survivors <= 1;
             CanSteer &= !ArenaStopped;
-            // Keep pending inputs and their receipts while the authority freezes the deciding step.
+            // 权威端冻结决胜步期间，保留待处理输入及其回执。
             if (ArenaStopped) { _prediction.SetEnabled(false); }
             Paused = world.Paused;
             Bodies = bodies;
@@ -264,7 +264,7 @@ namespace AiNative.Examples.PhysicsPlay
                 return;
             }
             _hasMotion = true;
-            // A reconnect carries the latest receipt even if the published physics frame is older.
+            // 重连时会收到最新回执，即使已发布的物理帧仍停在较早的步。
             var receipt = snapshot.LastCommandResult;
             if (receipt == null || (!receipt.TickNull && receipt.Tick <= snapshot.Tick))
             { _processed = Math.Max(_processed, snapshot.LastRequestSequence); }

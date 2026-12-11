@@ -5,8 +5,8 @@ using System.Text.Json;
 
 namespace AiNative.PhysicsSandbox.Hosting
 {
-    // Unity Mono writes nine significant digits for most floats. v2 uses the shortest
-    // round-tripping binary32 spelling produced by the .NET CLI (including its exponent style).
+    // Unity Mono 通常把浮点数写成九位有效数字。v2 采用 .NET CLI 的格式，
+    // 即能无损读回同一 binary32 值的最短文本，包括指数写法。
     internal static class PhysicsJsonFloat
     {
         private static readonly bool IsMono = Type.GetType("Mono.Runtime") != null;
@@ -26,9 +26,9 @@ namespace AiNative.PhysicsSandbox.Hosting
 
         internal static float Read(JsonElement value) => IsMono ? Parse(value.GetRawText()) : value.GetSingle();
 
-        // JsonDocument has already validated the JSON grammar. Binary32 midpoints have
-        // fewer than 160 significant decimal digits (at worst a 25-bit integer times 5^150).
-        // Further digits only decide which side of an exact midpoint the token lies on.
+        // JsonDocument 已校验 JSON 语法。binary32 相邻数的精确中点
+        // 少于 160 位十进制有效数字（最坏为 25 位整数乘以 5^150）。
+        // 其后的数字只决定输入落在精确中点的哪一侧。
         internal static float Parse(string token)
         {
             const int maxDigits = 160;
@@ -121,8 +121,8 @@ namespace AiNative.PhysicsSandbox.Hosting
             { mantissa |= 1 << 23; }
             int exponent = Math.Max(1, field) - 127 - 23;
 
-            // Work in exact rational units of one quarter ULP. At a normal power of two
-            // the previous float can be nearer than the next. Midpoints round to even.
+            // 以四分之一 ULP 为单位进行精确有理数运算。
+            // 在正规数的 2 的整数次幂处，下邻值可能比上邻值更近。中点取偶数。
             BigInteger unit = BigInteger.One << Math.Max(0, exponent - 2);
             BigInteger divisor = BigInteger.One << Math.Max(0, 2 - exponent);
             BigInteger center = 4 * mantissa * unit;

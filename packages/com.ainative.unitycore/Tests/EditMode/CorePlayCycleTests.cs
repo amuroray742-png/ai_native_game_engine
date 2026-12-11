@@ -47,7 +47,7 @@ namespace AiNative.UnityCore.Tests
         {
             SessionState.SetInt(ShutdownKey, 0);
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            // Explicit boundaries avoid relying on coroutine loop locals surviving domain reload.
+            // 使用显式边界，避免依赖协程循环内的局部变量跨域重载保留。
             yield return new EnterPlayMode(expectDomainReload: ReloadEnabled());
             Assert.IsNull(Core.Inst.RootGameObject);
             Core.Inst.RegisterModule(new CycleModule(false));

@@ -7,8 +7,8 @@ import uuid
 
 
 def verification_workspace(output):
-    # Unity's managed shader importers still encounter MAX_PATH on Windows.
-    # Keep the isolated project short, persistent and explicitly locatable.
+    # Unity 的托管着色器导入器在 Windows 上仍可能受 MAX_PATH 限制。
+    # 隔离工程使用短路径，保留目录并显式记录位置。
     workspace = (Path(output.anchor) / "unity-verification" / uuid.uuid4().hex[:12]
                  if os.name == "nt" else output / "workspace")
     workspace.mkdir(parents=True, exist_ok=False)
@@ -37,7 +37,7 @@ def local_packages(project):
 
 
 def copy_verification_project(project, workspace):
-    # Preserve relative file: references without pointing a test Editor at the live source tree.
+    # 保留相对 file: 引用，同时避免测试 Editor 指向正在开发的源码目录。
     sources = local_packages(project)
     target = workspace / "examples/unity" / project.name
     for directory in ("Assets", "Packages", "ProjectSettings"):

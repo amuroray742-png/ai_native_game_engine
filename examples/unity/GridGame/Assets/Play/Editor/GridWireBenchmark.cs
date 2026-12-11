@@ -14,7 +14,7 @@ using UnityEngine.Profiling;
 
 namespace AiNative.Examples.GridGame.Play.Editor
 {
-    // Run on the Editor main thread. Each delegate processes the same logical message on every iteration.
+    // 在 Editor 主线程运行。每个委托在所有迭代中处理同一条逻辑消息。
     public static class GridWireBenchmark
     {
         private const int Iterations = 4096;
@@ -40,8 +40,8 @@ namespace AiNative.Examples.GridGame.Play.Editor
             internal long DecodeBytes;
         }
 
-        // Run with unity open --batchmode and -executeMethod. The Editor exits after its profiler
-        // publishes the marked frame. Timings are measured before enabling the allocation profiler.
+        // 通过 unity open --batchmode 和 -executeMethod 运行。Editor 在分析器
+        // 发布标记帧后退出。耗时在启用内存分配分析前测量。
         public static void Run()
         {
             string[] args = Environment.GetCommandLineArgs();
@@ -79,7 +79,7 @@ namespace AiNative.Examples.GridGame.Play.Editor
             {
                 if (EditorApplication.timeSinceStartup > _deadline)
                 { throw new InvalidOperationException("Profiler did not capture the marked Editor main-thread samples."); }
-                // The headless Editor connects its in-process profiler asynchronously.
+                // 无图形 Editor 会异步连接其进程内分析器。
                 if (ProfilerDriver.lastFrameIndex < 2 || _phase++ < 4) { return; }
                 if (_phase == 5)
                 {

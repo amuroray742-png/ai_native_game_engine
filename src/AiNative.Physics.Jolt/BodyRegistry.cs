@@ -91,7 +91,7 @@ namespace AiNative.Physics.Jolt
             int slot = Slot(entry.BodyId);
             _occupied[slot] = false;
             _generations[slot] = unchecked((byte)(_generations[slot] + 1));
-            // Keep the old BodyID even after generation wraps until Step delivers its contacts.
+            // 即使代次回绕，也暂留旧 BodyID，直到 Step 交付相关碰撞事件。
         }
 
         internal void CompleteStep()

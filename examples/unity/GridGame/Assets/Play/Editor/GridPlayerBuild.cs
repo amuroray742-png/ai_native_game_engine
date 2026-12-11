@@ -14,7 +14,7 @@ namespace AiNative.Examples.GridGame.Play.Editor
         public static void RunRemoteEditor()
         {
             EditorSceneManager.OpenScene("Assets/Scenes/GridGame.unity");
-            // Let the Editor initialize its search index before the first Play mode domain reload.
+            // 首次进入 Play Mode 触发域重载前，先让 Editor 初始化搜索索引。
             EditorApplication.delayCall += EditorApplication.EnterPlaymode;
         }
 

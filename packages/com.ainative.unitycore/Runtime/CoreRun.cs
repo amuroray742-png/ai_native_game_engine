@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace AiNative.UnityCore
 {
-    // One run owns its cancellation, completion, resources and cleanup record.
+    // 每轮独自持有自己的取消、完成信号、资源和清理记录。
     internal sealed class CoreRun
     {
         internal readonly IModule[] Modules;

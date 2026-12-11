@@ -152,6 +152,7 @@ namespace AiNative.UnityCore.Assets
             var key = (address, requestedType ?? typeof(T), subAsset);
             while (true)
             {
+                // 零引用的旧载入可能仍在原生层收尾。等它完成后再重查索引，避免复用退役资源。
                 if (_resources.TryGetValue(key, out var retiring) && retiring.References == 0)
                 { await retiring.Finished.Task.AttachExternalCancellation(token); continue; }
                 await WaitForRetiredBundles(entry.Bundle, token);
@@ -187,9 +188,9 @@ namespace AiNative.UnityCore.Assets
                 var bundle = await resource.Pin.Completion.Task;
                 var value = await RunOperation("asset:" + entry.Address, resource.Id, () => Backend.LoadAsync(bundle, entry, key.type, key.subAsset), resource.Priority,
                     () => resource.References > 0 && !Closed);
-                // A successful native result can arrive after retirement, when Unity has
-                // already destroyed its object. It cannot be validated or published then.
-                // Backend failures still propagate from the await above and remain diagnostic.
+                // 原生加载成功的结果可能在本轮退役后才抵达，其 Unity 对象可能已被销毁。
+                // 这时不能再校验或发布结果。
+                // 上方 await 仍传播后端故障，以便诊断。
                 if (Closed) { throw new OperationCanceledException(Lifetime.Token); }
                 if (value == null || !key.type.IsInstanceOfType(value))
                 {

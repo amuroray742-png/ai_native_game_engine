@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace AiNative.Examples.GridGame.Play
 {
-    // One scene owns its form, connection and input. A second additive test client has no interactive panel.
+    // 每个场景拥有自己的表单、连接及输入。以叠加方式加载的第二个测试客户端省略交互面板。
     public sealed class GridRemotePanel : MonoBehaviour
     {
         private GridUiApplication _app = null!;

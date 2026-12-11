@@ -36,7 +36,7 @@ namespace AiNative.UnityCore.UI
             try
             {
                 var snapshot = Navigation.Capture();
-                // Restore filters dead instances before calculating visibility and focus.
+                // 恢复可见性和焦点前，先从导航中剔除已销毁实例。
                 await RestoreNavigationAsync(snapshot, failures);
                 bool restored = failures.Count == 0;
                 foreach (var record in destroyed)

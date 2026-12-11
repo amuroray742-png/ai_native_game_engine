@@ -18,7 +18,7 @@ namespace AiNative.Hosting
             { throw new ArgumentOutOfRangeException(nameof(minimumSpeed)); }
             _start = networkTick;
             _gap = Math.Max(0, presentedTick - networkTick);
-            // SmoothStep has maximum slope 1.5. This duration bounds the slowest playback speed.
+            // SmoothStep 的最大斜率为 1.5，据此计算过渡时长，确保播放速度满足下限。
             _duration = 1.5 * _gap / (1 - minimumSpeed);
         }
 

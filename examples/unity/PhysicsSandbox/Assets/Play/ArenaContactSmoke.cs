@@ -11,7 +11,7 @@ using UnityEngine.Rendering;
 
 namespace AiNative.Examples.PhysicsPlay
 {
-    // Opt-in Windows two-Player run. A uses the gameplay joystick; B stays idle.
+    // 按需启用的 Windows 双 Player 验收。A 操作玩法摇杆，B 保持静止。
     internal static class ArenaContactSmoke
     {
         internal static async UniTask Run(SandboxFrontend game, SandboxStick stick, string scenario, string output)
@@ -54,11 +54,11 @@ namespace AiNative.Examples.PhysicsPlay
                 rows.Add(FormattableString.Invariant($"{lastFrame},{Time.unscaledTimeAsDouble:R},{session.Tick},{authority.Position.X:R},{authority.Velocity.X:R},{world.Tick},{forecast.Position.X:R},{forecast.Velocity.X:R},{game.NetworkPlaybackTick:R},{game.PresentedTick(ball):R},{game.ArenaBody(ball).position.x:R},{(contact ? 1 : 0)},{stickX},{session.SimulatedLatency.UplinkMilliseconds},{session.SimulatedLatency.DownlinkMilliseconds},{session.SimulatedLatency.LastDownlinkSeconds * 1000:R},{idle.StickX},{idle.StickZ},{(game.FollowsPrediction(ball) ? 1 : 0)}"));
                 if (seat != 0)
                 {
-                    // Own the idle stick too, including when window focus changes during a run.
+                    // 验收驱动也接管空闲摇杆，包括运行期间切换窗口焦点的情况。
                     Steer(0);
                     return;
                 }
-                // A window focus change releases the game's pointer. The driver is holding the stick for this scenario.
+                // 窗口失焦会清除游戏的指针状态，本场景由验收驱动持续保持摇杆输入。
                 if (session.Tick >= start + 24 && (!applied || stick.Sample.x == 0))
                 {
                     Steer(scenario == "reverse" && firstImpact >= 0 ? -1 : 1);
@@ -76,7 +76,7 @@ namespace AiNative.Examples.PhysicsPlay
             RenderPipelineManager.endCameraRendering += Rendered;
             try
             {
-                // Observe the full wall convergence while the court is still free of the first neutral drop.
+                // 在第一个中立物掉落前，观察贴墙校正的完整收敛过程。
                 await TwoClientRun.WaitUntilAsync(() => session.Tick >= start + 288, "record contact", 30);
                 File.WriteAllLines(Path.Combine(output, $"contact-{seat}.csv"), rows);
                 if (missingFrames != 0) { throw new InvalidDataException($"Missing {missingFrames} rendered samples."); }

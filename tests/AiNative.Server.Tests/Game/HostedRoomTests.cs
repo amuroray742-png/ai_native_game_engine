@@ -233,7 +233,7 @@ public sealed class HostedRoomTests
         await Join(room, a);
         await Join(room, b);
 
-        // The dealer gives A the seven of hearts on startup.
+        // 开局时庄家给 A 发红桃七。
         Check(await room.SynchronizeAsync(a.PlayerId, a.Connection), a, 1);
         Check(await room.SynchronizeAsync(b.PlayerId, b.Connection), b, 1);
         await room.CollectPublicationsAsync();
@@ -312,7 +312,7 @@ public sealed class HostedRoomTests
             if (inject && id == a.Connection.ConnectionId && message.RoomSnapshot.Tick == 1)
             {
                 inject = false;
-                // The producer can advance while the preceding event batch is still being sent.
+                // 发送上一批事件期间，生产者仍可推进。
                 Assert.Equal("Ok", room.SubmitAsync(Input(a, 3, tick: 2)).GetAwaiter().GetResult().Code);
             }
         });

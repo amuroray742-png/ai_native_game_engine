@@ -11,14 +11,14 @@ namespace AiNative.UnityCore.Assets.Editor
 {
     public static class AssetBuilder
     {
-        /// <summary>Publishes using the configured template, then increments and saves the next version.</summary>
+        /// <summary>按配置的模板发布，随后递增并保存下一个版本号。</summary>
         public static AssetCatalog Build(AssetGroups settings) => Build(settings, new AssetBuildOptions());
 
-        /// <summary>Uses the configured output template and cache options; publication precedes version persistence.</summary>
+        /// <summary>采用配置的输出模板与缓存选项。发布成功后再保存新版本号。</summary>
         public static AssetCatalog Build(AssetGroups settings, AssetBuildOptions options)
             => Build(settings, AssetBuildSession.ResolveOutputDirectory(settings), options);
 
-        /// <summary>Overrides the output directory. Increments the version after publication; never overwrites existing content.</summary>
+        /// <summary>覆盖配置指定的输出目录路径。成功发布后递增版本，已有内容不会被覆盖。</summary>
         public static AssetCatalog Build(AssetGroups settings, string destination)
             => Build(settings, destination, new AssetBuildOptions());
 
@@ -27,7 +27,7 @@ namespace AiNative.UnityCore.Assets.Editor
             if (settings == null) { throw new ArgumentNullException(nameof(settings)); }
             if (options == null) { throw new ArgumentNullException(nameof(options)); }
             using var session = AssetBuildSession.Begin(settings, destination);
-            // Native and SBP builds can unload objects while ignoring managed references.
+            // 原生构建和 SBP 都可能卸载仍被托管引用持有的对象。
             HideFlags previous = settings.hideFlags;
             settings.hideFlags |= HideFlags.HideAndDontSave;
             AssetCatalog catalog;
@@ -51,7 +51,7 @@ namespace AiNative.UnityCore.Assets.Editor
             bool shaderProcessing = settings.Shaders != null && settings.Shaders.EnableProcessing;
             using var shaderSession = shaderProcessing ? new AssetShaderBuildSession(settings, plan) : null;
             options = new AssetBuildOptions { Target = plan.Target, UseCache = options.UseCache && !shaderProcessing };
-            // Keep intermediate bundles outside Assets so Editor refresh cannot import partial products.
+            // 中间 Bundle 放在 Assets 之外，避免 Editor 刷新时导入半成品。
             string staging = Path.GetFullPath("BuildArtifacts/Assets/" + Guid.NewGuid().ToString("N"));
             if (!string.Equals(Path.GetPathRoot(staging), Path.GetPathRoot(destination), StringComparison.OrdinalIgnoreCase))
             { throw new IOException("Atomic publication requires output on the project volume."); }
@@ -97,8 +97,8 @@ namespace AiNative.UnityCore.Assets.Editor
         }
         internal static void Publish(string staging, string destination)
         {
-            // Keep publication independent of handles held during validation. These copies have
-            // never been opened by Unity, and the final rename remains atomic on Windows.
+            // 发布使用未被 Unity 打开的副本，隔离验证阶段仍持有的文件句柄，
+            // 从而在 Windows 上仍可通过原子重命名完成发布。
             string publication = staging + "-publish";
             Directory.CreateDirectory(publication);
             foreach (string file in Directory.GetFiles(staging, "*", SearchOption.AllDirectories))
@@ -114,8 +114,8 @@ namespace AiNative.UnityCore.Assets.Editor
                 catch (IOException) when (Application.platform == RuntimePlatform.WindowsEditor && attempt < 2
                     && Directory.Exists(publication) && !Directory.Exists(destination) && !File.Exists(destination))
                 {
-                    // Reproduced without Unity: a fresh directory rename can receive transient
-                    // Windows access denial, then succeed after 100 ms. Never retry an existing target.
+                    // 无 Unity 环境也能复现新目录刚创建时重命名被 Windows 暂时拒绝，
+                    // 100 ms 后可成功。目标已存在时立即停止重试。
                     System.Threading.Thread.Sleep(100);
                 }
             }

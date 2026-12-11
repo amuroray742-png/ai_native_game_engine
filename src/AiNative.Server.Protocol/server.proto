@@ -2,6 +2,7 @@ syntax = "proto3";
 package ainative.server.v2;
 option csharp_namespace = "AiNative.Server.Protocol.Wire";
 
+// 双向 TLS 建立后交换的进程身份。接收方以认证链路核对这里的服务和角色。
 message LinkHello {
   optional int32 server_protocol_version = 1;
   optional string service_id = 2;
@@ -13,6 +14,7 @@ message LinkHello {
   }
 }
 
+// 进程间业务信封。operation_id 关联请求和应答，boot_id 将路由绑定到具体一次启动。
 message ServerEnvelope {
   optional int32 server_protocol_version = 1;
   optional bytes operation_id = 2;
@@ -74,6 +76,7 @@ message ServerEnvelope {
   }
 }
 
+// 房间路由绑定到 Worker 启动身份及房间实例，避免旧路由命中新建房间。
 message Room {
   optional bytes control_epoch = 1;
   optional bytes room_id = 2;
@@ -82,6 +85,7 @@ message Room {
   optional bytes room_incarnation = 5;
 }
 
+// 玩家绑定在 Gateway 上的具体连接。重连后按连接代次区分新旧投递。
 message Connection {
   optional string gateway_id = 1;
   optional bytes gateway_boot_id = 2;

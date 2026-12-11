@@ -64,7 +64,7 @@ namespace AiNative.UnityCore.UI
                     if (!cached) { record.Presenter = definition.PresenterFactory((TView)record.View, record.Scope); }
                     if (record.Presenter == null) { throw new InvalidOperationException("Presenter factory returned null."); }
                     linked.Token.ThrowIfCancellationRequested();
-                    // A callback may partially bind before throwing; rollback must still unbind it.
+                    // 回调抛错前可能已完成部分绑定，回退仍须解绑。
                     if (!cached)
                     {
                         record.Bound = true;
@@ -101,8 +101,8 @@ namespace AiNative.UnityCore.UI
                     if (navigating) { Navigation.Open(record, linked.Token); }
                     else { Navigation.RefreshInput(linked.Token); }
                     EnsureAlive(record);
-                    // Independent windows can finish loading/entering out of order.
-                    // Their stable stacking order follows successful commits, including cache hits.
+                    // 各窗口完成加载和入场的顺序可能不同。
+                    // 包括复用缓存的窗口在内，稳定层级以成功提交的顺序为准。
                     if (!navigating) { record.View.transform.SetAsLastSibling(); }
                     committed = true;
                 });
@@ -223,7 +223,7 @@ namespace AiNative.UnityCore.UI
             {
                 failures.Add(rollback);
                 bool hadModal = Navigation.HasModal;
-                // A failed restore cannot leave a partly resumed stack as a usable navigation state.
+                // 恢复失败后，部分恢复的栈无法作为有效导航继续使用。
                 var isolated = Navigation.DetachAll();
                 try { Commit(() =>
                 {

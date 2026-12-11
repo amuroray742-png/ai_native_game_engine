@@ -3,7 +3,7 @@ using System.IO;
 
 namespace AiNative.UnityCore.Network
 {
-    // Owned by the sender. Offsets refer to the encoded stream, including frame headers.
+    // 由发送线程独占。偏移按编码后的字节流计算，包含帧头。
     internal sealed class TcpWriteBatch
     {
         internal const int MaxFrames = 32;

@@ -35,8 +35,8 @@ def play(player, port, scenario, report, uplink_ms, downlink_ms):
 
 def direction_errors(moving, authority):
     observed = sorted(authority)
-    # Inspect both directions, including motion after a genuine rebound. Skip intervals
-    # straddling a change of direction, where the two snapshots cannot locate the turn.
+    # 检查两个移动方向，包括实际反弹后的运动。
+    # 跳过横跨转向点的区间，因为两端快照无法定位转向发生的时刻。
     backwards, against_reverse, away_while_still = [], [], []
     max_resting_motion = 0
     for previous, current in zip(moving, moving[1:]):
@@ -47,8 +47,8 @@ def direction_errors(moving, authority):
         segment = [authority[t] for t in observed[left:right + 1]]
         delta_mm = (current["shownX"] - previous["shownX"]) * 1000
         dx = [later[0] - earlier[0] for earlier, later in zip(segment, segment[1:])]
-        # At the wall the solver leaves tiny signed residual velocities. When the ball
-        # is at rest, measure any motion away from its observed resting position.
+        # 贴墙时求解器可能留下极小的带符号残余速度。
+        # 球静止时测量它偏离实测静止位置的程度。
         if all(abs(vx) <= .001 for _, vx in segment) and all(abs(d) <= .00001 for d in dx):
             rest_x = segment[-1][0]
             start_error, end_error = previous["shownX"] - rest_x, current["shownX"] - rest_x
@@ -78,7 +78,7 @@ def measure(report, scenario, uplink_ms, downlink_ms, require_idle_evidence=Fals
         raise ValueError("Both clients must record B's idle stick in X and Z")
     if any(q["frame"] != p["frame"] + 1 for rows in traces for p, q in zip(rows, rows[1:])):
         raise ValueError("Missing or out-of-order render frames")
-    # Archives from the original direct-connection driver have no latency columns.
+    # 初版直连驱动产生的归档没有延迟列。
     if any((row.get("uplinkMs", 0), row.get("downlinkMs", 0)) != (uplink_ms, downlink_ms)
            for rows in traces for row in rows):
         raise ValueError("Recorded client delays differ from requested profile")
@@ -98,8 +98,8 @@ def measure(report, scenario, uplink_ms, downlink_ms, require_idle_evidence=Fals
         raise ValueError("A never contacted B")
     if not any(r["stickX"] > 0 for r in a) or any(r["stickX"] < 0 for r in a) != (scenario == "reverse"):
         raise ValueError("Authoritative stick samples do not match the requested scenario")
-    # Compare on B's displayed timeline. A real reversal can fall anywhere between
-    # two snapshots, so only include samples up to the last observed forward step.
+    # 按 B 的显示时间线比较。实际反向可能发生在两份快照之间，
+    # 因此只纳入最后一个已观察到向前移动的步骤及此前的采样。
     observed = sorted(tracks[0])
     end = observed[-1]
     for before, after in zip(observed, observed[1:]):
@@ -112,8 +112,8 @@ def measure(report, scenario, uplink_ms, downlink_ms, require_idle_evidence=Fals
         if r["shownTick"] > end:
             break
         window.append(r)
-    # Contact can resume after B reaches the wall. Check handoffs over the whole
-    # collision sequence; the forward-only window above is for the displacement check.
+    # B 到达墙边后可能再次接触。切换检查覆盖整个碰撞过程。
+    # 上面的单向区间只用于位移检查。
     after_hit = a[hit:]
     mode = "following" if "following" in a[0] else "contact"
     releases = sum(p["contact"] > q["contact"] for p, q in zip(after_hit, after_hit[1:]))

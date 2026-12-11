@@ -99,6 +99,7 @@ public sealed class TargetStepInputQueue<TCommand> where TCommand : class
             latestInBatch[item.Seat] = item;
         }
 
+        // 等价采样也要记入席位历史并确认，只将影响模拟的采样交给回算。
         var result = rollback.AdvanceBatch(ref world, currentTick, changes);
         _releases.Clear();
         _pending.RemoveAll(item => item.Target <= next);

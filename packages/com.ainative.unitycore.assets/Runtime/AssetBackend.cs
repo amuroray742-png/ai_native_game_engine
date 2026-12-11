@@ -25,7 +25,7 @@ namespace AiNative.UnityCore.Assets
         private readonly string _apkPath;
         internal BundleBackend(string root)
         {
-            // Android exposes StreamingAssets as jar:file:///.../base.apk!/assets.
+            // Android 通过 jar:file:///.../base.apk!/assets 暴露 StreamingAssets。
             if (root.StartsWith("jar:file:", StringComparison.Ordinal))
             {
                 int separator = root.IndexOf("!/", StringComparison.Ordinal);
@@ -71,8 +71,8 @@ namespace AiNative.UnityCore.Assets
             {
                 throw new AssetException("BundleFileInvalid", "Bundle missing or size differs.", bundle: entry.Name, stage: "bundle");
             }
-            // Unity interprets zero CRC as "do not verify", including a missing JSON field.
-            // Keep integrity verification for that rare case without rejecting legitimate zero CRCs.
+            // Unity 将 CRC 为零解释为跳过校验，JSON 缺字段也会得到零。
+            // 合法 CRC 也可能正好为零，此时仍需另行验证完整性。
             if (entry.Crc == 0)
             {
                 using var stream = File.OpenRead(path);

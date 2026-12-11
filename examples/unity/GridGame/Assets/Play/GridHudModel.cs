@@ -6,7 +6,7 @@ using AiNative.GridGame;
 
 namespace AiNative.Examples.GridGame.Play
 {
-    // Scene-owned presentation only. Never retains a GridHost or advances the simulation.
+    // 场景只持有用于呈现的信息，推进权留给拥有 GridHost 的组件。
     internal sealed class GridHudModel : IDisposable
     {
         private Action? _endTurn;

@@ -10,7 +10,7 @@ namespace AiNative.UnityCore.Assets.Editor
     {
         private static bool _copying;
 
-        /// <summary>Deploys the last successful build recorded by this configuration without rebuilding or incrementing its version.</summary>
+        /// <summary>部署此配置记录的上一次成功构建，复用其产物和版本号。</summary>
         public static AssetDeploymentResult CopyLatestToStreamingAssets(AssetGroups settings)
         {
             if (settings == null) { throw new ArgumentNullException(nameof(settings)); }
@@ -26,7 +26,7 @@ namespace AiNative.UnityCore.Assets.Editor
             return CopyToStreamingAssets(source);
         }
 
-        /// <summary>Replaces only StreamingAssets/AiNativeAssets with verified runtime files. Keeps Player preservation evidence outside Assets.</summary>
+        /// <summary>用经校验的运行文件替换 StreamingAssets/AiNativeAssets。Player 保留证据存于 Assets 之外。</summary>
         public static AssetDeploymentResult CopyToStreamingAssets(string sourceDirectory)
         {
             if (_copying || EditorApplication.isPlayingOrWillChangePlaymode || BuildPipeline.isBuildingPlayer)

@@ -28,13 +28,13 @@ def summarize(report):
     authority = {}
     replayed = 0
     room_ids = set()
-    # Stop at the last sampled render before normal gameplay and reconnect checks resume.
+    # 在常规玩法和重连检查恢复前，以最后一次采样的渲染帧为结束点。
     benchmark_end = max(int(r["tick"]) for seat in range(4) for r in rows(report / f"bench-{seat}.csv"))
     for trace in report.glob("authority-*.csv"):
         for row in rows(trace):
             room_ids.add(row["room"])
             tick = int(row["tick"])
-            # The last occurrence of a tick includes all subsequent server revisions.
+            # 同一个 Tick 最后出现的记录包含服务端后续的全部修订。
             authority[int(row["seat"]), tick] = position(row)
             if tick <= benchmark_end:
                 replayed = max(replayed, int(row["replayed"]))

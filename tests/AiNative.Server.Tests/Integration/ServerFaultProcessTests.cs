@@ -75,30 +75,8 @@ public sealed class ServerFaultProcessTests
         Assert.Equal(JsonValueKind.Null, welcome.GetProperty("activeMatch").ValueKind);
         await lostOwner.SendAsync("JoinRoom", "lost", new { match = lost });
         Assert.Equal("RoomLost", (await lostOwner.WaitAsync("Error", "lost")).GetProperty("code").GetString());
-        // Worker 注册早于各网关完成重连。建房回包未知时先查原成员，避免盲目重复分配。
-        await lostOwner.SendAsync("CreateRoom", "replacement", Create);
-        var replacement = await lostOwner.WaitResponseAsync("replacement");
-        JsonElement fresh;
-        if (replacement.GetProperty("type").GetString() == "Error")
-        {
-            Assert.Contains(replacement.GetProperty("payload").GetProperty("code").GetString(),
-                new[] { "OutcomeUnknown", "ServiceUnavailable", "ControlUnavailable" });
-            var login = await lostOwner.ReconnectAsync(cluster.Port("gateway-2"), "recover-admission");
-            fresh = login.GetProperty("activeMatch");
-            if (fresh.ValueKind == JsonValueKind.Null)
-            { fresh = await CreateRoom(lostOwner); }
-            else
-            {
-                await lostOwner.SendAsync("ResumeRoom", "replacement-baseline", new { match = fresh });
-                var baseline = await lostOwner.WaitAsync("RoomSnapshot", "replacement-baseline");
-                Assert.True(JsonElement.DeepEquals(fresh, baseline.GetProperty("match")));
-            }
-        }
-        else
-        {
-            Assert.Equal("RoomSnapshot", replacement.GetProperty("type").GetString());
-            fresh = replacement.GetProperty("payload").GetProperty("match");
-        }
+        // Worker 注册早于各网关完成重连。
+        var fresh = await CreateRoomWithRecovery(lostOwner, cluster.Port("gateway-2"));
         Assert.NotEqual(lost.GetProperty("roomId").GetGuid(), fresh.GetProperty("roomId").GetGuid());
         await survivor.SendAsync("SubmitCommand", "end", new
         {
@@ -147,9 +125,9 @@ public sealed class ServerFaultProcessTests
         await using var b = new GatewayTestClientProcess(cluster.Root, deadline.Token);
         await using var waiting = new GatewayTestClientProcess(cluster.Root, deadline.Token);
         await Login(a, cluster.Port("gateway-1"));
-        var retiring = await CreateRoom(a);
+        var retiring = await CreateRoomWithRecovery(a, cluster.Port("gateway-1"));
         await Login(b, cluster.Port("gateway-2"));
-        var active = await CreateRoom(b);
+        var active = await CreateRoomWithRecovery(b, cluster.Port("gateway-2"));
         await Login(waiting, cluster.Port("gateway-1"));
         await waiting.SendAsync("CreateRoom", "full", Create);
         Assert.Equal("Busy", (await waiting.WaitAsync("Error", "full")).GetProperty("code").GetString());
@@ -185,5 +163,28 @@ public sealed class ServerFaultProcessTests
     {
         await client.SendAsync("CreateRoom", "create", Create);
         return (await client.WaitAsync("RoomSnapshot", "create")).GetProperty("match");
+    }
+
+    private static async Task<JsonElement> CreateRoomWithRecovery(GatewayTestClientProcess client, int port)
+    {
+        await client.SendAsync("CreateRoom", "create", Create);
+        var reply = await client.WaitResponseAsync("create");
+        var payload = reply.GetProperty("payload");
+        if (reply.GetProperty("type").GetString() == "RoomSnapshot")
+        { return payload.GetProperty("match"); }
+
+        Assert.Equal("Error", reply.GetProperty("type").GetString());
+        Assert.Contains(payload.GetProperty("code").GetString(),
+            new[] { "OutcomeUnknown", "ServiceUnavailable", "ControlUnavailable" });
+        // 链路错误可能发生在入席提交后。重连读取原关联，确认空闲后才再提交一次创建。
+        var welcome = await client.ReconnectAsync(port, "recover-admission");
+        var match = welcome.GetProperty("activeMatch");
+        if (match.ValueKind == JsonValueKind.Null)
+        { return await CreateRoom(client); }
+
+        await client.SendAsync("ResumeRoom", "recovered-baseline", new { match });
+        var baseline = await client.WaitAsync("RoomSnapshot", "recovered-baseline");
+        Assert.True(JsonElement.DeepEquals(match, baseline.GetProperty("match")));
+        return match;
     }
 }

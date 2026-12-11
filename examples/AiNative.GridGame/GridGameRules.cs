@@ -186,6 +186,7 @@ namespace AiNative.GridGame
                 return CommandResult.Rejected("NoActionPoints");
             }
 
+            // 当前棋盘规则在首次击倒目标时结束对局，伤害事件先于胜负事件。
             int health = Math.Max(0, target.Health - _attackDamage);
             var damagedUnit = new UnitDefinition(target.Id, target.Side, target.Position, health);
             var damaged = new UnitDamaged(target.Id, target.Health - health, health);
@@ -212,6 +213,7 @@ namespace AiNative.GridGame
             return result;
         }
 
+        /// <summary>棋盘仅由结束回合命令切换行动方，模拟 Tick 本身没有额外规则效果。</summary>
         public IReadOnlyList<GameEvent> Advance(StepContext context) => Array.Empty<GameEvent>();
 
         public void Dispose()

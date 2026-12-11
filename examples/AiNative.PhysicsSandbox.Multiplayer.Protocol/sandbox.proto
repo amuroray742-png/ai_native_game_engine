@@ -13,27 +13,27 @@ message Command {
   optional uint64 generation = 1;
   optional Action action = 2;
   reserved 3 to 6, 9;
-  // One bit per Action, indexed by its enum value. Zero is an explicit released frame.
+  // 每个 Action 按枚举值占一位。零表示明确松开所有按键。
   optional fixed64 buttons = 7;
   optional int64 target_tick = 8;
-  // Complete horizontal stick sample, quantized to the unit disk of radius 100.
+  // 完整的水平摇杆采样，量化到半径为 100 的圆盘内。
   sint32 stick_x = 10;
   sint32 stick_z = 11;
 }
-// Packed columns keep the full 1024-body scene within the public 64 KiB envelope.
-// Per body: id, flags (box=1, dynamic=2), then size xyz, position xyz, rotation xyzw.
+// 按列紧凑编码，使包含 1024 个刚体的完整场景仍符合公开信封的 64 KiB 上限。
+// 每个刚体依次包含 ID、标志（盒体为 1、动态为 2）、尺寸 xyz、位置 xyz 和旋转 xyzw。
 message World {
   optional uint64 generation = 1;
   optional bool paused = 2;
   repeated fixed64 ids = 3;
   repeated uint32 flags = 4;
   repeated float transforms = 5;
-  // Optional per-visible-body correction: velocity xyz, angular velocity xyz, mass, friction, restitution.
-  // The active bit lives in flags. A large room still receives its complete display frame.
+  // 每个可见刚体可附带校正数据，依次为速度 xyz、角速度 xyz、质量、摩擦和恢复系数。
+  // 活动位在 flags 中。大型房间仍接收完整的表现帧。
   repeated float prediction_motion = 6;
   reserved 7, 8;
   repeated ArenaSeat players = 9;
-  // Present only after the deciding tick leaves the rollback window; -1 denotes a draw.
+  // 决胜步离开回算窗口后才设置。-1 表示平局。
   optional int32 winner_seat = 10;
 }
 

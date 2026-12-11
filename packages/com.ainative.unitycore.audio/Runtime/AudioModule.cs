@@ -14,7 +14,7 @@ namespace AiNative.UnityCore.Audio
     /// <summary>主线程播放已加载 Bank 中的二维事件。调用方负责 Bank 的生命周期。</summary>
     public sealed class AudioModule : IModule, IAudio
     {
-        // One-shot 实例交给 FMOD 自然回收，保留句柄以便关局时提前停止。
+        // 一次性音效实例交给 FMOD 自然回收，保留句柄以便模块关闭时提前停止。
         private readonly List<EventInstance> _effects = new List<EventInstance>();
         private EventInstance _music;
         private ICore? _core;

@@ -30,7 +30,7 @@ namespace AiNative.UIDemo
             passed("configured-display-options");
             Require((await host.UI.CloseAsync(modal.Handle)).Succeeded, "Configuration modal close");
 
-            // Add the supported hierarchy while hidden, then reopen through normal validation.
+            // 在窗口隐藏时添加受支持的层级，然后通过正常入口重开并执行校验。
             var inherited = modal.View.Visual.gameObject.AddComponent<Canvas>();
             inherited.overrideSorting = false;
             modal.View.Visual.gameObject.AddComponent<GraphicRaycaster>();
@@ -46,8 +46,8 @@ namespace AiNative.UIDemo
             Require((await host.UI.CloseAsync(top.Handle)).Succeeded && (await host.UI.CloseAsync(modal.Handle)).Succeeded,
                 "Inherited Canvas close");
             passed("inherited-canvas-modal-input");
-            // Give the next scenario a fresh instance. GraphicRaycaster requires Canvas;
-            // deferred component destruction must not determine the injection result.
+            // 下一场景用全新的实例。GraphicRaycaster 依赖 Canvas，
+            // 这样前一次延迟销毁的组件不会影响注入结果。
             Require((await host.UI.ReleaseAsync(modal.Handle)).Succeeded && modal.View == null,
                 "Inherited Canvas scenario cleanup");
             modal = await host.UI.OpenAsync<FirstModalView>();

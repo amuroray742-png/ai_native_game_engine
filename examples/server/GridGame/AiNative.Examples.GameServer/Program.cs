@@ -43,7 +43,7 @@ namespace AiNative.Examples.GameServer
                 DeploymentConfiguration deployment = DeploymentConfiguration.Parse(ReadFile(options["--deployment"]));
                 ServiceConfiguration service = deployment.Services.Single(item => item.ServiceId == options["--service"] && item.Role == ServerRole.Game);
                 var (module, configuration) = registry.ReadScenario(JsonData.Parse(ReadFile(options["--scenario"])));
-                // The multiplayer room contract and CLI save format have independent versions.
+                // 联机房间契约与 CLI 存档格式各自维护版本。
                 string roomVersion = module == physics ? SandboxWire.MatchVersion : module.Version.ToString(CultureInfo.InvariantCulture);
                 if (module.Id != service.GameId || roomVersion != service.GameVersion ||
                     JsonData.Hash(configuration) != service.ConfigurationDigest)
@@ -62,7 +62,7 @@ namespace AiNative.Examples.GameServer
                         readSettings = () => SandboxRoomSettings.Read(JsonData.Parse(ReadFile(settingsPath)), arenaRules);
                         _ = readSettings();
                     }
-                    // Surface a missing native bridge at startup, before Lobby allocates a player to this Worker.
+                    // 在 Lobby 为该 Worker 分配玩家前就检查原生桥接是否缺失。
                     _ = JoltWorldFactory.ActiveWorldCount;
                 }
                 else if (options.ContainsKey("--room-settings"))

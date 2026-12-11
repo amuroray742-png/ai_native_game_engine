@@ -21,6 +21,7 @@ namespace AiNative.Hosting
         public IReadOnlyList<JsonElement> Checkpoints { get; }
         public JsonElement Json { get; }
 
+        /// <summary>校验回放起点、操作和检查点是否自洽。实际重演由宿主另行执行。</summary>
         public static ReplayRecord Read(JsonElement root, GameRegistry registry)
         {
             JsonData.Version(root);
@@ -71,6 +72,7 @@ namespace AiNative.Hosting
             long submitted = StateCodec.Long(before, "submitted"), processed = StateCodec.Long(before, "processed"), tick = StateCodec.Long(before, "tick");
             if (operation.Command.HasValue)
             {
+                // Submit 只推进输入序号，权威状态、随机数和 Tick 必须与上一个检查点一致。
                 ProtocolJson.Object(result, "$.result", "kind", "sequence");
                 JsonData.Require(submitted < long.MaxValue, "InvalidReplay", "$.runtime.submitted");
                 JsonData.Require(ProtocolJson.String(result.GetProperty("kind"), "$.result.kind") == "submitted"
@@ -82,6 +84,7 @@ namespace AiNative.Hosting
                     "InvalidReplay", "$.result");
                 return;
             }
+            // 每次 Advance 正好前进一个 Tick，并消费此前排队的全部输入。
             ProtocolJson.Object(result, "$.result", "kind", "tick", "inputs", "events");
             JsonData.Require(tick < long.MaxValue, "InvalidReplay", "$.runtime.tick");
             JsonData.Require(ProtocolJson.String(result.GetProperty("kind"), "$.result.kind") == "tick"

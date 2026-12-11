@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace AiNative.Examples.PhysicsPlay
 {
-    // Network poses and predicted poses are drawn on different clocks. Neither is written back to Jolt.
+    // 网络位姿和预测位姿使用各自的显示时钟。两者都只用于绘制。
     internal sealed class ArenaPlayback
     {
         private const float ApproachSeconds = .55f;
@@ -123,7 +123,7 @@ namespace AiNative.Examples.PhysicsPlay
             bool approaching = otherPlayer && Approaching(_predicted[index], out separating, out duration);
             if (!_transitions.TryGetValue(body.Id, out var state))
             {
-                // A short impact can happen entirely between two draws.
+                // 短暂碰撞可能在相邻两次绘制之间开始并结束。
                 if (!approaching && !contact && !touchedSinceDraw)
                 { return NetworkPose(body, _networkSample); }
                 _transitions.Add(body.Id, state = new Transition());
@@ -172,8 +172,8 @@ namespace AiNative.Examples.PhysicsPlay
                 {
                     var previous = state.LastSampleTick == Math.Floor(state.LastSampleTick) ?
                         _world.BodyAt((long)state.LastSampleTick, index, body.Id) : null;
-                    // A new baseline can already be newer than our last draw. Keep the
-                    // local ball's jump visible even when that earlier step is unavailable.
+                    // 新基线可能比上次绘制的步还新。即使找不到上次绘制的步骤，
+                    // 也要保留本机球的起跳表现。
                     Pose reference = previous == null ? pose : PoseOf(previous);
                     if (Revised(reference, state.LastRaw))
                     {
@@ -190,8 +190,8 @@ namespace AiNative.Examples.PhysicsPlay
                     state.Handoff = new PlaybackHandoff(Tick, Math.Max(Tick, startTick), _minimumSpeed);
                 }
                 sampleTick = state.Handoff.Sample(Tick);
-                // A newer snapshot or rebuilt world may revise the previously displayed step.
-                // Measure the correction there so ordinary forward movement is preserved.
+                // 新快照或重建后的世界可能修订上次绘制的步。
+                // 在同一步计算校正量，以保留正常的向前移动。
                 if (!first && TrySample(state.LastSampleTick, index, body, out Pose before) &&
                     Revised(before, state.LastRaw))
                 { Anchor(state, shown, before); }
@@ -204,8 +204,8 @@ namespace AiNative.Examples.PhysicsPlay
             state.LastRaw = pose;
             state.LastSampleTick = sampleTick;
             float remaining = 1 - Mathf.Clamp01((float)((_now - state.Anchored) / .1));
-            // Preserve real motion. Only the remaining presentation error is rate-limited:
-            // recontact at a wall can leave half a metre between the two timelines.
+            // 限速只作用于剩余显示偏差，确保真实运动保留。
+            // 两条时间线在墙边重新接触时可能相差半米。
             float positionWeight = remaining;
             if (!_world.IsLocalBall(body.Id))
             {
@@ -215,8 +215,8 @@ namespace AiNative.Examples.PhysicsPlay
                 if (follow && length > 0 && state.PositionWeight > 0)
                 {
                     Vector3 direction = state.Offset / length;
-                    // While the ball rebounds, correcting against its velocity can cancel real
-                    // travel, but must never reverse it (even if two draws use the same tick).
+                    // 反弹时，反向校正最多抵消本次真实位移，避免使运动反向。
+                    // 连续两次绘制使用同一 Tick 时也遵守此约束。
                     Vector3 velocity = SandboxDisplay.Vector(_predicted[index].Velocity);
                     float opposing = Vector3.Dot(velocity, direction);
                     if (velocity.sqrMagnitude > 1e-6f && opposing > 0)

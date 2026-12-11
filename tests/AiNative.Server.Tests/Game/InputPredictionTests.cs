@@ -44,7 +44,7 @@ public sealed class InputPredictionTests
         Assert.Equal(101, clock.Target(0));
         long before = clock.Target(.05);
         clock.Observe(103, .05, .7, paced: true);
-        Assert.Equal(Math.Max(104, before), clock.Target(.05)); // The first unprocessed server tick.
+        Assert.Equal(Math.Max(104, before), clock.Target(.05)); // 服务端首个尚未处理的 Tick。
         for (int tick = 106; tick <= 583; tick += 3)
         { clock.Observe(tick, (tick - 100) / 60d, .7, paced: true); }
         Assert.InRange(clock.Target(8.05) - 583, 43, 44);

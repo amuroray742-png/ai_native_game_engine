@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace AiNative.UIDemo.Acceptance
 {
-    // Separate opt-in fixture. Setup uses host APIs; only a person/OS closes the Player.
+    // 按需启用的独立验收夹具。通过宿主 API 装配，关闭 Player 由人工或系统触发。
     [DefaultExecutionOrder(32000)]
     public sealed class UIDemoShutdownProbe : MonoBehaviour
     {
@@ -74,8 +74,8 @@ namespace AiNative.UIDemo.Acceptance
                 if (_host.LastError != null || _host.UI.GetDiagnostics().PageDepth != 2)
                 { throw new InvalidOperationException("Gallery setup did not commit"); }
                 Write(Snapshot("gallery-ready"));
-                // Wait for the operator to start Back and then close the OS window.
-                // A conversation handoff must not consume the exit-animation window.
+                // 等待操作者触发 Back，再通过系统关闭窗口。
+                // 验收交接应给退出动画保留时间。
             }
         }
 
@@ -153,7 +153,7 @@ namespace AiNative.UIDemo.Acceptance
             if (_path == null) { return; }
             if (_backend != null)
             {
-                // OnApplicationQuit ordering is not a retirement guarantee. Observe first.
+                // OnApplicationQuit 的调用顺序无法保证此时 Core 已退役。先观察实际状态。
                 Write(Snapshot("retired"));
                 if (_host.Core.IsRunning) { Debug.LogError("Core must retire before releasing delayed delivery"); }
                 else

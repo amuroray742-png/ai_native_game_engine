@@ -180,6 +180,7 @@ namespace AiNative.Headless
             try
             {
                 using IHostedGame game = snapshot == null ? module.Create(configuration, options.Seed) : StateCodec.Restore(snapshot, environment);
+                // 边执行边保留可信检查点，后续步骤失败时仍能报告已完成的前缀。
                 RecordedRun result = HostVerification.Record(module, configuration, game, commands, environment, replay,
                     (checkpoint, accepted, rejected) =>
                     {
@@ -203,6 +204,7 @@ namespace AiNative.Headless
                 {
                     response.Compared = replay.Checkpoints.Count + 1;
                 }
+                // 每成功发布一个文件就登记，后续失败仍能准确报告已有产物。
                 if (snapshotOutput != null)
                 {
                     response.Artifacts.Add(Publish(snapshotOutput, result.Snapshot));

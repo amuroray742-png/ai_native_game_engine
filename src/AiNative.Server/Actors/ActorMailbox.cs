@@ -4,6 +4,7 @@ using AiNative.Server.Diagnostics;
 
 namespace AiNative.Server.Actors
 {
+    // 控制预留只影响接纳条件。普通消息和可信控制消息共用 FIFO，按入队顺序处理。
     internal sealed class ActorMailbox<T> where T : notnull
     {
         private readonly object _gate = new object();
@@ -59,6 +60,7 @@ namespace AiNative.Server.Actors
             return PostResult.Accepted;
         }
 
+        // 出队只转交消息，处理完成后由执行器调用 Release 归还额度。
         public bool TryTake(out (T Message, int Bytes, bool IsControl) entry)
         {
             (T Message, int Bytes, bool IsControl, long Enqueued) queued;

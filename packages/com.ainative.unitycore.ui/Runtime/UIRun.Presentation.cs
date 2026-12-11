@@ -32,8 +32,8 @@ namespace AiNative.UnityCore.UI
             ApplySafeAreas(UISafeArea.Normalize(_screenWidth, _screenHeight, _safeArea));
         }
 
-        // Keep the captured callback off the unchanged-screen path: its closure is
-        // otherwise allocated before UpdateScreen reaches its early return.
+        // 屏幕未变时跳过捕获变量的回调，
+        // 避免在 UpdateScreen 提前返回前仍为闭包分配内存。
         private void ApplySafeAreas(Rect normalized)
         {
             try { Commit(() =>

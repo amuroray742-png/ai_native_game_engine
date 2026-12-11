@@ -19,7 +19,7 @@ namespace AiNative.UIDemo
         public Text Diagnostics;
         public DemoCommand[] Commands;
         public bool AutoStart = true;
-        // Configure before InitializeAsync; acceptance can make Gallery transitions observable.
+        // 在 InitializeAsync 之前配置，以便验收观察 Gallery 的切换动画。
         internal float GalleryTransitionSeconds { get; set; } = 0.35f;
         internal UIOptions DisplayOptions { get; set; } = new UIOptions(closedCacheCapacity: 1);
         public Core Core { get; private set; }
@@ -111,8 +111,8 @@ namespace AiNative.UIDemo
             catch (OperationCanceledException) { LastResult = "Cancelled; previous page retained."; }
             catch (UIOperationException error) when ((_closing || (Core != null && !Core.IsRunning)) && IsCancelledClose(error))
             {
-                // Back/Hud exit can be interrupted by host shutdown just like toast exit.
-                // Do not hide committed operations, cleanup ownership, or mixed failures.
+                // Back、HUD 或 Toast 的退出都可能被宿主关闭打断。
+                // 记录操作是否已提交、谁负责清理及是否同时发生其他故障。
                 LastResult = "Cancelled during host shutdown.";
             }
             catch (Exception error) { ReportError(error); }
@@ -193,8 +193,8 @@ namespace AiNative.UIDemo
                 _toastSession = null;
                 if (current) { CloseToastAsync(_toastHandle).Forget(Debug.LogException); }
             }
-            // Full UI/Assets diagnostics traverse components and allocate snapshots.
-            // Keep status and toast processing per-frame, but sample the panel at 4 Hz.
+            // 完整的 UI 和 Assets 诊断会遍历组件并分配快照。
+            // 状态与 Toast 仍逐帧处理，诊断面板只以 4 Hz 采样。
             double now = Time.unscaledTimeAsDouble;
             if (now < _nextDiagnosticsAt) { return; }
             _nextDiagnosticsAt = now + DiagnosticsIntervalSeconds;
@@ -212,8 +212,8 @@ namespace AiNative.UIDemo
             }
             catch (UIOperationException error) when (IsCancelledClose(error))
             {
-                // Clear/shutdown owns the interrupted exit. Only cancellation-only,
-                // uncommitted failures are expected; cleanup faults remain observable.
+                // Clear 或宿主关闭接管被打断的退出。只有未提交且仅由取消造成的失败可以忽略。
+                // 清理故障仍上报。
             }
             catch (Exception error) { ReportError(error); }
         }
@@ -230,7 +230,7 @@ namespace AiNative.UIDemo
         private void OnDestroy()
         {
             _lifetime.Cancel();
-            // Capture the host-owned Core. Never recreate a global Core while exiting.
+            // 保存宿主拥有的 Core 引用，退出期间避免通过全局入口重新创建服务。
             if (Core != null) { CloseAsync().Forget(Debug.LogException); }
         }
     }

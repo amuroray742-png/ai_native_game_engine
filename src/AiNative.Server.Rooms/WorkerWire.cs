@@ -22,7 +22,7 @@ internal static class WorkerWire
         if (requestId != null)
         { message.RequestId = requestId; }
         byte[] bytes = MultiplayerCodec.Encode(message, MessageDirection.ServerToClient);
-        // The codec returned a fresh array; only the immutable ByteString will retain it.
+        // 编解码器刚创建此数组，后续只有不可变的 ByteString 会持有它。
         return new ServerEnvelope
         {
             RoomEnvelope = new RoomEnvelopeBody
@@ -44,7 +44,7 @@ internal static class WorkerWire
         }
         catch (ArgumentException)
         {
-            // The client can still resync after timeout if its error envelope also exceeds the budget.
+            // 若连错误信封也超出预算，客户端仍可在超时后重新同步。
         }
     }
 

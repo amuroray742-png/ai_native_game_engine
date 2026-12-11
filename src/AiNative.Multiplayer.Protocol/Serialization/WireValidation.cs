@@ -4,7 +4,7 @@ using Google.Protobuf.Reflection;
 
 namespace AiNative.Multiplayer.Protocol.Serialization
 {
-    /// <summary>Checks wire information that a generated parser discards during merge. Descriptors come from the local schema.</summary>
+    /// <summary>在生成的解析器合并字段并丢弃线格式信息前先行校验。字段描述符来自本地 schema。</summary>
     public static class WireValidation
     {
         private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
@@ -138,7 +138,7 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                     return value <= uint.MaxValue;
                 case FieldType.Int32:
                 case FieldType.Enum:
-                    // Negative int32s are sign-extended to 64 bits on the wire.
+                    // 负的 int32 在线格式中按符号扩展到 64 位。
                     bool fits = value <= int.MaxValue || unchecked((long)value) is >= int.MinValue and < 0;
                     return fits && (field.FieldType != FieldType.Enum ||
                         field.EnumType.FindValueByNumber(unchecked((int)value)) != null);

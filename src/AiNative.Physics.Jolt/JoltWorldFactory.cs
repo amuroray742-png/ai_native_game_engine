@@ -14,8 +14,8 @@ namespace AiNative.Physics.Jolt
         {
             try
             { return JoltNative.aj_prediction_api() == 1; }
-            catch (DllNotFoundException) { return false; } // Network-only clients can display server snapshots.
-            catch (EntryPointNotFoundException) { return false; } // Earlier ABI 4 bridge.
+            catch (DllNotFoundException) { return false; } // 纯联网客户端仍可显示服务端快照。
+            catch (EntryPointNotFoundException) { return false; } // 较早的 ABI 4 桥接未提供此入口。
         });
         public static bool SupportsPrediction => PredictionAvailable.Value;
         /// <summary>进程累计的工作线程碰撞回调数，仅用于诊断，不进入模拟状态。</summary>
@@ -24,7 +24,7 @@ namespace AiNative.Physics.Jolt
 
         public IPhysicsWorld Create(int workerThreads = 0) => CreateCandidate(workerThreads, new BodyRegistry());
 
-        /// <summary>Rebuild only the authorized visible colliders for speculative display on this client.</summary>
+        /// <summary>只重建该客户端获准观察的碰撞体，供本机预测表现使用。</summary>
         public IPhysicsWorld CreatePredictionWorld(IReadOnlyList<ObservedBody> visibleBodies)
         {
             if (!SupportsPrediction)
@@ -43,6 +43,7 @@ namespace AiNative.Physics.Jolt
             }
         }
 
+        /// <summary>按原 BodyID 重建独立候选世界，恢复后逐字节核对快照，再交付世界所有权。</summary>
         public IPhysicsWorld Restore(PhysicsSnapshot snapshot)
         {
             PhysicsSnapshotData data = PhysicsSnapshotCodec.Read(snapshot);

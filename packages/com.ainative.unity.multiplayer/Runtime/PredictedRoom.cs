@@ -7,9 +7,9 @@ using AiNative.Hosting;
 
 namespace AiNative.Unity.Multiplayer
 {
-    /// <summary>Opt-in fixed-step prediction for a generated game's normal JSON commands.
-    /// Restore receives only this player's visible observation. Render reads Simulation.World
-    /// while it exists, otherwise it draws the authoritative view from the session.</summary>
+    /// <summary>为模板游戏的普通 JSON 命令提供可选固定步预测。
+    /// 恢复只接收该玩家可见的观察。预测世界可用时绘制 Simulation.World，
+    /// 否则显示会话提供的权威观察。</summary>
     public sealed class PredictedRoom<TWorld> : IDisposable where TWorld : class, IDisposable
     {
         private readonly JsonRoomSession _session;
@@ -30,8 +30,8 @@ namespace AiNative.Unity.Multiplayer
             Action<TWorld, JsonElement> applyGameCommand, Action<TWorld> step, int maximumLead = 24)
             : this(session, restoreVisibleWorld, applyGameCommand, step, maximumLead, null) { }
 
-        /// <summary>Optionally limit all physics advances within one Unity render frame,
-        /// including advances triggered by command receipts between Update calls.</summary>
+        /// <summary>可限制单个 Unity 渲染帧中的全部物理步，
+        /// 包括两次 Update 之间由命令回执触发的推进。</summary>
         public PredictedRoom(JsonRoomSession session, Func<JsonElement, TWorld> restoreVisibleWorld,
             Action<TWorld, JsonElement> applyGameCommand, Action<TWorld> step, int maximumLead, int? maximumStepsPerFrame)
         {
@@ -53,7 +53,7 @@ namespace AiNative.Unity.Multiplayer
         public bool CanSubmit => _hasBaseline && _session.Welcomed && _session.HasBaseline &&
             _session.Status == "Running" && _queue.Count < 16 && (_queue.Count > 0 || _session.CanAct);
 
-        /// <summary>Predict at issue time; send in order as the gateway acknowledges each request.</summary>
+        /// <summary>发起命令时立即预测。随网关逐条确认，按顺序发送后续请求。</summary>
         public UniTask SubmitAsync(JsonElement command)
         {
             if (!CanSubmit) { throw new InvalidOperationException("The prediction queue is unavailable."); }

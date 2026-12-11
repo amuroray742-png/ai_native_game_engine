@@ -19,7 +19,7 @@ namespace AiNative.Multiplayer.Protocol.Serialization
             out ClientEnvelope? message, out MessageError error) =>
             TryDecodeSpan(bytes.Span, direction, out message, out error);
 
-        // Unity's pooled receive span is valid only during the callback. Generated messages own their data.
+        // Unity 池化接收区的 span 只在回调期间有效。生成的消息拥有自己的数据。
         public static bool TryDecodeSpan(ReadOnlySpan<byte> bytes, MessageDirection direction,
             out ClientEnvelope? message, out MessageError error)
         {
@@ -52,7 +52,7 @@ namespace AiNative.Multiplayer.Protocol.Serialization
                 !ValidMessage(message, direction) || message.CalculateSize() > MaximumBytes)
             { throw new ArgumentException("联机消息不符合公开 v2 契约。", nameof(message)); }
             byte[] bytes = message.ToByteArray();
-            // Proto parsers outside this codec can retain unknown fields on otherwise valid typed objects.
+            // 其他 Protobuf 解析器生成的有效对象仍可能保留未知字段。
             if (!WireValidation.TryValidate(bytes, ClientEnvelope.Descriptor, MaximumDepth))
             { throw new ArgumentException("联机消息含未定义的字段。", nameof(message)); }
             return bytes;

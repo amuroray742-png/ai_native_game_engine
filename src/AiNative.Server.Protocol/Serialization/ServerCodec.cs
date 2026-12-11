@@ -13,6 +13,7 @@ public static class ServerCodec
     public const int Version = 2;
     public const int MaximumBytes = 256 * 1024;
 
+    /// <summary>先校验原始线格式，再解码并按认证链路上下文验证身份、角色和代次。不合法的输入通过错误码报告。</summary>
     public static bool TryDecode(ReadOnlyMemory<byte> bytes, ServerReceiveContext context, out ServerMessage? message, out ServerMessageError error)
     {
         message = null;

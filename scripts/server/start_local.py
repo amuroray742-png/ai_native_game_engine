@@ -13,7 +13,7 @@ from stop_local import stop
 
 
 def supervise(run, dynamic_ports, room_evidence=False, game="grid-game", project=None, arena_benchmark=False):
-    # A run directory and its supervisor claim are single-use, even after failure.
+    # 每个运行目录及其监督者占用标记只使用一次，失败也不复用。
     (run / "supervisor.lock").touch(exist_ok=False)
     children = {}
     services = {}
@@ -55,7 +55,7 @@ def supervise(run, dynamic_ports, room_evidence=False, game="grid-game", project
                     request = {}
                 if not isinstance(request, dict):
                     request = {}
-                # Compare against retained child handles and observed boot identities, not an OS PID lookup.
+                # 用保留的子进程句柄和已观察的启动身份核对，避免依赖系统按 PID 查找进程。
                 expected = [child.identity for child in children.values()]
                 if request.get("runId") == run.name and request.get("services") == expected:
                     break
@@ -74,7 +74,7 @@ def supervise(run, dynamic_ports, room_evidence=False, game="grid-game", project
             publish()
         except OSError as error:
             state.setdefault("error", f"Could not publish stopping status: {error}")
-        # Keep control links live while the directory stops allocating and rooms release.
+        # 目录停止分配、房间释放期间仍保持控制链路连通。
         state["admissionBarriers"] = []
         for name in ordered("gateway", "lobby"):
             command, event = (("drain", "client-draining") if services[name]["role"] == "gateway"
@@ -133,8 +133,8 @@ def start(run_id, dynamic_ports=False, no_build=False, room_evidence=False, game
             time.sleep(0.1)
         raise TimeoutError(f"Startup timed out; see {run}")
     except BaseException:
-        # The supervisor may publish Ready concurrently with cancellation. Once Ready, it
-        # accepts only the normal stop request carrying its observed child identities.
+        # 监督者发布 Ready 可能与取消同时发生。
+        # 进入 Ready 后只接收携带其已观察子进程身份的正常停止请求。
         (run / "cancel-start").touch()
         deadline = time.monotonic() + 210
         while manager.poll() is None:

@@ -20,7 +20,7 @@ ORDER = ("lobby-1", "auth-1", "worker-1", "worker-2", "gateway-1", "gateway-2")
 
 
 def check_service_logs(run, services):
-    # Auth issues <epoch UUID>.<64 hex digits>. Check the file directly without exporting a player credential.
+    # Auth 签发的格式为 <epoch UUID>.<64 位十六进制数字>。直接查验文件，无需导出玩家凭据。
     credential = re.compile(r"[0-9a-fA-F-]{36}\.[0-9a-fA-F]{64}")
     for service in services:
         name = service["serviceId"]
@@ -57,7 +57,7 @@ def load(path):
 
 
 def save(path, value):
-    # Each reader sees a complete manifest, including during startup / cleanup.
+    # 让读取者在启动和清理过程中始终看到完整清单。
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False,
                                      encoding="utf-8") as file:
         json.dump(value, file, indent=2)
@@ -69,7 +69,7 @@ def save(path, value):
                 os.replace(file.name, path)
                 return
             except PermissionError:
-                # Windows readers may briefly deny replacement of the open file.
+                # Windows 上的读取者可能短暂阻止替换仍然打开的文件。
                 if time.monotonic() >= deadline:
                     raise
                 time.sleep(0.02)
@@ -128,7 +128,7 @@ def provision(run, dynamic_ports, ports, game="grid-game", project=None):
         if (not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name) or
                 service.pop("certificateIdentity", name) != name or service["address"] != "127.0.0.1"):
             raise ValueError("Local service identity and loopback address required")
-        # The host pins the leaf certificate and checks both TLS usages.
+        # Host 固定匹配叶证书，并校验证书的两种 TLS 用途。
         with tempfile.TemporaryDirectory(dir=run) as temporary:
             key = Path(temporary) / "private.pem"
             cert = Path(temporary) / "cert.pem"
@@ -221,7 +221,7 @@ class Child:
             self.send("stop")
             self.process.wait(timeout=12)
         except (OSError, subprocess.TimeoutExpired):
-            # Popen still owns this exact child and reaps only its own process.
+            # Popen 保留此子进程的句柄，只回收自己创建的进程。
             if self.process.poll() is None:
                 forced = True
                 self.process.kill()

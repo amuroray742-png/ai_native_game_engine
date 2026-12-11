@@ -51,8 +51,8 @@ class FeatureTests(unittest.TestCase):
         environment = mock.patch.dict(os.environ, {"MSBUILDDISABLENODEREUSE": "1"})
         environment.start()
         cls.addClassCleanup(environment.stop)
-        # CI already built the pinned bridge in the framework checkout. Fresh game clones share
-        # only the verified native cache; sources, generated Unity plugins and game outputs are separate.
+        # CI 已在框架检出中构建固定版本的桥接。
+        # 新克隆的游戏仅共享经校验的原生缓存，源码、生成的 Unity 插件和游戏输出均独立。
         cls.supports_physics = (platform.system() in ("Windows", "Linux") and
                                 platform.machine().lower() in ("amd64", "x86_64"))
         if cls.supports_physics:
@@ -233,7 +233,7 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(workers[0]["configurationDigest"], hashlib.sha256(b'{"initialScore":0}').hexdigest())
 
     def check_runtime_dependencies(self, game):
-        # Compile against the same project references and native outputs installed for the developer.
+        # 使用与开发者安装环境相同的项目引用和原生产物编译。
         probe = game / "DependencyProbe"
         probe.mkdir()
         (probe / "Probe.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
@@ -251,8 +251,8 @@ class FeatureTests(unittest.TestCase):
             run(parent, "git", "clone", "--no-hardlinks", "--no-checkout", "--", str(ROOT), str(old))
             run(old, "git", "checkout", "--detach", LEGACY)
             game = parent / "Earlier game"
-            # Recreate the original PR54 game with its exact locked DLLs. Only this
-            # historical restore is exempt from the advisory fixed by the upgrade.
+            # 使用精确锁定的 DLL 重建 PR54 原始游戏。
+            # 已由升级修复的安全公告只对这次历史还原豁免。
             legacy_audit = parent / "pr54-restore.targets"
             legacy_audit.write_text(
                 """<Project>

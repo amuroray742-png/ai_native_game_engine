@@ -189,8 +189,8 @@ namespace AiNative.UnityCore.UI.Tests
             Assert.IsTrue(second.View.CanvasGroup.interactable);
             Assert.AreSame(second.View.DefaultSelection.gameObject, Events.currentSelectedGameObject);
             NavigationView.Activation = null;
-            // Explicitly remove the injected invalid configuration before retrying,
-            // rather than relying on a property edit while the Canvas is inactive.
+            // 重试前显式移除注入的无效配置。
+            // Canvas 未激活时的属性修改不作为修复依据。
             UnityEngine.Object.DestroyImmediate(invalidCanvas);
             Assert.IsTrue((await UI.BackAsync()).Succeeded);
             Assert.AreEqual(1, UI.GetDiagnostics().PageDepth);

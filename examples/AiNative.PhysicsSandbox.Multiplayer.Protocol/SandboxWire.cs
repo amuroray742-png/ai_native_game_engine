@@ -12,7 +12,7 @@ namespace AiNative.PhysicsSandbox.Multiplayer.Protocol
 {
     public static class SandboxWire
     {
-        // Bound work on the Unity main thread as well as the public frame size.
+        // 同时限制 Unity 主线程的解码开销和公开协议的帧大小。
         public const int ArenaPredictionBodyLimit = 128;
         public const string MatchVersion = "2";
 

@@ -11,7 +11,7 @@ namespace AiNative.UnityCore.Network
     {
         internal const int HeaderSize = 4;
 
-        // Unity's shared pool serves ordinary packets. Retain fewer oversized arrays.
+        // 普通报文使用 Unity 的共享池，超大数组单独限制保留量。
         private static readonly ArrayPool<byte> LargeBuffers = ArrayPool<byte>.Create(16 * 1024 * 1024, 2);
 
         private static ArrayPool<byte> Pool(int length, ArrayPool<byte>? pool) =>
@@ -46,7 +46,7 @@ namespace AiNative.UnityCore.Network
             }
         }
 
-        // null denotes EOF exactly between frames. Truncation inside a frame is a protocol failure.
+        // null 表示正好在两帧之间读到 EOF。帧内截断属于协议错误。
         internal static int? ReadLength(Socket socket, int maximum, byte[] header)
         {
             int count = socket.Receive(header, SocketFlags.None);
@@ -84,12 +84,12 @@ namespace AiNative.UnityCore.Network
             }
         }
 
-        // After socket disposal an in-flight operation may still fault. Its owner already
-        // published the terminal outcome; observe the OS completion even after leaving Play.
+        // socket 释放后，在途操作仍可能失败。操作所有者已发布终止结果，
+        // 退出 Play 后仍须观察操作系统最终结算的结果。
         internal static async Task DrainAsync(Task operation)
         {
             try { await operation.ConfigureAwait(false); }
-            catch (Exception) when (operation.IsFaulted || operation.IsCanceled) { /* Observed retired I/O. */ }
+            catch (Exception) when (operation.IsFaulted || operation.IsCanceled) { /* 观察到已退役的 I/O 结束。 */ }
         }
     }
 }

@@ -14,8 +14,8 @@ namespace AiNative.PhysicsSandbox
         private DeterministicRandom _random;
         private int _jumpingSeats;
         private readonly ArenaPlayer[] _players;
-        // Rules publish these changes at the end of the tick. Jolt consumes them immediately
-        // before its next update so every native checkpoint has a settled contact cache.
+        // 规则在步末发布这些变更。Jolt 在下一次更新前才应用它们，
+        // 因此每份原生检查点都位于碰撞接触缓存已结算的边界。
         private readonly List<ulong> _removed = new List<ulong>();
         private readonly List<BodyDefinition> _added = new List<BodyDefinition>();
         private ulong _nextId;
@@ -85,6 +85,7 @@ namespace AiNative.PhysicsSandbox
         internal static BodyDefinition NeutralBody(ulong id, ShapeKind shape, Vector3 position) =>
             new BodyDefinition(id, shape, true, new Vector3(.45f), position, Quaternion.Identity);
 
+        /// <summary>捕获物理世界和仍待应用的规则变更，供回算重建下一步的完整起点。</summary>
         public ArenaCheckpoint Capture() => Capture(null);
 
         private ArenaCheckpoint Capture(IReadOnlyList<BodyState>? physicalBodies) => new ArenaCheckpoint(_rules, Tick, OutcomeTick, _nextId,
@@ -100,6 +101,7 @@ namespace AiNative.PhysicsSandbox
                 { Tick = checkpoint.Tick, OutcomeTick = checkpoint.OutcomeTick, _forfeits = checkpoint.Forfeits };
                 game._removed.AddRange(checkpoint.Removed);
                 game._added.AddRange(checkpoint.Added);
+                // 恢复后首帧补上待增删的显示对象，原生世界仍停在检查点。
                 if (game._removed.Count != 0 || game._added.Count != 0)
                 {
                     var visible = new List<ObservedBody>(game.Bodies);
@@ -171,6 +173,7 @@ namespace AiNative.PhysicsSandbox
             var contacts = _world.Step(1f / ArenaRules.TicksPerSecond);
             Bodies = _world.GetBodies();
 
+            // 先结清本步全部落洞和弃权，再统计存活席位，以同一步的完整结果判定胜负。
             var visible = SettleFallsAndForfeits();
             int survivors = _players.Count(p => p.Lives > 0);
             if (survivors <= 1)
@@ -276,8 +279,8 @@ namespace AiNative.PhysicsSandbox
 
         public ArenaView GetState() => new ArenaView(Tick, OutcomeTick, WinnerSeat, Players, Bodies);
 
-        // File diagnostics describe the native checkpoint, before any deferred additions or removals.
-        // Network rollback only needs the native checkpoint and pending rule changes.
+        // 文件保存额外记录待增删对象生效前的刚体列表，用于诊断。
+        // 联机回算使用同样的完整检查点，无需这份诊断列表。
         ArenaCheckpoint IGameSimulation<ArenaInput, ArenaView, ArenaCheckpoint>.ExportState() => Capture(_world.GetBodies());
 
         public void Dispose() => _world.Dispose();

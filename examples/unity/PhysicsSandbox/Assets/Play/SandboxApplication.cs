@@ -90,7 +90,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             try
             {
-                // Publish the operation before a startup error can disable and detach the scene.
+                // 先发布操作，再处理可能让场景停用并解除绑定的启动错误。
                 await UniTask.Yield();
                 await previous;
                 token.ThrowIfCancellationRequested();

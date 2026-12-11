@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace AiNative.Examples.GridGame.Play
 {
-    /// <summary>Drives one real client process in the remote scene when the acceptance runner supplies a seat.</summary>
+    /// <summary>验收工具提供席位时，在联机场景中驱动一个真实客户端进程。</summary>
     public sealed class GridRemoteSmoke : MonoBehaviour
     {
         private string _seat = "";
@@ -178,7 +178,7 @@ namespace AiNative.Examples.GridGame.Play
                 session.PlayerId != player || !session.Welcomed)
             { throw new InvalidDataException("The result closed too soon or the lobby lost its player."); }
             await _run.BarrierAsync("finished-room-left");
-            // A second room verifies that a confirmed exit terminates a running game for the peer.
+            // 在第二个房间验证一方确认离场后，对手正在进行的对局也会终止。
             const string next = "second-invite.txt";
             if (owner)
             {

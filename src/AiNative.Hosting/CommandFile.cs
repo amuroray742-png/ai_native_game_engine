@@ -48,7 +48,7 @@ namespace AiNative.Hosting
                 }
             }
             JsonData.Require(pending == 0, "PendingCommands", "$.operations");
-            // Re-encode typed commands, so equivalent numeric/case spellings have one representation.
+            // 对已解析的强类型命令重新编码，使等价的数字或大小写写法使用同一份表示。
             return new CommandFile(Encode(operations), operations.AsReadOnly());
         }
 

@@ -5,7 +5,7 @@ using UnityEngine.Profiling;
 
 namespace AiNative.UnityCore.TimeMachine
 {
-    // The four Unity callback phases share registration and dispatch semantics.
+    // 四个 Unity 回调阶段采用同一套注册和派发约定。
     internal sealed class CallbackGroup<T>
     {
         private sealed class Entry
