@@ -585,6 +585,89 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(playback.Tick, last, .0001);
         }
 
+        [Test]
+        public void NearbyPlayerUsesPredictedTrajectoryBeforeImpactAndWaitsForSustainedSeparation()
+        {
+            using var source = new JoltWorldFactory().Create();
+            var a = new BodyDefinition(1, ShapeKind.Sphere, true, new V(.55f), V.Zero, Q.Identity);
+            var b = new BodyDefinition(2, ShapeKind.Sphere, true, new V(.55f), new V(5, 0, 0), Q.Identity);
+            source.Add(a);
+            source.Add(b);
+            var players = new[] { new ArenaSeat { Seat = 0, BodyId = 1 }, new ArenaSeat { Seat = 1, BodyId = 2 } };
+            using var world = new SandboxPredictedBodies(new JoltWorldFactory(), source.GetBodies(), players, 0);
+            var playback = new ArenaPlayback();
+            var shown = Pose.identity;
+            void Draw(float x, float z, float vx, bool advance = true)
+            {
+                if (advance) { world.Step(); }
+                var bodies = new[] { new ObservedBody(a, V.Zero, Q.Identity, V.Zero, V.Zero, true),
+                    new ObservedBody(b, new V(x, 0, z), Q.Identity, new V(vx, 0, 0), V.Zero, true) };
+                double now = world.Tick / 60d;
+                playback.Observe(world.Tick, bodies, now);
+                playback.Begin(now, .1f, .5f, world, bodies);
+                shown = playback.Present(1, bodies[1], shown, false);
+            }
+            for (int i = 0; i < 15; i++) { Draw(2, 2, -5); }
+            Assert.False(playback.FollowsPrediction(2), "A trajectory passing beside A must stay on network playback");
+            double lastShownTick = playback.Tick;
+            for (int i = 0; i < 7; i++) { world.Step(); }
+            Draw(2, 0, -5);
+            Assert.True(playback.FollowsPrediction(2));
+            Assert.AreEqual(lastShownTick, playback.PresentedTick(2), .00001,
+                "After a long render interval, start from the tick the player actually saw");
+            Assert.False(world.Touching(1, 2));
+            for (int i = 0; i < 6; i++) { Draw(1.4f, 0, 1); }
+            for (int i = 0; i < 12; i++) { Draw(1.4f, 0, 1, advance: false); }
+            Assert.True(playback.FollowsPrediction(2), "Repeated renders cannot spend the eight-step grace period");
+            Draw(1.3f, 0, -2);
+            for (int i = 0; i < 8; i++) { Draw(1.4f, 0, 0); }
+            Assert.True(playback.FollowsPrediction(2), "A second approach resets the separation timer");
+            Draw(1.4f, 0, 0);
+            Assert.False(playback.FollowsPrediction(2), "Two balls parked apart must eventually return to the network");
+            for (int i = 0; i < 36; i++) { Draw(1.4f, 0, 0); }
+            Assert.AreEqual(playback.Tick, playback.PresentedTick(2), .0001);
+        }
+
+        [Test]
+        public void RevisedSnapshotDuringApproachKeepsThePreviouslyShownFractionalPose()
+        {
+            using var source = new JoltWorldFactory().Create();
+            var a = new BodyDefinition(1, ShapeKind.Sphere, true, new V(.55f), V.Zero, Q.Identity);
+            var b = new BodyDefinition(2, ShapeKind.Sphere, true, new V(.55f), new V(3, 0, 0), Q.Identity);
+            source.Add(a);
+            source.Add(b);
+            var seats = new[] { new ArenaSeat { Seat = 0, BodyId = 1 }, new ArenaSeat { Seat = 1, BodyId = 2 } };
+            using var world = new SandboxPredictedBodies(new JoltWorldFactory(), source.GetBodies(), seats, 0);
+            var playback = new ArenaPlayback();
+            var shown = Pose.identity;
+            void Draw(float x, float vx, bool observe)
+            {
+                var local = world.CurrentBodies[0];
+                var bodies = new[] { local, new ObservedBody(b,
+                    new V(x, local.Position.Y, 0), Q.Identity, new V(vx, local.Velocity.Y, 0), V.Zero, true) };
+                double now = world.Tick / 60d;
+                if (observe) { playback.Observe(world.Tick, bodies, now); }
+                playback.Begin(now, .1f, .5f, world, bodies);
+                shown = playback.Present(1, bodies[1], shown, false);
+            }
+            for (int i = 0; i < 15; i++) { world.Step(); Draw(3, 0, true); }
+            for (int i = 0; i < 9; i++)
+            {
+                world.Step();
+                Draw(3, -6, false);
+                double sampled = playback.PresentedTick(2);
+                if (sampled > 15.001 && Math.Abs(sampled - Math.Round(sampled)) > .001) { break; }
+            }
+            double tick = playback.PresentedTick(2);
+            Assert.True(playback.FollowsPrediction(2));
+            Assert.That(tick, Is.InRange(15.001, world.Tick - .001));
+            Assert.Greater(Math.Abs(tick - Math.Round(tick)), .001);
+            float before = shown.position.x;
+            Draw(2.5f, -6, true);
+            Assert.AreEqual(tick, playback.PresentedTick(2));
+            Assert.AreEqual(before, shown.position.x, .00001f);
+        }
+
         [TestCase(30, false, false)]
         [TestCase(60, false, false)]
         [TestCase(120, false, false)]

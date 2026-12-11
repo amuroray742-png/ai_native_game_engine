@@ -35,6 +35,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal Bounds? ArenaFloor => _display?.ArenaFloor;
         internal double NetworkPlaybackTick => _arenaPlayback.Tick;
         internal double PresentedTick(ulong body) => _arenaPlayback.PresentedTick(body);
+        internal bool FollowsPrediction(ulong body) => _arenaPlayback.FollowsPrediction(body);
         internal long? ClientFrame { get; private set; }
         internal Transform ArenaBody(ulong id) => _display!.Body(id).transform;
         internal bool OnlineMode { get; private set; }

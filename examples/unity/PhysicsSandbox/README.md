@@ -35,7 +35,7 @@ python3 scripts/server/start_local.py --game physics-sandbox --run-id sandbox-ma
 
 8. 「输入目标帧」是现在操作时，命令会指定的服务端物理步。空闲时也会更新，查看数字不会发送操作。「输入帧差」用输入目标帧减去已收服务端帧。例如目标 431、已收 429 时显示 `+2`。观战、比赛结束或暂时无法提交输入时，两项都显示 `—`。
 
-Windows 开启本地预测时，自己的球持续按 60 Hz 的固定物理步向前模拟。网络延迟升高时，客户端临时缩短两次物理调用之间的等待，逐渐取得输入领先量。比如本机已算完 474、下一步预约在 475，跳跃在 475 生效。服务器快照与同一步预测吻合时，继续向前算。自己碰到的球和箱子切到预测，分离后放慢这个物体的显示速度，让快照画面逐渐追上它。Android 本阶段沿用快照播放。
+Windows 开启本地预测时，自己的球持续按 60 Hz 的固定物理步向前模拟。网络延迟升高时，客户端临时缩短两次物理调用之间的等待，逐渐取得输入领先量。比如本机已算完 474、下一步预约在 475，跳跃在 475 生效。服务器快照与同一步预测吻合时，继续向前算。对手球快要撞上时提前切到预测。两球短暂分开仍沿预测轨迹播放，球面间距超过 8 厘米且不再接近，连续 8 个物理步后才开始放慢播放、交回网络位置。中立球和箱子随实际接触链切换。Android 本阶段沿用快照播放。
 
 在场景组件 `SandboxFrontend` 的 Inspector 中，`Input Slack Steps` 默认留 2 步余量；`Network Playback Delay` 默认 0.10 秒；`Minimum Separation Playback Speed` 默认 0.5，表示分离期间最慢以半速播放。分离时领先 8 步约用 0.4 秒接回网络，领先 4 步约用 0.2 秒。过渡中重碰会从当前画面平滑接回预测。
 
@@ -82,6 +82,18 @@ python scripts/server/verify_arena_contact.py TestResults/arena-contact-reverse 
 python scripts/server/verify_arena_contact.py TestResults/arena-delayed-push --player C:/build/PhysicsSandbox.exe --scenario push --uplink-ms 60 --downlink-ms 80
 python scripts/server/verify_arena_contact.py TestResults/arena-delayed-reverse --player C:/build/PhysicsSandbox.exe --scenario reverse --uplink-ms 60 --downlink-ms 80
 ```
+
+### 画面接触与物理接触的对照
+
+用同一套双客户端驱动分别跑旧版和新版 Windows Player。A、B 都走游戏摇杆。迎面撞时两人相向，从后追时 B 慢速往前，贴墙时 B 向墙施力、A 推两次。命令测量渲染后的两球表面距离和本机 Jolt 的直接接触。两个客户端各自记录结果，可省略 `--player` 重算已保存的 CSV。
+
+```powershell
+python scripts/server/verify_arena_contact_timing.py TestResults/contact-head-on --player C:/build/PhysicsSandbox.exe --scenario head-on
+python scripts/server/verify_arena_contact_timing.py TestResults/contact-chase --player C:/build/PhysicsSandbox.exe --scenario chase
+python scripts/server/verify_arena_contact_timing.py TestResults/contact-wall --player C:/build/PhysicsSandbox.exe --scenario wall
+```
+
+模拟延迟时换新的输出目录，并加 `--uplink-ms 60 --downlink-ms 80`。本次两个版本的操作、计算口径和轨迹见 [Windows 接触时序对照](../../../docs/evidence/windows-clients/20261210-anticipated-contact/README.md)。
 
 ## 资源与生命周期
 

@@ -1,0 +1,116 @@
+"""Measure direct Jolt and rendered sphere contact on two graphical Windows arena clients."""
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+
+def read_rows(report, seat, up, down):
+    with (report / f"timing-{seat}.csv").open(encoding="utf-8-sig", newline="") as stream:
+        rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(stream)]
+    if not rows or any(not all(map(math.isfinite, row.values())) for row in rows):
+        raise ValueError("Missing or non-finite render samples")
+    if any(b["frame"] != a["frame"] + 1 for a, b in zip(rows, rows[1:])):
+        raise ValueError("Nonconsecutive render frames")
+    if any(b["time"] <= a["time"] for a, b in zip(rows, rows[1:]) if a["authorityTick"] >= 24):
+        raise ValueError("Non-increasing render times during the measurement")
+    if any((row["uplinkMs"], row["downlinkMs"]) != (up, down) for row in rows):
+        raise ValueError("Unexpected client latency settings")
+    if down and max(row["downlinkWaitMs"] for row in rows) < down:
+        raise ValueError("Downlink delay was not exercised")
+    return rows
+
+
+def encounter(rows):
+    hits = [r for r in rows if r["physical"]]
+    if not hits:
+        raise ValueError("Missing a direct A-B physics contact")
+    hit = hits[0]
+    # A later impact must not supply a missing visual onset for the first one.
+    # Extrema below still describe the entire prescribed push or chase.
+    first_encounter = rows
+    apart = None
+    for i, row in enumerate(rows):
+        if row["frame"] > hit["frame"] and not row["physical"] and row["predGapM"] > .05:
+            if apart is None:
+                apart = i
+            if row["predTick"] - rows[apart]["predTick"] >= 2:
+                first_encounter = rows[:apart]
+                break
+        else:
+            apart = None
+    shown = next((r for r in first_encounter if r["shownGapM"] <= 0), None)
+    close = next((r for r in first_encounter if r["shownGapM"] <= .01), None)
+    impact_times = [hit["time"]] + ([shown["time"]] if shown else [])
+    near = [(a, b) for a, b in zip(rows, rows[1:])
+            if any(a["time"] <= t + .1 and b["time"] >= t - .1 for t in impact_times)]
+    max_interval = max((b["time"] - a["time"] for a, b in near), default=0)
+    return {
+        "physicsFrame": int(hit["frame"]), "physicsTickAtRender": int(hit["predTick"]),
+        "visualFrame": int(shown["frame"]) if shown else None,
+        "visualMinusPhysicsFrames": int(shown["frame"] - hit["frame"]) if shown else None,
+        "withinOneCmMinusPhysicsFrames": int(close["frame"] - hit["frame"]) if close else None,
+        "minimumShownGapCm": 100 * min(r["shownGapM"] for r in rows),
+        "minimumShownGapDuringFirstEncounterCm": 100 * min(r["shownGapM"] for r in first_encounter),
+        "maxRenderIntervalNearImpactMs": 1000 * max_interval,
+        "framesAheadOfNetworkBeforeImpact": sum(r["frame"] < hit["frame"] and r["shownTick"] > r["netTick"] + .25
+                                               for r in rows),
+        "maxGapDuringPhysicsCm": 100 * max(0, max(r["shownGapM"] for r in hits)),
+        "maxVisualOverlapCm": 100 * max(0, -min(r["shownGapM"] for r in rows)),
+        "maxPredictedOverlapCm": 100 * max(0, -min(r["predGapM"] for r in rows)),
+        "maxSurfaceDistanceErrorDuringContactCm": 100 * max(abs(r["shownGapM"] - r["predGapM"]) for r in hits),
+        "authorityAX": hit["authAX"], "authorityBX": hit["authBX"],
+    }
+
+
+def measure(report, scenario, up, down):
+    clients = [read_rows(report, seat, up, down) for seat in range(2)]
+    authority = [{r["authorityTick"]: (r["authAX"], r["authBX"]) for r in rows} for rows in clients]
+    common = authority[0].keys() & authority[1].keys()
+    if len(common) < 20 or any(authority[0][t] != authority[1][t] for t in common):
+        raise ValueError("The two clients did not observe the same authority")
+    results = []
+    for rows in clients:
+        rows = [r for r in rows if r["authorityTick"] >= 24]
+        if scenario == "wall":
+            # The joystick reverses, then drives forward again. Split at the widest
+            # separation during the retreat so a single sustained contact cannot pass twice.
+            pivot = max((i for i, r in enumerate(rows) if 208 <= r["authorityTick"] <= 280),
+                        key=lambda i: rows[i]["predGapM"])
+            if (rows[pivot]["physical"] or rows[pivot]["predGapM"] < .2 or rows[pivot]["shownGapM"] <= 0
+                    or not any(r["stickA"] < 0 for r in rows[:pivot])):
+                raise ValueError("The wall scenario did not retreat between pushes")
+            attempts = [encounter(rows[:pivot]), encounter(rows[pivot:])]
+            if any(a["authorityBX"] < 10.5 for a in attempts):
+                raise ValueError("B was not at the wall for both encounters")
+        else:
+            attempts = [encounter(rows)]
+            first = next(i for i, r in enumerate(rows) if r["physical"])
+            lead_in = rows[max(0, first - 10):first]
+            if scenario == "head-on":
+                valid = any(r["authAvx"] > 1 and r["authBvx"] < -1 for r in lead_in)
+            else:
+                valid = any(r["authAX"] < r["authBX"] and r["authAvx"] > r["authBvx"] > .2 for r in lead_in)
+            if not valid:
+                raise ValueError("The authoritative approach did not match the requested scenario")
+        if any(each["maxRenderIntervalNearImpactMs"] > 60 for each in attempts):
+            raise ValueError("Render stalled for over 60 ms near a measured impact")
+        results.append({"renderFrames": len(rows), "encounters": attempts})
+    return {"scenario": scenario, "uplinkMs": up, "downlinkMs": down, "commonSnapshots": len(common), "seats": results}
+
+
+if __name__ == "__main__":
+    from verify_arena_contact import play
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("--player", type=Path)
+    parser.add_argument("--scenario", choices=("head-on", "chase", "wall"), required=True)
+    parser.add_argument("--port", type=int, default=19082)
+    parser.add_argument("--uplink-ms", type=int, default=0)
+    parser.add_argument("--downlink-ms", type=int, default=0)
+    args = parser.parse_args()
+    report = args.report.resolve()
+    if args.player:
+        play(args.player.resolve(), args.port, args.scenario, report, args.uplink_ms, args.downlink_ms)
+    print(json.dumps(measure(report, args.scenario, args.uplink_ms, args.downlink_ms), indent=2))
