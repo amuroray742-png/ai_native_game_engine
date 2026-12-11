@@ -11,9 +11,17 @@ namespace AiNative.Examples.PhysicsPlay
     // Network poses and predicted poses are drawn on different clocks. Neither is written back to Jolt.
     internal sealed class ArenaPlayback
     {
+        private const float ApproachSeconds = .55f;
+        private const float CatchUpSeconds = .16f;
+        private const float NearSurface = .08f;
+        private const int ReleaseSteps = 8;
         private sealed class Transition
         {
-            internal bool InContact;
+            internal bool Following;
+            internal long MovingAwaySince = -1;
+            internal double ApproachStart, ApproachLag;
+            internal float CatchUpDuration;
+            internal bool WasCatchingUp;
             internal double LastSampleTick = -1;
             internal Pose LastRaw;
             internal PlaybackHandoff Handoff;
@@ -22,6 +30,13 @@ namespace AiNative.Examples.PhysicsPlay
             internal float PositionWeight;
             internal double PositionUpdatedAt;
             internal Quaternion RotationOffset = Quaternion.identity;
+
+            internal bool KeepFollowing(bool separating, long tick)
+            {
+                if (!separating) { MovingAwaySince = -1; }
+                else if (MovingAwaySince < 0 || MovingAwaySince > tick) { MovingAwaySince = tick; }
+                return MovingAwaySince < 0 || tick - MovingAwaySince < ReleaseSteps;
+            }
         }
 
         private readonly SnapshotPlayback<IReadOnlyList<ObservedBody>> _playback =
@@ -30,10 +45,12 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly Dictionary<ulong, Transition> _transitions = new();
         private IReadOnlyList<ObservedBody>? _predicted;
         private SandboxPredictedBodies? _world;
+        private ObservedBody? _local;
         private double _now;
         private float _minimumSpeed;
         private bool _worldChanged;
         private long _previousDrawTick, _drawTick = -1;
+        private double _previousNetworkTick;
         internal double Tick => _playback.Tick;
 
         internal void Reset()
@@ -56,16 +73,42 @@ namespace AiNative.Examples.PhysicsPlay
             _drawTick = world?.Tick ?? -1;
             _world = world;
             _predicted = predicted;
+            _local = world == null || predicted == null ? null : Find(predicted, world.LocalBodyId);
             _minimumSpeed = Mathf.Clamp(minimumSpeed, .1f, .95f);
             if (world == null) { _transitions.Clear(); }
             _now = now;
+            _previousNetworkTick = _playback.Tick;
             _playback.Advance(now, delay);
             _networkSample = _playback.TrySample(Tick, out var sample) ? sample : null;
         }
 
         internal double PresentedTick(ulong id) => _transitions.TryGetValue(id, out var state) ? state.LastSampleTick : Tick;
+        internal bool FollowsPrediction(ulong id) => _transitions.TryGetValue(id, out var state) && state.Following;
 
         internal void Remove(ulong id) => _transitions.Remove(id);
+
+        // Look along the relative trajectory of the two spheres. Nearby parallel traffic and
+        // a fast pass to the side do not qualify. Measured in the predicted 3D world, including jumps.
+        private bool Approaching(ObservedBody other, out bool separating, out float duration)
+        {
+            var separation = other.Position - _local!.Position;
+            var velocity = other.Velocity - _local.Velocity;
+            float radius = other.Size.X + _local.Size.X;
+            float distance = separation.Length();
+            float dot = System.Numerics.Vector3.Dot(separation, velocity);
+            float radialSpeed = dot / Math.Max(.001f, distance);
+            duration = CatchUpSeconds;
+            // An abandoned approach can leave both balls parked apart. A clear gap
+            // that stays open for the grace period also hands back to network playback.
+            separating = distance > radius + NearSurface && radialSpeed >= -.03f;
+            if (radialSpeed >= -.03f) { return false; }
+            // When a turn reveals the approach late, use the time left before the
+            // surfaces meet. Keep at least one physical step for the visual handoff.
+            duration = Math.Clamp((distance - radius) / -radialSpeed, 1f / ArenaRules.TicksPerSecond, CatchUpSeconds);
+            float closestTime = Math.Clamp(-dot / velocity.LengthSquared(), 0f, ApproachSeconds);
+            float margin = radius + NearSurface;
+            return (separation + velocity * closestTime).LengthSquared() <= margin * margin;
+        }
 
         internal Pose Present(int index, ObservedBody body, Pose shown, bool created)
         {
@@ -73,25 +116,62 @@ namespace AiNative.Examples.PhysicsPlay
             { return NetworkPose(body, _networkSample); }
 
             bool contact = _world.Affected.Contains(body.Id);
+            bool touchedSinceDraw = _world.LastContactStep(body.Id) > _previousDrawTick;
+            bool otherPlayer = _local != null && !_world.IsLocalBall(body.Id) && _world.IsPlayerBall(body.Id);
+            bool separating = false;
+            float duration = CatchUpSeconds;
+            bool approaching = otherPlayer && Approaching(_predicted[index], out separating, out duration);
             if (!_transitions.TryGetValue(body.Id, out var state))
             {
                 // A short impact can happen entirely between two draws.
-                if (!contact && _world.LastContactStep(body.Id) <= _previousDrawTick)
+                if (!approaching && !contact && !touchedSinceDraw)
                 { return NetworkPose(body, _networkSample); }
                 _transitions.Add(body.Id, state = new Transition());
             }
 
             bool first = state.LastSampleTick < 0;
+            bool follow = contact || approaching || (otherPlayer && touchedSinceDraw);
+            if (otherPlayer && state.Following && !follow)
+            {
+                follow = state.KeepFollowing(separating, _drawTick);
+            }
+            else { state.MovingAwaySince = -1; }
             double sampleTick = _drawTick;
             Pose pose;
-            if (contact)
+            if (follow)
             {
+                if (!state.Following)
+                {
+                    state.ApproachStart = _now;
+                    state.CatchUpDuration = duration;
+                    // The image still shows the preceding render, even if several network
+                    // ticks elapsed before this call. That travel belongs to playback time.
+                    double shownTick = first ? _previousNetworkTick : state.LastSampleTick;
+                    state.ApproachLag = approaching && !contact ? Math.Max(0, _drawTick - shownTick) : 0;
+                }
+                // Catch up along the recorded trajectory before impact so fast-moving balls
+                // keep their own motion; a position offset here would persist into the collision.
+                float progress = Mathf.Clamp01((float)((_now - state.ApproachStart) / state.CatchUpDuration));
+                if (otherPlayer)
+                {
+                    sampleTick = Math.Max(state.LastSampleTick, _drawTick - state.ApproachLag * (1 - Mathf.SmoothStep(0, 1, progress)));
+                    if (sampleTick > _drawTick) { return shown; }
+                }
                 pose = PoseOf(_predicted[index]);
-                if (!created && !state.InContact && !_world.IsLocalBall(body.Id))
+                if (sampleTick < _drawTick && !TrySample(sampleTick, index, body, out pose)) { return shown; }
+                if (!created && !state.Following && !_world.IsLocalBall(body.Id))
                 { Anchor(state, shown, pose, holdFirstFrame: true); }
+                else if (!first && otherPlayer && (_worldChanged || state.WasCatchingUp) &&
+                    TrySample(state.LastSampleTick, index, body, out Pose previousPose))
+                {
+                    // A fractional point can migrate from predicted history to authoritative
+                    // history while catching up. Compare the exact same instant on both paths.
+                    if (Revised(previousPose, state.LastRaw)) { Anchor(state, shown, previousPose); }
+                }
                 else if (!first && _worldChanged)
                 {
-                    var previous = _world.BodyAt((long)state.LastSampleTick, index, body.Id);
+                    var previous = state.LastSampleTick == Math.Floor(state.LastSampleTick) ?
+                        _world.BodyAt((long)state.LastSampleTick, index, body.Id) : null;
                     // A new baseline can already be newer than our last draw. Keep the
                     // local ball's jump visible even when that earlier step is unavailable.
                     Pose reference = previous == null ? pose : PoseOf(previous);
@@ -104,9 +184,10 @@ namespace AiNative.Examples.PhysicsPlay
             }
             else
             {
-                if (first || state.InContact)
+                if (first || state.Following)
                 {
-                    state.Handoff = new PlaybackHandoff(Tick, Math.Max(_drawTick, state.LastSampleTick), _minimumSpeed);
+                    double startTick = otherPlayer && !first ? state.LastSampleTick : Math.Max(_drawTick, state.LastSampleTick);
+                    state.Handoff = new PlaybackHandoff(Tick, Math.Max(Tick, startTick), _minimumSpeed);
                 }
                 sampleTick = state.Handoff.Sample(Tick);
                 // A newer snapshot or rebuilt world may revise the previously displayed step.
@@ -118,7 +199,8 @@ namespace AiNative.Examples.PhysicsPlay
                 if (first && !created) { Anchor(state, shown, pose, holdFirstFrame: true); }
             }
 
-            state.InContact = contact;
+            state.Following = follow;
+            state.WasCatchingUp = follow && sampleTick < _drawTick;
             state.LastRaw = pose;
             state.LastSampleTick = sampleTick;
             float remaining = 1 - Mathf.Clamp01((float)((_now - state.Anchored) / .1));
@@ -130,7 +212,7 @@ namespace AiNative.Examples.PhysicsPlay
                 float length = state.Offset.magnitude;
                 float speed = Mathf.Min(.6f, length / .1f);
                 float travel = Mathf.Min(.01f, speed * (float)Math.Max(0, _now - state.PositionUpdatedAt));
-                if (contact && length > 0 && state.PositionWeight > 0)
+                if (follow && length > 0 && state.PositionWeight > 0)
                 {
                     Vector3 direction = state.Offset / length;
                     // While the ball rebounds, correcting against its velocity can cancel real
@@ -148,7 +230,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             state.PositionWeight = positionWeight;
             state.PositionUpdatedAt = _now;
-            if (!contact && sampleTick <= Tick && positionWeight == 0 && remaining == 0) { _transitions.Remove(body.Id); }
+            if (!follow && sampleTick <= Tick && positionWeight == 0 && remaining == 0) { _transitions.Remove(body.Id); }
             pose.position += state.Offset * positionWeight;
             pose.rotation = Quaternion.Slerp(Quaternion.identity, state.RotationOffset, remaining) * pose.rotation;
             return pose;

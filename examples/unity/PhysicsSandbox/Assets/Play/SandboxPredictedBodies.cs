@@ -22,6 +22,13 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly ulong _localBody;
         internal bool PredictsLocalBall => _localBody != 0;
         internal bool IsLocalBall(ulong id) => id == _localBody;
+        internal ulong LocalBodyId => _localBody;
+        internal bool IsPlayerBall(ulong id)
+        {
+            foreach (var player in _players) { if (player.BodyId == id) { return true; } }
+            return false;
+        }
+        internal bool Touching(ulong a, ulong b) => _contacts.Contains((a, b)) || _contacts.Contains((b, a));
         internal long Tick => _tick;
         internal long? LastPredictedJump { get; private set; }
         internal long LastContactStep(ulong id) => _lastContactStep.TryGetValue(id, out long step) ? step : -1;

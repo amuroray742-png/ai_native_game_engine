@@ -16,6 +16,11 @@ namespace AiNative.Examples.PhysicsPlay
     {
         internal static async UniTask Run(SandboxFrontend game, SandboxStick stick, string scenario, string output)
         {
+            if (scenario == "head-on" || scenario == "chase" || scenario == "wall")
+            {
+                await ArenaContactTiming.Run(game, stick, scenario, output);
+                return;
+            }
             if (scenario != "push" && scenario != "reverse") { throw new ArgumentException("Unknown contact scenario."); }
             var session = game.Session;
             int seat = session.Seat!.Value;
@@ -29,7 +34,7 @@ namespace AiNative.Examples.PhysicsPlay
                 ExecuteEvents.Execute(stick.gameObject, pointer, ExecuteEvents.pointerDownHandler);
                 ExecuteEvents.Execute(stick.gameObject, pointer, ExecuteEvents.dragHandler);
             }
-            var rows = new List<string> { "frame,time,authorityTick,authorityX,authorityVx,predTick,predX,predVx,netTick,shownTick,shownX,contact,stickX,uplinkMs,downlinkMs,downlinkWaitMs,idleStickX,idleStickZ" };
+            var rows = new List<string> { "frame,time,authorityTick,authorityX,authorityVx,predTick,predX,predVx,netTick,shownTick,shownX,contact,stickX,uplinkMs,downlinkMs,downlinkWaitMs,idleStickX,idleStickZ,following" };
             long firstImpact = -1;
             int lastFrame = -1;
             int missingFrames = 0;
@@ -46,7 +51,7 @@ namespace AiNative.Examples.PhysicsPlay
                 bool contact = world.Affected.Contains(ball);
                 int stickX = session.MotionFrame!.Players.Single(p => p.Seat == 0).StickX;
                 var idle = session.MotionFrame.Players.Single(p => p.Seat == 1);
-                rows.Add(FormattableString.Invariant($"{lastFrame},{Time.unscaledTimeAsDouble:R},{session.Tick},{authority.Position.X:R},{authority.Velocity.X:R},{world.Tick},{forecast.Position.X:R},{forecast.Velocity.X:R},{game.NetworkPlaybackTick:R},{game.PresentedTick(ball):R},{game.ArenaBody(ball).position.x:R},{(contact ? 1 : 0)},{stickX},{session.SimulatedLatency.UplinkMilliseconds},{session.SimulatedLatency.DownlinkMilliseconds},{session.SimulatedLatency.LastDownlinkSeconds * 1000:R},{idle.StickX},{idle.StickZ}"));
+                rows.Add(FormattableString.Invariant($"{lastFrame},{Time.unscaledTimeAsDouble:R},{session.Tick},{authority.Position.X:R},{authority.Velocity.X:R},{world.Tick},{forecast.Position.X:R},{forecast.Velocity.X:R},{game.NetworkPlaybackTick:R},{game.PresentedTick(ball):R},{game.ArenaBody(ball).position.x:R},{(contact ? 1 : 0)},{stickX},{session.SimulatedLatency.UplinkMilliseconds},{session.SimulatedLatency.DownlinkMilliseconds},{session.SimulatedLatency.LastDownlinkSeconds * 1000:R},{idle.StickX},{idle.StickZ},{(game.FollowsPrediction(ball) ? 1 : 0)}"));
                 if (seat != 0)
                 {
                     // Own the idle stick too, including when window focus changes during a run.

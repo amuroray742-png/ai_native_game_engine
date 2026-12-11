@@ -11,6 +11,10 @@ Total output lines: 264
 
 表中日期、提交或源码指纹标识**实际被测版本**。Windows Editor、Player 构建后端、远端无头作业及人工体验分别记录。回归新版本时，按变更影响选择矩阵，并在新记录中说明覆盖范围。
 
+### 2026-12-10 四人球赛提前显示碰撞
+
+Windows 双客户端对照迎面撞、从后追和贴墙反复推，分别记录渲染接触与 Jolt 接触的帧差、球面间隙和重叠深度。[接触时序与原始轨迹](evidence/windows-clients/20261210-anticipated-contact/README.md)
+
 ### 2026-12-10 球赛墙边校正、预测预算与分离过渡
 
 球赛接入公共预测预算和分离播放算法，新游戏联机模板也可配置每个画面帧的预测步数。Windows 验收分别记录两客户端墙边校正前后的单帧位移、最终误差，以及四客户端实际前推和重算的步数。[验收记录与原始轨迹](evidence/windows-clients/20261210-playback-handoff/README.md) · [接入方法](realtime-prediction.md#每个画面帧的预测预算)

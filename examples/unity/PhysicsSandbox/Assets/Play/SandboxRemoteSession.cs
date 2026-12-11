@@ -21,9 +21,8 @@ namespace AiNative.Examples.PhysicsPlay
     internal sealed class SandboxRemoteSession : RoomClientSession
     {
         private readonly JoltWorldFactory _factory = new JoltWorldFactory();
-        private readonly RealtimePrediction<SandboxPredictedBodies, Command> _prediction =
-            new((world, command) => world.ApplyInput(command), world => world.Step(), SandboxInputFrame.MaximumLead,
-                useTargetSteps: true, maximumStepsPerFrame: SandboxInputFrame.MaximumLead, frameNumber: () => UnityEngine.Time.frameCount);
+        private readonly RealtimePrediction<SandboxPredictedBodies, Command> _prediction;
+        internal event Action<SandboxPredictedBodies>? PredictionStepped;
         internal long ForwardSteps => _prediction.ForwardSteps;
         internal long CorrectionSteps => _prediction.ReplaySteps;
         internal long MatchedSnapshots { get; private set; }
@@ -41,6 +40,12 @@ namespace AiNative.Examples.PhysicsPlay
         internal SandboxRemoteSession(IMessageClient client, int resendIntervalSteps = ButtonInputSender.DefaultResendIntervalSteps,
             Func<Command?>? readHeldInput = null, int inputSlackSteps = InputTargetClock.DefaultSlackSteps) : base(client, "physics-sandbox", "2")
         {
+            _prediction = new((world, command) => world.ApplyInput(command), world =>
+            {
+                world.Step();
+                PredictionStepped?.Invoke(world);
+            }, SandboxInputFrame.MaximumLead, useTargetSteps: true, maximumStepsPerFrame: SandboxInputFrame.MaximumLead,
+                frameNumber: () => UnityEngine.Time.frameCount);
             _inputSender = new ButtonInputSender(resendIntervalSteps);
             _readHeldInput = readHeldInput;
             _inputClock = new InputTargetClock(ArenaRules.TicksPerSecond, SandboxInputFrame.MaximumLead, inputSlackSteps);

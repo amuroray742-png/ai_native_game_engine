@@ -115,20 +115,24 @@ def measure(report, scenario, uplink_ms, downlink_ms, require_idle_evidence=Fals
     # Contact can resume after B reaches the wall. Check handoffs over the whole
     # collision sequence; the forward-only window above is for the displacement check.
     after_hit = a[hit:]
+    mode = "following" if "following" in a[0] else "contact"
     releases = sum(p["contact"] > q["contact"] for p, q in zip(after_hit, after_hit[1:]))
-    slowing = sum(not r["contact"] and r["netTick"] + .01 < r["shownTick"] < r["predTick"] - .01 for r in after_hit)
+    slowing = sum(not r[mode] and r["netTick"] + .01 < r["shownTick"] < r["predTick"] - .01 for r in after_hit)
     recontacts = [abs(q["shownX"] - p["shownX"]) * 1000 for p, q in zip(after_hit, after_hit[1:])
                   if p["contact"] < q["contact"]]
-    rejoined = any(not r["contact"] and abs(r["netTick"] - r["shownTick"]) < .00001 for r in after_hit)
+    holds = sum(bool(p[mode] and q[mode]) and p["contact"] < q["contact"] for p, q in zip(after_hit, after_hit[1:]))
+    entries = [abs(q["shownX"] - p["shownX"]) * 1000 for p, q in zip(a, a[1:]) if p[mode] < q[mode]]
+    rejoined = any(not r[mode] and abs(r["netTick"] - r["shownTick"]) < .00001 for r in after_hit)
     if not recontacts and not rejoined:
         raise ValueError("Transition neither rejoined the network timeline nor re-established contact")
     before_rebound = [max(0, previous["shownX"] - current["shownX"]) * 1000 for previous, current in zip(window, window[1:])]
     motion = direction_errors(a[max(0, hit - 1):], tracks[0])
-    if not releases or not slowing or len(window) < 10 or motion["forwardIntervals"] < 10 or window[-1]["shownX"] <= window[0]["shownX"]:
+    if not releases or not (slowing or holds) or len(window) < 10 or motion["forwardIntervals"] < 10 or window[-1]["shownX"] <= window[0]["shownX"]:
         raise ValueError("Missing forward motion, contact, or release coverage")
     result = {"frames": len(window), "releases": releases, "slowedFrames": slowing, "commonSnapshots": len(common),
               "firstContactPredictedTick": window[0]["predTick"], "lastForwardAuthorityTick": end,
               "recontacts": len(recontacts), "maxRecontactJumpMm": max(recontacts, default=0), "rejoined": rejoined,
+              "heldAcrossRecontacts": holds, "maxPredictionEntryJumpMm": max(entries, default=0),
               "maxBackwardsMm": max(before_rebound), "totalBackwardsMm": sum(before_rebound),
               **motion, "tickRegressions": regressions, "renderFrames": [len(rows) for rows in traces],
               "scenario": scenario, "uplinkMs": uplink_ms, "downlinkMs": downlink_ms}
@@ -166,8 +170,8 @@ if __name__ == "__main__":
     print(json.dumps(result, indent=2))
     if any(result["tickRegressions"].values()):
         raise SystemExit("A playback tick went backwards")
-    if result["maxRecontactJumpMm"] > .1:
-        raise SystemExit("Recontact did not start from the last displayed position")
+    if result["maxPredictionEntryJumpMm"] > .1:
+        raise SystemExit("Prediction did not start from the last displayed position")
     direction_error = result["forwardPullbackMm"] + result["reversePullbackMm"] + result["awayWhileStillMm"]
     if max(result["totalBackwardsMm"], direction_error) > .1:
         raise SystemExit("B moved against the authoritative direction")
