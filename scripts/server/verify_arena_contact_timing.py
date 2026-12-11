@@ -63,12 +63,61 @@ def encounter(rows):
     }
 
 
+def rechase(rows, seat):
+    first = next((i for i, r in enumerate(rows) if r["physical"]), None)
+    if first is None:
+        raise ValueError("Missing the initial A-B contact")
+    released = next((i for i in range(first + 1, len(rows)) if not rows[i]["following"]), None)
+    if released is None:
+        raise ValueError("Playback did not release the other player after the first contact")
+    entry = next((i for i in range(released + 1, len(rows)) if rows[i]["following"]), None)
+    if entry is None:
+        raise ValueError("Playback did not re-enter prediction")
+    apart = rows[released:entry]
+    if not apart or max(r["predGapM"] for r in apart) < .5 or not any(r["stickA"] < 0 for r in rows[:entry]):
+        raise ValueError("A did not retreat and separate before pursuing B")
+    second = next((i for i in range(entry, len(rows)) if rows[i]["physical"]), None)
+    if second is None:
+        raise ValueError("Missing physical contact during the second chase")
+    if rows[-1]["predTick"] - rows[second]["predTick"] < 40:
+        raise ValueError("The trace ended before the post-impact playback could be measured")
+    before_contact = rows[entry - 1:second]
+    if len(before_contact) < 5 or any(not 1.8 <= r["authBvx"] <= 2.2 for r in before_contact):
+        raise ValueError("B did not maintain 2 m/s before the second contact")
+    if not any(r["authAvx"] > r["authBvx"] and r["authAX"] < r["authBX"] for r in before_contact):
+        raise ValueError("A did not catch B from behind")
+    # 分隔点取退开时的最大间隙，允许画面第二次碰撞比物理早或晚。
+    pivot = max(range(released, entry), key=lambda i: rows[i]["predGapM"])
+    impact = encounter(rows[pivot:])
+    if impact["maxRenderIntervalNearImpactMs"] > 60:
+        raise ValueError("Render stalled near the second impact")
+    def rate(a, b, field):
+        return (b[field] - a[field]) / (b["time"] - a["time"])
+
+    # 上限的单位是物理步 / 实时秒；接触后尚未追完的画面也必须计入。
+    end = next((i for i in range(second + 1, len(rows)) if not rows[i]["following"]), len(rows))
+    follow = rows[entry - 1:end]
+    ratios = [rate(a, b, "shownTick") / 60 for a, b in zip(follow, follow[1:])]
+    result = {"firstPhysicsFrame": int(rows[first]["frame"]), "reentryFrame": int(rows[entry]["frame"]),
+              "peakPlaybackRate": max(ratios), "minPlaybackRate": min(ratios),
+              "leadAtReentrySteps": rows[entry]["predTick"] - rows[entry - 1]["shownTick"], "secondContact": impact}
+    if seat == 0:
+        speeds = [rate(a, b, "shownBX") for a, b in zip(before_contact, before_contact[1:])]
+        result.update(peakShownSpeedMps=max(speeds), meanShownSpeedMps=rate(before_contact[0], before_contact[-1], "shownBX"),
+                      minServerSpeedMps=min(r["authBvx"] for r in before_contact),
+                      maxServerSpeedMps=max(r["authBvx"] for r in before_contact))
+    return result
+
+
 def measure(report, scenario, up, down):
     clients = [read_rows(report, seat, up, down) for seat in range(2)]
     authority = [{r["authorityTick"]: (r["authAX"], r["authBX"]) for r in rows} for rows in clients]
     common = authority[0].keys() & authority[1].keys()
     if len(common) < 20 or any(authority[0][t] != authority[1][t] for t in common):
         raise ValueError("The two clients did not observe the same authority")
+    if scenario == "rechase":
+        return {"scenario": scenario, "uplinkMs": up, "downlinkMs": down, "commonSnapshots": len(common),
+                "seats": [rechase(rows, seat) for seat, rows in enumerate(clients)]}
     results = []
     for rows in clients:
         rows = [r for r in rows if r["authorityTick"] >= 24]
@@ -105,12 +154,21 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("--player", type=Path)
-    parser.add_argument("--scenario", choices=("head-on", "chase", "wall"), required=True)
+    parser.add_argument("--scenario", choices=("head-on", "chase", "wall", "rechase"), required=True)
     parser.add_argument("--port", type=int, default=19082)
     parser.add_argument("--uplink-ms", type=int, default=0)
     parser.add_argument("--downlink-ms", type=int, default=0)
+    parser.add_argument("--max-playback-rate", type=float, help="check both clients' rechase playback against this limit")
     args = parser.parse_args()
+    if args.max_playback_rate is not None and (args.scenario != "rechase" or
+            not math.isfinite(args.max_playback_rate) or args.max_playback_rate <= 0):
+        parser.error("--max-playback-rate requires rechase and a finite positive limit")
     report = args.report.resolve()
     if args.player:
         play(args.player.resolve(), args.port, args.scenario, report, args.uplink_ms, args.downlink_ms)
-    print(json.dumps(measure(report, args.scenario, args.uplink_ms, args.downlink_ms), indent=2))
+    result = measure(report, args.scenario, args.uplink_ms, args.downlink_ms)
+    print(json.dumps(result, indent=2))
+    if args.max_playback_rate is not None:
+        for seat in result["seats"]:
+            if seat["minPlaybackRate"] < -1e-6 or seat["peakPlaybackRate"] > args.max_playback_rate + 1e-6:
+                raise SystemExit("Remote player playback reversed or exceeded the requested speed limit")

@@ -33,6 +33,25 @@ def play(player, port, scenario, report, uplink_ms, downlink_ms):
             p.wait()
 
 
+def entry_displacement_error(previous, current, ticks, authority):
+    """正常播放跨过的轨迹长度属于球的运动；旧版切换还允许首帧停在原处。"""
+    moved = current["shownX"] - previous["shownX"]
+    if moved == 0:
+        return 0
+
+    def position(tick):
+        if tick in authority:
+            return authority[tick][0]
+        right = bisect.bisect_right(ticks, tick)
+        if right == 0 or right == len(ticks):
+            raise ValueError("Missing authoritative trajectory around the prediction entry")
+        a, b = ticks[right - 1:right + 1]
+        return authority[a][0] + (authority[b][0] - authority[a][0]) * (tick - a) / (b - a)
+
+    expected = position(current["shownTick"]) - position(previous["shownTick"])
+    return abs(moved - expected) * 1000
+
+
 def direction_errors(moving, authority):
     observed = sorted(authority)
     # 检查两个移动方向，包括实际反弹后的运动。
@@ -121,7 +140,7 @@ def measure(report, scenario, uplink_ms, downlink_ms, require_idle_evidence=Fals
     recontacts = [abs(q["shownX"] - p["shownX"]) * 1000 for p, q in zip(after_hit, after_hit[1:])
                   if p["contact"] < q["contact"]]
     holds = sum(bool(p[mode] and q[mode]) and p["contact"] < q["contact"] for p, q in zip(after_hit, after_hit[1:]))
-    entries = [abs(q["shownX"] - p["shownX"]) * 1000 for p, q in zip(a, a[1:]) if p[mode] < q[mode]]
+    entries = [(p, q) for p, q in zip(a, a[1:]) if p[mode] < q[mode]]
     rejoined = any(not r[mode] and abs(r["netTick"] - r["shownTick"]) < .00001 for r in after_hit)
     if not recontacts and not rejoined:
         raise ValueError("Transition neither rejoined the network timeline nor re-established contact")
@@ -132,7 +151,10 @@ def measure(report, scenario, uplink_ms, downlink_ms, require_idle_evidence=Fals
     result = {"frames": len(window), "releases": releases, "slowedFrames": slowing, "commonSnapshots": len(common),
               "firstContactPredictedTick": window[0]["predTick"], "lastForwardAuthorityTick": end,
               "recontacts": len(recontacts), "maxRecontactJumpMm": max(recontacts, default=0), "rejoined": rejoined,
-              "heldAcrossRecontacts": holds, "maxPredictionEntryJumpMm": max(entries, default=0),
+              "heldAcrossRecontacts": holds,
+              "maxPredictionEntryJumpMm": max((abs(q["shownX"] - p["shownX"]) * 1000 for p, q in entries), default=0),
+              "maxPredictionEntryErrorMm": max((entry_displacement_error(p, q, observed, tracks[0])
+                                                for p, q in entries), default=0),
               "maxBackwardsMm": max(before_rebound), "totalBackwardsMm": sum(before_rebound),
               **motion, "tickRegressions": regressions, "renderFrames": [len(rows) for rows in traces],
               "scenario": scenario, "uplinkMs": uplink_ms, "downlinkMs": downlink_ms}
@@ -170,8 +192,8 @@ if __name__ == "__main__":
     print(json.dumps(result, indent=2))
     if any(result["tickRegressions"].values()):
         raise SystemExit("A playback tick went backwards")
-    if result["maxPredictionEntryJumpMm"] > .1:
-        raise SystemExit("Prediction did not start from the last displayed position")
+    if result["maxPredictionEntryErrorMm"] > .1:
+        raise SystemExit("Prediction entry added displacement beyond the authoritative trajectory")
     direction_error = result["forwardPullbackMm"] + result["reversePullbackMm"] + result["awayWhileStillMm"]
     if max(result["totalBackwardsMm"], direction_error) > .1:
         raise SystemExit("B moved against the authoritative direction")

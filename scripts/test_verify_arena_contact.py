@@ -2,11 +2,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from server.verify_arena_contact import direction_errors, measure
+from server.verify_arena_contact import direction_errors, entry_displacement_error, measure
 from server.verify_arena_contact_timing import encounter
 
 
 class ContactMeasurementTests(unittest.TestCase):
+    def test_moving_prediction_entry_only_counts_extra_displacement(self):
+        authority = {10: (1., 2.), 13: (1.1, 2.)}
+        previous = dict(shownTick=10.5, shownX=3.)
+        for x, error_mm in [(3., 0), (3.05, 0), (3.06, 10), (2.95, 100)]:
+            with self.subTest(x=x):
+                self.assertAlmostEqual(error_mm, entry_displacement_error(
+                    previous, dict(shownTick=12., shownX=x), [10, 13], authority))
+
     def test_compare_surface_contact_on_render_frames_including_missing_visual_hit(self):
         def row(frame, gap, physical):
             return dict(frame=frame, time=frame/60, shownGapM=gap, physical=physical, predTick=frame, predGapM=-.01,

@@ -609,12 +609,15 @@ namespace AiNative.Examples.PhysicsPlayTests
             }
             for (int i = 0; i < 15; i++) { Draw(2, 2, -5); }
             Assert.False(playback.FollowsPrediction(2), "A trajectory passing beside A must stay on network playback");
+            double previousNetworkTick = playback.Tick;
+            Draw(2, 2, -5);
+            double speed = playback.Tick - previousNetworkTick;
             double lastShownTick = playback.Tick;
             for (int i = 0; i < 7; i++) { world.Step(); }
             Draw(2, 0, -5);
             Assert.True(playback.FollowsPrediction(2));
-            Assert.AreEqual(lastShownTick, playback.PresentedTick(2), .00001,
-                "After a long render interval, start from the tick the player actually saw");
+            Assert.AreEqual(lastShownTick + 8 * speed, playback.PresentedTick(2), .00001,
+                "Continue from the previous display at its existing speed across the long draw interval");
             Assert.False(world.Touching(1, 2));
             for (int i = 0; i < 6; i++) { Draw(1.4f, 0, 1); }
             for (int i = 0; i < 12; i++) { Draw(1.4f, 0, 1, advance: false); }
@@ -624,8 +627,57 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.True(playback.FollowsPrediction(2), "A second approach resets the separation timer");
             Draw(1.4f, 0, 0);
             Assert.False(playback.FollowsPrediction(2), "Two balls parked apart must eventually return to the network");
+            // 在尚未交回网络的减速途中再次接近，应延续当前速度。实际碰撞也不能跳过剩余帧差。
+            double previous = playback.PresentedTick(2);
+            Draw(1.4f, 0, 0);
+            double shownTick = playback.PresentedTick(2);
+            double releaseSpeed = shownTick - previous;
+            Assert.That(releaseSpeed, Is.InRange(.49, .99999));
+            Draw(1.3f, 0, -2);
+            Assert.AreEqual(releaseSpeed, playback.PresentedTick(2) - shownTick, .00001);
+            for (int i = 0; i < 55; i++)
+            {
+                shownTick = playback.PresentedTick(2);
+                world.Step();
+                world.Affected.Add(2);
+                Draw(1.3f, 0, -2, advance: false);
+                Assert.That(playback.PresentedTick(2) - shownTick, Is.InRange(0, 1.500001));
+                if (i == 0) { Assert.Less(playback.PresentedTick(2), world.Tick); }
+            }
+            Assert.AreEqual(world.Tick, playback.PresentedTick(2), .00001);
             for (int i = 0; i < 36; i++) { Draw(1.4f, 0, 0); }
             Assert.AreEqual(playback.Tick, playback.PresentedTick(2), .0001);
+        }
+
+        [Test]
+        public void RechaseAcrossMissingPredictionHistoryHoldsThePoseAndResumesAtBoundedSpeed()
+        {
+            using var source = new JoltWorldFactory().Create();
+            var a = new BodyDefinition(1, ShapeKind.Sphere, true, new V(.55f), V.Zero, Q.Identity);
+            var b = new BodyDefinition(2, ShapeKind.Sphere, true, new V(.55f), new V(2, 0, 0), Q.Identity);
+            source.Add(a);
+            source.Add(b);
+            var seats = new[] { new ArenaSeat { Seat = 0, BodyId = 1 }, new ArenaSeat { Seat = 1, BodyId = 2 } };
+            var initial = source.GetBodies();
+            using var world = new SandboxPredictedBodies(new JoltWorldFactory(), initial, seats, 0, 20);
+            var playback = new ArenaPlayback();
+            playback.Observe(0, initial, 0);
+            playback.Begin(0, .1f, .5f, world, initial);
+            var bodies = new[] { initial[0], new ObservedBody(b, b.Position, Q.Identity, new V(-5, 0, 0), V.Zero, true) };
+            var shown = new Pose(new Vector3(2, 0, 0), Quaternion.identity);
+            double previous = 0;
+            // 只收到第 0 步，重建的预测历史从 20 开始，途中无法取到 1 至 19 的位置。
+            for (int i = 1; i <= 130; i++)
+            {
+                world.Step();
+                playback.Begin(i / 60d, .1f, .5f, world, bodies);
+                shown = playback.Present(1, bodies[1], shown, false);
+                double tick = playback.PresentedTick(2);
+                Assert.That(tick - previous, Is.InRange(0, 1.500001));
+                if (tick < 20) { Assert.AreEqual(new Vector3(2, 0, 0), shown.position); }
+                previous = tick;
+            }
+            Assert.AreEqual(world.Tick, previous, .00001);
         }
 
         [Test]

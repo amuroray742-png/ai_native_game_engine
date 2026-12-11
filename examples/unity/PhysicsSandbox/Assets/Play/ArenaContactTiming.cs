@@ -13,9 +13,16 @@ namespace AiNative.Examples.PhysicsPlay
 {
     internal static class ArenaContactTiming
     {
-        private static float StickAt(string scenario, int seat, long tick)
+        private static float StickAt(string scenario, int seat, long tick, float velocityB)
         {
             if (tick < 30) { return 0; }
+            if (scenario == "rechase")
+            {
+                if (tick < 117) { return seat == 0 ? 1 : -1; }
+                // 首次迎面碰撞后，B 通过本机摇杆维持 2 m/s。A 先退开再追上。
+                if (seat == 1) { return Mathf.Clamp((2f - velocityB) * .8f + .015f, -1, 1); }
+                return tick < 154 ? -1 : 1;
+            }
             if (seat == 1)
             {
                 if (scenario == "head-on") { return -1; }
@@ -35,7 +42,7 @@ namespace AiNative.Examples.PhysicsPlay
             ulong b = session.MotionFrame.Players.Single(p => p.Seat == 1).BodyId;
             var rect = (RectTransform)stick.transform;
             var pointer = new PointerEventData(EventSystem.current) { pointerId = 1 };
-            var rows = new List<string> { "frame,time,authorityTick,predTick,shownTick,netTick,physical,endContact,shownGapM,predGapM,shownAX,shownBX,predAX,predBX,authAX,authBX,authAvx,authBvx,stickA,stickB,uplinkMs,downlinkMs,downlinkWaitMs" };
+            var rows = new List<string> { "frame,time,authorityTick,predTick,shownTick,netTick,physical,endContact,shownGapM,predGapM,shownAX,shownBX,predAX,predBX,authAX,authBX,authAvx,authBvx,stickA,stickB,uplinkMs,downlinkMs,downlinkWaitMs,following" };
             long lastDrawTick = -1;
             var stepContacts = new Dictionary<long, bool>();
             void RecordStep(SandboxPredictedBodies world)
@@ -52,15 +59,15 @@ namespace AiNative.Examples.PhysicsPlay
                 if (camera.cameraType != CameraType.Game || lastFrame == Time.frameCount) { return; }
                 lastFrame = Time.frameCount;
                 long tick = session.Tick!.Value;
-                float value = StickAt(scenario, seat, tick);
-                float radius = (rect.rect.width - stick.knob.rect.width) * .5f;
-                pointer.position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center + Vector2.right * (radius * value)));
-                ExecuteEvents.Execute(stick.gameObject, pointer, ExecuteEvents.pointerDownHandler);
-                ExecuteEvents.Execute(stick.gameObject, pointer, ExecuteEvents.dragHandler);
                 var world = session.LocalPrediction;
                 if (world == null) { missing |= tick >= 24; return; }
                 var pa = world.CurrentBodies.Single(body => body.Id == a);
                 var pb = world.CurrentBodies.Single(body => body.Id == b);
+                float value = StickAt(scenario, seat, tick, pb.Velocity.X);
+                float radius = (rect.rect.width - stick.knob.rect.width) * .5f;
+                pointer.position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center + Vector2.right * (radius * value)));
+                ExecuteEvents.Execute(stick.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                ExecuteEvents.Execute(stick.gameObject, pointer, ExecuteEvents.dragHandler);
                 var aa = session.Bodies.Single(body => body.Id == a);
                 var ab = session.Bodies.Single(body => body.Id == b);
                 var sa = game.ArenaBody(a).position;
@@ -73,13 +80,13 @@ namespace AiNative.Examples.PhysicsPlay
                 bool physical = endContact || stepContacts.Any(step => step.Key <= world.Tick && step.Value);
                 stepContacts.Clear();
                 lastDrawTick = world.Tick;
-                rows.Add(FormattableString.Invariant($"{lastFrame},{Time.unscaledTimeAsDouble:R},{tick},{world.Tick},{game.PresentedTick(seat == 0 ? b : a):R},{game.NetworkPlaybackTick:R},{(physical ? 1 : 0)},{(endContact ? 1 : 0)},{shownGap:R},{predGap:R},{sa.x:R},{sb.x:R},{pa.Position.X:R},{pb.Position.X:R},{aa.Position.X:R},{ab.Position.X:R},{aa.Velocity.X:R},{ab.Velocity.X:R},{players[0].StickX},{players[1].StickX},{session.SimulatedLatency.UplinkMilliseconds},{session.SimulatedLatency.DownlinkMilliseconds},{session.SimulatedLatency.LastDownlinkSeconds * 1000:R}"));
+                rows.Add(FormattableString.Invariant($"{lastFrame},{Time.unscaledTimeAsDouble:R},{tick},{world.Tick},{game.PresentedTick(seat == 0 ? b : a):R},{game.NetworkPlaybackTick:R},{(physical ? 1 : 0)},{(endContact ? 1 : 0)},{shownGap:R},{predGap:R},{sa.x:R},{sb.x:R},{pa.Position.X:R},{pb.Position.X:R},{aa.Position.X:R},{ab.Position.X:R},{aa.Velocity.X:R},{ab.Velocity.X:R},{players[0].StickX},{players[1].StickX},{session.SimulatedLatency.UplinkMilliseconds},{session.SimulatedLatency.DownlinkMilliseconds},{session.SimulatedLatency.LastDownlinkSeconds * 1000:R},{(game.FollowsPrediction(seat == 0 ? b : a) ? 1 : 0)}"));
             }
             session.PredictionStepped += RecordStep;
             RenderPipelineManager.endCameraRendering += Rendered;
             try
             {
-                int end = scenario == "wall" ? 345 : scenario == "chase" ? 165 : 127;
+                int end = scenario == "rechase" ? 315 : scenario == "wall" ? 345 : scenario == "chase" ? 165 : 127;
                 await TwoClientRun.WaitUntilAsync(() => session.Tick >= end, "record ball contact timing", 30);
                 File.WriteAllLines(Path.Combine(output, $"timing-{seat}.csv"), rows);
                 if (missing) { throw new InvalidDataException("Missing prediction during the contact measurement."); }
