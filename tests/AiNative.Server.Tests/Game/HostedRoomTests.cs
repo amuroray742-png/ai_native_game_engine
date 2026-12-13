@@ -424,6 +424,29 @@ public sealed class HostedRoomTests
         await room.SynchronizeAsync(member.PlayerId, member.Connection);
     }
 
+    [Fact]
+    public async Task CatchUpKeepsFractionAndBacklogButExcludesFrozenTime()
+    {
+        var clock = new Clock();
+        await using var room = NewRoom(new RoomOptions(), 60, clock);
+        await Join(room, _fixture.A);
+        await Join(room, _fixture.B);
+        clock.Milliseconds = 200;
+        Assert.Equal(4, (await room.CheckTimeoutsAsync()).Tick);
+        Assert.Equal(8, (await room.CheckTimeoutsAsync()).Tick);
+        Assert.Equal(12, (await room.CheckTimeoutsAsync()).Tick);
+        clock.Milliseconds = 216;
+        Assert.Equal(12, (await room.CheckTimeoutsAsync()).Tick);
+        clock.Milliseconds = 217;
+        Assert.Equal(13, (await room.CheckTimeoutsAsync()).Tick);
+        await room.SetControlAvailableAsync(false);
+        clock.Milliseconds = 1200;
+        await room.SetControlAvailableAsync(true);
+        Assert.Equal(13, (await room.CheckTimeoutsAsync()).Tick);
+        clock.Milliseconds = 1217;
+        Assert.Equal(14, (await room.CheckTimeoutsAsync()).Tick);
+    }
+
     private sealed class Clock : TimeProvider, ITimer
     {
         internal long Milliseconds;

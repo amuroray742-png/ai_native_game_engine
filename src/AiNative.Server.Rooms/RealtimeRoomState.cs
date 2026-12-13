@@ -10,11 +10,8 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
     : PlayerRoomState(room, route, ByteString.Empty, clock, matchOptions)
 {
     private IRealtimeRoomGame? _game;
-    private long _previousTime;
+    private readonly RoomStepClock _steps = new(clock);
     private bool _closing;
-    // 将经过的时钟刻度乘以 ticksPerSecond。每完整一步消耗 TimestampFrequency 个单位。
-    // 保留整数余量，避免额外轮询邮箱时丢失不足一步的时间。
-    private Int128 _stepProgress;
     private bool ShouldStep => _game is { Paused: false } && Status == "Running" && ControlAvailable;
 
     protected override ByteString StartGame()
@@ -36,25 +33,15 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
     }
 
     protected override TimeSpan NextWake(TimeSpan deadline) =>
-        ShouldStep ? TimeSpan.FromSeconds(Math.Min(deadline.TotalSeconds, Math.Max(0.001,
-            (double)(Clock.TimestampFrequency - _stepProgress) / Clock.TimestampFrequency / ticksPerSecond))) : deadline;
-
-    private void ResetClock()
-    {
-        _previousTime = Clock.GetTimestamp();
-        _stepProgress = 0;
-    }
+        ShouldStep ? _steps.NextWake(ticksPerSecond, deadline) : deadline;
 
     protected override void Pump()
     {
         if (!ShouldStep)
         { return; }
-        long now = Clock.GetTimestamp();
-        _stepProgress += (Int128)(now - _previousTime) * ticksPerSecond;
-        _previousTime = now;
-        for (int steps = 0; steps < 4 && _stepProgress >= Clock.TimestampFrequency; steps++)
+        int due = _steps.TakeDueSteps(ticksPerSecond);
+        for (int step = 0; step < due; step++)
         {
-            _stepProgress -= Clock.TimestampFrequency;
             _game!.Step();
             if (_game is IRealtimeMatchGame { FinishReason: string reason })
             {
@@ -67,7 +54,7 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
             {
                 // 若允许暂停状态下的命令等下一步结算，就会连下一条恢复请求也一起堵住。
                 _game.CancelPending("RoomNotRunning");
-                ResetClock();
+                _steps.Reset();
                 Publish();
                 break;
             }
@@ -87,14 +74,14 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
         if (!available)
         { _game?.CancelPending("ControlUnavailable"); }
         if (ControlAvailable != available)
-        { ResetClock(); }
+        { _steps.Reset(); }
     }
 
     protected override void RunningChanged()
     {
         if (!ShouldStep)
         { _game!.CancelPending("RoomNotRunning"); }
-        ResetClock();
+        _steps.Reset();
         Publish();
     }
 
@@ -136,7 +123,7 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
                 RecordActivity();
                 if (!input.HasValue || (wasPaused && !game.Paused))
                 {
-                    ResetClock();
+                    _steps.Reset();
                     Publish();
                 }
             }
