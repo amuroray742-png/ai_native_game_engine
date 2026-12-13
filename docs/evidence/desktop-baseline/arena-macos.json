@@ -1,0 +1,392 @@
+{
+  "sha256": {
+    "AI Native PhysicsSandbox": "7feedb82b6c583488b6ffb812fa8e7686a6c330f64de5b6ae71a8ce4e46f7517",
+    "GameAssembly.dylib": "5e6fbfb7b7efeaa09aca3845c21a7e34ebda80d4e05788a2330a0fee01a45597",
+    "libainative_jolt.dylib": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384"
+  },
+  "arena": {
+    "seats": [
+      0,
+      3,
+      1,
+      2
+    ],
+    "commonFrames": 41,
+    "firstTick": 300,
+    "lastTick": 420,
+    "lastWorldSha256": "d1e41d7a9814557bf33b8b9fcee669a544c983fc845c4467009d14880bf34c62",
+    "winnerSeat": 0,
+    "reconnectedClient": 3
+  },
+  "replayedSteps": 9,
+  "profiles": {
+    "LAN": {
+      "jumpMs": {
+        "n": 40,
+        "median": 0.74775,
+        "p95": 17.032,
+        "p99": 17.318
+      },
+      "firstPoseErrorMm": {
+        "n": 40,
+        "median": 0.0,
+        "p95": 3.000000026176508e-06,
+        "p99": 3.000000026176508e-06
+      },
+      "peakPoseErrorMm": {
+        "n": 40,
+        "median": 5.000000014021566e-05,
+        "p95": 0.00015000000008758008,
+        "p99": 0.0026520000000473942
+      },
+      "predictionMsPerFrame": {
+        "n": 28628,
+        "median": 0.0309,
+        "p95": 0.0827,
+        "p99": 0.2038
+      },
+      "predictionMsAt60Neutrals": {
+        "n": 17391,
+        "median": 0.0331,
+        "p95": 0.0804,
+        "p99": 0.2043
+      },
+      "firstForecastAtTarget": 26,
+      "executedAtTarget": 40,
+      "predictionWork": {
+        "maxStepsPerFrame": 5,
+        "maxReplayStepsPerFrame": 5,
+        "forwardSteps": 14380,
+        "replayedSteps": 293,
+        "forwardMs": 860.5095,
+        "replayMs": 40.0806,
+        "matchedSnapshots": 4586,
+        "rebasedSnapshots": 205,
+        "observedLocalJumps": 40,
+        "localJumpsAtTarget": 40
+      }
+    },
+    "up60_down80": {
+      "jumpMs": {
+        "n": 20,
+        "median": 8.73105,
+        "p95": 16.9013,
+        "p99": 17.3509
+      },
+      "firstPoseErrorMm": {
+        "n": 20,
+        "median": 0.0,
+        "p95": 3.999999997894577e-06,
+        "p99": 3.999999997894577e-06
+      },
+      "peakPoseErrorMm": {
+        "n": 20,
+        "median": 5.000000014021566e-05,
+        "p95": 0.00010000000005838672,
+        "p99": 0.00014400000003522706
+      },
+      "predictionMsPerFrame": {
+        "n": 14327,
+        "median": 0.0304,
+        "p95": 0.0824,
+        "p99": 0.249
+      },
+      "predictionMsAt60Neutrals": {
+        "n": 8709,
+        "median": 0.0335,
+        "p95": 0.0804,
+        "p99": 0.1597
+      },
+      "firstForecastAtTarget": 9,
+      "executedAtTarget": 20,
+      "predictionWork": {
+        "maxStepsPerFrame": 13,
+        "maxReplayStepsPerFrame": 12,
+        "forwardSteps": 7201,
+        "replayedSteps": 824,
+        "forwardMs": 428.945,
+        "replayMs": 34.7405,
+        "matchedSnapshots": 2316,
+        "rebasedSnapshots": 79,
+        "observedLocalJumps": 20,
+        "localJumpsAtTarget": 20
+      }
+    },
+    "down350_jitter30": {
+      "jumpMs": {
+        "n": 20,
+        "median": 1.0261,
+        "p95": 17.2499,
+        "p99": 17.3504
+      },
+      "firstPoseErrorMm": {
+        "n": 20,
+        "median": 0.0,
+        "p95": 3.000000026176508e-06,
+        "p99": 3.000000026176508e-06
+      },
+      "peakPoseErrorMm": {
+        "n": 20,
+        "median": 5.000000014021566e-05,
+        "p95": 5.000000014021566e-05,
+        "p99": 5.000000014021566e-05
+      },
+      "predictionMsPerFrame": {
+        "n": 14313,
+        "median": 0.0308,
+        "p95": 0.0844,
+        "p99": 0.3216
+      },
+      "predictionMsAt60Neutrals": {
+        "n": 8699,
+        "median": 0.034,
+        "p95": 0.0819,
+        "p99": 0.1558
+      },
+      "firstForecastAtTarget": 11,
+      "executedAtTarget": 20,
+      "predictionWork": {
+        "maxStepsPerFrame": 27,
+        "maxReplayStepsPerFrame": 26,
+        "forwardSteps": 7204,
+        "replayedSteps": 1763,
+        "forwardMs": 435.9737,
+        "replayMs": 53.0786,
+        "matchedSnapshots": 2314,
+        "rebasedSnapshots": 81,
+        "observedLocalJumps": 20,
+        "localJumpsAtTarget": 20
+      }
+    }
+  },
+  "players": [
+    {
+      "seat": 0,
+      "menuMs": 2190.784673702948,
+      "lobbyMs": 5.327958000000077,
+      "connectMs": 74.28295900000003,
+      "roomMs": 102.88183300000009,
+      "syncToControlMs": 96.44545799999982,
+      "menuAllocatedBytes": 87523039,
+      "timeToControlMs": 2469.722881702948,
+      "collections": 267,
+      "intervalMs": {
+        "n": 14676,
+        "median": 8.333375500001239,
+        "p95": 8.889917000004743,
+        "p99": 9.349374999999327,
+        "max": 125.68020800000568
+      },
+      "cpuMs": {
+        "n": 14676,
+        "median": 8.329709,
+        "p95": 8.79425,
+        "p99": 9.120542,
+        "max": 125.50525
+      },
+      "gpuMs": {
+        "n": 14676,
+        "median": 0.7133750477805734,
+        "p95": 1.4950416516512632,
+        "p99": 2.5897499872371554,
+        "max": 4.022749955765903
+      },
+      "gcAllocBytes": null,
+      "gcPauseNs": {
+        "n": 14676,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "worlds": {
+        "n": 14676,
+        "median": 1.0,
+        "p95": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      },
+      "managedBytes": {
+        "first": 5591040,
+        "peak": 16613376,
+        "last": 15220736
+      },
+      "unityBytes": {
+        "first": 93630841,
+        "peak": 93960417,
+        "last": 93955728
+      }
+    },
+    {
+      "seat": 1,
+      "menuMs": 2214.017045585034,
+      "lobbyMs": 5.094667000000275,
+      "connectMs": 66.32570799999993,
+      "roomMs": 132.3936670000001,
+      "syncToControlMs": 66.61150000000005,
+      "menuAllocatedBytes": 86399959,
+      "timeToControlMs": 2484.4425875850343,
+      "collections": 289,
+      "intervalMs": {
+        "n": 14699,
+        "median": 8.33370800000921,
+        "p95": 8.966040999993652,
+        "p99": 9.446042000007537,
+        "max": 111.67666699999756
+      },
+      "cpuMs": {
+        "n": 14699,
+        "median": 8.33,
+        "p95": 8.896125,
+        "p99": 9.292583,
+        "max": 111.605458
+      },
+      "gpuMs": {
+        "n": 14699,
+        "median": 0.8025416173040867,
+        "p95": 1.5469166683033109,
+        "p99": 2.6559167308732867,
+        "max": 4.78237506467849
+      },
+      "gcAllocBytes": null,
+      "gcPauseNs": {
+        "n": 14699,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "worlds": {
+        "n": 14699,
+        "median": 1.0,
+        "p95": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      },
+      "managedBytes": {
+        "first": 5640192,
+        "peak": 16056320,
+        "last": 15327232
+      },
+      "unityBytes": {
+        "first": 92612417,
+        "peak": 92943131,
+        "last": 92889111
+      }
+    },
+    {
+      "seat": 2,
+      "menuMs": 2206.617668750567,
+      "lobbyMs": 5.799040999999949,
+      "connectMs": 73.37883400000011,
+      "roomMs": 142.08220800000015,
+      "syncToControlMs": 58.357749999999875,
+      "menuAllocatedBytes": 87522807,
+      "timeToControlMs": 2486.2355017505674,
+      "collections": 301,
+      "intervalMs": {
+        "n": 14717,
+        "median": 8.331708000000049,
+        "p95": 8.961250000000476,
+        "p99": 9.496417000001145,
+        "max": 138.4181660000081
+      },
+      "cpuMs": {
+        "n": 14717,
+        "median": 8.330791,
+        "p95": 8.868083,
+        "p99": 9.239708,
+        "max": 138.518208
+      },
+      "gpuMs": {
+        "n": 14717,
+        "median": 0.7423750357702374,
+        "p95": 1.6071666032075882,
+        "p99": 2.7735832845792174,
+        "max": 4.897625069133937
+      },
+      "gcAllocBytes": null,
+      "gcPauseNs": {
+        "n": 14717,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "worlds": {
+        "n": 14717,
+        "median": 1.0,
+        "p95": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      },
+      "managedBytes": {
+        "first": 5636096,
+        "peak": 14942208,
+        "last": 12996608
+      },
+      "unityBytes": {
+        "first": 93703736,
+        "peak": 94029867,
+        "last": 94011239
+      }
+    },
+    {
+      "seat": 3,
+      "menuMs": 2213.7881256167802,
+      "lobbyMs": 5.407332999999959,
+      "connectMs": 66.53429200000005,
+      "roomMs": 140.9373330000001,
+      "syncToControlMs": 58.0096250000004,
+      "menuAllocatedBytes": 85560263,
+      "timeToControlMs": 2484.6767086167806,
+      "collections": 268,
+      "intervalMs": {
+        "n": 14674,
+        "median": 8.331709000000131,
+        "p95": 8.94612500000136,
+        "p99": 9.403959000010786,
+        "max": 144.07158299999878
+      },
+      "cpuMs": {
+        "n": 14674,
+        "median": 8.330646,
+        "p95": 8.872792,
+        "p99": 9.196208,
+        "max": 143.787875
+      },
+      "gpuMs": {
+        "n": 14674,
+        "median": 0.7974583422765136,
+        "p95": 1.5809583710506558,
+        "p99": 2.9237917624413967,
+        "max": 4.295499995350838
+      },
+      "gcAllocBytes": null,
+      "gcPauseNs": {
+        "n": 14674,
+        "median": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "worlds": {
+        "n": 14674,
+        "median": 1.0,
+        "p95": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      },
+      "managedBytes": {
+        "first": 5632000,
+        "peak": 16850944,
+        "last": 15036416
+      },
+      "unityBytes": {
+        "first": 91738769,
+        "peak": 92057738,
+        "last": 92040215
+      }
+    }
+  ]
+}

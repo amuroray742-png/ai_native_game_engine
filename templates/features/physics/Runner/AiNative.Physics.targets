@@ -2,6 +2,7 @@
   <PropertyGroup>
     <GamePhysicsRid Condition="$([MSBuild]::IsOSPlatform('Windows'))">win-x64</GamePhysicsRid>
     <GamePhysicsRid Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux-x64</GamePhysicsRid>
+    <GamePhysicsRid Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)' == 'Arm64'">osx-arm64</GamePhysicsRid>
     <GamePhysicsDirectory>$(MSBuildThisFileDirectory)../artifacts/physics/$(GamePhysicsRid)/</GamePhysicsDirectory>
   </PropertyGroup>
   <ItemGroup>

@@ -52,8 +52,20 @@ def run_path(run_id, project=None):
     return directory / run_id
 
 
+def retry_sharing_violation(operation):
+    # Windows 上读取和原子替换相遇时，任一方都可能暂时无法打开文件。
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            return operation()
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.02)
+
+
 def load(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(retry_sharing_violation(lambda: path.read_text(encoding="utf-8")))
 
 
 def save(path, value):
@@ -63,16 +75,7 @@ def save(path, value):
         json.dump(value, file, indent=2)
         file.write("\n")
     try:
-        deadline = time.monotonic() + 2
-        while True:
-            try:
-                os.replace(file.name, path)
-                return
-            except PermissionError:
-                # Windows 上的读取者可能短暂阻止替换仍然打开的文件。
-                if time.monotonic() >= deadline:
-                    raise
-                time.sleep(0.02)
+        retry_sharing_violation(lambda: os.replace(file.name, path))
     finally:
         Path(file.name).unlink(missing_ok=True)
 
@@ -132,11 +135,9 @@ def provision(run, dynamic_ports, ports, game="grid-game", project=None):
         with tempfile.TemporaryDirectory(dir=run) as temporary:
             key = Path(temporary) / "private.pem"
             cert = Path(temporary) / "cert.pem"
-            subprocess.run(["openssl", "req", "-config", os.devnull, "-x509", "-newkey", "rsa:2048", "-nodes",
+            subprocess.run(["openssl", "req", "-config", str(Path(__file__).with_name("local-leaf.cnf")), "-x509", "-newkey", "rsa:2048", "-nodes",
                             "-keyout", str(key), "-out", str(cert), "-days", "2",
-                            "-subj", "/CN=" + name, "-addext", "basicConstraints=critical,CA:FALSE",
-                            "-addext", "keyUsage=critical,digitalSignature",
-                            "-addext", "extendedKeyUsage=critical,serverAuth,clientAuth"],
+                            "-subj", "/CN=" + name],
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["openssl", "pkcs12", "-export", "-inkey", str(key), "-in", str(cert),
                             "-out", str(run / (name + ".pfx")), "-passout", "pass:"], check=True)

@@ -9,6 +9,7 @@ import sys
 import time
 
 from local_run import ROOT, RESULTS, check_service_logs, load, new_id, run_path, save
+from player_baseline import player_baseline
 from start_local import start
 from stop_local import stop
 
@@ -110,6 +111,7 @@ def verify(run_id, built_player, benchmark=False):
         stop(manifest)
     check_service_logs(manifest.parent, load(manifest)["services"])
     if benchmark:
+        player_baseline(report)
         for trace in manifest.parent.glob("authority-*.csv"):
             shutil.copyfile(trace, report / trace.name)
     multiplayer_logs = [f"arena-{i}.log" for i in range(4)]
@@ -123,7 +125,7 @@ def verify(run_id, built_player, benchmark=False):
     save(report / "summary.json", {"app": str(app), "backend": "IL2CPP", "graphics": "Metal" if mac else "Direct3D11",
          "architecture": "arm64" if mac else "x64",
          "sha256": {p.name: sha256(p) for p in binaries}, "single": single,
-         "arena": match, "arenaBenchmark": benchmark,
+         "arena": match, "arenaBenchmark": benchmark, "playerTimings": benchmark,
          "services": load(manifest)["state"]})
     print(report / "summary.json")
 

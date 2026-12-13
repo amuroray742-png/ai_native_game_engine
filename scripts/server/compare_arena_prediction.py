@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 from statistics import median
+from player_baseline import player_baseline
 
 
 def rows(path):
@@ -42,6 +43,8 @@ def summarize(report):
     if len(room_ids) != 1:
         raise ValueError(f"Expected one authoritative match in {report}, found {len(room_ids)}")
     result = {"sha256": summary["sha256"], "arena": summary["arena"], "replayedSteps": replayed, "profiles": {}}
+    if summary.get("playerTimings") or any(report.glob("timing-*.csv")):
+        result["players"] = player_baseline(report)
     for profile, seats in {"LAN": [0, 3], "up60_down80": [1], "down350_jitter30": [2]}.items():
         events = [r for seat in seats for r in rows(report / f"bench-{seat}.csv")]
         jumps = [float(r["value"]) for r in events if r["kind"] == "jump_ms"]

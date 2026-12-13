@@ -12,10 +12,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from build_native import native_revision, toolchain
+from build_native import desktop_library, native_revision, toolchain
 from game_files import Changes, exclusive
 from game_native import host_library, native_files, valid_native
 from new_game import ROOT
+from server import local_run
 from test_new_game import cli, run
 
 SCENE = "Unity/Assets/StreamingAssets/game.scenario.json"
@@ -45,6 +46,24 @@ def roundtrip(game, score, tag):
     assert cli(game, "run", "--snapshot", snapshot, "--commands", "click.commands.json")["observation"] == score * 2
 
 
+class ManifestReadTests(unittest.TestCase):
+    def test_retry_sharing_violation_only_until_deadline(self):
+        path = mock.Mock()
+        path.read_text.side_effect = [PermissionError(), '{"state":"stopped"}']
+        with mock.patch.object(local_run.time, "sleep") as sleep:
+            self.assertEqual(local_run.load(path), {"state": "stopped"})
+            sleep.assert_called_once_with(0.02)
+
+        path.read_text.side_effect = PermissionError()
+        with mock.patch.object(local_run.time, "monotonic", side_effect=[0, 2]):
+            with self.assertRaises(PermissionError):
+                local_run.load(path)
+
+        path.read_text.side_effect = FileNotFoundError()
+        with self.assertRaises(FileNotFoundError):
+            local_run.load(path)
+
+
 class FeatureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -53,10 +72,41 @@ class FeatureTests(unittest.TestCase):
         cls.addClassCleanup(environment.stop)
         # CI 已在框架检出中构建固定版本的桥接。
         # 新克隆的游戏仅共享经校验的原生缓存，源码、生成的 Unity 插件和游戏输出均独立。
-        cls.supports_physics = (platform.system() in ("Windows", "Linux") and
-                                platform.machine().lower() in ("amd64", "x86_64"))
+        cls.supports_physics = ((platform.system() == "Darwin" and platform.machine() == "arm64") or
+                                (platform.system() in ("Windows", "Linux") and
+                                 platform.machine().lower() in ("amd64", "x86_64")))
         if cls.supports_physics:
             native_files(ROOT)
+
+    def test_installed_physics_upgrade_respects_custom_loader(self):
+        from game_features import upgrade_physics_runner
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp).resolve()
+            runner = game / "Runner"
+            runner.mkdir()
+            templates = Path("templates/features/physics/Runner")
+            shutil.copytree(ROOT / templates, game / "Framework" / templates)
+            for name in ("GamePhysicsLoader.cs", "AiNative.Physics.targets"):
+                old = subprocess.check_output(["git", "show", "2d96cb5:" + (templates / name).as_posix()], cwd=ROOT)
+                (runner / name).write_bytes(old.replace(b"\n", b"\r\n"))
+            edits = Changes(game)
+            upgrade_physics_runner(edits)
+            edits.apply()
+            for name in ("GamePhysicsLoader.cs", "AiNative.Physics.targets"):
+                self.assertEqual((runner / name).read_bytes(), (ROOT / templates / name).read_bytes())
+            (runner / "GamePhysicsLoader.cs").write_bytes(b"// customized")
+            (runner / "AiNative.Physics.targets").rename(runner / "Custom.targets")
+            edits = Changes(game)
+            upgrade_physics_runner(edits)
+            self.assertFalse(edits.edits)
+
+    def test_platform_mapping(self):
+        self.assertEqual(desktop_library("Darwin", "arm64"), ("osx-arm64", "libainative_jolt.dylib"))
+        self.assertEqual(desktop_library("Linux", "x86_64"), ("linux-x64", "libainative_jolt.so"))
+        self.assertEqual(desktop_library("Windows", "amd64"), ("win-x64", "ainative_jolt.dll"))
+        for system, cpu in (("Darwin", "x86_64"), ("Linux", "arm64"), ("Windows", "arm64")):
+            with self.assertRaises(RuntimeError):
+                desktop_library(system, cpu)
 
     def test_toolchain_and_dirty_build_diagnostics(self):
         with mock.patch("build_native.shutil.which", return_value=None):
@@ -122,7 +172,7 @@ class FeatureTests(unittest.TestCase):
 
     def test_create_combinations_and_relocate(self):
         with tempfile.TemporaryDirectory(prefix="games-") as tmp:
-            parent = Path(tmp)
+            parent = Path(tmp).resolve()
             for physics in ((False, True) if self.supports_physics else (False,)):
                 for multi in (False, True):
                     with self.subTest(physics=physics, multiplayer=multi):
@@ -136,6 +186,10 @@ class FeatureTests(unittest.TestCase):
                         self.assertEqual((plugins / "Google.Protobuf.dll").is_file(), multi)
                         self.assertEqual((game / "Server/Server.csproj").is_file(), multi)
                         self.assertEqual((plugins / "AiNative.Physics.Jolt.dll").is_file(), physics)
+                        if physics:
+                            rid, filename = host_library()
+                            plugin = plugins / ("macOS" if rid == "osx-arm64" else "x86_64") / filename
+                            self.assertEqual(plugin.read_bytes(), (game / "artifacts/physics" / rid / filename).read_bytes())
                         roundtrip(game, 1, "initial")
                         if physics and multi:
                             self.check_clone(game, parent)
@@ -221,7 +275,7 @@ class FeatureTests(unittest.TestCase):
         services = json.loads((game / template).read_bytes())["services"]
         for service in services:
             name = service["serviceId"]
-            run(certs, "openssl", "req", "-config", os.devnull, "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+            run(certs, "openssl", "req", "-config", str(ROOT / "scripts/server/local-leaf.cnf"), "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                 "-subj", "/CN=" + name, "-keyout", name + ".key", "-outform", "DER", "-out", name + ".cer")
         identity = cli(game, "describe", "--scenario", SCENE)
         output = subprocess.check_output(["dotnet", "Server/bin/Debug/net10.0/Server.dll", template, str(certs)],
@@ -239,14 +293,16 @@ class FeatureTests(unittest.TestCase):
         (probe / "Probe.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup>
   <ItemGroup><ProjectReference Include="../Server/Server.csproj" /></ItemGroup>
+  <ItemGroup><Compile Include="../Runner/GamePhysicsLoader.cs" Link="GamePhysicsLoader.cs" /></ItemGroup>
   <Import Project="../Runner/AiNative.Physics.targets" />
 </Project>""", encoding="utf-8")
         shutil.copyfile(ROOT / "tests/scaffold/DependencyProbe.cs", probe / "Program.cs")
-        self.assertIn("Dependencies verified", run(game, "dotnet", "run", "--project", str(probe)))
+        run(game, "dotnet", "build", str(probe), "-m:1")
+        self.assertIn("Dependencies verified", run(game, "dotnet", str(probe / "bin/Debug/net10.0/Probe.dll")))
 
     def test_upgrade_original_starter_and_retry_conflicts(self):
         with tempfile.TemporaryDirectory(prefix="legacy-") as tmp:
-            parent = Path(tmp)
+            parent = Path(tmp).resolve()
             old = parent / "Framework at PR54"
             run(parent, "git", "clone", "--no-hardlinks", "--no-checkout", "--", str(ROOT), str(old))
             run(old, "git", "checkout", "--detach", LEGACY)

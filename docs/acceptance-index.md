@@ -3,6 +3,8 @@ Total output lines: 264
 
 # 当前验收总索引
 
+[独立游戏与桌面性能验收入口](desktop-baseline.md)
+
 本页按能力列出实现、对应版本的验收环境与待补证据。复现当前玩法从[项目入口](../README.md)开始，下一轮交付与测量顺序见[工程路线图](roadmap.md)。
 
 2026-12-13 的[固定步、原生桥、诊断与宿主回归](architecture-fixes.md)记录本次 macOS ARM64 工作区的验证结果和复现方法。

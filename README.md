@@ -1,5 +1,7 @@
 # AI Native 游戏框架
 
+[独立游戏跨平台接入与 Player 性能基线](docs/desktop-baseline.md)
+
 GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 模拟内核、快照、回放和无头 CLI。GridGame 支持双人联机，PhysicsSandbox 提供桌面单机球赛和 2～4 人联机球赛。掉线后可以换网关重连。公开 TCP 与服务间双向 TLS 使用 Protobuf v2，部署配置、CLI 文本、场景、快照与回放使用 JSON。[框架契约](docs/framework-v2.md) · [联机协议](docs/server-protocol.md)
 
 | 我想做什么 | 从哪里开始 |

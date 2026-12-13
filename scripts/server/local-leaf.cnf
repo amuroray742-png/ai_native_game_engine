@@ -1,0 +1,12 @@
+# 本机夹具通过 -subj 为每个角色传入独立的 CN。
+[req]
+distinguished_name = subject
+x509_extensions = leaf
+
+[subject]
+commonName = service
+
+[leaf]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = critical,serverAuth,clientAuth

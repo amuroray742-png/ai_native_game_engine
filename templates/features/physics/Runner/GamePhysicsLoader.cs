@@ -7,7 +7,14 @@ using AiNative.Physics.Jolt;
 internal static class GamePhysicsLoader
 {
     private static readonly Lazy<IntPtr> Library = new(() => NativeLibrary.Load(Path.Combine(
-        AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "ainative_jolt.dll" : "libainative_jolt.so")));
+        AppContext.BaseDirectory, LibraryName())));
+
+    private static string LibraryName()
+    {
+        if (OperatingSystem.IsMacOS()) { return "libainative_jolt.dylib"; }
+        if (OperatingSystem.IsWindows()) { return "ainative_jolt.dll"; }
+        return "libainative_jolt.so";
+    }
 
     [ModuleInitializer]
     internal static void Register()
