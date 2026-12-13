@@ -100,6 +100,8 @@ PhysicsSandbox 游戏 JSON 中的有限 binary32 数值沿用 .NET CLI 的最短
 
 ## CLI 和比较语义
 
+交互式 `session` 的逐行请求、动作查询、存档槽和复现工具见[交互协议](agent-play.md)。它复用 v2 快照与命令，文件格式保持不变。
+
 - `games` 列出模块，`describe --game ID` 描述模块。`describe --scenario FILE` 经游戏模块校验和规范化配置后输出 `ScenarioDescribed`，其中 `data` 提供游戏标识、整数版本和配置摘要，供部署工具复用。
 - `run (--scenario FILE --seed N | --snapshot FILE) --commands FILE`，可带 `--snapshot-out FILE`、`--replay-out FILE` 和 `--trace MODE`。
 - inspect --snapshot FILE；replay --input FILE；恢复类入口可带 --expect-config SCENE。

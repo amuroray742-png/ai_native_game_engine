@@ -35,6 +35,35 @@ namespace AiNative.PhysicsSandbox.Hosting
             writer.WriteStartArray("commands");
             writer.WriteStringValue("Input(seat, stickX, stickZ, jump); integer stick coordinates inside a radius of 100");
             writer.WriteEndArray();
+            writer.WriteStartObject("commandSchema");
+            writer.WriteStartObject("Input");
+            writer.WriteStartObject("seat");
+            writer.WriteNumber("min", 0);
+            writer.WriteNumber("max", 3);
+            writer.WriteEndObject();
+            writer.WriteStartObject("stickX");
+            writer.WriteNumber("min", -100);
+            writer.WriteNumber("max", 100);
+            writer.WriteEndObject();
+            writer.WriteStartObject("stickZ");
+            writer.WriteNumber("min", -100);
+            writer.WriteNumber("max", 100);
+            writer.WriteEndObject();
+            writer.WriteString("jump", "boolean");
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+            writer.WriteNumber("stickRadius", 100);
+            writer.WriteStartArray("events");
+            writer.WriteStringValue("ContactStarted");
+            writer.WriteStringValue("ContactEnded");
+            writer.WriteEndArray();
+            writer.WriteString("objective", "Last surviving seat");
+            writer.WriteString("terminalField", "outcomeTick");
+            writer.WriteStartArray("errors");
+            writer.WriteStringValue("MatchFinished");
+            writer.WriteStringValue("UnknownSeat");
+            writer.WriteStringValue("PlayerEliminated");
+            writer.WriteEndArray();
             writer.WriteString("observation", "player seats, lives, ball IDs, jump cooldowns, winner and body poses; ordered contact events");
             writer.WriteEndObject();
         });
@@ -128,8 +157,35 @@ namespace AiNative.PhysicsSandbox.Hosting
         }
     }
 
-    public sealed class ArenaHost : HostedGame<ArenaInput, ArenaView, ArenaCheckpoint>
+    public sealed class ArenaHost : HostedGame<ArenaInput, ArenaView, ArenaCheckpoint>, IGameActions
     {
+
+        public bool Exhaustive => false;
+
+        public IEnumerable<JsonElement> AvailableActions()
+        {
+            ArenaView view = Runtime.GetState();
+            if (view.OutcomeTick.HasValue)
+            { yield break; }
+            foreach (ArenaPlayer player in view.Players)
+            {
+                if (player.Lives == 0)
+                { continue; }
+                yield return Encode(0, 0, false);
+                yield return Encode(100, 0, false);
+                yield return Encode(-100, 0, false);
+                yield return Encode(0, 100, false);
+                yield return Encode(0, -100, false);
+                if (view.Tick >= player.NextJumpTick)
+                {
+                    yield return Encode(player.StickX, player.StickZ, true);
+                }
+
+                JsonElement Encode(int x, int z, bool jump) =>
+                    JsonData.Write(w => ArenaData.WriteCommand(w, new ArenaInput(player.Seat, x, z, jump)));
+            }
+        }
+
         internal ArenaHost(SimulationRuntime<ArenaInput, ArenaView, ArenaCheckpoint> runtime) : base(runtime) { }
         public SimulationSnapshot<ArenaCheckpoint> CaptureCheckpoint() => Runtime.ExportState();
         protected override ArenaInput ReadCommand(JsonElement command) => ArenaData.ReadCommand(command);

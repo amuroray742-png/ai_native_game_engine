@@ -22,6 +22,15 @@ namespace ClickGame
             writer.WriteStartArray("commands");
             writer.WriteStringValue("Click");
             writer.WriteEndArray();
+            writer.WriteStartObject("commandSchema");
+            writer.WriteStartObject("Click");
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+            writer.WriteString("objective", "Increase the score");
+            writer.WriteStartArray("errors");
+            writer.WriteStringValue("ScoreLimit");
+            writer.WriteEndArray();
+            writer.WriteString("observation", "int32");
             writer.WriteEndObject();
         });
 
@@ -82,8 +91,24 @@ namespace ClickGame
         }
     }
 
-    public sealed class ScoreSession : HostedGame<Click, int, int>
+    public sealed class ScoreSession : HostedGame<Click, int, int>, IGameActions
     {
+
+        public bool Exhaustive => true;
+        public IEnumerable<JsonElement> AvailableActions()
+        {
+            using var trial = new ScoreRules(Runtime.GetState());
+            if (trial.Execute(new Click(), new DeterministicRandom(RandomState)).Succeeded)
+            {
+                yield return JsonData.Write(w =>
+                {
+                    w.WriteStartObject();
+                    w.WriteString("type", "Click");
+                    w.WriteEndObject();
+                });
+            }
+        }
+
         internal ScoreSession(SimulationRuntime<Click, int, int> runtime) : base(runtime) { }
         protected override Click ReadCommand(JsonElement value) => ScoreModule.DecodeClick(value);
         protected override void WriteObservation(Utf8JsonWriter writer, int value) => writer.WriteNumberValue(value);

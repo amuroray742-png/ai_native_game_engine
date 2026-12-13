@@ -18,6 +18,8 @@ python Framework/scripts/game.py run
 
 默认选择 basic、单机、无物理。可选 `--mode singleplayer` 或 `multiplayer`。最后一个模板自动选用物理，其他模板可独立添加 `--physics`。打开 Unity/Assets/Scenes/Main.unity 后按 Play。回合游戏单机共用设备，实时游戏在联机时共同控制。开局、输入校验与结算在 Unity、Runner 和可选的 Server 共用的规则里完成。实时模板采用通用权威房间，未开启预测和迟到回算。玩法源码归游戏仓库所有，生成或升级时无需在框架里注册新游戏。
 
+用程序驱动一局或批量验证时，可以运行 `python Framework/scripts/game.py session` 或 [fuzz、balance、reproduce 和 shrink](agent-play.md)。
+
 ## 在游戏根目录执行
 
 ```sh

@@ -11,6 +11,7 @@ GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 
 | 在本机玩双人 GridGame | [启动六进程服务器](examples/server/GridGame/README.md)，再按[双人联机步骤](examples/unity/GridGame/README.md#双人联机)连接两个客户端 |
 | 玩 2～4 人 PhysicsSandbox 球赛 | [开服、建房和加入步骤](examples/unity/PhysicsSandbox/README.md#联机球赛) · [Android 摇杆试玩](examples/unity/PhysicsSandbox/README.md#android-球赛) |
 | 查某项能力在哪个版本和平台验过 | [验收总索引](docs/acceptance-index.md)按模块列出环境、证据和缺口。主线 `af47aed` 的 Windows、Linux 无头作业及平台比较已通过。[CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
+| 用程序操控游戏 | [交互式 JSON 会话、动作查询、随机验证与批量对局](docs/agent-play.md) |
 | 决定下一项工程工作 | [工程路线图](docs/roadmap.md)记录六进程[性能对照结果](docs/server-protocol-load-comparison.md)、优化决定和下一款多人游戏的验证目标 |
 
 生成器使用当前 Git 提交和 `origin` 地址锁定框架。如果使用本地镜像，加 `--framework-url <可共享的框架仓库地址>`。新游戏可放在框架外的任意新目录或空目录。

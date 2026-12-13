@@ -5,6 +5,8 @@ Total output lines: 264
 
 [独立游戏与桌面性能验收入口](desktop-baseline.md)
 
+智能体会话见[输入缩减与对局验证](agent-play.md#开发验证)。
+
 独立项目见[模板、Runner 与 Unity 对照验收](game-tools.md#验收范围)。
 
 本页按能力列出实现、对应版本的验收环境与待补证据。复现当前玩法从[项目入口](../README.md)开始，下一轮交付与测量顺序见[工程路线图](roadmap.md)。

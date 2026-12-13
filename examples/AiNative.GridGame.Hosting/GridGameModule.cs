@@ -24,6 +24,56 @@ namespace AiNative.GridGame.Hosting
             writer.WriteStringValue("Attack(side, unitId, targetId)");
             writer.WriteStringValue("EndTurn(side)");
             writer.WriteEndArray();
+            writer.WriteStartObject("commandSchema");
+            writer.WriteStartObject("Move");
+            writer.WriteStartArray("side");
+            writer.WriteStringValue("A");
+            writer.WriteStringValue("B");
+            writer.WriteEndArray();
+            writer.WriteString("unitId", "int32");
+            writer.WriteStartArray("direction");
+            writer.WriteStringValue("Up");
+            writer.WriteStringValue("Down");
+            writer.WriteStringValue("Left");
+            writer.WriteStringValue("Right");
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+            writer.WriteStartObject("Attack");
+            writer.WriteStartArray("side");
+            writer.WriteStringValue("A");
+            writer.WriteStringValue("B");
+            writer.WriteEndArray();
+            writer.WriteString("unitId", "int32");
+            writer.WriteString("targetId", "int32");
+            writer.WriteEndObject();
+            writer.WriteStartObject("EndTurn");
+            writer.WriteStartArray("side");
+            writer.WriteStringValue("A");
+            writer.WriteStringValue("B");
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+            writer.WriteStartArray("events");
+            writer.WriteStringValue("UnitMoved");
+            writer.WriteStringValue("UnitDamaged");
+            writer.WriteStringValue("TurnChanged");
+            writer.WriteStringValue("GameEnded");
+            writer.WriteEndArray();
+            writer.WriteString("objective", "First opposing unit defeated");
+            writer.WriteString("terminalField", "winner");
+            writer.WriteStartArray("errors");
+            writer.WriteStringValue("GameFinished");
+            writer.WriteStringValue("NotYourTurn");
+            writer.WriteStringValue("UnknownUnit");
+            writer.WriteStringValue("NotYourUnit");
+            writer.WriteStringValue("OutOfBounds");
+            writer.WriteStringValue("Blocked");
+            writer.WriteStringValue("Occupied");
+            writer.WriteStringValue("NoActionPoints");
+            writer.WriteStringValue("UnknownTarget");
+            writer.WriteStringValue("FriendlyTarget");
+            writer.WriteStringValue("NotAdjacent");
+            writer.WriteEndArray();
             writer.WriteString("observation", "units, activeSide, actionPoints, turnIndex, winner");
             writer.WriteEndObject();
         });
@@ -146,8 +196,50 @@ namespace AiNative.GridGame.Hosting
         }
     }
 
-    public sealed class GridHost : HostedGame<GridCommand, GridGameView, GridGameState>
+    public sealed class GridHost : HostedGame<GridCommand, GridGameView, GridGameState>, IGameActions
     {
+
+        public bool Exhaustive => true;
+
+        public IEnumerable<JsonElement> AvailableActions()
+        {
+            GridGameState state = Runtime.CaptureGameState();
+            if (state.Winner.HasValue)
+            { yield break; }
+            foreach (GridCommand command in Candidates(state))
+            {
+                // 复用权威规则。每个候选使用独立副本，查询不提交输入也不推进原局。
+                using var trial = GridGameRules.Restore(state);
+                if (trial.Execute(command, new DeterministicRandom(RandomState)).Succeeded)
+                {
+                    yield return GridGameModule.EncodePlayCommand(command);
+                }
+            }
+        }
+
+        private static IEnumerable<GridCommand> Candidates(GridGameState state)
+        {
+            var side = state.ActiveSide;
+            if (state.ActionPoints > 0)
+            {
+                foreach (var unit in state.Units)
+                {
+                    if (unit.Side != side)
+                    { continue; }
+                    foreach (MoveDirection direction in Enum.GetValues(typeof(MoveDirection)))
+                    {
+                        yield return new Move(side, unit.Id, direction);
+                    }
+                    foreach (var target in state.Units)
+                    {
+                        if (target.Side != side)
+                        { yield return new Attack(side, unit.Id, target.Id); }
+                    }
+                }
+            }
+            yield return new EndTurn(side);
+        }
+
         internal GridHost(SimulationRuntime<GridCommand, GridGameView, GridGameState> runtime, SequentialPresentationQueue<GridGameView>? frames = null)
             : base(runtime, frames) { }
         protected override GridCommand ReadCommand(JsonElement command) => GridData.ReadCommand(command, "$.command");

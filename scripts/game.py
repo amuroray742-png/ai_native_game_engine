@@ -1,5 +1,6 @@
 """Create a standalone Unity game, add optional dependencies, or restore them."""
 import argparse
+import agent_play
 from game_template import PRESETS
 import game_tools
 from pathlib import Path
@@ -91,9 +92,15 @@ def main():
     stop = actions.add_parser("stop")
     stop.add_argument("manifest", type=Path)
     game_tools.register(commands)
+    agent_play.register(commands, Path(game_tools.SCENE))
     args = parser.parse_args()
     root = Path.cwd().resolve()
     try:
+        if args.action in ("session", "balance", "fuzz", "reproduce", "shrink"):
+            installed_features(root)
+            game_tools.compile_game(root, set())
+            agent_play.execute(args, root / game_tools.RUNNER)
+            return
         if args.action not in ("server", "prepare", "add", "create"):
             game_tools.run_tool(root, installed_features(root, upgrading=args.action == "upgrade"), args)
             return
@@ -142,7 +149,7 @@ def main():
                 print("No features selected.")
                 return
         configure(root, selected)
-    except (OSError, ValueError, RuntimeError, KeyError, ET.ParseError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, RuntimeError, KeyError, IndexError, TypeError, ET.ParseError, subprocess.SubprocessError, agent_play.Finding) as error:
         parser.exit(1, f"Could not {args.action} game: {error}\n")
 
 

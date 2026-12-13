@@ -62,6 +62,8 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - run: dotnet test --no-build --no-restore --logger trx --results-directory TestResults/unit
+      - name: Verify interactive agents, deterministic batches and reduced reproductions
+        run: python scripts/test_agent_play.py -v
       - run: dotnet format --verify-no-changes --no-restore
       - name: V2 real process acceptance
         id: acceptance

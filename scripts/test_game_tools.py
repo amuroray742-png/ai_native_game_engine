@@ -38,6 +38,8 @@ class GameToolsTests(unittest.TestCase):
                     report = result["reports"][0]
                     self.assertEqual(report["observation"]["result"], outcome)
                     self.assertEqual(report["rejected"], 0)
+                    run(game, *TOOL, "fuzz", "--seeds", "1", "--ticks", "12", "--output", "TestResults/fuzz")
+                    self.assertTrue(json.loads((game / "TestResults/fuzz/summary.json").read_bytes())["passed"])
                     self.assertEqual(report["replay"], "ReplayMatched")
                     server = json.loads(run(game, "dotnet", "Server/bin/Release/net10.0/Server.dll", "demo"))
                     self.assertEqual(server, report["observation"])
