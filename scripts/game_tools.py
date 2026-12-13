@@ -189,6 +189,9 @@ def build(root, features, args):
     out.mkdir(parents=True, exist_ok=False)
     command = ["unity", "build", str(root / "Unity"), "--target", target, "--timeout", "1800",
                "--output", str(out / filename), "--format", "json", "--log-file", str(out / "build.log")]
+    if args.target == "macos":
+        # Unity CLI treats .app as a directory. Writing its manifest there breaks the signed bundle.
+        command.extend(["--provenance-path", str(out / "unity-build.provenance.json")])
     if "multiplayer" in features:
         command.extend(["--execute-method", "GameRooms.Editor.RoomMenuBuild.BuildPlayer"])
     subprocess.run(command, cwd=root, check=True)

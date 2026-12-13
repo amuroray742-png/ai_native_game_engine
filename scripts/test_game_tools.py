@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import game_tools
 import game_upgrade
 
 from new_game import ROOT, create
@@ -17,6 +18,22 @@ URL = "https://framework.invalid/game-tools.git"
 
 
 class GameToolsTests(unittest.TestCase):
+    def test_mac_build_keeps_provenance_outside_the_signed_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp).resolve()
+            output = game / "player"
+            args = mock.Mock(target="macos", output=output)
+
+            def build_player(command, **kwargs):
+                bundle = Path(command[command.index("--output") + 1])
+                manifest = Path(command[command.index("--provenance-path") + 1])
+                self.assertEqual(bundle, output / "Game.app")
+                self.assertEqual(manifest, output / "unity-build.provenance.json")
+                bundle.mkdir()
+
+            with mock.patch("game_tools.doctor"), mock.patch("game_tools.subprocess.run", side_effect=build_player):
+                game_tools.build(game, {"multiplayer"}, args)
+
     def test_templates_finish_replay_and_restore(self):
         with tempfile.TemporaryDirectory(prefix="play-") as tmp:
             parent = Path(tmp).resolve()
@@ -38,6 +55,8 @@ class GameToolsTests(unittest.TestCase):
                     report = result["reports"][0]
                     self.assertEqual(report["observation"]["result"], outcome)
                     self.assertEqual(report["rejected"], 0)
+                    run(game, *TOOL, "fuzz", "--seeds", "1", "--ticks", "12", "--output", "TestResults/fuzz")
+                    self.assertTrue(json.loads((game / "TestResults/fuzz/summary.json").read_bytes())["passed"])
                     self.assertEqual(report["replay"], "ReplayMatched")
                     server = json.loads(run(game, "dotnet", "Server/bin/Release/net10.0/Server.dll", "demo"))
                     self.assertEqual(server, report["observation"])

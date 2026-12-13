@@ -49,6 +49,34 @@ namespace Challenge
             w.WriteStringValue("Left(seat)");
             w.WriteStringValue("Right(seat)");
             w.WriteEndArray();
+            w.WriteStartObject("commandSchema");
+            w.WriteStartObject("Left");
+            w.WriteStartObject("seat");
+            w.WriteNumber("min", 0);
+            w.WriteNumber("max", 1);
+            w.WriteEndObject();
+            w.WriteEndObject();
+            w.WriteStartObject("Right");
+            w.WriteStartObject("seat");
+            w.WriteNumber("min", 0);
+            w.WriteNumber("max", 1);
+            w.WriteEndObject();
+            w.WriteEndObject();
+            w.WriteEndObject();
+            w.WriteStartObject("configurationSchema");
+            w.WriteStartObject("goal");
+            w.WriteNumber("min", 3);
+            w.WriteNumber("max", 15);
+            w.WriteEndObject();
+            w.WriteEndObject();
+            w.WriteString("terminalField", "result");
+            w.WriteStartArray("observationFields");
+            w.WriteStringValue("position");
+            w.WriteStringValue("goal");
+            w.WriteStringValue("turn");
+            w.WriteStringValue("remaining");
+            w.WriteStringValue("result");
+            w.WriteEndArray();
             w.WriteEndObject();
         });
 
@@ -118,8 +146,25 @@ namespace Challenge
         }
     }
 
-    public sealed class ChallengeSession : HostedGame<Choice, Board, RoundState>, IGameCompletion, IPlayerGameInput
+    public sealed class ChallengeSession : HostedGame<Choice, Board, RoundState>, IGameCompletion, IPlayerGameInput, IGameActions
     {
+
+        public bool Exhaustive => true;
+        public IEnumerable<JsonElement> AvailableActions()
+        {
+            Board board = Runtime.GetState();
+            if (board.Result.Length != 0) { yield break; }
+            for (int seat = 0; seat < 2; seat++)
+            {
+                if (Round.Id == "last-stone" && board.Turn != seat) { continue; }
+                yield return ChallengeModule.Encode(new Choice(seat, false));
+                if (Round.Id != "last-stone" || board.Remaining >= 2)
+                {
+                    yield return ChallengeModule.Encode(new Choice(seat, true));
+                }
+            }
+        }
+
         internal ChallengeSession(SimulationRuntime<Choice, Board, RoundState> runtime) : base(runtime) { }
         public bool IsFinished => Runtime.GetState().Result.Length > 0;
         public bool LocalHotSeat { private get; set; }

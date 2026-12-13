@@ -15,7 +15,10 @@ namespace AiNative.Headless
             _environment = environment ?? BuildEnvironment.Current;
         }
 
-        public int Run(string[] args, TextWriter output, TextWriter error)
+        public int Run(string[] args, TextWriter output, TextWriter error) => Run(args, Console.In, output, error);
+
+        /// <summary>仅 session 按行读取输入，逐条写回并刷新，结束时由调用者关闭流。</summary>
+        public int Run(string[] args, TextReader input, TextWriter output, TextWriter error)
         {
             var response = new CliResponse();
             try
@@ -23,7 +26,17 @@ namespace AiNative.Headless
                 CliOptions options = CliOptions.Parse(args);
                 if (options.Mode == "help")
                 {
-                    output.WriteLine("v2: games | describe (--game ID | --scenario FILE) | run (--scenario FILE --seed N | --snapshot FILE) --commands FILE [--snapshot-out FILE] [--trace full|digest|interval:N|tail:N] [--replay-out FILE] | inspect --snapshot FILE | replay --input FILE | compare --expected FILE --actual FILE");
+                    output.WriteLine("v2: games | describe (--game ID | --scenario FILE) | session (--scenario FILE --seed N | --snapshot FILE) | run (--scenario FILE --seed N | --snapshot FILE) --commands FILE [--snapshot-out FILE] [--trace full|digest|interval:N|tail:N] [--replay-out FILE] | inspect --snapshot FILE | replay --input FILE | compare --expected FILE --actual FILE");
+                    return 0;
+                }
+                if (options.Mode == "session")
+                {
+                    SnapshotData? snapshot = options.Get("--snapshot") is string path ? StateCodec.Read(Read(path), _registry) : null;
+                    var (module, configuration) = snapshot == null
+                        ? ReadScene(options.Required("--scenario"))
+                        : (snapshot.Module, snapshot.Configuration);
+                    using var session = new InteractiveSession(_registry, module, configuration, _environment(module), options.Seed, snapshot);
+                    session.Process(input, output);
                     return 0;
                 }
                 Execute(options, response);

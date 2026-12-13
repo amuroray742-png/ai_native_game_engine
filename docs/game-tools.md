@@ -18,6 +18,8 @@ python Framework/scripts/game.py run
 
 默认选择 basic、单机、无物理。可选 `--mode singleplayer` 或 `multiplayer`。最后一个模板自动选用物理，其他模板可独立添加 `--physics`。打开 Unity/Assets/Scenes/Main.unity 后按 Play。回合游戏单机共用设备，实时游戏在联机时共同控制。开局、输入校验与结算在 Unity、Runner 和可选的 Server 共用的规则里完成。实时模板采用通用权威房间，未开启预测和迟到回算。玩法源码归游戏仓库所有，生成或升级时无需在框架里注册新游戏。
 
+用程序驱动一局或批量验证时，可以运行 `python Framework/scripts/game.py session` 或 [fuzz、balance、reproduce 和 shrink](agent-play.md)。
+
 ## 在游戏根目录执行
 
 ```sh
@@ -31,7 +33,7 @@ python Framework/scripts/game.py build --target macos --output TestResults/playe
 - doctor 检查工具、锁定的 Editor、包和插件。换机后先递归克隆，再执行 `python Framework/scripts/game.py prepare`。run、test、verify 和 benchmark 接受 `--scenario`、`--commands`、`--seed`，默认为 Unity/Assets/StreamingAssets/game.scenario.json、click.commands.json 和 0。换规则后同步维护操作夹具。
 - test 编译宿主、跑一局并执行 PlayMode。verify 还会重新播放完整 v2 回放，在操作边界保存、恢复并核对最终存档，最后比较 Unity 和 Runner 的全部检查点。无 Editor 的环境可以为 doctor、test、verify 或 upgrade 显式加 `--headless`，此时验证报告中 unity 为空。完整 verify 缺少回放测试或产物会失败。
 - 每次选择新输出目录。summary.json 记录框架版本、输入文件摘要与结果。report 汇总这些目录，有失败就以非零状态退出。benchmark 一次预热后逐次启动 Runner，记录含进程启动的耗时并检查最终摘要稳定性。[Player 基线](desktop-baseline.md)单独测量实际帧耗时。
-- build 使用 Unity CLI 生成普通 Player。macos 和 windows 支持单机及联机，linux 仅可选单机。物理项目须在与目标匹配的平台构建，目前覆盖 Apple Silicon、Windows x64 和 Linux x64 的原生桥。联机选项见[开服与双人连接](../templates/features/multiplayer/docs/multiplayer.md)。
+- build 使用 Unity CLI 生成普通 Player。macos 构建把 unity-build.provenance.json 保存在 Game.app 旁，避免破坏应用签名。可在输出目录运行 `codesign --verify --deep --strict Game.app`。macos 和 windows 支持单机及联机，linux 仅可选单机。物理项目须在与目标匹配的平台构建，目前覆盖 Apple Silicon、Windows x64 和 Linux x64 的原生桥。联机选项见[开服与双人连接](../templates/features/multiplayer/docs/multiplayer.md)。
 
 ## Mac 双客户端验收
 

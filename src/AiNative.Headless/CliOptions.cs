@@ -33,6 +33,7 @@ namespace AiNative.Headless
                 "compare" => new[] { "--expected", "--actual" },
                 "inspect" => new[] { "--snapshot", "--expect-config" },
                 "replay" => new[] { "--input", "--expect-config" },
+                "session" => new[] { "--scenario", "--seed", "--snapshot" },
                 "run" => new[] { "--scenario", "--snapshot", "--seed", "--commands", "--expect-config", "--snapshot-out", "--replay-out", "--trace" },
                 _ => throw Invalid("未知子命令。")
             };
@@ -67,8 +68,12 @@ namespace AiNative.Headless
                     options.Required("--input");
                     break;
                 case "run":
-                    options.Required("--commands");
-                    options.ParseTrace();
+                case "session":
+                    if (options.Mode == "run")
+                    {
+                        options.Required("--commands");
+                        options.ParseTrace();
+                    }
                     bool scene = options.Get("--scenario") != null, snapshot = options.Get("--snapshot") != null;
                     if (scene == snapshot || (snapshot && options.Get("--seed") != null) || (scene && options.Get("--expect-config") != null))
                     {
