@@ -7,6 +7,8 @@ using System.IO;
 using System.Linq;
 using AiNative.Physics;
 using UnityEngine;
+using Unity.Profiling;
+using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using V = System.Numerics.Vector3;
 
@@ -24,6 +26,24 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly HashSet<long> _forecasts = new();
         private readonly List<string> _poses = new() { "trial,tick,target,x,y,z" };
         private readonly List<string> _rows = new() { "kind,trial,tick,target,neutral,value,forward_steps,replay_steps,matched,rebased,forward_ms,replay_ms" };
+        private readonly FrameTiming[] _timing = new FrameTiming[1];
+        // 在采样结束后再格式化整帧统计，避免长局中保留每帧的 CSV 字符串。
+        private readonly List<FrameSample> _frames = new(16384);
+        private struct FrameSample
+        {
+            public int Frame, Collections;
+            public long Tick, Managed, Unity;
+            public double Interval;
+            public double? Cpu, Gpu;
+            public long? Allocated, Pause;
+            public uint Worlds;
+
+            public string Csv() => FormattableString.Invariant($"{Frame},{Tick},{Interval:R},{Cpu:R},{Gpu:R},{Managed},{Unity},{Collections},{Allocated},{Pause},{Worlds}");
+        }
+        private ProfilerRecorder _allocated = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
+        private ProfilerRecorder _paused = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "GC.Collect");
+        private double _previousFrame;
+        private ulong _lastTimestamp;
         private int _trial, _neutral, _lastRender = -1;
         private long _sampleTime, _cpu, _target;
         private long _forwardTime, _replayTime, _lastForward, _lastReplay, _lastMatched, _lastRebased;
@@ -100,6 +120,7 @@ namespace AiNative.Examples.PhysicsPlay
                 Row("jump_ms", _session.Tick!.Value, Milliseconds(Stopwatch.GetTimestamp() - _sampleTime));
                 _visible = true;
             }
+            CaptureFrame();
             if (_trial > 0)
             {
                 long forward = _session.ForwardSteps - _lastForward, replay = _session.CorrectionSteps - _lastReplay;
@@ -111,6 +132,35 @@ namespace AiNative.Examples.PhysicsPlay
             _lastMatched = _session.MatchedSnapshots;
             _lastRebased = _session.RebasedSnapshots;
             _cpu = _forwardTime = _replayTime = 0;
+        }
+
+        // 计时器会延后几帧返回。只统计新样本，空字段表示平台未提供测量。
+        private void CaptureFrame()
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            FrameTimingManager.CaptureFrameTimings();
+            double? cpu = null, gpu = null;
+            if (FrameTimingManager.GetLatestTimings(1, _timing) == 1 && _timing[0].frameStartTimestamp != _lastTimestamp)
+            {
+                _lastTimestamp = _timing[0].frameStartTimestamp;
+                if (_timing[0].cpuFrameTime > 0) { cpu = _timing[0].cpuFrameTime; }
+                if (_timing[0].gpuFrameTime > 0) { gpu = _timing[0].gpuFrameTime; }
+            }
+            if (_previousFrame > 0)
+            {
+                long? allocated = _allocated.Valid && _allocated.Count > 0 ? _allocated.LastValue : null;
+                long? pause = _paused.Valid && _paused.Count > 0 ? _paused.LastValue : null;
+                long managed = GC.GetTotalMemory(false);
+                long unity = Profiler.GetTotalAllocatedMemoryLong();
+                uint worlds = AiNative.Physics.Jolt.JoltWorldFactory.ActiveWorldCount;
+                _frames.Add(new FrameSample
+                {
+                    Frame = _lastRender, Tick = _session.Tick!.Value, Interval = (now - _previousFrame) * 1000,
+                    Cpu = cpu, Gpu = gpu, Managed = managed, Unity = unity, Collections = GC.CollectionCount(0),
+                    Allocated = allocated, Pause = pause, Worlds = worlds
+                });
+            }
+            _previousFrame = now;
         }
 
         private void Row(string kind, long tick, double value) =>
@@ -141,12 +191,16 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Save()
         {
+            const string header = "frame,tick,intervalMs,cpuMs,gpuMs,managedBytes,unityBytes,collections,gcAllocBytes,gcPauseNs,worlds";
+            File.WriteAllLines(Path.Combine(_output, $"timing-{_seat}.csv"), _frames.Select(f => f.Csv()).Prepend(header));
             File.WriteAllLines(Path.Combine(_output, $"bench-{_seat}.csv"), _rows);
             File.WriteAllLines(Path.Combine(_output, $"forecast-{_seat}.csv"), _poses);
             if (_trial != Trials || !_visible || !_applied) { throw new InvalidDataException("Incomplete jump benchmark."); }
         }
         public void Dispose()
         {
+            _allocated.Dispose();
+            _paused.Dispose();
             _session.Benchmark = null;
             _session.Frame -= Observe;
             RenderPipelineManager.endCameraRendering -= Rendered;

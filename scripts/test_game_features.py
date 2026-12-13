@@ -59,6 +59,28 @@ class FeatureTests(unittest.TestCase):
         if cls.supports_physics:
             native_files(ROOT)
 
+    def test_installed_physics_upgrade_respects_custom_loader(self):
+        from game_features import upgrade_physics_runner
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp).resolve()
+            runner = game / "Runner"
+            runner.mkdir()
+            templates = Path("templates/features/physics/Runner")
+            shutil.copytree(ROOT / templates, game / "Framework" / templates)
+            for name in ("GamePhysicsLoader.cs", "AiNative.Physics.targets"):
+                old = subprocess.check_output(["git", "show", "2d96cb5:" + (templates / name).as_posix()], cwd=ROOT)
+                (runner / name).write_bytes(old.replace(b"\n", b"\r\n"))
+            edits = Changes(game)
+            upgrade_physics_runner(edits)
+            edits.apply()
+            for name in ("GamePhysicsLoader.cs", "AiNative.Physics.targets"):
+                self.assertEqual((runner / name).read_bytes(), (ROOT / templates / name).read_bytes())
+            (runner / "GamePhysicsLoader.cs").write_bytes(b"// customized")
+            (runner / "AiNative.Physics.targets").rename(runner / "Custom.targets")
+            edits = Changes(game)
+            upgrade_physics_runner(edits)
+            self.assertFalse(edits.edits)
+
     def test_platform_mapping(self):
         self.assertEqual(desktop_library("Darwin", "arm64"), ("osx-arm64", "libainative_jolt.dylib"))
         self.assertEqual(desktop_library("Linux", "x86_64"), ("linux-x64", "libainative_jolt.so"))
@@ -131,7 +153,7 @@ class FeatureTests(unittest.TestCase):
 
     def test_create_combinations_and_relocate(self):
         with tempfile.TemporaryDirectory(prefix="games-") as tmp:
-            parent = Path(tmp)
+            parent = Path(tmp).resolve()
             for physics in ((False, True) if self.supports_physics else (False,)):
                 for multi in (False, True):
                     with self.subTest(physics=physics, multiplayer=multi):
@@ -252,14 +274,16 @@ class FeatureTests(unittest.TestCase):
         (probe / "Probe.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup>
   <ItemGroup><ProjectReference Include="../Server/Server.csproj" /></ItemGroup>
+  <ItemGroup><Compile Include="../Runner/GamePhysicsLoader.cs" Link="GamePhysicsLoader.cs" /></ItemGroup>
   <Import Project="../Runner/AiNative.Physics.targets" />
 </Project>""", encoding="utf-8")
         shutil.copyfile(ROOT / "tests/scaffold/DependencyProbe.cs", probe / "Program.cs")
-        self.assertIn("Dependencies verified", run(game, "dotnet", "run", "--project", str(probe)))
+        run(game, "dotnet", "build", str(probe), "-m:1")
+        self.assertIn("Dependencies verified", run(game, "dotnet", str(probe / "bin/Debug/net10.0/Probe.dll")))
 
     def test_upgrade_original_starter_and_retry_conflicts(self):
         with tempfile.TemporaryDirectory(prefix="legacy-") as tmp:
-            parent = Path(tmp)
+            parent = Path(tmp).resolve()
             old = parent / "Framework at PR54"
             run(parent, "git", "clone", "--no-hardlinks", "--no-checkout", "--", str(ROOT), str(old))
             run(old, "git", "checkout", "--detach", LEGACY)

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'templates/**'
+      - 'tests/scaffold/**'
       - 'src/**'
       - 'native/**'
       - 'packages/**'
@@ -61,6 +63,12 @@ jobs:
       - run: python scripts/build_native.py
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
+      - name: Generate a standalone game and check Jolt, the scene and the network protocol
+        run: |
+          python scripts/verify_game_editor.py "$env:AINATIVE_CI_WORKSPACE/game"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path TestResults/unity-ci -Force | Out-Null
+          Copy-Item "$env:AINATIVE_CI_WORKSPACE/game/play.xml" TestResults/unity-ci/template.xml
       - run: python scripts/server/verify_unity.py --run-id "editor-$env:RUN_SUFFIX"
       - run: python scripts/unity_physics.py verify --output TestResults/unity-ci/physics
       - run: python scripts/verify_unity_ui.py TestResults/unity-ci/ui

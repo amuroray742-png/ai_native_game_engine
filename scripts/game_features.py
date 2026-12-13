@@ -88,6 +88,25 @@ def merge_network_packages(changes):
         changes.json(PACKAGE_LOCK, lock)
 
 
+def upgrade_physics_runner(changes):
+    # 仅接管完全匹配旧模板的文件。用户自定义加载器仍由游戏维护。
+    previous = {
+        "AiNative.Physics.targets": "8a1142891b19b42de6b649d49b726ee5dcb366e4903646def6fd742f7a515374",
+        "GamePhysicsLoader.cs": "853fed9b116b0565c22c535ca74542cd9c2ae6da9f36b7e14b4cf9b2ee116362",
+    }
+    for name, digest in previous.items():
+        path = "Runner/" + name
+        source = changes.root / "Framework/templates/features/physics" / path
+        if not (changes.root / path).is_file():
+            print(f"Missing {path}. For Apple Silicon compare your integration with {source}.")
+            continue
+        current = (changes.root / path).read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(current).hexdigest() == digest:
+            changes.write(path, source.read_bytes())
+        elif current != source.read_bytes().replace(b"\r\n", b"\n"):
+            print(f"Preserving customized {path}. For Apple Silicon compare with {source}.")
+
+
 def install_physics_runner(changes):
     path = "Runner/Runner.csproj"
     xml = (changes.root / path).read_bytes()

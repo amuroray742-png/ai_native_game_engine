@@ -9,6 +9,23 @@ permissions:
   contents: read
 
 jobs:
+  macos-scaffold:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: test "$(uname -m)" = arm64
+      - run: command -v ninja || brew install ninja
+      - run: python scripts/build_native.py
+      - run: python scripts/test_game_features.py
+
   headless:
     strategy:
       fail-fast: false
@@ -29,7 +46,7 @@ jobs:
         run: python scripts/check_architecture.py
       - name: Check reference boundaries and reject invalid Unity bridges
         working-directory: scripts
-        run: python -m unittest -v test_check_architecture test_unity_physics test_unity_packages
+        run: python -m unittest -v test_check_architecture test_unity_physics test_unity_packages test_player_baseline
       - name: Reject masked AssetsDemo cleanup failures
         working-directory: scripts
         run: python -m unittest -v test_verify_unity_assets.InjectedFailureTests.test_inner_injection_does_not_mask_cleanup_failure

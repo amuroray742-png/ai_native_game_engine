@@ -34,8 +34,16 @@ namespace AiNative.Examples.PhysicsPlay.Editor
             finally { PlayerSettings.Android.forceInternetPermission = internet; }
         }
 
-        private static void Build(ScriptingImplementation backend, BuildTarget platform = BuildTarget.StandaloneWindows64) =>
-            StandaloneAcceptanceBuild.Build(
-                new[] { "Assets/Scenes/PhysicsSandbox.unity" }, backend, platform);
+        private static void Build(ScriptingImplementation backend, BuildTarget platform = BuildTarget.StandaloneWindows64)
+        {
+            bool previous = PlayerSettings.enableFrameTimingStats;
+            try
+            {
+                PlayerSettings.enableFrameTimingStats = true;
+                StandaloneAcceptanceBuild.Build(
+                    new[] { "Assets/Scenes/PhysicsSandbox.unity" }, backend, platform);
+            }
+            finally { PlayerSettings.enableFrameTimingStats = previous; }
+        }
     }
 }

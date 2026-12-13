@@ -60,6 +60,8 @@ namespace AiNative.Examples.PhysicsPlay
             try
             {
                 await Until(() => FindFirstObjectByType<SandboxFrontView>() != null, "menu");
+                double menu = Time.realtimeSinceStartupAsDouble;
+                long menuBytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
                 var view = FindFirstObjectByType<SandboxFrontView>();
                 var game = FindFirstObjectByType<SandboxFrontend>();
                 await ArenaSmokeUi.Click(view.online);
@@ -70,8 +72,10 @@ namespace AiNative.Examples.PhysicsPlay
                     _session.SimulatedLatency.DownlinkMilliseconds = int.Parse(ArenaPlayerSmoke.Argument("-arenaDownlinkMs") ?? "0");
                 }
                 view.port.text = ArenaPlayerSmoke.Argument("-arenaPort")!;
+                double connect = Time.realtimeSinceStartupAsDouble;
                 await ArenaSmokeUi.Click(view.connect);
                 await Until(() => _session.Welcomed && !_session.Busy, "connected");
+                double welcome = Time.realtimeSinceStartupAsDouble;
                 if (client == 0)
                 {
                     await ArenaSmokeUi.Click(view.create);
@@ -87,6 +91,7 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 await Until(() => _session.HasBaseline && _session.RoomId != null && !_session.Busy, "joined");
                 _session.Frame += Record;
+                double joined = Time.realtimeSinceStartupAsDouble;
                 await Barrier("joined");
                 if (client == 0) { await ArenaSmokeUi.Click(view.startMatch); }
                 await Until(() => _session.CanSteer && _session.MotionFrame?.Players.Count == _participants && view.stick.isActiveAndEnabled, "arena players");
@@ -103,6 +108,9 @@ namespace AiNative.Examples.PhysicsPlay
                 bool measured = ArenaPlayerSmoke.Argument("-arenaBenchmark") == "yes";
                 if (measured)
                 {
+                    double playable = Time.realtimeSinceStartupAsDouble;
+                    Publish($"startup-{seat}.csv", "menuMs,lobbyMs,connectMs,roomMs,syncToControlMs,menuAllocatedBytes\n" +
+                        FormattableString.Invariant($"{menu * 1000:R},{(connect - menu) * 1000:R},{(welcome - connect) * 1000:R},{(joined - welcome) * 1000:R},{(playable - joined) * 1000:R},{menuBytes}"));
                     using var benchmark = new ArenaPredictionBenchmark(game, ball, seat, _output);
                     await TwoClientRun.WaitUntilAsync(() => benchmark.Complete, "prediction benchmark", 210);
                     benchmark.Save();

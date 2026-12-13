@@ -5,7 +5,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from game_features import FEATURES, install_features, merge_network_packages, read_json
+from game_features import FEATURES, install_features, merge_network_packages, read_json, upgrade_physics_runner
 from game_files import Changes, exclusive
 from new_game import ROOT, create, git
 from prepare_game import stage_dependencies
@@ -39,6 +39,8 @@ def configure(root, requested):
         if additions:
             install_features(changes, additions)
         features = current | additions
+        if "physics" in current:
+            upgrade_physics_runner(changes)
         if "multiplayer" in current:
             merge_network_packages(changes)
         stage_dependencies(changes, features, additions)
