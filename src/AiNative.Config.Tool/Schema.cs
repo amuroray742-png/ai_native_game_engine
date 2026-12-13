@@ -40,11 +40,13 @@ internal sealed class Schema
 
     private void Check()
     {
-        if (SchemaVersion < 1 || Tables.Length == 0) { throw new FormatException("Invalid schema version or empty schema."); }
+        if (SchemaVersion < 1 || Tables.Length == 0)
+        { throw new FormatException("Invalid schema version or empty schema."); }
         Names(Namespace.Split('.'));
         Names(Enums.Keys.Concat(Tables.Select(t => t.Name)));
         Names(Tables.Select(t => t.Group).Distinct());
-        foreach (var entry in Enums) { Names(entry.Value); }
+        foreach (var entry in Enums)
+        { Names(entry.Value); }
         foreach (Table child in Tables.Where(t => t.File == ""))
         {
             var parents = Tables.Where(t => t.Fields.Any(f => f.Detail == child.Name)).ToArray();
@@ -93,7 +95,8 @@ internal sealed class Schema
                 { throw new FormatException("Invalid type: " + field.Type); }
                 string side = field.Target == "both" ? table.Target : field.Target;
                 CheckReference(field.Ref, field.Element, side);
-                if (field.KeyRef != null) { CheckReference(field.KeyRef, field.MapKey!, side); }
+                if (field.KeyRef != null)
+                { CheckReference(field.KeyRef, field.MapKey!, side); }
             }
         }
     }
@@ -102,7 +105,8 @@ internal sealed class Schema
 
     private void CheckReference(string? target, string type, string side)
     {
-        if (target == null) { return; }
+        if (target == null)
+        { return; }
         Table table = Find(target);
         if (table.Key.Length != 1 || table.Field(table.Key[0]).Type != type ||
             (table.Target != "both" && table.Target != side))
@@ -150,13 +154,20 @@ internal sealed class Field
     public string[] Header(Table table)
     {
         var parts = new List<string> { Nullable ? "可空" : Default == null ? "必填" : "默认 " + Default.ToJsonString() };
-        if (table.Key.Contains(Name)) { parts.Add("主键"); }
-        if (Min.HasValue) { parts.Add(">=" + Min); }
-        if (Max.HasValue) { parts.Add("<=" + Max); }
-        if (Ref != null) { parts.Add("ref:" + Ref); }
-        if (KeyRef != null) { parts.Add("key:" + KeyRef); }
-        if (Detail != null) { parts.Add("rows:" + Detail); }
-        if (Unit != "") { parts.Add(Unit); }
+        if (table.Key.Contains(Name))
+        { parts.Add("主键"); }
+        if (Min.HasValue)
+        { parts.Add(">=" + Min); }
+        if (Max.HasValue)
+        { parts.Add("<=" + Max); }
+        if (Ref != null)
+        { parts.Add("ref:" + Ref); }
+        if (KeyRef != null)
+        { parts.Add("key:" + KeyRef); }
+        if (Detail != null)
+        { parts.Add("rows:" + Detail); }
+        if (Unit != "")
+        { parts.Add(Unit); }
         return new[] { Title, Name, Type, string.Join(" ", parts), Target, Note };
     }
 }

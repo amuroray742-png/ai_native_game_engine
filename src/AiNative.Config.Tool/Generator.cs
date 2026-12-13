@@ -29,16 +29,20 @@ internal static class Generator
         string value;
         if (f.MapKey is string key)
         { value = $"ConfigValues.Map({node}, k => {Key(key, "k")}, v => {Scalar(f.Element, "v")})"; }
-        else if (f.Array) { value = $"ConfigValues.List({node}, v => {Scalar(f.Element, "v")})"; }
-        else { value = Scalar(f.Type, node); }
+        else if (f.Array)
+        { value = $"ConfigValues.List({node}, v => {Scalar(f.Element, "v")})"; }
+        else
+        { value = Scalar(f.Type, node); }
         return f.Nullable ? $"{node}.ValueKind == JsonValueKind.Null ? null : {value}" : value;
     }
 
     private static string TypeName(Field f)
     {
         string type = f.Type;
-        if (f.MapKey is string key) { type = $"IReadOnlyDictionary<{key}, {f.Element}>"; }
-        if (f.Array) { type = $"IReadOnlyList<{f.Element}>"; }
+        if (f.MapKey is string key)
+        { type = $"IReadOnlyDictionary<{key}, {f.Element}>"; }
+        if (f.Array)
+        { type = $"IReadOnlyList<{f.Element}>"; }
         return type + (f.Nullable ? "?" : "");
     }
 
@@ -85,9 +89,11 @@ internal static class Generator
         Field[] fields = t.Fields.Where(f => f.Detail == null && (f.Target == target || f.Target == "both")).ToArray();
         string row = t.Name + "Config";
         code.AppendLine($"    public sealed class {row}\n    {{");
-        foreach (Field f in fields) { code.AppendLine($"        public {TypeName(f)} {Property(f.Name)} {{ get; }}"); }
+        foreach (Field f in fields)
+        { code.AppendLine($"        public {TypeName(f)} {Property(f.Name)} {{ get; }}"); }
         code.AppendLine($"        internal {row}(JsonElement row)\n        {{");
-        foreach (Field f in fields) { code.AppendLine($"            {Property(f.Name)} = {Read(f)};"); }
+        foreach (Field f in fields)
+        { code.AppendLine($"            {Property(f.Name)} = {Read(f)};"); }
         code.AppendLine("        }\n    }");
         string keyType = Tuple(t.Key.Select(k => t.Field(k).Type));
         string key = Tuple(t.Key.Select(k => "item." + Property(k)));

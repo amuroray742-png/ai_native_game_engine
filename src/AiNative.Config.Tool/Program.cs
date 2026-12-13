@@ -15,14 +15,18 @@ catch (Exception error)
     var problem = error as Problem;
     Console.WriteLine(JsonSerializer.Serialize(new
     {
-        ok = false, code = problem?.Code ?? error.GetType().Name, path = problem?.Location, message = error.Message
+        ok = false,
+        code = problem?.Code ?? error.GetType().Name,
+        path = problem?.Location,
+        message = error.Message
     }));
     return 1;
 }
 
 static object Run(string[] args)
 {
-    if (args.Length == 0) { throw new ArgumentException("Expected a config command."); }
+    if (args.Length == 0)
+    { throw new ArgumentException("Expected a config command."); }
     string command = args[0];
     string? Option(string name)
     {
@@ -34,12 +38,15 @@ static object Run(string[] args)
     string target = Option("target") ?? "client";
     string schemaFile = Path.Combine(root, "schema.json");
     Schema schema = Schema.Read(schemaFile);
-    if (command == "describe") { return Values.Strict(File.ReadAllText(schemaFile)); }
-    if (command == "list") { return new { ok = true, tables = schema.Tables.Select(t => new { t.Name, t.Group, t.File, t.Sheet }) }; }
+    if (command == "describe")
+    { return Values.Strict(File.ReadAllText(schemaFile)); }
+    if (command == "list")
+    { return new { ok = true, tables = schema.Tables.Select(t => new { t.Name, t.Group, t.File, t.Sheet }) }; }
     if (command == "template")
     {
         string folder = Required("out");
-        if (Directory.Exists(folder)) { throw new IOException("Use a new template folder."); }
+        if (Directory.Exists(folder))
+        { throw new IOException("Use a new template folder."); }
         Directory.CreateDirectory(folder);
         foreach (var file in schema.Tables.Where(t => t.Sheet != "").GroupBy(t => t.File))
         { Workbook.Template(Path.Combine(root, file.Key), Path.Combine(folder, file.Key), file); }
@@ -54,10 +61,13 @@ static object Run(string[] args)
 
     var tables = new Tables(schema);
     tables.Import(root);
-    if (command == "get") { return tables.Get(schema.Find(Required("table")), Required("key")).Data; }
-    if (command is not ("build" or "validate" or "diff")) { throw new ArgumentException("Unknown command: " + command); }
+    if (command == "get")
+    { return tables.Get(schema.Find(Required("table")), Required("key")).Data; }
+    if (command is not ("build" or "validate" or "diff"))
+    { throw new ArgumentException("Unknown command: " + command); }
     var files = Publication.Compile(schema, tables, target);
-    if (command == "diff") { return Trial.Diff(schema, files, Required("out")); }
+    if (command == "diff")
+    { return Trial.Diff(schema, files, Required("out")); }
     if (command == "build")
     {
         string path = Required("out");
@@ -69,18 +79,22 @@ static object Run(string[] args)
         Publication.Publish(files, path);
         try
         {
-            if (code != null) { Publication.Code(code, generated); }
+            if (code != null)
+            { Publication.Code(code, generated); }
         }
         catch
         {
-            foreach (string name in files.Keys) { File.Delete(Path.Combine(path, name + ".json")); }
+            foreach (string name in files.Keys)
+            { File.Delete(Path.Combine(path, name + ".json")); }
             Directory.Delete(path);
             throw;
         }
     }
     return new
     {
-        ok = true, target, version = JsonNode.Parse(files["manifest"])!["contentVersion"],
+        ok = true,
+        target,
+        version = JsonNode.Parse(files["manifest"])!["contentVersion"],
         tables = schema.Tables.Select(t => new { t.Group, t.Name, rows = tables.Rows(t).Count() }),
         warnings = tables.Warnings
     };

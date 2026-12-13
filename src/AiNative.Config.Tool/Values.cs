@@ -15,8 +15,10 @@ internal sealed class Values(Schema schema)
     public static JsonNode ParseCell(Field field, string text, string location)
     {
         if (field.Type is "string" or "long" || (field.MapKey == null && !field.Array &&
-            field.Type is not ("int" or "float" or "bool" or "rows"))) { return JsonValue.Create(text); }
-        try { return Strict(text); }
+            field.Type is not ("int" or "float" or "bool" or "rows")))
+        { return JsonValue.Create(text); }
+        try
+        { return Strict(text); }
         catch (JsonException ex) { throw new Problem("InvalidJson", location, ex.Message); }
     }
 
@@ -24,12 +26,14 @@ internal sealed class Values(Schema schema)
     {
         if (value == null)
         {
-            if (field.Nullable) { return null; }
+            if (field.Nullable)
+            { return null; }
             value = field.Default ?? throw new Problem("Required", at, field.Name);
         }
         if (field.MapKey is string keyType)
         {
-            if (value is not JsonObject map) { throw new Problem("ExpectedDictionary", at, field.Name); }
+            if (value is not JsonObject map)
+            { throw new Problem("ExpectedDictionary", at, field.Name); }
             var result = new JsonObject();
             foreach (var entry in map.OrderBy(p => p.Key, StringComparer.Ordinal))
             {
@@ -40,7 +44,8 @@ internal sealed class Values(Schema schema)
         }
         if (field.Array)
         {
-            if (value is not JsonArray list) { throw new Problem("ExpectedArray", at, field.Name); }
+            if (value is not JsonArray list)
+            { throw new Problem("ExpectedArray", at, field.Name); }
             return new JsonArray(list.Select((node, i) => Scalar(field, node, at + $"[{i}]")).ToArray());
         }
         return Scalar(field, value, at);
@@ -54,7 +59,8 @@ internal sealed class Values(Schema schema)
             { throw new Problem("InvalidIntegerKey", at, key); }
             return JsonValue.Create(n);
         }
-        if (type != "string" && !schema.Enums[type].Contains(key)) { throw new Problem("UnknownEnumKey", at, key); }
+        if (type != "string" && !schema.Enums[type].Contains(key))
+        { throw new Problem("UnknownEnumKey", at, key); }
         return JsonValue.Create(key);
     }
 
@@ -90,8 +96,10 @@ internal sealed class Values(Schema schema)
                 { result = JsonValue.Create(text); }
                 break;
         }
-        if (result == null) { throw new Problem("InvalidValue", at, field.Name + ": expected " + kind); }
-        if (number < field.Min || number > field.Max) { throw new Problem("OutOfRange", at, field.Name); }
+        if (result == null)
+        { throw new Problem("InvalidValue", at, field.Name + ": expected " + kind); }
+        if (number < field.Min || number > field.Max)
+        { throw new Problem("OutOfRange", at, field.Name); }
         return result;
     }
 }

@@ -19,7 +19,8 @@ internal sealed class Tables(Schema schema)
             string file = Path.Combine(directory, table.File);
             if (table.Sheet.Length > 0)
             {
-                foreach (var row in Workbook.Read(file, table, Warnings)) { Add(table, row); }
+                foreach (var row in Workbook.Read(file, table, Warnings))
+                { Add(table, row); }
             }
             else
             {
@@ -35,7 +36,8 @@ internal sealed class Tables(Schema schema)
     {
         foreach (var item in row.Raw)
         {
-            if (!table.Fields.Any(f => f.Name == item.Key)) { throw new Problem("UnknownField", row.Source, item.Key); }
+            if (!table.Fields.Any(f => f.Name == item.Key))
+            { throw new Problem("UnknownField", row.Source, item.Key); }
         }
         var data = new JsonObject();
         foreach (Field field in table.Fields.Where(f => f.Detail == null))
@@ -46,7 +48,8 @@ internal sealed class Tables(Schema schema)
         foreach (Field field in table.Fields.Where(f => f.Detail != null))
         {
             Table child = schema.Find(field.Detail!);
-            if (row.Raw[field.Name] is not JsonArray items) { throw new Problem("ExpectedRows", row.At(field.Name), field.Name); }
+            if (row.Raw[field.Name] is not JsonArray items)
+            { throw new Problem("ExpectedRows", row.At(field.Name), field.Name); }
             for (int i = 0; i < items.Count; i++)
             {
                 var detail = items[i]!.DeepClone().AsObject();
@@ -66,7 +69,8 @@ internal sealed class Tables(Schema schema)
                 {
                     string at = entry.Source.At(field.Name);
                     JsonNode? value = entry.Data[field.Name];
-                    if (value == null) { continue; }
+                    if (value == null)
+                    { continue; }
                     if (value is JsonObject map)
                     {
                         foreach (var item in map)
@@ -77,9 +81,11 @@ internal sealed class Tables(Schema schema)
                     }
                     else if (value is JsonArray list)
                     {
-                        foreach (JsonNode? item in list) { Reference(field.Ref, item!, at); }
+                        foreach (JsonNode? item in list)
+                        { Reference(field.Ref, item!, at); }
                     }
-                    else { Reference(field.Ref, value, at); }
+                    else
+                    { Reference(field.Ref, value, at); }
                 }
             }
         }
@@ -87,9 +93,11 @@ internal sealed class Tables(Schema schema)
 
     private void Reference(string? target, JsonNode value, string at)
     {
-        if (target == null) { return; }
+        if (target == null)
+        { return; }
         string id = "[" + value.ToJsonString() + "]";
-        if (!_rows[target].ContainsKey(id)) { throw new Problem("MissingReference", at, target + id); }
+        if (!_rows[target].ContainsKey(id))
+        { throw new Problem("MissingReference", at, target + id); }
     }
 
     public Entry Get(Table table, string key) => _rows[table.Name].TryGetValue(Values.Strict(key).ToJsonString(), out var entry)
@@ -102,16 +110,19 @@ internal sealed class Tables(Schema schema)
         {
             foreach (string? name in new[] { field.Ref, field.KeyRef })
             {
-                if (name == null) { continue; }
+                if (name == null)
+                { continue; }
                 var group = schema.Find(name).Group;
-                if (group != table.Group) { dependencies.Add(group); }
+                if (group != table.Group)
+                { dependencies.Add(group); }
             }
         }
         var rows = new JsonArray();
         foreach (Entry entry in Rows(table))
         {
             var projected = new JsonObject();
-            foreach (Field field in fields) { projected.Add(field.Name, entry.Data[field.Name]?.DeepClone()); }
+            foreach (Field field in fields)
+            { projected.Add(field.Name, entry.Data[field.Name]?.DeepClone()); }
             rows.Add(projected);
         }
         return new JsonObject { [table.Name] = rows };

@@ -13,8 +13,10 @@ internal static class Trial
         { throw new Problem("NotEditable", table.Name, name); }
         string original = Path.Combine(root, table.File);
         string hash = ConfigPlan.Hash(File.ReadAllBytes(original));
-        if (expected != null && hash != expected) { throw new Problem("SourceChanged", original, hash); }
-        if (trial != null && Directory.Exists(trial)) { throw new IOException("Use a new trial directory."); }
+        if (expected != null && hash != expected)
+        { throw new Problem("SourceChanged", original, hash); }
+        if (trial != null && Directory.Exists(trial))
+        { throw new IOException("Use a new trial directory."); }
         string folder = Path.Combine(root, ".trial-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
@@ -27,7 +29,8 @@ internal static class Trial
             string path = Path.Combine(folder, table.File);
             JsonNode? value = json == "null" ? null : Values.Strict(json);
             value = new Values(schema).Normalize(field, value, current.Source.At(name));
-            if (table.Sheet != "") { Workbook.Update(path, table, current.Source, field, value); }
+            if (table.Sheet != "")
+            { Workbook.Update(path, table, current.Source, field, value); }
             else
             {
                 var rows = Values.Strict(File.ReadAllText(path)).AsArray();
@@ -37,17 +40,29 @@ internal static class Trial
             var after = new Tables(schema);
             after.Import(folder);
             var updated = after.Get(table, key).Data[name];
-            if (!JsonNode.DeepEquals(updated, value)) { throw new Problem("WriteMismatch", original, name); }
+            if (!JsonNode.DeepEquals(updated, value))
+            { throw new Problem("WriteMismatch", original, name); }
             var files = Publication.Compile(schema, after, target);
-            if (trial != null) { Publication.Publish(files, trial); }
+            if (trial != null)
+            { Publication.Publish(files, trial); }
             if (expected != null)
             {
                 if (ConfigPlan.Hash(File.ReadAllBytes(original)) != expected)
                 { throw new Problem("SourceChanged", original, "Refresh the diff."); }
                 File.Move(path, original, true);
             }
-            return new { ok = true, table = table.Name, key, field = name, old = current.Data[name],
-                value = updated, sourceHash = hash, applied = expected != null, trial };
+            return new
+            {
+                ok = true,
+                table = table.Name,
+                key,
+                field = name,
+                old = current.Data[name],
+                value = updated,
+                sourceHash = hash,
+                applied = expected != null,
+                trial
+            };
         }
         finally { Directory.Delete(folder, true); }
     }
@@ -57,7 +72,8 @@ internal static class Trial
         var changes = new List<object>();
         foreach (Table table in schema.Tables)
         {
-            if (!files.TryGetValue(table.Group, out byte[]? bytes)) { continue; }
+            if (!files.TryGetValue(table.Group, out byte[]? bytes))
+            { continue; }
             string old = Path.Combine(directory, table.Group + ".json");
             Dictionary<string, JsonObject> Read(byte[] data) =>
                 JsonNode.Parse(data)?[table.Name]?.AsArray().Select(n => n!.AsObject()).ToDictionary(table.Identity) ?? new();

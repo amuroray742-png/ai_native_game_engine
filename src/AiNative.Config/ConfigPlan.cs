@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -30,8 +30,10 @@ namespace AiNative.Config
                 var fields = new HashSet<string>();
                 foreach (JsonProperty property in root.EnumerateObject())
                 {
-                    if (!fields.Add(property.Name)) { throw new FormatException("Duplicate manifest field."); }
-                    if (property.Name != "contentVersion") { property.WriteTo(writer); }
+                    if (!fields.Add(property.Name))
+                    { throw new FormatException("Duplicate manifest field."); }
+                    if (property.Name != "contentVersion")
+                    { property.WriteTo(writer); }
                 }
                 writer.WriteEndObject();
             }
@@ -54,16 +56,19 @@ namespace AiNative.Config
             var visiting = new HashSet<string>();
             void Visit(string name)
             {
-                if (order.Contains(name)) { return; }
+                if (order.Contains(name))
+                { return; }
                 if (!dependencies.TryGetValue(name, out string[]? edges) || !visiting.Add(name))
                 {
                     throw new FormatException("Missing or circular group: " + name);
                 }
-                foreach (string edge in edges) { Visit(edge); }
+                foreach (string edge in edges)
+                { Visit(edge); }
                 visiting.Remove(name);
                 order.Add(name);
             }
-            foreach (string name in groups.Length == 0 ? _hashes.Keys.ToArray() : groups) { Visit(name); }
+            foreach (string name in groups.Length == 0 ? _hashes.Keys.ToArray() : groups)
+            { Visit(name); }
             Groups = order.AsReadOnly();
         }
 
@@ -89,7 +94,8 @@ namespace AiNative.Config
                 using var document = JsonDocument.Parse(data);
                 foreach (JsonProperty table in document.RootElement.EnumerateObject())
                 {
-                    if (table.Value.ValueKind != JsonValueKind.Array) { throw new FormatException(table.Name); }
+                    if (table.Value.ValueKind != JsonValueKind.Array)
+                    { throw new FormatException(table.Name); }
                     rows.Add(table.Name, table.Value.Clone());
                 }
             }

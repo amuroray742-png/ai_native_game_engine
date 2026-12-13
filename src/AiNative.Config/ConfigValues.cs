@@ -11,7 +11,8 @@ namespace AiNative.Config
         public static IReadOnlyList<T> List<T>(JsonElement source, Func<JsonElement, T> read)
         {
             var values = new List<T>();
-            foreach (JsonElement item in source.EnumerateArray()) { values.Add(read(item)); }
+            foreach (JsonElement item in source.EnumerateArray())
+            { values.Add(read(item)); }
             return values.AsReadOnly();
         }
 
@@ -19,7 +20,8 @@ namespace AiNative.Config
             Func<string, TKey> key, Func<JsonElement, T> read) where TKey : notnull
         {
             var values = new Dictionary<TKey, T>();
-            foreach (JsonProperty item in source.EnumerateObject()) { values.Add(key(item.Name), read(item.Value)); }
+            foreach (JsonProperty item in source.EnumerateObject())
+            { values.Add(key(item.Name), read(item.Value)); }
             return new ReadOnlyDictionary<TKey, T>(values);
         }
     }

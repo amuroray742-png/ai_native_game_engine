@@ -37,10 +37,12 @@ internal static class Workbook
         int index = 0;
         foreach (char ch in cell.CellReference?.Value ?? "")
         {
-            if (!char.IsAsciiLetterUpper(ch)) { break; }
+            if (!char.IsAsciiLetterUpper(ch))
+            { break; }
             index = checked(index * 26 + ch - 'A' + 1);
         }
-        if (index < 1 || index > 16384) { throw new FormatException("Invalid column reference."); }
+        if (index < 1 || index > 16384)
+        { throw new FormatException("Invalid column reference."); }
         return index;
     }
 
@@ -51,7 +53,8 @@ internal static class Workbook
             return shared?.Elements<SharedStringItem>().ElementAt(int.Parse(cell.InnerText)).InnerText
                 ?? throw new FormatException("Missing shared strings.");
         }
-        if (cell.DataType?.Value == CellValues.Boolean) { return cell.InnerText == "1" ? "true" : "false"; }
+        if (cell.DataType?.Value == CellValues.Boolean)
+        { return cell.InnerText == "1" ? "true" : "false"; }
         return cell.InlineString?.InnerText ?? cell.CellValue?.Text ?? "";
     }
 
@@ -70,7 +73,8 @@ internal static class Workbook
         foreach (Cell cell in header.Elements<Cell>())
         {
             string name = Text(cell, strings);
-            if (name == "" || name.StartsWith('#')) { continue; }
+            if (name == "" || name.StartsWith('#'))
+            { continue; }
             if (!map.TryAdd(name, Number(cell)) || !table.Fields.Any(f => f.Name == name))
             {
                 throw new Problem("UnknownOrDuplicateColumn", $"{table.File}/{table.Sheet}!{cell.CellReference}", name);
@@ -97,10 +101,14 @@ internal static class Workbook
             {
                 Cell? cell = headers.GetValueOrDefault(i)?.Elements<Cell>().FirstOrDefault(c => Number(c) == column);
                 string at = address + Column(column) + i;
-                if (cell?.CellFormula != null) { throw new Problem("Formula", at, field.Name); }
-                if ((cell == null ? "" : Text(cell, strings)) == expected[i - 1]) { continue; }
-                if (i is 1 or 6) { warnings.Add(at + " 说明已过期"); }
-                else { throw new Problem("HeaderMismatch", at, "Expected " + expected[i - 1]); }
+                if (cell?.CellFormula != null)
+                { throw new Problem("Formula", at, field.Name); }
+                if ((cell == null ? "" : Text(cell, strings)) == expected[i - 1])
+                { continue; }
+                if (i is 1 or 6)
+                { warnings.Add(at + " 说明已过期"); }
+                else
+                { throw new Problem("HeaderMismatch", at, "Expected " + expected[i - 1]); }
             }
         }
         var result = new List<SourceRow>();
@@ -110,16 +118,19 @@ internal static class Workbook
             var record = new SourceRow(new JsonObject(), address + row.RowIndex!.Value, map);
             foreach (Field field in table.Fields)
             {
-                if (!cells.TryGetValue(map[field.Name], out Cell? cell)) { continue; }
+                if (!cells.TryGetValue(map[field.Name], out Cell? cell))
+                { continue; }
                 if (cell.CellFormula != null || cell.DataType?.Value == CellValues.Error)
                 { throw new Problem("FormulaOrError", record.At(field.Name), field.Name); }
                 string value = Text(cell, strings);
-                if (value == "") { continue; }
+                if (value == "")
+                { continue; }
                 if (field.Type == "long" && (cell.DataType == null || cell.DataType.Value == CellValues.Number))
                 { throw new Problem("UseTextForLong", record.At(field.Name), field.Name); }
                 record.Raw[field.Name] = Values.ParseCell(field, value, record.At(field.Name));
             }
-            if (record.Raw.Count > 0) { result.Add(record); }
+            if (record.Raw.Count > 0)
+            { result.Add(record); }
         }
         return result;
     }
@@ -162,11 +173,13 @@ internal static class Workbook
     public static void Template(string original, string destination, IEnumerable<Table> tables)
     {
         bool copy = File.Exists(original);
-        if (copy) { File.Copy(original, destination); }
+        if (copy)
+        { File.Copy(original, destination); }
         using var file = copy ? SpreadsheetDocument.Open(destination, true)
             : SpreadsheetDocument.Create(destination, SpreadsheetDocumentType.Workbook);
         var book = file.WorkbookPart ?? file.AddWorkbookPart();
-        if (!copy) { book.Workbook = new DocumentFormat.OpenXml.Spreadsheet.Workbook(new Sheets()); }
+        if (!copy)
+        { book.Workbook = new DocumentFormat.OpenXml.Spreadsheet.Workbook(new Sheets()); }
         foreach (Table table in tables)
         {
             var sheets = (book.Workbook?.Sheets ?? throw new FormatException("Missing worksheet collection."));
@@ -186,7 +199,8 @@ internal static class Workbook
             foreach (Field field in table.Fields)
             {
                 string[] headers = field.Header(table);
-                if (!columns.TryGetValue(field.Name, out int column)) { column = ++last; }
+                if (!columns.TryGetValue(field.Name, out int column))
+                { column = ++last; }
                 else
                 {
                     foreach (int i in new[] { 3, 4 })
@@ -197,7 +211,8 @@ internal static class Workbook
                         { throw new Problem("MigrationRequired", table.Sheet + "!" + Column(column) + i, field.Name); }
                     }
                 }
-                for (int i = 0; i < headers.Length; i++) { Set(data, (uint)i + 1, column, headers[i]); }
+                for (int i = 0; i < headers.Length; i++)
+                { Set(data, (uint)i + 1, column, headers[i]); }
             }
         }
     }
