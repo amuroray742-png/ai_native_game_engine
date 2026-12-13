@@ -21,13 +21,30 @@ namespace AiNative.Examples.PhysicsPlay
         private Vector2Int _lastStick;
         private bool _jump;
 
+#if UNITY_EDITOR
+        internal TrialControls Trials { get; }
+#endif
+
         internal LocalArenaMatch(ulong seed)
         {
             var module = new ArenaModule(new JoltWorldFactory(), "ainative_jolt");
             var scenario = JsonData.Parse(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath, "physics.scenario.json")));
             var config = new GameRegistry(module).ReadScenario(scenario).Configuration;
-            _host.Replace(() => module.CreatePlay(new[] { 0, 1, 2, 3 }, seed, ArenaModule.ReadRules(config),
-                ArenaModule.ReadWorkerThreads(config)));
+            var local = ArenaModule.Configuration(new[] { 0, 1, 2, 3 }, ArenaModule.ReadRules(config),
+                ArenaModule.ReadWorkerThreads(config));
+            var game = module.CreatePlay(local, seed);
+            _host.Replace(() => game);
+#if UNITY_EDITOR
+            Trials = new TrialControls(module, game, local, () => SandboxIdentity.Read(module), (next, _) =>
+            {
+                _host.Replace(() => (ArenaHost)next);
+                SyncSeats();
+                var player = State.Players[0];
+                _lastStick = new Vector2Int(player.StickX, player.StickZ);
+                HudChanged = true;
+            }, () => JsonData.Require(!_jump, "PendingCommands", "$.jump"));
+            _host.InputRecorded = command => Trials.Active?.Submitted(module.EncodePlayCommand(command));
+#endif
             SyncSeats();
         }
 
@@ -51,7 +68,16 @@ namespace AiNative.Examples.PhysicsPlay
             }
             _jump = false;
             long tick = State.Tick;
-            _host.Pump(elapsed, false, stepCompleted: null, collectStepInputs: BotInputs, shouldStop: MatchEnded);
+#if UNITY_EDITOR
+            if (Trials.Active is MatchTrials recording)
+            {
+                _host.Pump(elapsed, false, _ => recording.Advanced(), BotInputs, MatchEnded);
+            }
+            else
+#endif
+            {
+                _host.Pump(elapsed, false, stepCompleted: null, collectStepInputs: BotInputs, shouldStop: MatchEnded);
+            }
             if (State.Tick == tick) { return; }
             HudChanged = State.OutcomeTick.HasValue;
             SyncSeats();

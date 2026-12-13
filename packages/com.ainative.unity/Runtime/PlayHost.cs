@@ -85,7 +85,19 @@ namespace AiNative.Unity
         public long Submit(TCommand command)
         {
             EnsureOutsidePump();
-            return Current.Submit(command);
+            return SubmitInput(command);
+        }
+
+#if UNITY_EDITOR
+        public Action<TCommand>? InputRecorded { get; set; }
+#endif
+        private long SubmitInput(TCommand command)
+        {
+            long sequence = Current.Submit(command);
+#if UNITY_EDITOR
+            InputRecorded?.Invoke(command);
+#endif
+            return sequence;
         }
 
         public TickResult<TObservation> AdvanceManual()
@@ -131,7 +143,7 @@ namespace AiNative.Unity
                         var inputs = collectStepInputs(Realtime!.Current.State);
                         for (int index = 0; index < inputs.Count; index++)
                         {
-                            Current.Submit(inputs[index]);
+                            SubmitInput(inputs[index]);
                         }
                     }
                     var frame = Step();

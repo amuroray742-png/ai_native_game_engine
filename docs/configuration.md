@@ -34,10 +34,25 @@ GridGame 通过 Rules 和 Levels 选择教程关卡的宽高、伤害和行动�
 
 游戏仓库提交原表、结构、各端生成的 C# 文件及 Unity 对应的 meta。独立项目在 prepare 时重建运行数据，客户端专用源码放在 Game/Generated，服务端专用源码放在 Server/Generated。两者共用的规则源码仍放在 Game/Rules。使用 `ConfigPlan` 传入清单、目标端、结构版本和所需组名，宿主读取计划中的全部组后调用 `Bind`，再构造生成的 `GameConfigs`。UnityCore 模块另支持加载打包为 TextAsset 的清单与组。
 
+## 局中试调
+
+在 Unity 编辑器进入单机对局后，打开 `AI Native/Config/局中试调`。棋盘拖入 GridGameBootstrap，球赛拖入 SandboxFrontend。正式 Player 和联机房间均未接入调参窗口。无头 Agent 使用[批量试调或逐行请求](agent-play.md#从同一局面试调)。
+
+1. 在希望重复的操作前按「保存当前位置并暂停」。队列内仍有输入时，先让对局完成当前步。试调过程不丢弃命令，也不会自行推进。
+2. 手动输入 GridGame 攻击伤害 `attackDamage` 或 PhysicsSandbox 每批掉落上限 `maxDropBatch`。棋盘还可在配置管理窗口重载 Excel 构建好的下局版本，再按「检查已重载的下局配置」查看本局使用的玩法字段差异。若同时改变行动点等字段，该版本整批只能在新局生效。
+3. 按「从检查点试调」，用 Unity 工具栏取消暂停。新值从后续攻击或下一批掉落生效。「回到试调前」会恢复原值、位置、生命、随机状态、步号和输入计数，再次暂停。可从同一位置换一组数值比较。
+4. 在结束记录、重开对局或退出 Play 前按「导出差异与分段回放」。同一构建和运行环境下用「复验导出的记录」检查。试调不会修改已加载的下局配置或 Excel，写回流程仍需单独确认。
+
+[MatchTrials](../src/AiNative.Hosting/MatchTrials.cs) 只接收游戏明确声明的试调字段。它先校验完整候选配置，用旧状态恢复一个独立实例，再重新捕获、恢复并对照状态、运行计数与观察。通过后宿主才接管并重建表现队列。模拟内核和正式 v2 协议保持原样。
+
+调试记录使用 `trialVersion = 1`，包含原始 `checkpoint` 和有序的 `segments`。每段标记 baseline、trial 或 return，记录起点 Tick、字段前后值、配置摘要、终点状态摘要和单独的 v2 replay。replay 自带起点快照及完整命令。即时试玩时只追加输入与步进，导出时从每段起点重演，核对终点后生成完整回放。长时间球赛的回放包含每一步的物理状态，适合截取短段对比。不同配置之间比较生命、胜负或物体数等指标，各自分段在原环境中复验。
+
 ## 验收
 
 ```sh
 python3 scripts/test_config.py -v
+python3 scripts/test_agent_play.py -v
+python3 scripts/unity_physics.py verify --output TestResults/config-physics
 python3 scripts/unity_grid.py verify --output TestResults/config-grid
 ```
 

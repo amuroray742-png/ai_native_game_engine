@@ -12,7 +12,8 @@ namespace AiNative.Headless
     {
         private readonly GameRegistry _registry;
         private readonly IGameModule _module;
-        private readonly JsonElement _configuration;
+        private JsonElement _configuration;
+        private MatchTrials? _trials;
         private readonly HostEnvironment _environment;
         private IHostedGame _game;
         private JsonElement? _saved;
@@ -70,13 +71,52 @@ namespace AiNative.Headless
             {
                 ProtocolJson.Object(request, "$", "op", "command");
                 var command = _module.ReadCommand(request.GetProperty("command"));
-                return new { sequence = StateCodec.Text(_game.Submit(command)) };
+                long sequence = _game.Submit(command);
+                _trials?.Submitted(command);
+                return new { sequence = StateCodec.Text(sequence) };
+            }
+            if (op == "verifyTrials")
+            {
+                ProtocolJson.Object(request, "$", "op", "record");
+                MatchTrials.Verify(request.GetProperty("record"), _module, _environment);
+                return new { matched = true };
+            }
+            if (op == "tune" || op == "revert")
+            {
+                RequireEmptyQueue();
+                var trials = Trials;
+                JsonElement? configuration = null;
+                if (op == "tune")
+                {
+                    ProtocolJson.Object(request, "$", "op", "tick", "configHash", "field", "value");
+                    JsonData.Require(ProtocolJson.String(request.GetProperty("field"), "$.field") == trials.Field,
+                        "RestartRequired", "$.field");
+                    configuration = trials.WithValue(ProtocolJson.Int32(request.GetProperty("value"), "$.value"));
+                }
+                else
+                {
+                    ProtocolJson.Object(request, "$", "op", "tick", "configHash");
+                }
+                trials.Switch(ProtocolJson.Int64(request.GetProperty("tick"), "$.tick"),
+                    ProtocolJson.Hash(request.GetProperty("configHash"), "$.configHash"), configuration, Replace);
+                return new { configHash = trials.ConfigHash, configuration = _configuration, observation = _game.Observe() };
             }
             ProtocolJson.Object(request, "$", "op");
             switch (op)
             {
                 case "describe":
                     return new { game = _module.Description, configuration = _configuration, actions = _game is IGameActions };
+                case "checkpoint":
+                    RequireEmptyQueue();
+                    JsonData.Require(_trials == null, "TrialInProgress", "$.op");
+                    _trials = new MatchTrials(_module, _configuration, _game, _environment);
+                    return new { field = _trials.Field, snapshot = _trials.Original.Json };
+                case "trials":
+                    return Trials.Export();
+                case "endTrials":
+                    RequireEmptyQueue();
+                    _trials = null;
+                    return JsonData.EmptyObject;
                 case "observe":
                     return _game.Observe();
                 case "actions":
@@ -88,6 +128,7 @@ namespace AiNative.Headless
                     return new { exhaustive = actions.Exhaustive, commands = actions.AvailableActions().ToArray() };
                 case "advance":
                     var result = _game.Advance();
+                    _trials?.Advanced();
                     return new { result, observation = _game.Observe() };
                 case "save":
                     RequireEmptyQueue();
@@ -99,16 +140,26 @@ namespace AiNative.Headless
                     {
                         throw new ProtocolException("NoSnapshot", "Save before restoring.", "$.op");
                     }
-                    var next = StateCodec.Restore(StateCodec.Read(_saved.Value, _registry), _environment);
-                    var previous = _game;
-                    _game = next;
-                    previous.Dispose();
+                    var snapshot = StateCodec.Read(_saved.Value, _registry);
+                    Replace(StateCodec.Restore(snapshot, _environment), snapshot.Configuration);
+                    _trials = null;
                     return _game.Observe();
                 case "exit":
                     return JsonData.EmptyObject;
                 default:
                     throw new ProtocolException("UnknownOperation", "Unknown operation.", "$.op");
             }
+        }
+
+        private MatchTrials Trials => _trials ??
+            throw new ProtocolException("NoCheckpoint", "请先建立试调检查点。", "$.op");
+
+        private void Replace(IHostedGame game, JsonElement configuration)
+        {
+            var previous = _game;
+            _game = game;
+            _configuration = configuration;
+            previous.Dispose();
         }
 
         private void RequireEmptyQueue() => JsonData.Require(_game.Pending == 0, "PendingCommands", "$.runtime.pending");

@@ -1,0 +1,5 @@
+{
+  "name": "AiNative.Unity.Editor",
+  "references": ["AiNative.Unity"],
+  "includePlatforms": ["Editor"]
+}

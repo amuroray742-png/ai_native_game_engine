@@ -6,8 +6,9 @@ using AiNative.Hosting;
 
 namespace AiNative.GridGame.Hosting
 {
-    public sealed class GridGameModule : IGameModule
+    public sealed class GridGameModule : IGameModule, ITrialField
     {
+        public string TrialField => "attackDamage";
         public string Id => "grid-game";
         public int Version => 1;
         public SimulationTiming Timing { get; } = new SimulationTiming(0);

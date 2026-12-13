@@ -104,7 +104,7 @@ def main():
     args = parser.parse_args()
     root = Path.cwd().resolve()
     try:
-        if args.action in ("session", "balance", "fuzz", "reproduce", "shrink"):
+        if args.action in ("session", "tune", "balance", "fuzz", "reproduce", "shrink"):
             installed_features(root)
             game_tools.compile_game(root, set())
             agent_play.execute(args, root / game_tools.RUNNER)

@@ -4,6 +4,8 @@
 
 GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 模拟内核、快照、回放和无头 CLI。GridGame 支持双人联机，PhysicsSandbox 提供桌面单机球赛和 2～4 人联机球赛。掉线后可以换网关重连。公开 TCP 与服务间双向 TLS 使用 Protobuf v2，部署配置、CLI 文本、场景、快照与回放使用 JSON。[框架契约](docs/framework-v2.md) · [联机协议](docs/server-protocol.md)
 
+[配置管理](docs/configuration.md)支持 Excel 和 JSON 配表、分端生成、校验与下局重载。Unity 编辑器单机和[无头 Agent](docs/agent-play.md#从同一局面试调) 可在同一个检查点试调棋盘伤害或球赛掉落上限，回到原局面并逐段复验。
+
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
 | 在自己的仓库开发游戏 | 运行 `python scripts/game.py create ../MyGame`，按提示选择单人／多人和 Jolt 物理。打开 `MyGame/Unity` 并按 Play 即可试玩计分小游戏。需要 Git、Python 3.9+、本仓库指定的 .NET SDK 和 Unity 6000.3.23f1。[改规则、添加功能与升级](templates/singleplayer/README.md) |

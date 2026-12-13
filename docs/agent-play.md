@@ -38,6 +38,32 @@ python scripts/agent_play.py session --seed 42
 
 队列非空时 actions、save、restore 返回 PendingCommands。已有游戏仍可运行原命令。自定义项目可以在自己的 IHostedGame 上实现可选的 [IGameActions](../src/AiNative.Hosting/IGameActions.cs)，并在模块描述中提供参数定义。旧项目升级保留规则源码，需要自行补上这两个入口才能自动选动作。接口位于 Hosting，模拟内核不依赖 JSON、进程或文件。
 
+## 从同一局面试调
+
+先构建 Runner。以下命令执行[移动和攻击](../examples/data/grid.trial.commands.json)的前一步，从移动后的位置分别用 2 和 3 点伤害执行相同攻击。两个结果中，B 的生命分别为 2 和 1。
+
+```sh
+python3 scripts/agent_play.py tune --commands examples/data/grid.trial.commands.json \
+  --at 1 --field attackDamage --values 2 3 --output TestResults/damage
+```
+
+`--at` 统计已经完成的 advance 次数。取 0 表示还未执行输入。文件末尾必须为 advance，检查点后至少有一步。球赛使用 `--scenario examples/data/physics.scenario.json`、`--seed 42`、`--field maxDropBatch --values 12 1`，配合 300 个 advance 和 `--at 299` 可对比首次掉落。输出目录需为新路径。`summary.json` 给出每组的配置摘要和最终观察，`trials.json` 包含可复验的分段记录。
+
+使用交互式 session 时，可按下表组织请求。与普通操作相同，操作名放在 `op`，其他参数与它同级。
+
+| 操作 | 参数和结果 |
+| --- | --- |
+| checkpoint | 在空队列的步间保存本次试调的起点。返回 field 和 snapshot。原来的手动 save 槽保持不变。 |
+| tune | 传入检查点 snapshot.runtime.tick、snapshot.configHash 对应的 tick 和 configHash，以及 field 和整数 value。返回新 configHash、configuration 和 observation。 |
+| revert | 传入当前 tick 与当前 configHash。恢复原检查点的完整状态和配置，保留之前的分段，允许再次 tune。 |
+| trials | 空队列时，独立重演每段并核对实际终点，返回完整记录。此操作不推进试玩实例。 |
+| verifyTrials | 在同一构建及环境中传入 record，校验检查点、分段关系和逐操作 v2 回放。成功返回 matched 为 true。 |
+| endTrials | 保留当前对局，释放试调检查点和记录。需要保留证据时先调用 trials。 |
+
+例如固定示例中移动一步后发送 `{"op":"checkpoint"}`，取返回值组装 `{"op":"tune","tick":"1","configHash":"返回的64位摘要","field":"attackDamage","value":3}`。执行攻击并 advance 后，用新摘要发送 `{"op":"revert","tick":"2","configHash":"试调后的64位摘要"}`。成功手动 restore 会切回保存的配置并结束试调。会话关闭时未导出的记录随之释放。
+
+未开放的游戏返回 `TrialsUnavailable`。队列有输入时先显式 advance，过期请求返回 `StaleTrial`，非开放字段返回 `RestartRequired`。已离开起点要先 revert，直接 tune 会被拒绝。详见[局中试调](configuration.md#局中试调)。
+
 ## 可重复的随机验证
 
 ```sh

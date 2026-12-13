@@ -63,6 +63,48 @@ namespace AiNative.Examples.GridGame.PlayTests
             yield return null; // 等待 Open 提交后的表现刷新
         }
 
+#if UNITY_EDITOR
+        [Test]
+        public void DamageTrialRestoresPositionAndReplaysEachBranch()
+        {
+            var controls = _game.TrialControls!;
+            _game.Submit(new Move(Side.A, 1, AiNative.GridGame.MoveDirection.Right));
+            Assert.AreEqual("PendingCommands", Assert.Throws<ProtocolException>(() => controls.Begin())!.Code);
+            _game.Advance();
+            var original = _game.Session;
+            var trial = controls.Begin();
+            string hash = trial.ConfigHash;
+            var invalid = JsonData.Parse(System.Text.Encoding.UTF8.GetBytes(trial.WithValue(3).GetRawText()
+                .Replace("\"actionPointsPerTurn\":2", "\"actionPointsPerTurn\":1")));
+            Assert.AreEqual("RestartRequired", Assert.Throws<ProtocolException>(() => controls.Switch(1, hash, invalid))!.Code);
+            Assert.AreSame(original, _game.Session);
+            controls.Switch(1, hash, trial.WithValue(3));
+            Assert.AreNotSame(original, _game.Session);
+            Assert.AreEqual(0, _game.Frames.PendingCount);
+            Assert.AreEqual(1, _game.Frames.Presented.Tick);
+            Assert.AreEqual(1, _game.Frames.Presented.State.ActionPoints);
+            Assert.AreEqual(4, _game.Frames.Presented.State.Units.Single(u => u.Id == 2).Health);
+            int AttackOnce()
+            {
+                _game.Submit(new Attack(Side.A, 1, 2));
+                _game.Advance();
+                return _game.Session.CaptureObservation().State.Units.Single(u => u.Id == 2).Health;
+            }
+            Assert.AreEqual(1, AttackOnce());
+            controls.Switch(2, trial.ConfigHash, null);
+            Assert.AreEqual(hash, trial.ConfigHash);
+            Assert.AreEqual(0, _game.Frames.PendingCount);
+            Assert.AreEqual(4, _game.Frames.Presented.State.Units.Single(u => u.Id == 2).Health);
+            Assert.AreEqual(2, AttackOnce());
+            var record = trial.Export();
+            Assert.AreEqual(3, record.GetProperty("segments").GetArrayLength());
+            controls.Verify(record);
+            File.WriteAllText(Path.Combine(_output, "damage.trials.json"), record.GetRawText());
+            _game.Restart();
+            Assert.IsNull(_game.TrialControls!.Active);
+        }
+#endif
+
         [Test]
         public void LocalReloadValidatesAllGroupsAndChangesOnlyTheNextMatch()
         {
