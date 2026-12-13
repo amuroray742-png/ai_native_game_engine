@@ -15,7 +15,8 @@ from game_native import host_library, valid_native
 from new_game import git
 from unity_packages import local_packages
 
-SCENE = "Unity/Assets/StreamingAssets/game.scenario.json"
+CONFIG_SCENE = "Unity/Assets/StreamingAssets/Config/game.scenario.json"
+SCENE = CONFIG_SCENE if Path(CONFIG_SCENE).exists() else "Unity/Assets/StreamingAssets/game.scenario.json"
 COMMANDS = "click.commands.json"
 RUNNER = "Runner/bin/Release/net10.0/Runner.dll"
 

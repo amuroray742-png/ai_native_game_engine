@@ -22,6 +22,8 @@ def stage_dependencies(changes, features, additions):
 
     plugins = Path("Unity/Assets/Plugins/Framework")
     projects = {"AiNative.Hosting": ASSEMBLIES}
+    if (root / "Config/schema.json").exists():
+        projects["AiNative.Config"] = ("AiNative.Config",)
     if "multiplayer" in features:
         projects["AiNative.Multiplayer.Protocol"] = ("AiNative.Multiplayer.Protocol", "Google.Protobuf")
     if "physics" in features:

@@ -20,3 +20,6 @@
 /BuildArtifacts/
 /Assets/StreamingAssets/AiNativeAssets/
 /Assets/StreamingAssets/AiNativeAssets.meta
+
+/Assets/StreamingAssets/Config/
+/Assets/StreamingAssets/Config.meta

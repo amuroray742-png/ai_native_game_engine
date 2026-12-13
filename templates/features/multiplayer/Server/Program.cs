@@ -19,7 +19,8 @@ if (Array.IndexOf(args, "--role") >= 0)
 if (args is ["demo"])
 {
     var (module, configuration) = registry.ReadScenario(JsonData.Parse(
-        File.ReadAllBytes("Unity/Assets/StreamingAssets/game.scenario.json")));
+        File.ReadAllBytes(File.Exists("artifacts/server-config/game.scenario.json")
+            ? "artifacts/server-config/game.scenario.json" : "Unity/Assets/StreamingAssets/game.scenario.json")));
     var inputs = CommandFile.Read(JsonData.Parse(File.ReadAllBytes("click.commands.json")), module);
     using var game = module.Create(configuration, 0);
     foreach (CommandOperation operation in inputs.Operations)

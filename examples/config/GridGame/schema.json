@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "namespace": "GridSettings",
+  "tables": [
+    {
+      "name": "Rules", "group": "Common", "file": "Balance.xlsx", "sheet": "Rules", "key": ["id"],
+      "fields": [
+        {"name":"id","type":"string","title":"规则编号","note":"每行唯一"},
+        {"name":"attackDamage","type":"int","min":1,"title":"攻击伤害","note":"每次攻击扣除的生命"},
+        {"name":"actionPointsPerTurn","type":"int","min":1,"title":"回合行动点","note":"换回合时恢复"}
+      ]
+    },
+    {
+      "name":"Levels","group":"Battle","file":"levels.json","key":["id"],
+      "fields":[
+        {"name":"id","type":"string"},
+        {"name":"width","type":"int","min":3,"unit":"格"},
+        {"name":"height","type":"int","min":3,"unit":"格"},
+        {"name":"rulesId","type":"string","ref":"Rules"},
+        {"name":"boardArt","type":"string","target":"client"},
+        {"name":"auditTag","type":"string","target":"server"}
+      ]
+    }
+  ]
+}
