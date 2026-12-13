@@ -16,6 +16,7 @@ from build_native import desktop_library, native_revision, toolchain
 from game_files import Changes, exclusive
 from game_native import host_library, native_files, valid_native
 from new_game import ROOT
+from server import local_run
 from test_new_game import cli, run
 
 SCENE = "Unity/Assets/StreamingAssets/game.scenario.json"
@@ -43,6 +44,24 @@ def roundtrip(game, score, tag):
     assert output["observation"] == score
     assert cli(game, "replay", "--input", replay)["observation"] == score
     assert cli(game, "run", "--snapshot", snapshot, "--commands", "click.commands.json")["observation"] == score * 2
+
+
+class ManifestReadTests(unittest.TestCase):
+    def test_retry_sharing_violation_only_until_deadline(self):
+        path = mock.Mock()
+        path.read_text.side_effect = [PermissionError(), '{"state":"stopped"}']
+        with mock.patch.object(local_run.time, "sleep") as sleep:
+            self.assertEqual(local_run.load(path), {"state": "stopped"})
+            sleep.assert_called_once_with(0.02)
+
+        path.read_text.side_effect = PermissionError()
+        with mock.patch.object(local_run.time, "monotonic", side_effect=[0, 2]):
+            with self.assertRaises(PermissionError):
+                local_run.load(path)
+
+        path.read_text.side_effect = FileNotFoundError()
+        with self.assertRaises(FileNotFoundError):
+            local_run.load(path)
 
 
 class FeatureTests(unittest.TestCase):
