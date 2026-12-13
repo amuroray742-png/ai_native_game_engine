@@ -39,9 +39,19 @@ namespace GameRooms
             try
             {
                 await Press("Single");
-                await Score(initial);
-                await Press("Add point");
-                await Score(initial + step);
+                await Wait(() => Ready("Add point") || ChallengeReady(), "game controls");
+                bool challenge = ChallengeReady();
+                if (challenge)
+                {
+                    await Press(Primary());
+                    await Wait(() => Progress() > -200f, "local movement");
+                }
+                else
+                {
+                    await Score(initial);
+                    await Press("Add point");
+                    await Score(initial + step);
+                }
                 await Press("ExitGame");
                 await Press("Online");
                 await Wait(() => Field<InputField>("Port") != null, "server field");
@@ -61,7 +71,7 @@ namespace GameRooms
                         code = GUIUtility.systemCopyBuffer;
                         clients.Publish(key + "-room", code);
                         // 人数达到下限后，由房主手动开局的房间会启用此按钮。
-                        await Wait(() => Field<Button>("Add point") != null || Ready("StartRoom"), "start condition");
+                        await Wait(() => Field<Button>("Add point") != null || ChallengeReady() || Ready("StartRoom"), "start condition");
                         if (Ready("StartRoom")) { await Press("StartRoom"); }
                     }
                     else
@@ -73,18 +83,33 @@ namespace GameRooms
                     }
                     if (code == previous) { throw new InvalidOperationException("The second room reused the first room code."); }
                     previous = code;
-                    await Score(initial);
-                    await clients.BarrierAsync(key + "-ready");
-                    if (Host) { await Press("Add point"); }
-                    await Score(initial + step);
-                    await clients.BarrierAsync(key + "-first-input");
-                    if (!Host) { await Press("Add point"); }
-                    await Score(initial + 2 * step);
-                    await clients.BarrierAsync(key + "-second-input");
+                    if (challenge)
+                    {
+                        await Wait(ChallengeReady, "remote controls");
+                        await clients.BarrierAsync(key + "-ready");
+                        if (creator) { await Accepted(Primary()); }
+                        await Wait(() => Progress() > -200f, "host movement");
+                        float first = Progress();
+                        await clients.BarrierAsync(key + "-first-input");
+                        if (!creator) { await Accepted(Ready("Left") ? "Left" : Primary()); }
+                        await Wait(() => Progress() > first, "guest movement");
+                        await clients.BarrierAsync(key + "-second-input");
+                    }
+                    else
+                    {
+                        await Score(initial);
+                        await clients.BarrierAsync(key + "-ready");
+                        if (Host) { await Press("Add point"); }
+                        await Score(initial + step);
+                        await clients.BarrierAsync(key + "-first-input");
+                        if (!Host) { await Press("Add point"); }
+                        await Score(initial + 2 * step);
+                        await clients.BarrierAsync(key + "-second-input");
+                    }
                     if (creator) { await Press("ExitGame"); }
                     await Wait(() => Ready("Create") && !Ready("Copy"), "return to lobby");
                     await clients.BarrierAsync(key + "-lobby");
-                    Debug.Log($"Room UI smoke {role} round {round} ({(creator ? "created" : "joined")}): {initial} -> {initial + step} -> {initial + 2 * step}");
+                    Debug.Log($"Room UI smoke {role} round {round} passed.");
                 }
                 clients.Publish(role + "-passed", "ok");
                 Application.Quit(0);
@@ -97,6 +122,25 @@ namespace GameRooms
             }
         }
 
+        private static async UniTask Accepted(string action)
+        {
+            var session = UnityEngine.Object.FindFirstObjectByType<RoomApplication>().Session;
+            bool? accepted = null;
+            void Answer(long sequence, bool ok, long? tick) => accepted = ok;
+            session.InputResult += Answer;
+            try
+            {
+                await Press(action);
+                await Wait(() => accepted.HasValue, "server receipt");
+                if (accepted != true) { throw new InvalidOperationException("Server rejected " + action); }
+            }
+            finally { session.InputResult -= Answer; }
+        }
+
+        private static bool ChallengeReady() => Field<RectTransform>("Token") != null &&
+            (Ready("Take 2") || Ready("Right") || Ready("Push"));
+        private static string Primary() => Ready("Take 2") ? "Take 2" : Ready("Right") ? "Right" : "Push";
+        private static float Progress() => Field<RectTransform>("Token").anchoredPosition.x;
         private static T Field<T>(string name) where T : Component => GameObject.Find(name)?.GetComponent<T>();
         private static bool Ready(string name)
         {

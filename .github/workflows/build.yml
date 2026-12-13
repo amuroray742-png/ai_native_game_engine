@@ -56,6 +56,9 @@ jobs:
         run: python scripts/build_native.py
       - name: Create, extend, upgrade and relocate scaffold games
         run: python scripts/test_game_features.py
+      - name: Play all challenge templates and migrate a customized game
+        if: runner.os == 'Linux'
+        run: python scripts/test_game_tools.py -v
       - run: dotnet restore --locked-mode
       - run: dotnet build --no-restore
       - run: dotnet test --no-build --no-restore --logger trx --results-directory TestResults/unit

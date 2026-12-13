@@ -2,6 +2,8 @@
 
 用 Unity **6000.3.23f1** 打开本仓库的 `Unity/`，双击 `Assets/Scenes/Main.unity`，按 **Play**。安装了联机功能时先在主菜单选择单机。点击 **Add point**，中央的数字从 0 变成 1。创建工具已经准备好了 DLL。
 
+生成项目后可运行 `python Framework/scripts/game.py verify --output TestResults/first`。完整命令和升级预演见 Framework/docs/game-tools.md。
+
 ## 改第一条规则
 
 打开 [ScoreRules.cs](Unity/Assets/Game/Rules/ScoreRules.cs)，把 `_score + 1` 改为 `_score + 2`。回到 Unity，等脚本编译完成，再进入 Play 点击按钮。Runner 和可选的 Server 都通过 [Game.Rules.csproj](Rules/Game.Rules.csproj) 编译同一份源码。联机项目还可以运行 `dotnet run --project Server -- demo` 查看服务器算出的分数。

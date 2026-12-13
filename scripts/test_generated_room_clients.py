@@ -35,7 +35,7 @@ def run(app: Path, port: int, initial: int, step: int, output: Path) -> None:
                 for player in players.values():
                     if player.wait(timeout=15):
                         raise RuntimeError(f"Player exited with an error. Logs in {output}")
-                print(f"Two Mac players completed two rooms. Final score {initial + 2 * step}. Logs in {output}")
+                print(f"Two Mac players completed two rooms. Logs in {output}")
                 return
             time.sleep(0.2)
         raise TimeoutError(f"Mac players did not complete. Verify the player was built with -roomSmokeBuild. Logs in {output}")

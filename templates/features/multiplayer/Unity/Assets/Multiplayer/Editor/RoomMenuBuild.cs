@@ -37,18 +37,31 @@ namespace GameRooms.Editor
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX &&
                 !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, BuildTarget.StandaloneOSX))
             { throw new InvalidOperationException("Could not select the Mac player target."); }
+            Build("Build/Mac/Game.app");
+        }
+
+        public static void BuildPlayer()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "-buildOutput");
+            if (index < 0 || index + 1 >= args.Length) { throw new ArgumentException("Missing -buildOutput"); }
+            Build(Path.GetFullPath(args[index + 1]));
+        }
+
+        private static void Build(string output)
+        {
             BuildContent();
             bool smoke = Environment.GetCommandLineArgs().Contains("-roomSmokeBuild");
             var options = new BuildPlayerOptions
             {
-                target = BuildTarget.StandaloneOSX,
+                target = EditorUserBuildSettings.activeBuildTarget,
                 scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray(),
-                locationPathName = "Build/Mac/Game.app",
+                locationPathName = output,
                 extraScriptingDefines = smoke ? new[] { "ROOM_UI_SMOKE" } : Array.Empty<string>()
             };
             var result = AssetPlayerBuildSupport.BuildDeployedPlayer(options);
             if (result.summary.result != BuildResult.Succeeded)
-            { throw new InvalidOperationException("Mac player build failed: " + result.summary.result); }
+            { throw new InvalidOperationException("Player build failed: " + result.summary.result); }
         }
     }
 }
