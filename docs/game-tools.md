@@ -33,6 +33,19 @@ python Framework/scripts/game.py build --target macos --output TestResults/playe
 - 每次选择新输出目录。summary.json 记录框架版本、输入文件摘要与结果。report 汇总这些目录，有失败就以非零状态退出。benchmark 一次预热后逐次启动 Runner，记录含进程启动的耗时并检查最终摘要稳定性。[Player 基线](desktop-baseline.md)单独测量实际帧耗时。
 - build 使用 Unity CLI 生成普通 Player。macos 和 windows 支持单机及联机，linux 仅可选单机。物理项目须在与目标匹配的平台构建，目前覆盖 Apple Silicon、Windows x64 和 Linux x64 的原生桥。联机选项见[开服与双人连接](../templates/features/multiplayer/docs/multiplayer.md)。
 
+## Mac 双客户端验收
+
+在联机游戏根目录构建带验收驱动的 Player。下例使用默认端口 18082，开服后保留输出的清单路径。
+
+```sh
+unity run Unity --timeout 1200 --format json -- -executeMethod GameRooms.Editor.RoomMenuBuild.BuildMac -roomSmokeBuild
+python Framework/scripts/game.py server start
+python Framework/scripts/test_generated_room_clients.py Unity/Build/Mac/Game.app --batchmode --output TestResults/two-players
+python Framework/scripts/game.py server stop <清单路径>
+```
+
+锁屏时两个窗口可能停在首帧，`--batchmode` 可让两个进程在后台运行完整 UI 操作和服务器回执检查。省略此参数可在解锁的 Mac 上查看窗口。普通发行版使用 build 构建，不包含验收驱动。
+
 ## 预演升级与迁移
 
 关闭 Editor、停止本地服务，提交游戏当前改动。先确认目标提交可信，预演将在临时克隆中执行它的构建和验证代码。下例中的 REV 替换成已获取的框架提交或标签。
