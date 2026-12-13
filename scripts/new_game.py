@@ -1,5 +1,6 @@
 """Create a standalone game pinned to this framework checkout's Git commit."""
 import argparse
+from game_template import configure_challenge
 import json
 from pathlib import Path
 import re
@@ -30,7 +31,7 @@ def framework_origin(override):
     raise ValueError("The game needs a portable framework URL. Supply --framework-url with its HTTPS or SSH address.")
 
 
-def create(target, framework_url=None, features=()):
+def create(target, framework_url=None, features=(), preset="basic"):
     target = target.resolve()
     if target == ROOT or ROOT in target.parents:
         raise ValueError("Choose a game directory outside the framework checkout.")
@@ -55,6 +56,9 @@ def create(target, framework_url=None, features=()):
         settings = project / "Unity/ProjectSettings/ProjectSettings.asset"
         data = settings.read_text(encoding="utf-8").replace("__PRODUCT_GUID__", uuid.uuid4().hex)
         settings.write_bytes(data.replace("__PRODUCT_NAME__", json.dumps(target.name, ensure_ascii=False)).encode("utf-8"))
+        configure_challenge(project, preset)
+        if preset != "basic":
+            (project / "game.json").write_text(json.dumps({"formatVersion": 1, "features": [], "template": preset}) + "\n")
         action = ["add", *features] if features else ["prepare"]
         subprocess.run([sys.executable, "Framework/scripts/game.py", *action], cwd=project, check=True)
         git(project, "add", "--all")

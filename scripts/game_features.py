@@ -1,5 +1,6 @@
 """Add the project-owned integration files for optional game dependencies."""
 import hashlib
+from game_template import adapt_entry
 import json
 import re
 import subprocess
@@ -127,12 +128,15 @@ def install_features(changes, features):
     server = root / "Server"
     if "multiplayer" in features and server.exists() and (not server.is_dir() or any(server.iterdir())):
         raise ValueError(f"Server directory already exists and is not empty: {server}")
+    preset = read_json(root, "game.json").get("template", "basic") if (root / "game.json").exists() else "basic"
     for feature in sorted(features):
         template = root / "Framework/templates/features" / feature
         tracked = subprocess.check_output(["git", "-C", str(template), "ls-files", "-z", "--", "."])
         for name in tracked.decode().split("\0"):
             if name:
-                changes.write(name, (template / name).read_bytes(), new=True)
+                path = template / name
+                content = adapt_entry(path) if preset != "basic" and name == "Server/Program.cs" else path.read_bytes()
+                changes.write(name, content, new=True)
     if "physics" in features:
         install_physics_runner(changes)
     if "multiplayer" in features:

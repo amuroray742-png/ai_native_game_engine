@@ -69,7 +69,7 @@ class Changes:
     def json(self, relative, value, *, new=False):
         self.write(relative, (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode(), new=new)
 
-    def apply(self):
+    def apply(self, *, after_write=None):
         written = []
         try:
             for path, (before, data) in self.edits.items():
@@ -78,6 +78,8 @@ class Changes:
                     raise ValueError(f"File changed during preparation: {path}")
                 atomic_write(path, data)
                 written.append(path)
+            if after_write is not None:
+                after_write()
         except BaseException:
             for path in reversed(written):
                 before, _ = self.edits[path]

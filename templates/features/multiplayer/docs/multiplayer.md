@@ -2,6 +2,8 @@
 
 以下命令在生成的游戏仓库根目录运行。需要 Git、Python 3.9+、.NET SDK、OpenSSL 和 Unity 6000.3.23f1。Unity 首次打开会从 OpenUPM 获取 UniTask。
 
+下文用 basic 的计分操作举例。其他模板按游戏 README 的玩法操作，Server demo 输出对应的终局观察。
+
 ## 先试一局
 
 1. 运行 `dotnet run --project Server -- demo`。它读取游戏场景和 `click.commands.json`，执行输入并打印最终得分，随后退出。可以用它快速检查服务端确实编译了刚改过的规则。

@@ -9,14 +9,15 @@ from contextlib import ExitStack
 from pathlib import Path
 
 
-def run(app: Path, port: int, initial: int, step: int, output: Path) -> None:
+def run(app: Path, port: int, initial: int, step: int, output: Path, *, batchmode: bool = False) -> None:
     output.mkdir(parents=True, exist_ok=False)
     with (app / "Contents/Info.plist").open("rb") as plist:
         executable = app / "Contents/MacOS" / plistlib.load(plist)["CFBundleExecutable"]
+    flags = ["-batchmode"] if batchmode else []
     players = {}
     with ExitStack() as cleanup:
         for role in ("host", "guest"):
-            player = subprocess.Popen([str(executable), "-screen-fullscreen", "0", "-screen-width", "880",
+            player = subprocess.Popen([str(executable), *flags, "-screen-fullscreen", "0", "-screen-width", "880",
                                        "-screen-height", "600", "-logFile", str(output / f"{role}.log"),
                                        "-roomSmokeRole", role, "-roomSmokeDirectory", str(output),
                                        "-roomPort", str(port), "-roomInitialScore", str(initial), "-roomScoreStep", str(step)],
@@ -35,10 +36,10 @@ def run(app: Path, port: int, initial: int, step: int, output: Path) -> None:
                 for player in players.values():
                     if player.wait(timeout=15):
                         raise RuntimeError(f"Player exited with an error. Logs in {output}")
-                print(f"Two Mac players completed two rooms. Final score {initial + 2 * step}. Logs in {output}")
+                print(f"Two Mac players completed two rooms. Logs in {output}")
                 return
             time.sleep(0.2)
-        raise TimeoutError(f"Mac players did not complete. Verify the player was built with -roomSmokeBuild. Logs in {output}")
+        raise TimeoutError(f"Mac players did not complete. Check -roomSmokeBuild and use --batchmode on a locked Mac. Logs in {output}")
 
 
 def stop(player: subprocess.Popen) -> None:
@@ -57,7 +58,8 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=18082)
     parser.add_argument("--initial-score", type=int, default=0)
     parser.add_argument("--score-step", type=int, default=1)
+    parser.add_argument("--batchmode", action="store_true", help="run the Mac UI tests without foreground windows")
     parser.add_argument("--output", type=Path, help="new directory for player logs and assertions")
     args = parser.parse_args()
     root = args.output or Path(tempfile.mkdtemp(prefix="game-room-smoke-")) / "results"
-    run(args.app.resolve(), args.port, args.initial_score, args.score_step, root.resolve())
+    run(args.app.resolve(), args.port, args.initial_score, args.score_step, root.resolve(), batchmode=args.batchmode)

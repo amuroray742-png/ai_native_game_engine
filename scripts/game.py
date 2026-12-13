@@ -1,5 +1,7 @@
 """Create a standalone Unity game, add optional dependencies, or restore them."""
 import argparse
+from game_template import PRESETS
+import game_tools
 from pathlib import Path
 import subprocess
 import sys
@@ -11,8 +13,11 @@ from new_game import ROOT, create, git
 from prepare_game import stage_dependencies
 
 
-def installed_features(root):
-    if (root / "Framework").resolve() != ROOT or not (root / "Runner/Runner.csproj").is_file():
+def installed_features(root, *, upgrading=False):
+    # Earlier pins have no upgrade command. A newer checkout may bootstrap that one operation.
+    if not upgrading and (root / "Framework").resolve() != ROOT:
+        raise ValueError("Run the command from the game root using its own Framework/scripts/game.py.")
+    if (root / "Framework").resolve() != root / "Framework" or not (root / "Runner/Runner.csproj").is_file():
         raise ValueError("Run the command from the game root using its own Framework/scripts/game.py.")
     if not git(root, "ls-files", "--stage", "--", "Framework").startswith("160000 "):
         raise ValueError("Expected Framework to be the game's pinned Git submodule.")
@@ -21,6 +26,8 @@ def installed_features(root):
     state = read_json(root, "game.json")
     if not isinstance(state, dict) or type(state.get("formatVersion")) is not int or state["formatVersion"] != 1:
         raise ValueError("Unsupported scaffold format in game.json. Expected formatVersion 1.")
+    if state.get("template", "basic") not in PRESETS:
+        raise ValueError("Unknown game.json template")
     features = state.get("features")
     if not isinstance(features, list) or any(item not in FEATURES for item in features):
         raise ValueError(f"Invalid game.json features: {features}")
@@ -68,6 +75,7 @@ def main():
     new = commands.add_parser("create", help="create a game outside the framework checkout")
     new.add_argument("directory", type=Path)
     new.add_argument("--framework-url")
+    new.add_argument("--template", choices=PRESETS, default="basic")
     new.add_argument("--mode", choices=("singleplayer", "multiplayer"))
     new.add_argument("--physics", action=argparse.BooleanOptionalAction, default=None)
     new.add_argument("--non-interactive", action="store_true")
@@ -82,9 +90,13 @@ def main():
     start.add_argument("--dynamic-ports", action="store_true")
     stop = actions.add_parser("stop")
     stop.add_argument("manifest", type=Path)
+    game_tools.register(commands)
     args = parser.parse_args()
     root = Path.cwd().resolve()
     try:
+        if args.action not in ("server", "prepare", "add", "create"):
+            game_tools.run_tool(root, installed_features(root, upgrading=args.action == "upgrade"), args)
+            return
         if args.action == "server":
             if "multiplayer" not in installed_features(root):
                 raise ValueError("Install multiplayer first using game.py add multiplayer.")
@@ -110,10 +122,14 @@ def main():
                 mode = choose("Game mode [1 singleplayer / 2 multiplayer] (1): ",
                               {"1": "singleplayer", "2": "multiplayer"}, "1")
             physics = args.physics
+            if args.template == "realtime-physics":
+                if physics is False:
+                    raise ValueError("The realtime-physics template requires Jolt")
+                physics = True
             if interactive and physics is None:
                 physics = choose("Add Jolt physics? [y/N] ", yes_no, "n")
             features = (["multiplayer"] if mode == "multiplayer" else []) + (["physics"] if physics else [])
-            game = create(args.directory, args.framework_url, features)
+            game = create(args.directory, args.framework_url, features, args.template)
             print(f"Open {game / 'Unity'} and play Assets/Scenes/Main.unity.")
             return
         selected = args.features
