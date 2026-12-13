@@ -248,7 +248,63 @@ def batch(args, runner):
     print(json.dumps({k: v for k, v in summary.items() if k != "games"}))
 
 
+def tune(args, runner):
+    """Branch after the specified advance. Replay an identical suffix for each value."""
+    def unique(pairs):
+        data = dict(pairs)
+        require(len(data) == len(pairs), "DuplicateCommandProperty")
+        return data
+
+    def integer(text):
+        require(text != "-0", "InvalidInteger")
+        return int(text)
+
+    commands = json.loads(args.commands.read_bytes().decode("utf-8"), object_pairs_hook=unique, parse_int=integer)
+    require(isinstance(commands, dict) and set(commands) == {"formatVersion", "operations"} and
+            type(commands["formatVersion"]) is int and commands["formatVersion"] == 2 and
+            isinstance(commands["operations"], list), "ExpectedV2Commands")
+    operations = commands["operations"]
+    ticks = [0]
+    for index, operation in enumerate(operations):
+        if operation == {"op": "advance"}:
+            ticks.append(index + 1)
+        else:
+            require(isinstance(operation, dict) and set(operation) == {"op", "command"} and
+                    operation["op"] == "submit", "InvalidOperation")
+    require(0 <= args.at < len(ticks) - 1 and ticks[-1] == len(operations), "ExpectedNonemptyCompleteSuffix")
+    boundary = ticks[args.at]
+    results = []
+    with session(runner, args.scenario, args.seed, {}) as ask:
+        for operation in operations[:boundary]:
+            ask(**operation)
+        snapshot = ask("checkpoint")["snapshot"]
+        for value in args.values:
+            if results:
+                ask("revert", tick=str(len(ticks) - 1), configHash=results[-1]["configHash"])
+            start = ask("tune", tick=snapshot["runtime"]["tick"], configHash=snapshot["configHash"],
+                        field=args.field, value=value)
+            for operation in operations[boundary:]:
+                ask(**operation)
+            results.append(dict(value=value, configHash=start["configHash"], observation=ask("observe")))
+        record = ask("trials")
+        ask("verifyTrials", record=record)
+    args.output.mkdir(parents=True, exist_ok=False)
+    summary = dict(tick=args.at, field=args.field, results=results)
+    dump(args.output / "trials.json", record)
+    dump(args.output / "summary.json", summary)
+    print(json.dumps(summary))
+
+
 def register(commands, default_scene):
+    trials = commands.add_parser("tune", help="compare trial values from a shared checkpoint")
+    trials.add_argument("--scenario", type=Path, default=default_scene)
+    trials.add_argument("--seed", type=int, default=42)
+    trials.add_argument("--commands", type=Path, required=True)
+    trials.add_argument("--at", type=int, required=True, help="number of advances before the checkpoint")
+    trials.add_argument("--field", required=True)
+    trials.add_argument("--values", type=int, nargs="+", required=True)
+    trials.add_argument("--output", type=Path, required=True)
+
     for action in ("session", "fuzz", "balance", "reproduce", "shrink"):
         parser = commands.add_parser(action, help={
             "session": "control the game over stdin JSON lines", "fuzz": "verify legal play and restore continuity",
@@ -280,6 +336,8 @@ def execute(args, runner):
         raise ValueError("Build the game Runner first")
     if not 0 <= getattr(args, "budget", 0) <= 1000:
         raise ValueError("Reduction budget must be between 0 and 1000")
+    if args.action == "tune":
+        return tune(args, runner)
     if args.action == "session":
         if args.snapshot and args.seed is not None:
             raise ValueError("A snapshot supplies its own random state")

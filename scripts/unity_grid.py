@@ -111,7 +111,8 @@ def run_play_tests(output, gateway_ports=None):
                             "-testResults", str(xml), "-logFile", str(report / "editor.log")],
                            env=env, cwd=ROOT, timeout=360, check=True)
             cases = ET.parse(xml).findall(".//test-case")
-            required = {"BothModesStartFromMenuAndReleaseTheirWindows", "CatalogRequiresMatchingPlayerPlatform",
+            required = {"DamageTrialRestoresPositionAndReplaysEachBranch",
+                        "BothModesStartFromMenuAndReleaseTheirWindows", "CatalogRequiresMatchingPlayerPlatform",
                         "FastPresentationMatchesActualOperations", "SlowPresentationMatchesActualOperations",
                         "BoardAndHudFinishMatchAndReleaseOnRestartAndUnload",
                         "MovementAndHitFeedbackUseRenderedFramesWithoutExtraTicks",

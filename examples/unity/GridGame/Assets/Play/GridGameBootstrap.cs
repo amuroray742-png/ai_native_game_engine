@@ -13,6 +13,9 @@ using UnityEngine;
 namespace AiNative.Examples.GridGame.Play
 {
     public sealed class GridGameBootstrap : PlaySceneHost<GridCommand, GridGameView>, AiNative.UnityCore.Config.IConfigPreview
+#if UNITY_EDITOR
+        , ITrialTarget
+#endif
     {
         [SerializeField] private Camera boardCamera = null!;
         [SerializeField] private GridBoard board = null!;
@@ -113,13 +116,49 @@ namespace AiNative.Examples.GridGame.Play
 
         internal void ReplaceMatch(JsonElement config)
         {
+            Install(config, () => Module.CreatePlay(config, 42));
+#if UNITY_EDITOR
+            TrialControls = new TrialControls(Module, Session, config, TrialEnvironment,
+                (game, next) => Install(next, () => (GridHost)game))
+            {
+                NextConfiguration = () => ReadGrid(UiApplication.Configs.Current)
+            };
+#endif
+        }
+
+#if UNITY_EDITOR
+        public TrialControls? TrialControls { get; private set; }
+
+        private HostEnvironment TrialEnvironment()
+        {
+            var assemblies = Module.CodeTypes.Select(type => type.Assembly).Concat(new[]
+            {
+                typeof(GridGameBootstrap).Assembly, typeof(PlayHost<,>).Assembly, typeof(RuntimeState).Assembly,
+                typeof(IGameModule).Assembly, typeof(Application).Assembly, typeof(JsonDocument).Assembly
+            });
+            return new HostEnvironment("Unity Editor " + Application.unityVersion + " / Mono " + Environment.Version,
+                Application.platform.ToString(), System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
+                JsonData.Write(writer =>
+                {
+                    writer.WriteStartObject();
+                    foreach (var assembly in assemblies.Distinct())
+                    {
+                        writer.WriteString(assembly.GetName().Name, JsonData.Hash(File.ReadAllBytes(assembly.Location)));
+                    }
+                    writer.WriteEndObject();
+                }));
+        }
+#endif
+
+        private void Install(JsonElement config, Func<GridHost> create)
+        {
             GridHost? candidate = null;
             GridBoard? staged = null;
             try
             {
                 Host.Replace(() =>
                 {
-                    candidate = Module.CreatePlay(config, 42);
+                    candidate = create();
                     try
                     {
                         staged = board.Stage(candidate.CaptureObservation().State, boardCamera, _art!);
@@ -170,6 +209,9 @@ namespace AiNative.Examples.GridGame.Play
         protected override void DisconnectScene()
         {
             RemoveDisplay();
+#if UNITY_EDITOR
+            TrialControls = null;
+#endif
             _art = null;
             if (_hud != null) { UiApplication.Detach(_hud); }
             _active = null;
@@ -205,6 +247,9 @@ namespace AiNative.Examples.GridGame.Play
                 }
             }
             Draw(progress);
+#if UNITY_EDITOR
+            if (TrialControls?.Active != null) { return; }
+#endif
             if (Frames.Presented.State.Winner.HasValue)
             {
                 _returnToMenuAt ??= Time.unscaledTimeAsDouble + GridUiApplication.ResultDisplaySeconds;
@@ -253,7 +298,22 @@ namespace AiNative.Examples.GridGame.Play
             Advance();
         }
 
-        internal long Submit(GridCommand command) => Host.Submit(command);
-        internal TickResult<GridGameView> Advance() => Host.AdvanceManual();
+        internal long Submit(GridCommand command)
+        {
+            long sequence = Host.Submit(command);
+#if UNITY_EDITOR
+            TrialControls?.Active?.Submitted(GridGameModule.EncodePlayCommand(command));
+#endif
+            return sequence;
+        }
+
+        internal TickResult<GridGameView> Advance()
+        {
+            var frame = Host.AdvanceManual();
+#if UNITY_EDITOR
+            TrialControls?.Active?.Advanced();
+#endif
+            return frame;
+        }
     }
 }

@@ -58,6 +58,50 @@ namespace AiNative.Examples.PhysicsPlayTests
 
 #if UNITY_EDITOR
         [Test]
+        public void DropTrialPreservesWorldAndReplaysBotInputs()
+        {
+            using var match = new LocalArenaMatch(42);
+            // 首步三个机器人都做决策，确保 Pump 内部的提交也会进入回放。
+            var opening = match.Trials.Begin();
+            match.Update(1d / 60, Vector2Int.zero);
+            var first = opening.Export();
+            var inputs = first.GetProperty("segments")[0].GetProperty("replay").GetProperty("commands").GetProperty("operations");
+            Assert.AreEqual(4, inputs.GetArrayLength());
+            for (int i = 0; i < 3; i++) { Assert.AreEqual(i + 1, inputs[i].GetProperty("command").GetProperty("seat").GetInt32()); }
+            match.Trials.Verify(first);
+            match.Trials.End();
+            for (int i = 1; i < 299; i++) { match.Update(1d / 60, Vector2Int.zero); }
+            var before = match.State;
+            var trial = match.Trials.Begin();
+            string hash = trial.ConfigHash;
+            match.Trials.Switch(299, hash, trial.WithValue(1));
+            Assert.AreEqual(before.Tick, match.State.Tick);
+            CollectionAssert.AreEqual(before.Players, match.State.Players);
+            for (int i = 0; i < before.Bodies.Count; i++)
+            {
+                Assert.AreEqual(before.Bodies[i].Id, match.State.Bodies[i].Id);
+                Assert.AreEqual(before.Bodies[i].Position, match.State.Bodies[i].Position);
+                Assert.AreEqual(before.Bodies[i].Velocity, match.State.Bodies[i].Velocity);
+            }
+            var stick = new Vector2Int(1, 0);
+            match.Update(1d / 60, stick);
+            Assert.AreEqual(before.Bodies.Count + 1, match.State.Bodies.Count);
+            match.Trials.Switch(300, trial.ConfigHash, null);
+            Assert.AreEqual(hash, trial.ConfigHash);
+            Assert.AreEqual(before.Bodies.Count, match.State.Bodies.Count);
+            match.Update(1d / 60, stick);
+            Assert.Greater(match.State.Bodies.Count, before.Bodies.Count + 1);
+            var record = trial.Export();
+            var segments = record.GetProperty("segments");
+            Assert.AreEqual(3, segments.GetArrayLength());
+            Assert.AreEqual(JsonData.Hash(segments[1].GetProperty("replay").GetProperty("commands")),
+                JsonData.Hash(segments[2].GetProperty("replay").GetProperty("commands")));
+            match.Trials.Verify(record);
+            string? output = Environment.GetEnvironmentVariable("AINATIVE_PHYSICS_EVIDENCE");
+            if (output != null) { File.WriteAllText(Path.Combine(output, "drop.trials.json"), record.GetRawText()); }
+        }
+
+        [Test]
         public void MeasureArenaStepAllocationsAfterWarmUp()
         {
             var module = new ArenaModule(new JoltWorldFactory());

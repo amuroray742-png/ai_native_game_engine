@@ -9,7 +9,13 @@ using UnityEngine;
 namespace AiNative.Examples.PhysicsPlay
 {
     public sealed class SandboxFrontend : MonoBehaviour
+#if UNITY_EDITOR
+        , AiNative.Unity.ITrialTarget
+#endif
     {
+#if UNITY_EDITOR
+        public AiNative.Unity.TrialControls? TrialControls => Local?.Trials;
+#endif
         [SerializeField, Min(1)] private int _inputResendIntervalSteps = AiNative.Hosting.ButtonInputSender.DefaultResendIntervalSteps;
         [SerializeField, Range(0, SandboxInputFrame.MaximumLead)] private int _inputSlackSteps = AiNative.Hosting.InputTargetClock.DefaultSlackSteps;
         [SerializeField, Range(0, .5f)] private float _networkPlaybackDelay = .1f;
@@ -58,11 +64,23 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null) { return; }
             Local = new LocalArenaMatch((ulong)DateTime.UtcNow.Ticks);
+#if UNITY_EDITOR
+            Local.Trials.Switched += RedrawTrial;
+#endif
             _display = new SandboxDisplay(transform, _box, _sphere);
             _display.Root.SetActive(true);
             Local.Draw(_display);
             Changed?.Invoke();
         }
+
+#if UNITY_EDITOR
+        private void RedrawTrial()
+        {
+            // 编辑器可能仍在暂停。切换提交后立即让场景和 HUD 反映同一个恢复帧。
+            Local!.Draw(_display!);
+            MatchUpdated?.Invoke();
+        }
+#endif
 
         internal void Online() => Online(_app.Messages);
 
@@ -138,6 +156,9 @@ namespace AiNative.Examples.PhysicsPlay
                 Session.Changed -= Refresh;
                 Session.Dispose();
             }
+#if UNITY_EDITOR
+            if (Local != null) { Local.Trials.Switched -= RedrawTrial; }
+#endif
             Local?.Dispose();
             Local = null;
             AutomaticInput = false;

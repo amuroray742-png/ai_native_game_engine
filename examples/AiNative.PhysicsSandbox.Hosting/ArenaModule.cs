@@ -8,7 +8,7 @@ using AiNative.Physics;
 
 namespace AiNative.PhysicsSandbox.Hosting
 {
-    public sealed class ArenaModule : IGameModule
+    public sealed class ArenaModule : IGameModule, ITrialField
     {
         private readonly IPhysicsWorldFactory _factory;
         public ArenaModule(IPhysicsWorldFactory factory, params string[] nativeLibraries)
@@ -18,6 +18,7 @@ namespace AiNative.PhysicsSandbox.Hosting
             NativeLibraries = Array.AsReadOnly((string[])nativeLibraries.Clone());
         }
 
+        public string TrialField => "maxDropBatch";
         public string Id => "physics-sandbox";
         public int Version => 3;
         public SimulationTiming Timing { get; } = new SimulationTiming(ArenaRules.TicksPerSecond);

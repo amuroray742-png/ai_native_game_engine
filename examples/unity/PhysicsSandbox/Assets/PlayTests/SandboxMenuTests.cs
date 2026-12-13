@@ -212,6 +212,9 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             view.online.onClick.Invoke();
             Assert.True(view.lobby.activeInHierarchy);
+#if UNITY_EDITOR
+            Assert.IsNull(Object.FindFirstObjectByType<SandboxFrontend>().TrialControls);
+#endif
             Assert.False(view.create.IsInteractable());
             yield return null;
             Canvas.ForceUpdateCanvases();
@@ -253,10 +256,26 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(4, front.Local.Seats.Count);
             Assert.AreEqual(1u, JoltWorldFactory.ActiveWorldCount);
             foreach (var seat in front.Local.Seats) { Assert.AreEqual(5, seat.Lives); }
+#if UNITY_EDITOR
+            var controls = front.TrialControls;
+            var trial = controls.Begin();
+            ulong id = front.Local.Seats[0].BodyId;
+            var originalPosition = front.ArenaBody(id).position;
+            controls.Switch(0, trial.ConfigHash, trial.WithValue(1));
+#endif
             view.arenaJump.onClick.Invoke();
             double deadline = Time.realtimeSinceStartupAsDouble + 30;
             while (front.Local.State.Tick < 3 && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
             Assert.Greater(front.Local.Seats[0].NextJumpTick, front.Local.State.Tick);
+#if UNITY_EDITOR
+            Assert.False(view.arenaJump.interactable);
+            Assert.AreNotEqual(originalPosition, front.ArenaBody(id).position);
+            controls.Switch(trial.Tick, trial.ConfigHash, null);
+            Assert.AreEqual(0, front.Local.State.Tick);
+            Assert.AreEqual(originalPosition, front.ArenaBody(id).position);
+            Assert.True(view.arenaJump.interactable);
+            Assert.AreEqual(1u, JoltWorldFactory.ActiveWorldCount);
+#endif
             view.arenaLeave.onClick.Invoke();
             view.cancel.onClick.Invoke();
             Assert.True(view.arena.activeInHierarchy);
