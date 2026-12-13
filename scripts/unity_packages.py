@@ -9,8 +9,13 @@ import uuid
 def verification_workspace(output):
     # Unity 的托管着色器导入器在 Windows 上仍可能受 MAX_PATH 限制。
     # 隔离工程使用短路径，保留目录并显式记录位置。
-    workspace = (Path(output.anchor) / "unity-verification" / uuid.uuid4().hex[:12]
-                 if os.name == "nt" else output / "workspace")
+    if os.name == "nt":
+        parent = Path(output.anchor) / "unity-verification"
+        if os.environ.get("AINATIVE_CI_WORKSPACE"):
+            parent = Path(os.environ["AINATIVE_CI_WORKSPACE"]).resolve(strict=True)
+        workspace = parent / uuid.uuid4().hex[:12]
+    else:
+        workspace = output / "workspace"
     workspace.mkdir(parents=True, exist_ok=False)
     (output / "workspace.txt").write_text(str(workspace) + "\n", encoding="utf-8")
     return workspace
