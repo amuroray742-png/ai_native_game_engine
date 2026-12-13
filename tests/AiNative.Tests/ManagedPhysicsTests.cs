@@ -15,6 +15,25 @@ namespace AiNative.Tests
             ShapeKind.Sphere, true, new Vector3(0.5f), new Vector3(0, height, 0), Quaternion.Identity);
 
         [Fact]
+        public void NativeReadbackBuffersDoNotOverwritePublishedBodies()
+        {
+            using var world = Factory.Create();
+            world.Add(Ball(1, 8));
+            var first = world.GetBodies();
+            world.Add(Ball(2, 12));
+            world.Step(1f / 60);
+            var second = world.GetBodies();
+            world.Remove(1);
+            world.Step(1f / 60);
+            Assert.Equal(2UL, Assert.Single(world.GetBodies()).Id);
+            Assert.Equal(8, Assert.Single(first).Position.Y);
+            Assert.Equal(2, second.Count);
+            Assert.Equal(1UL, second[0].Id);
+            Assert.True(second[0].Position.Y < 8);
+            Assert.Equal(2UL, second[1].Id);
+        }
+
+        [Fact]
         public void EmptyWorldAndLastBodyRemovalRestoreAllocationState()
         {
             using IPhysicsWorld original = Factory.Create(2);

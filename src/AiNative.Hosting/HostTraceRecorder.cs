@@ -12,27 +12,37 @@ namespace AiNative.Hosting
         private readonly JsonElement _configuration;
         private readonly IHostedGame _game;
         private readonly HostEnvironment _environment;
-        private readonly JsonElement _initial;
+        private readonly bool _retainReplay;
+        private readonly string _configHash;
         private readonly List<CommandOperation> _operations = new List<CommandOperation>();
         private readonly List<JsonElement> _checkpoints = new List<JsonElement>();
 
         public HostTraceRecorder(IGameModule module, JsonElement configuration, IHostedGame game, HostEnvironment environment)
+            : this(module, configuration, game, environment, retainReplay: true) { }
+
+        /// <summary>关闭回放留存时只持有初始及最近检查点，仍逐项验证，结束时使用 FinishSnapshot。</summary>
+        public HostTraceRecorder(IGameModule module, JsonElement configuration, IHostedGame game,
+            HostEnvironment environment, bool retainReplay)
         {
+            _retainReplay = retainReplay;
             _module = module;
             _configuration = configuration;
             _game = game;
             _environment = environment;
-            _initial = StateCodec.Encode(module, configuration, game, environment);
+            InitialSnapshot = StateCodec.Encode(module, configuration, game, environment);
+            _configHash = InitialSnapshot.GetProperty("configHash").GetString()!;
             InitialCheckpoint = Capture(null, JsonData.Write(writer =>
             {
                 writer.WriteStartObject();
                 writer.WriteString("kind", "initial");
                 writer.WriteEndObject();
             }));
+            LastCheckpoint = InitialCheckpoint;
         }
 
+        public JsonElement InitialSnapshot { get; }
         public JsonElement InitialCheckpoint { get; }
-        public int Count => _checkpoints.Count;
+        public int Count { get; private set; }
         public int Accepted { get; private set; }
         public int Rejected { get; private set; }
 
@@ -68,24 +78,35 @@ namespace AiNative.Hosting
         private JsonElement Append(CommandOperation operation, JsonElement result)
         {
             JsonElement checkpoint = Capture(Count, result);
-            JsonElement previous = Count == 0 ? InitialCheckpoint : _checkpoints[Count - 1];
-            ReplayRecord.ValidateTransition(previous, checkpoint, operation, _module);
-            _operations.Add(operation);
-            _checkpoints.Add(checkpoint);
+            ReplayRecord.ValidateTransition(LastCheckpoint, checkpoint, operation, _module);
+            if (_retainReplay)
+            {
+                _operations.Add(operation);
+                _checkpoints.Add(checkpoint);
+            }
+            Count++;
+            LastCheckpoint = checkpoint;
             return checkpoint;
         }
 
-        public RecordedRun Finish()
+        /// <summary>核对对局未发生未记录的变更，并导出可恢复的 v2 快照。</summary>
+        public JsonElement FinishSnapshot()
         {
             JsonElement snapshot = StateCodec.Encode(_module, _configuration, _game, _environment);
             JsonElement last = LastCheckpoint;
             JsonData.Require(snapshot.GetProperty("stateHash").GetString() == last.GetProperty("stateHash").GetString(),
                 "UnrecordedOperation", "$.runtime");
+            return snapshot;
+        }
+
+        public RecordedRun Finish()
+        {
+            JsonElement snapshot = FinishSnapshot();
             return new RecordedRun(EncodeReplay(Count), snapshot, _game.Observe(), Accepted, Rejected);
         }
 
         /// <summary>最后一个通过相邻操作校验的检查点，含尚未推进的提交。</summary>
-        public JsonElement LastCheckpoint => Count == 0 ? InitialCheckpoint : _checkpoints[Count - 1];
+        public JsonElement LastCheckpoint { get; private set; }
 
         /// <summary>导出到最后一次已记录推进的可回放前缀。故障后不访问会话，未推进的提交保留在 LastCheckpoint。</summary>
         public JsonElement CaptureReplayPrefix()
@@ -96,13 +117,17 @@ namespace AiNative.Hosting
 
         private JsonElement EncodeReplay(int length)
         {
+            if (!_retainReplay)
+            {
+                throw new InvalidOperationException("未启用完整回放留存。");
+            }
             JsonElement commands = CommandFile.Encode(_operations.Take(length));
             return JsonData.Write(writer =>
             {
                 writer.WriteStartObject();
                 writer.WriteNumber("formatVersion", 2);
                 writer.WritePropertyName("initialSnapshot");
-                _initial.WriteTo(writer);
+                InitialSnapshot.WriteTo(writer);
                 writer.WritePropertyName("commands");
                 commands.WriteTo(writer);
                 writer.WritePropertyName("initialCheckpoint");
@@ -135,7 +160,7 @@ namespace AiNative.Hosting
                 runtime.WriteTo(writer);
                 writer.WritePropertyName("state");
                 state.WriteTo(writer);
-                writer.WriteString("stateHash", StateCodec.Digest(_module, JsonData.Hash(_configuration), runtime, state));
+                writer.WriteString("stateHash", StateCodec.Digest(_module, _configHash, runtime, state));
                 writer.WritePropertyName("result");
                 result.WriteTo(writer);
                 writer.WriteEndObject();

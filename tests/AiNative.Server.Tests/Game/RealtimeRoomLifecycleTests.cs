@@ -154,6 +154,29 @@ public sealed class RealtimeRoomLifecycleTests
         return RoomInput.FromPayload(_fixture.Relay(_fixture.A, sequence, 0, bytes), bytes);
     }
 
+    [Fact]
+    public async Task CatchUpKeepsFractionAndBacklogButExcludesFrozenTime()
+    {
+        var clock = _clock;
+        var create = TwoPlayerRoom.RealtimeFactory(() => _game, 60, 1, clock);
+        await using var room = create(_fixture.Route, () => { });
+        await _fixture.Start(room);
+        clock.Milliseconds = 200;
+        Assert.Equal(4, (await room.CheckTimeoutsAsync()).Tick);
+        Assert.Equal(8, (await room.CheckTimeoutsAsync()).Tick);
+        Assert.Equal(12, (await room.CheckTimeoutsAsync()).Tick);
+        clock.Milliseconds = 216;
+        Assert.Equal(12, (await room.CheckTimeoutsAsync()).Tick);
+        clock.Milliseconds = 217;
+        Assert.Equal(13, (await room.CheckTimeoutsAsync()).Tick);
+        await room.SetControlAvailableAsync(false);
+        clock.Milliseconds = 1200;
+        await room.SetControlAvailableAsync(true);
+        Assert.Equal(13, (await room.CheckTimeoutsAsync()).Tick);
+        clock.Milliseconds = 1217;
+        Assert.Equal(14, (await room.CheckTimeoutsAsync()).Tick);
+    }
+
     private sealed class Clock : TimeProvider, ITimer
     {
         internal long Milliseconds;

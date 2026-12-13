@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
 #nullable enable
 using System;
 using AiNative.Unity.Multiplayer.Acceptance;
@@ -122,3 +123,4 @@ namespace AiNative.Examples.PhysicsPlay
         }
     }
 }
+#endif

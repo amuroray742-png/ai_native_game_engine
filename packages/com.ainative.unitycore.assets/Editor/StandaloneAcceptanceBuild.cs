@@ -41,6 +41,7 @@ namespace AiNative.UnityCore.Assets.Editor
                 var options = new BuildPlayerOptions
                 {
                     scenes = scenes,
+                    extraScriptingDefines = new[] { "AINATIVE_ACCEPTANCE" },
                     locationPathName = output,
                     target = platform,
                     options = backend == ScriptingImplementation.Mono2x ? BuildOptions.Development : BuildOptions.None

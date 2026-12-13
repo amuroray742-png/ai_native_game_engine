@@ -14,6 +14,7 @@ namespace AiNative.Headless
         internal int Accepted { get; set; }
         internal int Rejected { get; set; }
         internal int Compared { get; set; }
+        internal JsonElement? LastVerified { get; set; }
         internal JsonElement? InitialCheckpoint { get; set; }
         internal List<JsonElement> Checkpoints { get; } = new List<JsonElement>();
         internal JsonElement? Observation { get; set; }
@@ -59,7 +60,7 @@ namespace AiNative.Headless
                 checkpoint.WriteTo(writer);
             }
             writer.WriteEndArray();
-            WriteOptional(writer, "finalCheckpoint", Checkpoints.Count > 0 ? Checkpoints[Checkpoints.Count - 1] : InitialCheckpoint);
+            WriteOptional(writer, "finalCheckpoint", LastVerified ?? (Checkpoints.Count > 0 ? Checkpoints[Checkpoints.Count - 1] : InitialCheckpoint));
             WriteOptional(writer, "observation", Observation);
             WriteOptional(writer, "data", Data);
             writer.WriteStartArray("divergence");

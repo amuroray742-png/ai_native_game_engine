@@ -1,0 +1,403 @@
+{
+  "date": "2026-12-13",
+  "base": "41b98854ebbd92fbc6e1fb2396c849cfedf2a487",
+  "sourceSha256": {
+    ".github/workflows/build.yml": "58628be80c0fa5d912511f41cfabbb10b861e29ceabb8d789c1bc9b2206161cf",
+    ".github/workflows/unity.yml": "e982aad804d7e826bd54b9d634ec11fc2a1f4938228fee9672157dc4d7351b3f",
+    "examples/unity/GridGame/Assets/Play/GridPlayerSmoke.cs": "3b8b13f68f88d1bded6cd55c1cad66d357c00f831771b12027d9a8f9554351d9",
+    "examples/unity/GridGame/Assets/Play/GridRemoteSmoke.cs": "d35c722bd351b66478de6233eb27468850a412e2b4393e926c7058d22ad2fe0c",
+    "examples/unity/GridGame/Assets/Play/GridSmokeInput.cs": "fa06111248bbdae17086f628625f47b02400c24007c3ad640389288668367345",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaBots.cs": "a1925f6b67d745df64dfc2b5e2b764d30dbecab72dedea48bf3ffc38445d48f4",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaBots.cs.meta": "8ecfa327fcc073cd704e64dda1ff3ccb1168a011de8247f93479658dadc5150c",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaClientSmoke.cs": "aa832bc93aeea6dc0703d7cf1a5b32fbd3dedb44cbbb147748da2d09fcdd95d0",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaContactSmoke.cs": "79f43cc91df7bd334058f38bc56970ca0c035b466f937e6304da7ae8da8f063c",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaContactTiming.cs": "d398006509f3f453cf13567b998a66701e9343e0d0a88166b9747c09eeec7242",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaPlayerSmoke.cs": "0b50f7c35d37f1b978d1b404221b429230e761795200f2d3f66285e7d2e6c635",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaPredictionBenchmark.cs": "597507e8351f5e9438d7ffecd13c49f8f7f4c0e52f86e9e100afe07b1b0e7925",
+    "examples/unity/PhysicsSandbox/Assets/Play/ArenaSmokeUi.cs": "5202aa2f332e01e658317a8100c923e0f64d603a1b1e8a168f3368e4ce1efe92",
+    "examples/unity/PhysicsSandbox/Assets/Play/LocalArenaMatch.cs": "f469524a2bdf629455b9027c921b70e11ab8e72b9fe9533c4420e5063298f36b",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxApplication.cs": "e52047593d3e8365d542204c15b5cb271f8b95aecf304995074e596cd4a8ed17",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontend.cs": "2fef165fca819bc6b031e2adca9d37a185c688bae5bb5fb6e66cf0bc0c4ece80",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs": "bcba2a728500803371c5e3934ac1c0c0efa4d05e11d78a78762840e224ee1d9a",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxStartupError.cs": "1d3a83fc12e60dbd9a935126f77ef1fc7eda3ff66654365e77cf27bef963f379",
+    "examples/unity/PhysicsSandbox/Assets/Play/SandboxStartupError.cs.meta": "0fbf7300c8baf99c61128d7b0e961454a801da268ab14b0771a351bcae830f53",
+    "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaReplayTests.cs": "808dab72c02857336cf22f84679a8576a922d0984e9963d7c97afda9451d75e0",
+    "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs": "b61a92ed5c6adc57d8d3854daef376f843f4988b5c5cbc9cac7980fb38018342",
+    "packages/com.ainative.unity.multiplayer/Runtime/RoomClientSession.cs": "4f4a6e0443b95a4c81690c79335569707e77b7480dc77e5982de2c994a4227fa",
+    "packages/com.ainative.unity.multiplayer/Runtime/RoomLatencyProbe.cs": "dea95241be2d0a38accac0757a6db2e7aa9ea25c3630f34a61d5ca4e33a558ff",
+    "packages/com.ainative.unity.multiplayer/Runtime/RoomLatencyProbe.cs.meta": "3b8e6c590de0976070a0a4c5fcdec94debac2ddc7a78bc758bdf9b22f95916d4",
+    "packages/com.ainative.unity.multiplayer/Tests/RoomLatencyProbeTests.cs": "c8dfe1b0d09328447e6a9e9cdba82dffebcd246cdc4cd747c3c59d2309ec58f2",
+    "packages/com.ainative.unity.multiplayer/Tests/RoomLatencyProbeTests.cs.meta": "4ca391e3a6e88b57088753dd630425b815e2a3218075b3f8276a824ce94d04d2",
+    "packages/com.ainative.unity/Runtime/PlayHost.cs": "50994e995fb69d619d3c801784a042ac53538e7e252b671a5dada2a36fe05514",
+    "packages/com.ainative.unitycore.assets/Editor/StandaloneAcceptanceBuild.cs": "d6f958af959489c3cacc3ab248647d4d01fce13e64df679ca2a8ed792bbd53c7",
+    "scripts/check_architecture.py": "5ada6c1ac664bcae6096dcf5e1e18c0a7d8b298248c23eab39a132c67b865bd8",
+    "scripts/game_native.py": "6326d1165936c90dd5a621ff6677517e69bc9f59d6458874b1fc52f9e50b9495",
+    "scripts/server/compare_arena_prediction.py": "d942dd7045ba45a7a6ef4420602c5365f3de5613712d356c622ed51125bf394c",
+    "scripts/test_check_architecture.py": "60cd0850262ee3ed97fb74f7a1015c86ca845fba3be6027fbca30cb209682434",
+    "scripts/test_unity_packages.py": "1ca539f3301dbba86494ad1391a237406d4a39461a60670d17c1d4d238339dae",
+    "scripts/test_unity_physics.py": "615e069ddb919727fe2b5f050476352843893edb865ef9e6bbeb0916e0c1bcae",
+    "scripts/unity_packages.py": "473b997aa210fa52c811308f9c51d2875b6006aee5b511c318bbd05b89175a15",
+    "scripts/unity_physics.py": "2de1fd148cef4004eb4dad2bb9f33ad166c2b2d9b7910b776b3611ebe0b9e14f",
+    "scripts/verify_unity_physics.py": "3b20d431e4c7f623ec6ea14d596deead495e47fb07382c6e163c00c4e0c5da5c",
+    "scripts/verify_v2.py": "f6afb61ebdf5b847b37d6de54262eea43297dac356bd489362e582c0865bf744",
+    "src/AiNative.Headless/CliOptions.cs": "2106ccf27338737afbc0e40a1427804838895c68e76d3375b50cf5f8a065dbde",
+    "src/AiNative.Headless/CliResponse.cs": "6fdc90345b45a58f5e25e1aa03dab403af999f26e2c41b898041cdee4b3a8913",
+    "src/AiNative.Headless/CliRunner.cs": "6284897d2cdb377952e756ad7bdf6c80c3167e505e34f1a3e7ebe9b85a4fdaed",
+    "src/AiNative.Headless/CompactTrace.cs": "e1901b43b889e76ef8b3ae7330557cb85ebc8688a0f037fa3a7fe0b0023dc48f",
+    "src/AiNative.Hosting/HostTraceRecorder.cs": "1c993c745e1e9854de9117b07a82f3893a690be2a683044636119003160c22fd",
+    "src/AiNative.Physics.Jolt/JoltWorld.cs": "c19bc0d0c2dd0d14f55e7228491bf0908bfa89d51dc24cc84850ec7c69dcc5ef",
+    "src/AiNative.Physics.Jolt/JoltWorldFactory.cs": "5a3a9aa4b7e50a48162b14aeb75ae30c9e8416c5c1f4b7217c375042b79f16a4",
+    "src/AiNative.Server.Rooms/HostedRoomState.cs": "bd8ce7fc6430952584ff637395e9e129d40c8478e575a14d952d1f6dbc044516",
+    "src/AiNative.Server.Rooms/RealtimeRoomState.cs": "68f116ccaf84253ac432ad3c648b44da8fc259c7292a4f431c44483203c1cbfd",
+    "src/AiNative.Server.Rooms/RoomStepClock.cs": "46bc05524d3f33f3b6536816203330e8ada0b6b5a2ab8f7ab9c03419fd650b23",
+    "tests/AiNative.Server.Tests/Game/HostedRoomTests.cs": "078271f066d0d5e048ead8b2380cc67441ed0cf8fbfa699b2a8b1145dd820bd7",
+    "tests/AiNative.Server.Tests/Game/RealtimeRoomLifecycleTests.cs": "10dbca48ece0ba59b4887f1a63cf9acf5c3b2fb95b36f4b8630ab1158c715e11",
+    "tests/AiNative.Tests/CliTests.cs": "1cb16151f9627506052f81356baadb4215b768b571192d15be5110cdf35c1a2c",
+    "tests/AiNative.Tests/CompactTraceTests.cs": "be94b0356bc127555e73939a312c9a04ec7a10d4340dbfa6340df15cd6fec006",
+    "tests/AiNative.Tests/HostFailureTests.cs": "07f2b145baf03a23fa73c87124401f3fb032448c867d81232d4440257f45ab9c",
+    "tests/AiNative.Tests/ManagedPhysicsTests.cs": "57296065aa784486806f28fc7cc6b4b6e6fa609ad35207b92751921f019c279a"
+  },
+  "host": {
+    "os": "macOS 26.7.3 arm64",
+    "cpu": "Apple M4 Pro",
+    "dotnetSdk": "10.0.202",
+    "editor": "6000.3.23f1",
+    "player": "IL2CPP / Metal"
+  },
+  "native": {
+    "abi": 5,
+    "nativeSha256": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+    "threadStart": {
+      "failedStartIndices": [
+        0,
+        1,
+        3
+      ],
+      "candidateFailures": 3,
+      "recoveryWorkers": 2,
+      "liveWorkers": 0,
+      "liveAllocations": 0,
+      "worlds": 0
+    },
+    "corruption": {
+      "scope": "native-internal-state",
+      "truncationOffsets": 1422,
+      "mutationOffsets": 1422,
+      "worlds": 0
+    }
+  },
+  "headless": {
+    "enginePassed": 303,
+    "serverPassed": 414,
+    "pythonPassed": 10,
+    "v2Processes": 115,
+    "serverFaultsAndPerformance": true,
+    "formatFilesChecked": 275,
+    "formatChangesRequired": 0
+  },
+  "allocationBytesPerTickOnCallingThread": {
+    "17": {
+      "before": 4413,
+      "after": 2989
+    },
+    "77": {
+      "before": 16941,
+      "after": 11677
+    }
+  },
+  "trace1200": [
+    {
+      "trace": "full",
+      "stateHash": "6c8b580e3be1c9614ee90660dcdf68b7acf7740271eb911d8ac656d93c6d967c",
+      "bytes": 14916825,
+      "maxRSS": 290029568,
+      "duration": 6.39
+    },
+    {
+      "trace": "digest",
+      "stateHash": "6c8b580e3be1c9614ee90660dcdf68b7acf7740271eb911d8ac656d93c6d967c",
+      "bytes": 252438,
+      "maxRSS": 79413248,
+      "duration": 3.99
+    },
+    {
+      "trace": "tail:8",
+      "stateHash": "6c8b580e3be1c9614ee90660dcdf68b7acf7740271eb911d8ac656d93c6d967c",
+      "bytes": 167272,
+      "maxRSS": 79183872,
+      "duration": 3.16
+    },
+    {
+      "trace": "interval:60",
+      "stateHash": "6c8b580e3be1c9614ee90660dcdf68b7acf7740271eb911d8ac656d93c6d967c",
+      "bytes": 345578,
+      "maxRSS": 80510976,
+      "duration": 3.08
+    },
+    {
+      "trace": "full",
+      "stateHash": "6c8b580e3be1c9614ee90660dcdf68b7acf7740271eb911d8ac656d93c6d967c",
+      "bytes": 14916825,
+      "maxRSS": 284819456,
+      "duration": 4.83
+    },
+    {
+      "trace": "digest",
+      "stateHash": "6c8b580e3be1c9614ee90660dcdf68b7acf7740271eb911d8ac656d93c6d967c",
+      "bytes": 252438,
+      "maxRSS": 79790080,
+      "duration": 4.49
+    },
+    {
+      "trace": "tail:8",
+      "stateHash": "6c8b580e3be1c9614ee90660dcdf68b7acf7740271eb911d8ac656d93c6d967c",
+      "bytes": 167272,
+      "maxRSS": 72515584,
+      "duration": 2.77
+    },
+    {
+      "trace": "interval:60",
+      "stateHash": "6c8b580e3be1c9614ee90660dcdf68b7acf7740271eb911d8ac656d93c6d967c",
+      "bytes": 345578,
+      "maxRSS": 75087872,
+      "duration": 1.75
+    }
+  ],
+  "grid": {
+    "editMode": 2,
+    "reload-on": {
+      "playMode": 19,
+      "workerCheckpoints": 13,
+      "frames": 16,
+      "winner": "A"
+    },
+    "reload-off": {
+      "playMode": 19,
+      "workerCheckpoints": 13,
+      "frames": 16,
+      "winner": "A"
+    },
+    "macos": {
+      "workerCheckpoints": 13,
+      "frames": 16,
+      "winner": "A"
+    }
+  },
+  "physics": {
+    "comparisons": {
+      "on-uniform": 245,
+      "on-catchup": 245,
+      "on-from-90": 153,
+      "on-from-91": 150,
+      "off-uniform": 245,
+      "off-catchup": 245,
+      "off-from-90": 153,
+      "off-from-91": 150
+    },
+    "reload-on": {
+      "playMode": 54,
+      "editMode": 28,
+      "profiler": [
+        "ArenaHost: 17 bodies, 30 ticks, 1449 GC.Alloc samples",
+        "ArenaHost: 77 bodies, 30 ticks, 5049 GC.Alloc samples"
+      ]
+    },
+    "reload-off": {
+      "playMode": 54,
+      "editMode": 28,
+      "profiler": [
+        "ArenaHost: 17 bodies, 30 ticks, 1449 GC.Alloc samples",
+        "ArenaHost: 77 bodies, 30 ticks, 5049 GC.Alloc samples"
+      ]
+    },
+    "arena": {
+      "sha256": {
+        "AI Native PhysicsSandbox": "b3f1916fb8af02a1842001e442f02440f92d569e02f78a0494ce3e54f475c3fb",
+        "GameAssembly.dylib": "351b0904489d2f84b017c1c8c5214af019643402e7c1bb67e8d1d507a4957d80",
+        "libainative_jolt.dylib": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384"
+      },
+      "single": {
+        "success": true,
+        "message": "Offline match, computer seats, jump, neutral drop, framing, exit and re-entry passed.",
+        "tick": 300,
+        "players": 4,
+        "neutrals": 2,
+        "worldsAfterDisconnect": 0
+      },
+      "arena": {
+        "seats": [
+          0,
+          2,
+          1,
+          3
+        ],
+        "commonFrames": 41,
+        "firstTick": 300,
+        "lastTick": 420,
+        "lastWorldSha256": "9ce14bb5e4014c8c4c44f9aee15fa83b293ce22e77442cae5f6e7fc21c1eca30",
+        "winnerSeat": 0,
+        "reconnectedClient": 3
+      },
+      "arenaBenchmark": false,
+      "services": "stopped"
+    },
+    "measured": {
+      "sha256": {
+        "AI Native PhysicsSandbox": "b3f1916fb8af02a1842001e442f02440f92d569e02f78a0494ce3e54f475c3fb",
+        "GameAssembly.dylib": "351b0904489d2f84b017c1c8c5214af019643402e7c1bb67e8d1d507a4957d80",
+        "libainative_jolt.dylib": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384"
+      },
+      "single": {
+        "success": true,
+        "message": "Offline match, computer seats, jump, neutral drop, framing, exit and re-entry passed.",
+        "tick": 300,
+        "players": 4,
+        "neutrals": 5,
+        "worldsAfterDisconnect": 0
+      },
+      "arena": {
+        "seats": [
+          0,
+          2,
+          1,
+          3
+        ],
+        "commonFrames": 41,
+        "firstTick": 300,
+        "lastTick": 420,
+        "lastWorldSha256": "c742526fa84e9ed7df2015d7a196175ef3016fcc589e0a97d4f817fb7a240120",
+        "winnerSeat": 0,
+        "reconnectedClient": 3
+      },
+      "arenaBenchmark": true,
+      "services": "stopped"
+    }
+  },
+  "buildControl": {
+    "grid": {
+      "ordinaryMetadataSha256": "c1874a215cd1f779b287b954810c090e845d2221b0580703a2641c8a6d62c278",
+      "acceptanceMetadataSha256": "1046666d7e923f8986e3598d7dcee6c4a65713f63351311b9175d7394eaad506",
+      "onlyInAcceptance": [
+        "GridRemoteSmoke",
+        "GridPlayerSmoke",
+        "GridSmokeInput"
+      ]
+    },
+    "physics": {
+      "ordinaryMetadataSha256": "f55cea94570c1386c5dd9b6aedc5d7c3e7f3a99e3ad52dda034f1ec49ab217e5",
+      "acceptanceMetadataSha256": "f811e57e405b207d5c29f66a452857dfd3a07b99515dfd649f31822347350e1d",
+      "onlyInAcceptance": [
+        "ArenaPredictionBenchmark",
+        "ArenaContactTiming",
+        "ArenaContactSmoke",
+        "ArenaPlayerSmoke",
+        "ArenaSmokeUi",
+        "ArenaClientSmoke"
+      ]
+    }
+  },
+  "prediction": {
+    "LAN": {
+      "predictionMsAt60Neutrals": {
+        "n": 17508,
+        "median": 0.02725,
+        "p95": 0.0848,
+        "p99": 0.1862
+      },
+      "jumpMs": {
+        "n": 40,
+        "median": 2.0302,
+        "p95": 17.1688,
+        "p99": 21.595
+      },
+      "peakPoseErrorMm": {
+        "n": 40,
+        "median": 5.000000014021566e-05,
+        "p95": 0.00015000000008758008,
+        "p99": 0.0026520000000473942
+      },
+      "predictionWork": {
+        "maxStepsPerFrame": 3,
+        "maxReplayStepsPerFrame": 2,
+        "forwardSteps": 14387,
+        "replayedSteps": 258,
+        "forwardMs": 869.5544,
+        "replayMs": 46.2297,
+        "matchedSnapshots": 4602,
+        "rebasedSnapshots": 200,
+        "observedLocalJumps": 40,
+        "localJumpsAtTarget": 40
+      }
+    },
+    "up60_down80": {
+      "predictionMsAt60Neutrals": {
+        "n": 8742,
+        "median": 0.0262,
+        "p95": 0.0828,
+        "p99": 0.1653
+      },
+      "jumpMs": {
+        "n": 20,
+        "median": 4.64185,
+        "p95": 9.4274,
+        "p99": 9.4362
+      },
+      "peakPoseErrorMm": {
+        "n": 20,
+        "median": 5.000000014021566e-05,
+        "p95": 0.00014400000003522706,
+        "p99": 0.00014400000003522706
+      },
+      "predictionWork": {
+        "maxStepsPerFrame": 12,
+        "maxReplayStepsPerFrame": 12,
+        "forwardSteps": 7202,
+        "replayedSteps": 805,
+        "forwardMs": 436.4075,
+        "replayMs": 35.6717,
+        "matchedSnapshots": 2321,
+        "rebasedSnapshots": 79,
+        "observedLocalJumps": 20,
+        "localJumpsAtTarget": 20
+      }
+    },
+    "down350_jitter30": {
+      "predictionMsAt60Neutrals": {
+        "n": 8756,
+        "median": 0.02825,
+        "p95": 0.084,
+        "p99": 0.1595
+      },
+      "jumpMs": {
+        "n": 20,
+        "median": 2.4673,
+        "p95": 9.8522,
+        "p99": 17.1531
+      },
+      "peakPoseErrorMm": {
+        "n": 20,
+        "median": 5.000000014021566e-05,
+        "p95": 5.000000014021566e-05,
+        "p99": 5.000000014021566e-05
+      },
+      "predictionWork": {
+        "maxStepsPerFrame": 26,
+        "maxReplayStepsPerFrame": 26,
+        "forwardSteps": 7206,
+        "replayedSteps": 1757,
+        "forwardMs": 437.4708,
+        "replayMs": 64.3591,
+        "matchedSnapshots": 2317,
+        "rebasedSnapshots": 83,
+        "observedLocalJumps": 20,
+        "localJumpsAtTarget": 20
+      }
+    }
+  },
+  "notes": [
+    "Windows and Linux CI not run. No Android device run.",
+    "Build control used two isolated copies differing by AINATIVE_ACCEPTANCE per example. Physics control predates catalog retry and the final benchmark height assertion.",
+    "Physics dual reload covered the catalog regression before the last acceptance-only height assertion. Both Player checks used that final assertion.",
+    "Earlier Editor exit crashed in Enlighten. One prior crowded benchmark timed out on the fixed 1 m height check. Only subsequent successful full runs counted."
+  ]
+}

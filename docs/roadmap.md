@@ -25,7 +25,7 @@
 | --- | --- |
 | Core、Hosting、CLI、规则或物理实现变更 | 在对应提交运行 Windows／Linux 无头回归、真实 CLI 和平台比较。物理变更覆盖固定线程配置、快照连续性与原生探针。宿主行为受影响时追加对应 Unity 对照。[框架验收](v2-acceptance.md) |
 | 联机协议、路由或房间行为变更 | 运行受影响协议反例、服务器集成与六进程故障用例。客户端契约变更还要覆盖GridGame 的双人重连与回放，以及受影响的球赛开局、断线和权威快照。[联机验收](server-protobuf-acceptance.md) |
-| Unity 宿主、UI、资源或 Network 包变更 | 由受影响的游戏或 Demo 承担双 Domain Reload、对应 Player／后端、日志及必要的画面和人工检查。Unity CI 待接入，前提是具备可用 Windows 执行机、匹配版本的 Editor、授权和所需构建／图形环境。[模块验收矩阵](acceptance-index.md) |
+| Unity 宿主、UI、资源或 Network 包变更 | 由受影响的游戏或 Demo 承担双 Domain Reload、对应 Player／后端、日志及必要的画面和人工检查。[Unity CI](../.github/workflows/unity.yml) 需在具备授权的 Windows 图形执行机上启用并完成首轮验收。[模块验收矩阵](acceptance-index.md) |
 | 提出生产容量或长期稳定性目标 | 先约定并发房间／连接、到达速率、延迟与错误预算、运行时长和跨机网络条件，再开展多机及持续负载测量。当前六进程回环结果仅适用于该配置。 |
 | 需要控制面接管、结果持久交付或崩溃恢复 | H1 先明确 Auth／Lobby 接管语义与 RTO；H2 明确终局事实的持久确认与幂等消费；H3 明确房间状态的 RPO、恢复环境与旧所有者隔离；H4 需有获批的容量 SLO、故障域及灰度／回滚要求。各项按需求单独立项。[服务器演进与退出条件](server-architecture.md#12-实施顺序与验收) |
 

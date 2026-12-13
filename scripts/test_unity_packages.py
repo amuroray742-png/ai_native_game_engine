@@ -11,7 +11,7 @@ class LocalPackageTests(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.TemporaryDirectory(prefix="ainative-package-test-")
         self.addCleanup(self.work.cleanup)
-        self.root = Path(self.work.name)
+        self.root = Path(self.work.name).resolve()
         self.project = self.root / "source/examples/unity/Game"
         for directory in ("Assets", "Packages", "ProjectSettings"):
             (self.project / directory).mkdir(parents=True)

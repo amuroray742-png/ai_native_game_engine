@@ -23,7 +23,7 @@ namespace AiNative.Headless
                 CliOptions options = CliOptions.Parse(args);
                 if (options.Mode == "help")
                 {
-                    output.WriteLine("v2: games | describe (--game ID | --scenario FILE) | run (--scenario FILE --seed N | --snapshot FILE) --commands FILE [--snapshot-out FILE] [--replay-out FILE] | inspect --snapshot FILE | replay --input FILE | compare --expected FILE --actual FILE");
+                    output.WriteLine("v2: games | describe (--game ID | --scenario FILE) | run (--scenario FILE --seed N | --snapshot FILE) --commands FILE [--snapshot-out FILE] [--trace full|digest|interval:N|tail:N] [--replay-out FILE] | inspect --snapshot FILE | replay --input FILE | compare --expected FILE --actual FILE");
                     return 0;
                 }
                 Execute(options, response);
@@ -180,6 +180,16 @@ namespace AiNative.Headless
             try
             {
                 using IHostedGame game = snapshot == null ? module.Create(configuration, options.Seed) : StateCodec.Restore(snapshot, environment);
+                if (options.TraceMode != "full")
+                {
+                    var recorder = new HostTraceRecorder(module, configuration, game, environment, retainReplay: false);
+                    JsonElement final = CompactTrace.Run(options, game, commands, recorder, response);
+                    if (snapshotOutput != null)
+                    {
+                        response.Artifacts.Add(Publish(snapshotOutput, final));
+                    }
+                    return;
+                }
                 // 边执行边保留可信检查点，后续步骤失败时仍能报告已完成的前缀。
                 RecordedRun result = HostVerification.Record(module, configuration, game, commands, environment, replay,
                     (checkpoint, accepted, rejected) =>

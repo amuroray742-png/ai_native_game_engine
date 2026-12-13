@@ -6,7 +6,6 @@ using AiNative.Hosting;
 using AiNative.Physics.Jolt;
 using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Hosting;
-using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.Unity;
 using UnityEngine;
@@ -15,10 +14,11 @@ namespace AiNative.Examples.PhysicsPlay
 {
     internal sealed class LocalArenaMatch : IDisposable
     {
+        private static readonly Func<ArenaView, IReadOnlyList<ArenaInput>> BotInputs = ArenaBots.Decide;
+        private static readonly Predicate<ArenaView> MatchEnded = state => state.OutcomeTick.HasValue;
         private readonly PlayHost<ArenaInput, ArenaView> _host = new();
         private readonly ArenaSeat[] _seats = { new(), new(), new(), new() };
-        private readonly Vector2Int[] _inputs = new Vector2Int[ArenaRules.MaxPlayers];
-        private long _nextBotDecision;
+        private Vector2Int _lastStick;
         private bool _jump;
 
         internal LocalArenaMatch(ulong seed)
@@ -44,57 +44,20 @@ namespace AiNative.Examples.PhysicsPlay
             HudChanged = false;
             if (State.OutcomeTick.HasValue) { return; }
             int cooldown = Cooldown;
-            if (CanSteer) { SetInput(0, stick, _jump); }
-            _jump = false;
-            if (State.Tick >= _nextBotDecision)
+            if (CanSteer && (_jump || stick != _lastStick))
             {
-                for (int seat = 1; seat < _seats.Length; seat++)
-                {
-                    if (_seats[seat].Lives > 0) { SteerBot(seat); }
-                }
-                _nextBotDecision = State.Tick + 12;
+                _host.Submit(new ArenaInput(0, stick.x, stick.y, _jump));
+                _lastStick = stick;
             }
+            _jump = false;
             long tick = State.Tick;
-            _host.Pump(elapsed, false);
+            _host.Pump(elapsed, false, stepCompleted: null, collectStepInputs: BotInputs, shouldStop: MatchEnded);
             if (State.Tick == tick) { return; }
             HudChanged = State.OutcomeTick.HasValue;
             SyncSeats();
             HudChanged |= cooldown != Cooldown;
             // HUD 直接读取当前记分板。
             while (_host.Realtime!.TakeEvents() != null) { }
-        }
-
-        private void SetInput(int seat, Vector2Int direction, bool jump)
-        {
-            if (!jump && direction == _inputs[seat]) { return; }
-            _host.Submit(new ArenaInput(seat, direction.x, direction.y, jump));
-            _inputs[seat] = direction;
-        }
-
-        private void SteerBot(int seat)
-        {
-            var position = Position(_seats[seat].BodyId);
-            Vector2 heading = Vector2.zero;
-            float nearest = float.PositiveInfinity;
-            foreach (var other in _seats)
-            {
-                if (other.Seat == seat || other.Lives == 0) { continue; }
-                Vector2 offset = Position(other.BodyId) - position;
-                if (offset.sqrMagnitude >= nearest) { continue; }
-                nearest = offset.sqrMagnitude;
-                heading = offset.normalized;
-            }
-            SandboxInputFrame.QuantizeStick(heading.x, heading.y, out int x, out int z);
-            SetInput(seat, new Vector2Int(x, z), nearest < 4 && State.Tick >= _seats[seat].NextJumpTick);
-        }
-
-        private Vector2 Position(ulong id)
-        {
-            foreach (var body in State.Bodies)
-            {
-                if (body.Id == id) { return new Vector2(body.Position.X, body.Position.Z); }
-            }
-            throw new InvalidOperationException("Missing active player ball " + id);
         }
 
         private void SyncSeats()

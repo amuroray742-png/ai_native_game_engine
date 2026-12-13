@@ -41,6 +41,8 @@ ExportState/StateCodec.Encode 只在健康、无待处理输入时成功。物�
 
 ## Jolt 最小范围
 
+桌面 Unity 准备阶段先校验当前平台的原生清单、ABI 5、固定的 Jolt 与 joltc 提交及库文件 SHA-256，失败时停止复制并提示重建。运行时 `SupportsPrediction` 还会核对实际加载的完整身份与预测接口。库缺失或不匹配时，联网客户端仍可播放权威快照。每个世界独占原生刚体和接触读回缓冲区，已发布的观察和接触列表在后续物理步保持不变。
+
 第三方依赖默认集中在 [`third_party/`](../third_party/README.md)：原生构建脚本获取 `JoltPhysics/` 与 `joltc/`，NuGet 恢复使用 `nuget/`。`native/jolt/` 保留项目维护的服务、扩展和补丁，`artifacts/` 保存构建产物；依赖目录调整不改变公开物理契约或版本锁定。
 
 固定 Jolt 5.6.0，提交 e77f175595e64cb44218cc9d9d56fc365ad0e36a。项目 C ABI 5，单精度、每 Tick 一次更新。基础接口迁移至 joltc 提交 `2bbcf73b1bec261e0351814662922f1b4784454c`，当前分层及验收见 [托管物理迁移](managed-physics-migration.md)，前一轮证据保留在 [joltc 迁移](joltc-migration.md)。`IPhysicsWorldFactory.Create(int workerThreads = 0)` 显式指定 0..16 个工作线程，0 在调用线程执行；PhysicsSandbox 场景必填 `workerThreads`，示例取2。单个世界仍要求宿主串行调用；独立世界可并发推进，每世界拥有临时内存与任务系统。支持球体/盒体、静态/动态刚体、创建/删除、冲量、位姿/线速度/角速度/休眠查询、接触开始/结束。size 是盒体半尺寸，球体使用 size.x 作为半径。上限1024刚体、4096刚体对/接触约束；容量不足明确失败。默认动态刚体按离散方式推进。显式使用 `BodyMotion.DynamicLinearCast` 的动态刚体启用连续碰撞，启动门槛为内半径的 10%，允许穿入系数为内半径的 1%。没有角色控制器、车辆、关节、软体或 GPU 物理。
@@ -99,9 +101,19 @@ PhysicsSandbox 游戏 JSON 中的有限 binary32 数值沿用 .NET CLI 的最短
 ## CLI 和比较语义
 
 - `games` 列出模块，`describe --game ID` 描述模块。`describe --scenario FILE` 经游戏模块校验和规范化配置后输出 `ScenarioDescribed`，其中 `data` 提供游戏标识、整数版本和配置摘要，供部署工具复用。
-- run (--scenario FILE --seed N | --snapshot FILE) --commands FILE，可带 --snapshot-out / --replay-out。
+- `run (--scenario FILE --seed N | --snapshot FILE) --commands FILE`，可带 `--snapshot-out FILE`、`--replay-out FILE` 和 `--trace MODE`。
 - inspect --snapshot FILE；replay --input FILE；恢复类入口可带 --expect-config SCENE。
 - compare --expected RECORD --actual RECORD。要求相同模块、配置摘要、初始状态摘要、规范操作序列；输入不一致为 ComparisonInputMismatch。
+
+默认 `--trace full` 保留每个操作的完整检查点，只有这种模式能写出供 `replay` 与 `compare` 使用的 v2 回放。三种诊断模式也逐项检查相邻状态，保留初始、最后可信检查点和计数，支持正常结束时的 `--snapshot-out`。它们在 `data.trace` 标明模式，`data.verifiedOperations` 表示通过校验的操作数，N 是正的 Int32。
+
+| 诊断模式 | 输出与恢复 |
+| --- | --- |
+| `digest` | `data.samples` 按操作记录从 0 开始的 `operationIndex`、`stateHash` 与规范化 `result` 的 SHA-256 `resultHash`。 |
+| `interval:N` | `data.initialSnapshot` 和 `data.commands` 保存初始快照与完整输入。每 N 次推进后在 `data.samples` 保存操作索引和可恢复的 `snapshot`。从该快照续跑时取索引之后的操作，重建可信前缀时止于 `verifiedOperations`。 |
+| `tail:N` | 顶层 `checkpoints` 仅保留最后 N 个已验证操作。失败操作的索引见 `location.operationIndex`，尾部可能含尚未推进的提交。 |
+
+摘要与周期模式的顶层 `checkpoints` 为空，尾部模式的 `data.samples` 为空。三者都需读入命令文件、逐项捕获并校验状态。摘要和周期记录仍随局长增长，尾部模式仅限制留存的检查点数。
 
 除帮助外 stdout 为一份 formatVersion=2 JSON，包含 status/category/code/message、location、accepted/rejected、comparedCheckpoints、initialCheckpoint/checkpoints/finalCheckpoint、observation/data、divergence、artifacts。成功0，宿主/模拟故障1，输入错误2，分歧3。stderr单独诊断，输出流故障不回滚已发布文件。
 
@@ -117,7 +129,9 @@ SequentialPresentationQueue要求同实例连续Tick，BeginNext→检查IsActiv
 
 [Unity Play](unity-play-host.md) 与 CLI 共用 `GameRegistry.ReadScenario`。GridGame 的 `CreatePlay` 返回同一会话的强类型入口和工具协议视图。场景宿主向 `IPlaySession` 提交类型化命令并接收 `AdvanceTick` 的帧，CLI 从 `IGameModule.Create` 取得 `IHostedGame`。GridGame 的跨帧验收使用 `HostVerification.RecordSteps`，通过实际场景入口执行每个操作，在交还最后一个检查点前冻结终局状态。
 
-固定频率 Unity 会话由 `PlayHost.Pump` 独占推进。验收模式在实际提交返回后和每个单步完成后调用 `HostTraceRecorder`，从同一会话捕获状态并核对相邻操作。单步观察回调内禁止再次推进、提交、替换或释放宿主。CLI 的主动驱动与 Unity 的被动记录使用同一检查点与回放编码。球赛的运行和验证入口见[PhysicsSandbox](../examples/unity/PhysicsSandbox/README.md#验证)。
+固定频率 Unity 会话由 `PlayHost.Pump` 独占推进。每帧最多执行四步，保留积压。暂停时保留待处理命令和积压，不累计暂停时长。每个实际步前依次用最近一次已发布的观察检查可选的 `shouldStop`、调用 `collectStepInputs`，按返回顺序把额外输入排在已有输入之后，推进成功后再调用 `stepCompleted`。停止条件命中时结束本批，所有回调均禁止重入，回调异常使本局故障。单机球赛在第 1、13、25…步前让电脑决策，并停在胜负确定的那一步。
+
+验收模式在实际提交返回后和每个单步完成后调用 `HostTraceRecorder`，从同一会话捕获状态并核对相邻操作。单步观察回调内禁止再次推进、提交、替换或释放宿主。CLI 的主动驱动与 Unity 的被动记录使用同一检查点与回放编码。球赛的运行和验证入口见[PhysicsSandbox](../examples/unity/PhysicsSandbox/README.md#验证)。
 
 RealtimePresentationBuffer保留Previous/Current两个观察，插值由表现适配按时间设置完成。PresentationEvents独立FIFO，含输入结果和事件，不附带历史完整观察。TakeEvents只取一次，延迟回调执行前检查IsActive；Reset清空旧批次并更换generation。IsAt检查当前指定Tick及该Tick事件已取出，宿主仍负责应用完成与相机/UI刷新。不会无限保存历史画面，也不会为截图清空未来所有表现。
 

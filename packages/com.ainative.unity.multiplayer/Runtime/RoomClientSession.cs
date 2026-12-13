@@ -25,8 +25,7 @@ namespace AiNative.Unity.Multiplayer
         private Body _requestType;
         private long? _confirmedTick;
         private long _generation, _sentSequence, _snapshotRevision = -1;
-        private long? _probeSentUnixMs;
-        private double _probeStartedAt, _nextProbeAt;
+        private readonly RoomLatencyProbe _probe = new();
         private readonly Dictionary<string, (long Sequence, CancellationTokenSource Deadline)> _inFlight = new();
         private bool _refreshAfterCommands;
         private bool _disposed, _controlAvailable = true;
@@ -59,10 +58,10 @@ namespace AiNative.Unity.Multiplayer
         protected long SnapshotRequestSequence { get; private set; }
         public bool Welcomed { get; private set; }
         /// <summary>在双方 UTC 时钟同步的前提下，估算客户端到 Gateway 的单程耗时。</summary>
-        public long? UplinkMilliseconds { get; private set; }
+        public long? UplinkMilliseconds => _probe.UplinkMilliseconds;
         /// <summary>最近一次有效探测到网关的往返毫秒数，包含本机模拟延迟。首次回复前或超时后为空。</summary>
-        public double? RoundTripMilliseconds { get; private set; }
-        public bool LatencyProbeTimedOut { get; private set; }
+        public double? RoundTripMilliseconds => _probe.RoundTripMilliseconds;
+        public bool LatencyProbeTimedOut => _probe.TimedOut;
         /// <summary>可选的双向延迟模拟。设置延迟后，宿主需每帧调用 ProcessDueFrames。</summary>
         public RoomLatencySimulator SimulatedLatency => _simulatedLatency ??= new RoomLatencySimulator(ReceiveFrame);
         public bool HasBaseline { get; private set; }
@@ -146,10 +145,7 @@ namespace AiNative.Unity.Multiplayer
             _connecting = null;
             FinishRequest();
             Welcomed = false;
-            _probeSentUnixMs = UplinkMilliseconds = null;
-            RoundTripMilliseconds = null;
-            LatencyProbeTimedOut = false;
-            _nextProbeAt = 0;
+            _probe.Reset();
             HasBaseline = false;
             _controlAvailable = true;
             LastError = error;
@@ -169,21 +165,12 @@ namespace AiNative.Unity.Multiplayer
         {
             if (!Welcomed) { return; }
             double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
-            if (now < _nextProbeAt) { return; }
+            if (!_probe.IsDue(now)) { return; }
 
-            bool expired = _probeSentUnixMs.HasValue;
             long sent = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            _probeSentUnixMs = sent;
-            _probeStartedAt = now;
-            _nextProbeAt = now + 5;
+            bool expired = _probe.Begin(now, sent);
             var ping = new ClientEnvelope { ProtocolVersion = MultiplayerCodec.Version,
                 RequestId = MultiplayerCodec.UplinkProbeRequestId, Ping = new Heartbeat { Nonce = sent } };
-            if (expired)
-            {
-                UplinkMilliseconds = null;
-                RoundTripMilliseconds = null;
-                LatencyProbeTimedOut = true;
-            }
             SendAsync(MultiplayerCodec.Encode(ping, MessageDirection.ClientToServer)).Forget();
             if (expired) { Changed?.Invoke(); }
         }
@@ -442,24 +429,9 @@ namespace AiNative.Unity.Multiplayer
 
         private void ReceiveUplinkSample(Heartbeat pong)
         {
-            if (_probeSentUnixMs != pong.Nonce) { return; }
-            long? sample = null;
-            double now = UnityEngine.Time.realtimeSinceStartupAsDouble;
-            // 超时由 PollUplinkLatency 统一处理并重试，迟到的回复不能恢复旧读数。
-            if (now >= _nextProbeAt) { return; }
-            RoundTripMilliseconds = (now - _probeStartedAt) * 1000;
-            LatencyProbeTimedOut = false;
-            if (pong.HasGatewayReceivedUnixMs)
-            {
-                long upstream = pong.GatewayReceivedUnixMs - pong.Nonce;
-                // 单程耗时超出实测往返时长，说明两端时钟无法用于此次估计。
-                if (upstream >= 0 && upstream <= Math.Ceiling((now - _probeStartedAt) * 1000))
-                { sample = upstream; }
-            }
-            _probeSentUnixMs = null;
-            _nextProbeAt = now + 2;
-            UplinkMilliseconds = sample;
-            Changed?.Invoke();
+            long? received = pong.HasGatewayReceivedUnixMs ? pong.GatewayReceivedUnixMs : (long?)null;
+            if (_probe.Receive(UnityEngine.Time.realtimeSinceStartupAsDouble, pong.Nonce, received))
+            { Changed?.Invoke(); }
         }
 
         private void ClearRoom()

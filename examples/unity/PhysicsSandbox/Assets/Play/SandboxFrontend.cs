@@ -56,7 +56,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Single()
         {
-            if (OnlineMode || Local != null) { return; }
+            if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null) { return; }
             Local = new LocalArenaMatch((ulong)DateTime.UtcNow.Ticks);
             _display = new SandboxDisplay(transform, _box, _sphere);
             _display.Root.SetActive(true);
@@ -68,7 +68,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Online(AiNative.UnityCore.Network.IMessageClient client)
         {
-            if (OnlineMode || Local != null) { return; }
+            if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null) { return; }
             Session = new SandboxRemoteSession(client, _inputResendIntervalSteps, ReadStick, _inputSlackSteps);
             Session.Frame += Frame;
             Session.Changed += Refresh;
@@ -202,7 +202,9 @@ namespace AiNative.Examples.PhysicsPlay
             else if (OnlineMode)
             {
                 SampleArenaControls();
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
                 Session.Benchmark?.SampleInput();
+#endif
                 Session.UpdateNetwork();
                 DrawOnline();
             }
@@ -222,8 +224,10 @@ namespace AiNative.Examples.PhysicsPlay
             }
             double now = Time.unscaledTimeAsDouble;
             var prediction = Session.PredictThrough(Session.DisplayTarget(now));
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             if (prediction != null && Session.PredictedBallTick is long predictedTick)
             { Session.Benchmark?.Forecast(predictedTick, prediction); }
+#endif
             float fraction = _to == _from ? 1 : Mathf.Clamp01((float)(Session.Clock.ElapsedSteps(now) / (_to - _from)));
             _arenaPlayback.Begin(now, _networkPlaybackDelay, _minimumSeparationPlaybackSpeed,
                 Session.LocalPrediction, prediction);

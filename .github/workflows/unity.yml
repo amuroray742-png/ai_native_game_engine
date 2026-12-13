@@ -1,0 +1,124 @@
+name: Unity acceptance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'native/**'
+      - 'packages/**'
+      - 'examples/**'
+      - 'scripts/**'
+      - 'Directory.Build.*'
+      - 'global.json'
+      - '.github/workflows/unity.yml'
+  schedule:
+    - cron: '0 19 * * 5'
+  workflow_dispatch:
+    inputs:
+      players:
+        description: Include Windows IL2CPP, reconnect and client benchmarks
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-windows-desktop
+  cancel-in-progress: false
+
+jobs:
+  desktop:
+    # Only trusted main builds on an opted-in, licensed interactive runner.
+    if: github.ref == 'refs/heads/main' && vars.UNITY_CI_ENABLED == 'true'
+    runs-on: [self-hosted, Windows, X64, unity-6000.3.23f1]
+    timeout-minutes: 240
+    env:
+      RUN_SUFFIX: ${{ github.run_id }}-${{ github.run_attempt }}
+      PLAYERS: ${{ github.event_name == 'schedule' || inputs.players == true }}
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reserve a short-lived Unity workspace
+        run: |
+          $drive = [IO.Path]::GetPathRoot($env:GITHUB_WORKSPACE)
+          $folder = Join-Path $drive ("uv-" + [guid]::NewGuid().ToString("N").Substring(0,12))
+          New-Item -ItemType Directory -Path $folder -ErrorAction Stop | Out-Null
+          "AINATIVE_CI_WORKSPACE=$folder" >> $env:GITHUB_ENV
+      - run: unity editors --installed --format json
+      - run: python scripts/build_native.py
+      - run: dotnet restore --locked-mode
+      - run: dotnet build --no-restore
+      - run: python scripts/server/verify_unity.py --run-id "editor-$env:RUN_SUFFIX"
+      - run: python scripts/unity_physics.py verify --output TestResults/unity-ci/physics
+      - run: python scripts/verify_unity_ui.py TestResults/unity-ci/ui
+      - run: python scripts/verify_unity_network.py TestResults/unity-ci/network
+      - run: python scripts/verify_unity_assets.py TestResults/unity-ci/assets --baseline-fixture
+      - name: Verify both IL2CPP games
+        if: env.PLAYERS == 'true'
+        run: python scripts/verify_unity_players.py TestResults/unity-ci/players --examples both --backends Il2Cpp
+      - name: Verify two clients and GridGame reconnect
+        if: env.PLAYERS == 'true'
+        run: |
+          $workspace = Get-Content TestResults/unity-ci/players/grid/workspace.txt
+          python scripts/server/verify_remote_clients.py --clients il2cpp --built-player "$workspace/players/Il2Cpp/GridGame.exe" --run-id "grid-$env:RUN_SUFFIX"
+      - name: Verify four clients, snapshots, reconnect and screenshots
+        if: env.PLAYERS == 'true'
+        run: |
+          $workspace = Get-Content TestResults/unity-ci/players/physics/workspace.txt
+          python scripts/server/verify_physics_clients.py --arena --built-player "$workspace/players/Il2Cpp/PhysicsSandbox.exe" --run-id "arena-$env:RUN_SUFFIX"
+      - name: Measure prediction with simulated network delays
+        if: env.PLAYERS == 'true'
+        run: |
+          $workspace = Get-Content TestResults/unity-ci/players/physics/workspace.txt
+          python scripts/server/verify_physics_clients.py --arena-benchmark --built-player "$workspace/players/Il2Cpp/PhysicsSandbox.exe" --run-id "bench-$env:RUN_SUFFIX"
+      - name: Validate benchmark sample counts and record prediction percentiles
+        if: env.PLAYERS == 'true'
+        run: |
+          $report = "TestResults/server/bench-$env:RUN_SUFFIX"
+          python scripts/server/compare_arena_prediction.py $report --output "$report/prediction.json"
+      - name: Verify six server processes, recovery, load and turnover
+        if: github.event_name == 'schedule'
+        run: python scripts/server/verify_server.py --no-build --run-id "server-$env:RUN_SUFFIX"
+      - name: Save results without the copied Unity projects or server credentials
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-windows-${{ env.RUN_SUFFIX }}
+          path: |
+            TestResults/unity-ci/**/summary.json
+            TestResults/unity-ci/**/*.xml
+            TestResults/unity-ci/**/*.log
+            TestResults/unity-ci/**/*.png
+            TestResults/server/*/summary.json
+            TestResults/server/*/remote-summary.json
+            TestResults/server/*/prediction.json
+            TestResults/server/*/play-cycles.xml
+            TestResults/server/*/reload-*/*.xml
+            TestResults/server/*/reload-*/*.png
+            TestResults/server/*/il2cpp/*.png
+            TestResults/server/*/il2cpp/player-build.json
+            TestResults/server/*/s5-*.json
+            TestResults/server/*/*.csv
+            TestResults/server/*/*.png
+            TestResults/server/*/*.trx
+          retention-days: 7
+      - name: Remove only this run's isolated Unity projects
+        if: always() && env.AINATIVE_CI_WORKSPACE != ''
+        run: |
+          $workspace = $env:AINATIVE_CI_WORKSPACE
+          $root = [IO.Path]::GetPathRoot($env:GITHUB_WORKSPACE)
+          if ($workspace -notmatch ('^' + [regex]::Escape($root) + 'uv-[0-9a-f]{12}$')) { throw "Unexpected workspace" }
+          Remove-Item -LiteralPath $workspace -Recurse -Force

@@ -129,6 +129,32 @@ namespace AiNative.Tests
         }
 
         [Fact]
+        public void TailTraceStopsBeforeFailedTickAndKeepsOnlyTheLastVerifiedSubmit()
+        {
+            using var directory = new TestDirectory();
+            string commands = directory.Write("commands.json", Fixtures.Json("""
+                {"formatVersion":2,"operations":[
+                  {"op":"submit","command":{"type":"EndTurn","side":"B"}},
+                  {"op":"submit","command":{"type":"EndTurn","side":"A"}},
+                  {"op":"advance"}]}
+                """));
+            string outputPath = directory.File("unpublished.json");
+            string[] args = { "run", "--scenario", Fixtures.Data("grid.scenario.json"), "--seed", "42",
+                "--commands", commands, "--trace", "tail:1", "--snapshot-out", outputPath };
+            using var output = new StringWriter();
+            var runner = new CliRunner(new GameRegistry(new FaultModule("result")), _ => Fixtures.Environment());
+            Assert.Equal(1, runner.Run(args, output, TextWriter.Null));
+            JsonElement result = Fixtures.Json(output.ToString());
+            Assert.Equal("SimulationFailure", result.GetProperty("category").GetString());
+            Assert.Equal(2, result.GetProperty("location").GetProperty("operationIndex").GetInt32());
+            Assert.Equal(2, result.GetProperty("data").GetProperty("verifiedOperations").GetInt32());
+            var checkpoint = Assert.Single(result.GetProperty("checkpoints").EnumerateArray());
+            Assert.Equal(1, checkpoint.GetProperty("operationIndex").GetInt32());
+            Assert.Equal(JsonData.Hash(checkpoint), JsonData.Hash(result.GetProperty("finalCheckpoint")));
+            Assert.False(File.Exists(outputPath));
+        }
+
+        [Fact]
         public void NegativeZeroReplayIndexIsRejectedBeforeEnvironmentOrExecution()
         {
             using var directory = new TestDirectory();

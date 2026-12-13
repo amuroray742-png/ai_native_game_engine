@@ -5,6 +5,8 @@ Total output lines: 264
 
 本页按能力列出实现、对应版本的验收环境与待补证据。复现当前玩法从[项目入口](../README.md)开始，下一轮交付与测量顺序见[工程路线图](roadmap.md)。
 
+2026-12-13 的[固定步、原生桥、诊断与宿主回归](architecture-fixes.md)记录本次 macOS ARM64 工作区的验证结果和复现方法。
+
 ## 1. 索引基准与状态含义
 
 整理基线为 2026-12-01 的主线 `af47aed`。该提交的 Windows 与 Linux 无头作业各通过 271 项引擎测试、335 项服务器测试，零失败、零跳过，平台比较作业通过。Unity 验收来自各模块列出的本机记录；本次文档整理复核了代码、工作流及已有报告。[主线 CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) · [工作流定义](../.github/workflows/build.yml)
@@ -181,7 +183,7 @@ Windows x64 Release 对比了 `487f8ce` 的原沙盒历史和本次公共组件�
 | 项目 | 现状 | 退出条件／证据要求 |
 | --- | --- | --- |
 | 无头 CI | [工作流](../.github/workflows/build.yml)覆盖 Windows／Linux 原生构建、锁定恢复、构建、测试、只读格式、真实 CLI、Python 清理错误负对照及平台比较 | `af47aed` 的三个作业均通过。[主线运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
-| Unity CI | 待接入；当前工作流没有 Unity 作业 | 按授权与执行环境另行决定；本地脚本存在不等于 CI 已执行 |
+| Unity CI | 已提供[按条件启用的 Windows 工作流](../.github/workflows/unity.yml)，覆盖编辑器、桌面 Player、联机和周期测量 | 需配置授权执行机并启用，尚无本版本远端运行证据。[条件与本机实测](architecture-fixes.md) |
 | 阶段 1／2／2.5 | 已有历史验收，当前执行统一 v2 | 查 [v2 索引](v2-acceptance.md)及其历史链接，不使用退役 v1 命令验证当前版本 |
 | 阶段 3 | 两个模拟示例已有 Windows Editor 证据；2026-11-18 补充 Windows Mono／IL2CPP Player 自动检查，见[本轮记录](phase-4-delivery.md#本轮执行记录2026-11-18) | Windows IL2CPP 人工体验通过。GridGame 另有[macOS 实测](#gridgame-统一菜单与-macos-客户端) |
 | 阶段 4 | 已收口。[三类案例索引](phase-4-delivery.md)涵盖数值调整、规则变更与 Bug 修复，三项 Windows 人工验收与独立复核通过 | 每例可追溯到对应版本和验证范围。[A5 成本基线](phase-4-delivery.md#a5-成本基线)记录 Bootstrap 所有权问题的红绿复现及四项实测指标 |

@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -70,3 +71,4 @@ namespace AiNative.Examples.GridGame.Play
         }
     }
 }
+#endif

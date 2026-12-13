@@ -44,7 +44,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     private IHostedGame? _game;
     private ITimer? _timer;
     private long _revision;
-    private long _nextTick;
+    private readonly RoomStepClock _steps = new(clock);
     private long _activityDeadline;
     private string _status = "WaitingForPlayers";
     private string? _reason;
@@ -52,7 +52,6 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
     private bool Terminal => _status is "Closed" or "Faulted";
     private long Now => clock.GetTimestamp();
     private long After(double seconds) => Now + (long)Math.Ceiling(seconds * clock.TimestampFrequency);
-    private long Step => Math.Max(1L, clock.TimestampFrequency / _game!.Timing.TicksPerSecond);
 
     public void OnStart()
     {
@@ -115,9 +114,10 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         long due = _seats.Any(s => s.Expires.HasValue) ? long.MaxValue : _activityDeadline;
         foreach (var seat in _seats)
         { if (seat.Expires is long expires) { due = Math.Min(due, expires); } }
+        var remaining = TimeSpan.FromSeconds(Math.Max(0.001, (double)(due - Now) / clock.TimestampFrequency));
         if (Ticking)
-        { due = Math.Min(due, _nextTick); }
-        _timer?.Change(TimeSpan.FromSeconds(Math.Max(0.001, (double)(due - Now) / clock.TimestampFrequency)), Timeout.InfiniteTimeSpan);
+        { remaining = _steps.NextWake(_game!.Timing.TicksPerSecond, remaining); }
+        _timer?.Change(remaining, Timeout.InfiniteTimeSpan);
     }
 
     private bool Ticking => _control && _status == "Running" && _game!.Timing.TicksPerSecond > 0;
@@ -142,14 +142,9 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         }
         if (!Ticking)
         { return; }
-        int steps = 0;
-        while (_nextTick <= now && Ticking && steps++ < 4)
-        {
-            Advance();
-            _nextTick += Step;
-        }
-        if (_nextTick <= now)
-        { _nextTick = now + Step; }
+        int due = _steps.TakeDueSteps(_game!.Timing.TicksPerSecond);
+        for (int step = 0; step < due && Ticking; step++)
+        { Advance(); }
     }
 
     internal Guid[] TakeExpiredMembers()
@@ -284,7 +279,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
             {
                 _status = next;
                 if (Ticking)
-                { _nextTick = Now + Step; }
+                { _steps.Reset(); }
                 if (next == "WaitingForReconnect")
                 { CancelPending(); }
             }
@@ -302,7 +297,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         if (!available)
         { CancelPending(); }
         else if (Ticking)
-        { _nextTick = Now + Step; }
+        { _steps.Reset(); }
         Changed();
         return Snapshot();
     }
@@ -332,7 +327,7 @@ internal sealed class HostedRoomState(RoomRoute route, Func<IHostedGame> create,
         _status = "Running";
         _activityDeadline = After(1800);
         if (Ticking)
-        { _nextTick = Now + Step; }
+        { _steps.Reset(); }
         CaptureViews(EmptyEvents);
         CheckCompletion();
         Refresh();

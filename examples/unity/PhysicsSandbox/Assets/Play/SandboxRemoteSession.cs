@@ -75,7 +75,9 @@ namespace AiNative.Examples.PhysicsPlay
         internal SandboxPredictedBodies? LocalPrediction => _prediction.World;
         internal long? PredictedBallTick => _prediction.World?.PredictsLocalBall == true ? _prediction.Tick : (long?)null;
         internal bool PredictionEnabled { get; private set; } = true;
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
         internal ArenaPredictionBenchmark? Benchmark { get; set; }
+#endif
 
         internal void SetPredictionEnabled(bool enabled)
         {
@@ -95,10 +97,12 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal IReadOnlyList<ObservedBody>? PredictThrough(long tick)
         {
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             using var timing = Benchmark?.Measure();
+#endif
             if (!CanSteer || !_hasMotion || !PredictionEnabled) { return null; }
-            if (Benchmark == null) { _prediction.AdvanceTo(tick); }
-            else
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
+            if (Benchmark != null)
             {
                 long replayEnd = Math.Min(tick, _prediction.FurthestSimulatedTick);
                 if (_prediction.Tick < replayEnd)
@@ -112,6 +116,9 @@ namespace AiNative.Examples.PhysicsPlay
                     _prediction.AdvanceTo(tick);
                 }
             }
+            else
+#endif
+            { _prediction.AdvanceTo(tick); }
             return _prediction.World?.CurrentBodies;
         }
 
@@ -173,7 +180,9 @@ namespace AiNative.Examples.PhysicsPlay
             _lastStickZ = frame.StickZ;
             if (_hasMotion)
             {
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
                 using var timing = Benchmark?.Measure();
+#endif
                 _prediction.Predict(sequence, frame.Clone(), frame.TargetTick);
             }
             _next = sequence;
@@ -269,7 +278,9 @@ namespace AiNative.Examples.PhysicsPlay
             if (receipt == null || (!receipt.TickNull && receipt.Tick <= snapshot.Tick))
             { _processed = Math.Max(_processed, snapshot.LastRequestSequence); }
 
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             using var timing = Benchmark?.Measure();
+#endif
             long tick = snapshot.Tick;
             var players = world.Players;
             int seat = snapshot.Seat;
