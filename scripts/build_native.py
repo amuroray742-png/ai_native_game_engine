@@ -56,6 +56,16 @@ def toolchain(system):
     return cmake, ninja, environment
 
 
+def desktop_library(system, machine):
+    if system == "Darwin" and machine == "arm64":
+        rid, name = "osx-arm64", "libainative_jolt.dylib"
+    elif system in ("Windows", "Linux") and machine in ("amd64", "x86_64"):
+        rid, name = ("win-x64", "ainative_jolt.dll") if system == "Windows" else ("linux-x64", "libainative_jolt.so")
+    else:
+        raise RuntimeError(f"Unsupported Jolt target: {system} {machine}")
+    return rid, name
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--jolt-source", type=Path, default=ROOT / "third_party/JoltPhysics")
@@ -64,12 +74,7 @@ def main():
     args = parser.parse_args()
     system = platform.system()
     machine = platform.machine().lower()
-    if system == "Darwin" and machine == "arm64":
-        rid, name = "osx-arm64", "libainative_jolt.dylib"
-    elif system in ("Windows", "Linux") and machine in ("amd64", "x86_64"):
-        rid, name = ("win-x64", "ainative_jolt.dll") if system == "Windows" else ("linux-x64", "libainative_jolt.so")
-    else:
-        raise RuntimeError(f"Unsupported Jolt target: {system} {machine}")
+    rid, name = desktop_library(system, machine)
     cmake, ninja, environment = toolchain(system)
     source = args.jolt_source.resolve()
     if not source.exists():

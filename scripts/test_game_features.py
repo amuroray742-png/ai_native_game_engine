@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from build_native import native_revision, toolchain
+from build_native import desktop_library, native_revision, toolchain
 from game_files import Changes, exclusive
 from game_native import host_library, native_files, valid_native
 from new_game import ROOT
@@ -53,10 +53,19 @@ class FeatureTests(unittest.TestCase):
         cls.addClassCleanup(environment.stop)
         # CI 已在框架检出中构建固定版本的桥接。
         # 新克隆的游戏仅共享经校验的原生缓存，源码、生成的 Unity 插件和游戏输出均独立。
-        cls.supports_physics = (platform.system() in ("Windows", "Linux") and
-                                platform.machine().lower() in ("amd64", "x86_64"))
+        cls.supports_physics = ((platform.system() == "Darwin" and platform.machine() == "arm64") or
+                                (platform.system() in ("Windows", "Linux") and
+                                 platform.machine().lower() in ("amd64", "x86_64")))
         if cls.supports_physics:
             native_files(ROOT)
+
+    def test_platform_mapping(self):
+        self.assertEqual(desktop_library("Darwin", "arm64"), ("osx-arm64", "libainative_jolt.dylib"))
+        self.assertEqual(desktop_library("Linux", "x86_64"), ("linux-x64", "libainative_jolt.so"))
+        self.assertEqual(desktop_library("Windows", "amd64"), ("win-x64", "ainative_jolt.dll"))
+        for system, cpu in (("Darwin", "x86_64"), ("Linux", "arm64"), ("Windows", "arm64")):
+            with self.assertRaises(RuntimeError):
+                desktop_library(system, cpu)
 
     def test_toolchain_and_dirty_build_diagnostics(self):
         with mock.patch("build_native.shutil.which", return_value=None):
@@ -136,6 +145,10 @@ class FeatureTests(unittest.TestCase):
                         self.assertEqual((plugins / "Google.Protobuf.dll").is_file(), multi)
                         self.assertEqual((game / "Server/Server.csproj").is_file(), multi)
                         self.assertEqual((plugins / "AiNative.Physics.Jolt.dll").is_file(), physics)
+                        if physics:
+                            rid, filename = host_library()
+                            plugin = plugins / ("macOS" if rid == "osx-arm64" else "x86_64") / filename
+                            self.assertEqual(plugin.read_bytes(), (game / "artifacts/physics" / rid / filename).read_bytes())
                         roundtrip(game, 1, "initial")
                         if physics and multi:
                             self.check_clone(game, parent)

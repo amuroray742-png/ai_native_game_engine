@@ -9,15 +9,12 @@ import subprocess
 import sys
 import tempfile
 
-from build_native import JOLT_COMMIT, JOLTC_COMMIT, native_revision
+from build_native import JOLT_COMMIT, JOLTC_COMMIT, desktop_library, native_revision
 from game_files import exclusive
 
 
 def host_library():
-    systems = {"Windows": ("win-x64", "ainative_jolt.dll"), "Linux": ("linux-x64", "libainative_jolt.so")}
-    if platform.machine().lower() not in ("amd64", "x86_64") or platform.system() not in systems:
-        raise ValueError("Jolt requires Windows x64 or Linux x64.")
-    return systems[platform.system()]
+    return desktop_library(platform.system(), platform.machine().lower())
 
 
 def compatible_native(directory, rid, library, *, revision=None):

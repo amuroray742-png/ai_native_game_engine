@@ -27,17 +27,17 @@ def stage_dependencies(changes, features, additions):
     if "physics" in features:
         projects["AiNative.Physics.Jolt"] = ("AiNative.Physics", "AiNative.Physics.Jolt")
     managed = {name.casefold() + ".dll" for names in projects.values() for name in names}
-    native = {"ainative_jolt.dll", "libainative_jolt.so"} if "physics" in features else set()
+    native = {"ainative_jolt.dll": "x86_64", "libainative_jolt.so": "x86_64", "libainative_jolt.dylib": "macOS"}
     for asset in (unity / "Assets").rglob("*"):
         filename = asset.name.casefold()
         if filename in managed and asset.parent != root / plugins:
             raise ValueError(f"Duplicate managed Unity plugin: {asset}")
-        if filename in native and asset.parent != root / plugins / "x86_64":
+        if "physics" in features and filename in native and asset.parent != root / plugins / native[filename]:
             raise ValueError(f"Duplicate native Unity plugin: {asset}")
 
     if "physics" in features:
         rid, library, directory = native_files(FRAMEWORK)
-        changes.write(plugins / "x86_64" / library, (directory / library).read_bytes(),
+        changes.write(plugins / native[library] / library, (directory / library).read_bytes(),
                       adopt_existing="physics" in additions)
         for name in (library, "native-build.json", "Jolt-LICENSE.txt", "joltc-LICENSE.txt"):
             changes.write(Path("artifacts/physics") / rid / name, (directory / name).read_bytes(),

@@ -124,7 +124,7 @@ def main():
                 print("No features selected.")
                 return
         configure(root, selected)
-    except (OSError, ValueError, KeyError, ET.ParseError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, RuntimeError, KeyError, ET.ParseError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Could not {args.action} game: {error}\n")
 
 
