@@ -1,11 +1,13 @@
 """Exercise the real compiler, Excel cells, generated APIs and version boundaries."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 from xml.etree import ElementTree as ET
 
@@ -143,6 +145,8 @@ class ConfigTests(unittest.TestCase):
         data.write_text('[{"id":"9007199254740992","weight":0.1}]')
         self.command("validate")
 
+    # Release the cloned Protobuf.MSBuild.dll before temporary directory cleanup on Windows.
+    @mock.patch.dict(os.environ, {"MSBUILDDISABLENODEREUSE": "1"})
     def test_nonzero_starter_after_clone(self):
         game = self.folder/"game"
         script = "Framework/scripts/game.py"
