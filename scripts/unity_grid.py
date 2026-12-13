@@ -26,11 +26,12 @@ SIMULATION_PLUGINS = (
     "System.Text.Json", "System.Text.Encodings.Web", "System.IO.Pipelines", "Microsoft.Bcl.AsyncInterfaces",
     "System.Runtime.CompilerServices.Unsafe",
 )
-PLUGINS = (*SIMULATION_PLUGINS, "AiNative.Multiplayer.Protocol", "AiNative.GridGame.Multiplayer.Protocol", "Google.Protobuf")
+PLUGINS = (*SIMULATION_PLUGINS, "AiNative.Config", "AiNative.Multiplayer.Protocol", "AiNative.GridGame.Multiplayer.Protocol", "Google.Protobuf")
 
 
 def prepare():
     local_packages(PROJECT)
+    subprocess.run([os.sys.executable, "scripts/game.py", "config", "build"], cwd=ROOT, check=True)
     target = PROJECT / "Assets/Plugins/AiNative"
     target.mkdir(parents=True, exist_ok=True)
     expected = {name + ".dll" for name in PLUGINS}
@@ -40,6 +41,8 @@ def prepare():
     subprocess.run(["dotnet", "restore", str(GRID_WIRE), "--locked-mode"], cwd=ROOT, check=True)
     with tempfile.TemporaryDirectory() as publish:
         subprocess.run(["dotnet", "publish", str(GRID_WIRE), "-c", "Release", "--no-restore",
+                        "-o", publish], cwd=ROOT, check=True)
+        subprocess.run(["dotnet", "publish", "src/AiNative.Config", "-p:RestoreLockedMode=true", "-c", "Release",
                         "-o", publish], cwd=ROOT, check=True)
         for name in PLUGINS:
             filename = name + ".dll"

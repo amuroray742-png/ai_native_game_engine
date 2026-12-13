@@ -98,10 +98,16 @@ def dll(name):
     return ROOT / parent / name / "bin/Debug/net10.0" / (name + ".dll")
 
 
+def project_scene(project):
+    directory = project / "Unity/Assets/StreamingAssets"
+    generated = project / "artifacts/server-config/game.scenario.json"
+    return generated if generated.is_file() else directory / "game.scenario.json"
+
+
 def project_deployment(project):
     config = load(project / "Server/deployment.local.json")
     runner = project / "Runner/bin/Debug/net10.0/Runner.dll"
-    scenario = project / "Unity/Assets/StreamingAssets/game.scenario.json"
+    scenario = project_scene(project)
     description = json.loads(subprocess.check_output(
         ["dotnet", str(runner), "describe", "--scenario", str(scenario)], cwd=project))
     if description["code"] != "ScenarioDescribed":
@@ -166,7 +172,7 @@ class Child:
                 "--deployment", str(run / "deployment.json"), "--certificate",
                 str(run / (self.name + ".pfx")), "--log-dir", str(run / "logs"), "--control-stdin"]
         if role == "game" and project is not None:
-            args += ["--scenario", str(project / "Unity/Assets/StreamingAssets/game.scenario.json"),
+            args += ["--scenario", str(project_scene(project)),
                      "--seed", "42", "--room-settings", str(project / "Server/room.json")]
         elif role == "game":
             scenario = "physics.scenario.json" if service["gameId"] == "physics-sandbox" else "grid.scenario.json"

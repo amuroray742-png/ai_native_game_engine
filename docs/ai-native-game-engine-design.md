@@ -1,5 +1,7 @@
 # AI Native 游戏引擎设计思路
 
+[配置管理](configuration.md)由独立工具处理 Excel 与 JSON，纯 C# 配置库负责摘要校验和只读数据。宿主把已经验证的玩法值装配为 v2 场景。
+
 模拟、时间、快照和回放遵循[通用框架 v2 契约](framework-v2.md)。GridGame 与 PhysicsSandbox 球赛都有 Unity 和 CLI 入口。历史阶段 4 的记录注明了当时使用的 Windows Player 和玩法版本。[GridGame 宿主](unity-play-host.md) · [PhysicsSandbox 球赛](../examples/unity/PhysicsSandbox/README.md) · [阶段 4 交付](phase-4-delivery.md)
 
 实现同时遵循[架构与代码规范](engineering-guidelines.md)。边界变化必须同步契约、验证与验收说明。

@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace AiNative.Examples.GridGame.Play
 {
-    public sealed class GridGameBootstrap : PlaySceneHost<GridCommand, GridGameView>
+    public sealed class GridGameBootstrap : PlaySceneHost<GridCommand, GridGameView>, AiNative.UnityCore.Config.IConfigPreview
     {
         [SerializeField] private Camera boardCamera = null!;
         [SerializeField] private GridBoard board = null!;
@@ -52,14 +52,56 @@ namespace AiNative.Examples.GridGame.Play
             });
         }
 
+        private static string ConfigDirectory => Path.Combine(Application.streamingAssetsPath, "Config");
+        public string MatchVersion { get; private set; } = "";
+        public string NextVersion { get; private set; } = "";
+
+        internal static JsonElement ReadGrid(AiNative.Config.ConfigSet version)
+        {
+            var tables = new GridSettings.GameConfigs(version);
+            var level = tables.Levels.Get("tutorial");
+            var rules = tables.Rules.Get(level.RulesId);
+            string file = Path.Combine(Application.streamingAssetsPath, "grid.scenario.json");
+            JsonElement source = JsonData.Parse(File.ReadAllBytes(file)).GetProperty("configuration");
+            JsonElement selected = JsonData.Write(writer =>
+            {
+                writer.WriteStartObject();
+                writer.WriteNumber("width", level.Width);
+                writer.WriteNumber("height", level.Height);
+                writer.WriteNumber("attackDamage", rules.AttackDamage);
+                writer.WriteNumber("actionPointsPerTurn", rules.ActionPointsPerTurn);
+                writer.WritePropertyName("units");
+                source.GetProperty("units").WriteTo(writer);
+                writer.WritePropertyName("obstacles");
+                source.GetProperty("obstacles").WriteTo(writer);
+                writer.WriteEndObject();
+            });
+            return new GridGameModule().ReadConfiguration(selected);
+        }
+
+        public void ReloadGameConfig() => ReloadGameConfig(ConfigDirectory);
+
+        internal void ReloadGameConfig(string directory)
+        {
+            NextVersion = UiApplication.Configs.Reload(directory).Plan.Version;
+        }
+
         public void Restart()
         {
             if (_art == null) { return; }
             try
             {
-                string file = Path.Combine(Application.streamingAssetsPath, "grid.scenario.json");
-                var config = new GameRegistry(Module).ReadScenario(JsonData.Parse(File.ReadAllBytes(file))).Configuration;
-                ReplaceMatch(config);
+                if (NextVersion.Length != 0 || Directory.Exists(ConfigDirectory))
+                {
+                    if (NextVersion.Length == 0) { ReloadGameConfig(); }
+                    ReplaceMatch(ReadGrid(UiApplication.Configs.Current));
+                    MatchVersion = NextVersion;
+                }
+                else
+                {
+                    string file = Path.Combine(Application.streamingAssetsPath, "grid.scenario.json");
+                    ReplaceMatch(new GameRegistry(Module).ReadScenario(JsonData.Parse(File.ReadAllBytes(file))).Configuration);
+                }
             }
             catch (Exception error)
             {

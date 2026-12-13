@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # Each entry lists only direct references. Changes to a public boundary need an explicit review.
 PROJECTS = {
     "Core": (),
+    "Config": (),
+    "Config.Tool": ("Config",),
     "Physics": (),
     "Physics.Jolt": ("Physics",),
     "Hosting": ("Core",),
@@ -24,6 +26,7 @@ RUNTIME = {
     "Unity": ("AiNative.Core.dll", "AiNative.Hosting.dll", "System.Text.Json.dll"),
     "Unity.Multiplayer": ("AiNative.UnityCore.Network", "UniTask"),
     "UnityCore": ("UniTask",),
+    "UnityCore.Config": ("AiNative.UnityCore", "AiNative.UnityCore.Assets", "UniTask", "AiNative.Config.dll"),
     "UnityCore.ThreeC": ("AiNative.UnityCore", "UniTask"),
     "UnityCore.Audio": ("AiNative.UnityCore", "UniTask", "FMODUnity"),
     "UnityCore.Assets": ("AiNative.UnityCore", "UniTask"),

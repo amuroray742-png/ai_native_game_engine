@@ -44,7 +44,8 @@ namespace AiNative.Unity
         protected virtual IHostedGame CreateLocalGame()
         {
             var module = Module;
-            string path = Path.Combine(Application.streamingAssetsPath, "game.scenario.json");
+            string path = Path.Combine(Application.streamingAssetsPath, "Config", "game.scenario.json");
+            if (!File.Exists(path)) { path = Path.Combine(Application.streamingAssetsPath, "game.scenario.json"); }
             var scenario = new GameRegistry(module).ReadScenario(JsonData.Parse(File.ReadAllBytes(path)));
             return module.Create(scenario.Configuration, 0);
         }

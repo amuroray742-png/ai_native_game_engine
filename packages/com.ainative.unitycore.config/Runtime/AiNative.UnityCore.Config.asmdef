@@ -1,0 +1,6 @@
+{
+  "name": "AiNative.UnityCore.Config",
+  "references": ["AiNative.UnityCore", "AiNative.UnityCore.Assets", "UniTask"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Config.dll"]
+}

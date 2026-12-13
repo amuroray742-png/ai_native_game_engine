@@ -23,6 +23,7 @@ namespace AiNative.Examples.GridGame.Play
         internal const string HudAddress = "Assets/UI/GridHud";
         internal AiNative.UnityCore.Core Core { get; private set; } = null!;
         internal UIModule UI { get; private set; } = null!;
+        internal AiNative.UnityCore.Config.ConfigModule Configs { get; private set; } = null!;
         internal AssetsModule Assets { get; private set; } = null!;
         internal IMessageClient Messages { get; private set; } = null!;
         internal EventSystem Events { get; private set; } = null!;
@@ -117,7 +118,9 @@ namespace AiNative.Examples.GridGame.Play
             UI.Register(new UIWindowDefinition<GridRemoteView>("Assets/UI/GridRemoteView", UIRole.Hud,
                 (view, assets) => new GridRemotePresenter(view, _windowOwner!.GetComponent<GridRemoteController>())));
             var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
-            core.RegisterModule(Assets).RegisterModule(UI).RegisterModule(network);
+            Configs = new AiNative.UnityCore.Config.ConfigModule(GridSettings.GameConfigs.SchemaVersion,
+                candidate => GridGameBootstrap.ReadGrid(candidate));
+            core.RegisterModule(Assets).RegisterModule(Configs).RegisterModule(UI).RegisterModule(network);
             Messages = network;
             Core = core;
             _operation = StartAsync().AsTask();

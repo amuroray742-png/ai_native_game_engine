@@ -56,7 +56,11 @@ def configure(root, requested):
             state = read_json(root, "game.json") if (root / "game.json").exists() else {"formatVersion": 1}
             state["features"] = sorted(features)
             changes.json("game.json", state)
-        changes.apply()
+        def build_config():
+            if (root / "Config/schema.json").exists():
+                import game_config
+                game_config.main(root, ["build"])
+        changes.apply(after_write=build_config)
     print(f"Dependencies ready (features: {', '.join(sorted(features)) or 'none'})")
     for name in sorted(additions):
         print(f"Integration guide: docs/{name}.md")
@@ -71,6 +75,10 @@ def choose(prompt, answers, default):
 
 
 def main():
+    if sys.argv[1:2] == ["config"]:
+        import game_config
+        game_config.main(Path.cwd().resolve(), sys.argv[2:])
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     new = commands.add_parser("create", help="create a game outside the framework checkout")

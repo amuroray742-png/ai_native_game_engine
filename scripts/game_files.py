@@ -76,7 +76,10 @@ class Changes:
                 current = path.read_bytes() if path.exists() else None
                 if current != before:
                     raise ValueError(f"File changed during preparation: {path}")
-                atomic_write(path, data)
+                if data is None:
+                    path.unlink()
+                else:
+                    atomic_write(path, data)
                 written.append(path)
             if after_write is not None:
                 after_write()

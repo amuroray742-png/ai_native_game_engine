@@ -1,5 +1,7 @@
 Warning: truncated output (original token count: 12361)
 Total output lines: 264
+[配置构建与运行时验收](configuration.md#验收)
+
 
 # 当前验收总索引
 

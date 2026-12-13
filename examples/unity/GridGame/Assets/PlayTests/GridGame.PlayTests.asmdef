@@ -26,6 +26,7 @@
     "Google.Protobuf.dll",
     "System.Text.Json.dll",
     "System.Text.Encodings.Web.dll",
-    "System.IO.Pipelines.dll"
+    "System.IO.Pipelines.dll",
+    "AiNative.Config.dll"
   ]
 }

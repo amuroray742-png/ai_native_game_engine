@@ -1,0 +1,4 @@
+[
+  {"id":"tutorial","width":5,"height":5,"rulesId":"standard","boardArt":"Assets/Art/GridBoardArt","auditTag":"training"},
+  {"id":"challenge","width":5,"height":5,"rulesId":"fast","boardArt":"Assets/Art/GridBoardArt","auditTag":"short"}
+]
