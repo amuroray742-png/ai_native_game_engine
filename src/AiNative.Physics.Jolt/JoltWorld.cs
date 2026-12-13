@@ -10,6 +10,9 @@ namespace AiNative.Physics.Jolt
         private readonly WorldHandle _handle;
         private readonly int _workerThreads;
         private readonly BodyRegistry _bodies;
+        // 世界串行使用。只复用原生读回缓冲区，发布的观察和接触历史仍独立。
+        private JoltNative.BodyView[] _bodyBuffer = Array.Empty<JoltNative.BodyView>();
+        private JoltNative.Contact[] _contactBuffer = new JoltNative.Contact[1];
         private bool _faulted;
 
         internal JoltWorld(WorldHandle handle, int workerThreads, BodyRegistry bodies)
@@ -90,16 +93,19 @@ namespace AiNative.Physics.Jolt
         public IReadOnlyList<ObservedBody> GetBodies()
         {
             EnsureAvailable();
-            var native = new JoltNative.BodyView[_bodies.Count];
-            JoltNative.Check(JoltNative.aj_bodies(_handle, native, native.Length, out int count));
-            if (count != native.Length)
+            if (_bodyBuffer.Length < _bodies.Count)
+            {
+                _bodyBuffer = new JoltNative.BodyView[Math.Max(_bodies.Count, _bodyBuffer.Length * 2)];
+            }
+            JoltNative.Check(JoltNative.aj_bodies(_handle, _bodyBuffer, _bodyBuffer.Length, out int count));
+            if (count != _bodies.Count)
             {
                 throw new InvalidOperationException("Native body count differs from managed ownership.");
             }
             var result = new ObservedBody[count];
             for (int index = 0; index < count; index++)
             {
-                JoltNative.BodyView body = native[index];
+                JoltNative.BodyView body = _bodyBuffer[index];
                 BodyDefinition definition = _bodies.Find(_bodies.EntityFor(body.BodyId)).Definition;
                 if (definition.Dynamic != (body.Dynamic != 0))
                 {
@@ -123,9 +129,14 @@ namespace AiNative.Physics.Jolt
             {
                 JoltNative.Check(JoltNative.aj_step(_handle, seconds));
                 JoltNative.Check(JoltNative.aj_contacts(_handle, null, 0, out int count));
-                var native = new JoltNative.Contact[Math.Max(1, count)];
-                JoltNative.Check(JoltNative.aj_contacts(_handle, native, native.Length, out _));
-                IReadOnlyList<PhysicsContact> contacts = ConvertContacts(native, count);
+                if (_contactBuffer.Length < count)
+                {
+                    _contactBuffer = new JoltNative.Contact[count];
+                }
+                // 即使为空，也以非空地址完成原生消费。
+                JoltNative.Check(JoltNative.aj_contacts(_handle, _contactBuffer, _contactBuffer.Length, out _));
+                IReadOnlyList<PhysicsContact> contacts = count == 0
+                    ? Array.Empty<PhysicsContact>() : ConvertContacts(_contactBuffer, count);
                 _bodies.CompleteStep();
                 return contacts;
             }

@@ -10,12 +10,15 @@ namespace AiNative.Physics.Jolt
         public static string Identity { get; } = "jolt-5.6.0;e77f175;joltc=2bbcf73;abi=5;float32;workers=0..16;deterministic;" +
             (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "neon" : "sse4") + ";capacity=1024";
         public string Backend => Identity;
+        private static string? NativeIdentity() => Marshal.PtrToStringAnsi(JoltNative.aj_version());
+
         private static readonly Lazy<bool> PredictionAvailable = new Lazy<bool>(() =>
         {
             try
-            { return JoltNative.aj_prediction_api() == 1; }
+            { return NativeIdentity() == Identity && JoltNative.aj_prediction_api() == 1; }
             catch (DllNotFoundException) { return false; } // 纯联网客户端仍可显示服务端快照。
-            catch (EntryPointNotFoundException) { return false; } // 较早的 ABI 4 桥接未提供此入口。
+            catch (EntryPointNotFoundException) { return false; }
+            catch (BadImageFormatException) { return false; }
         });
         public static bool SupportsPrediction => PredictionAvailable.Value;
         /// <summary>进程累计的工作线程碰撞回调数，仅用于诊断，不进入模拟状态。</summary>
@@ -80,7 +83,7 @@ namespace AiNative.Physics.Jolt
             {
                 throw new ArgumentOutOfRangeException(nameof(workers));
             }
-            string? actual = Marshal.PtrToStringAnsi(JoltNative.aj_version());
+            string? actual = NativeIdentity();
             if (actual != Identity)
             {
                 throw new BadImageFormatException("NativeLibraryVersionMismatch: expected " + Identity + "; actual " + actual);

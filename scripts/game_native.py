@@ -20,12 +20,18 @@ def host_library():
     return systems[platform.system()]
 
 
+def compatible_native(directory, rid, library, *, revision=None):
+    """Check platform, pinned dependencies and ABI even for local uncommitted builds."""
+    manifest = json.loads((directory / "native-build.json").read_bytes())
+    return ((revision is None or manifest["frameworkRevision"] == revision)
+            and manifest["rid"] == rid and manifest["abi"] == 5
+            and manifest["joltCommit"] == JOLT_COMMIT and manifest["joltcCommit"] == JOLTC_COMMIT
+            and manifest["binaryHash"] == hashlib.sha256((directory / library).read_bytes()).hexdigest())
+
+
 def valid_native(directory, revision, rid, library):
     try:
-        manifest = json.loads((directory / "native-build.json").read_bytes())
-        return (manifest["frameworkRevision"] == revision and manifest["rid"] == rid and manifest["abi"] == 5
-                and manifest["joltCommit"] == JOLT_COMMIT and manifest["joltcCommit"] == JOLTC_COMMIT
-                and manifest["binaryHash"] == hashlib.sha256((directory / library).read_bytes()).hexdigest()
+        return (compatible_native(directory, rid, library, revision=revision)
                 and all((directory / name).is_file() for name in ("Jolt-LICENSE.txt", "joltc-LICENSE.txt")))
     except (OSError, ValueError, KeyError, TypeError):
         return False

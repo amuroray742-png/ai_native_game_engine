@@ -1,6 +1,5 @@
 """Prepare the Unity Editor PhysicsSandbox project and verify it against the v2 CLI."""
 import argparse
-import hashlib
 import json
 import platform
 from pathlib import Path
@@ -8,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 
+from game_native import compatible_native
 from unity_grid import ROOT
 from unity_packages import copy_verification_project, local_packages, verification_workspace
 
@@ -32,17 +32,28 @@ def copy(source, destination):
         shutil.copyfile(source, destination)
 
 
+def validate_desktop_bridge(native, library):
+    message = (f"Incompatible Jolt bridge for {native.name}. Check ABI 5, dependencies and hash. "
+               "Rebuild with python scripts/build_native.py before preparing Unity.")
+    try:
+        compatible = compatible_native(native, native.name, library)
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        raise RuntimeError(message) from error
+    if not compatible:
+        raise RuntimeError(message)
+
+
 def prepare(*, desktop=True):
     local_packages(PROJECT)
     mac = platform.system() == "Darwin"
+    if desktop and (platform.system(), platform.machine().lower()) not in {
+            ("Darwin", "arm64"), ("Windows", "amd64"), ("Windows", "x86_64")}:
+        raise RuntimeError("Desktop PhysicsSandbox requires Windows x64 or macOS ARM64.")
     native = ROOT / "artifacts/native" / ("osx-arm64" if mac else "win-x64")
     library = native / ("libainative_jolt.dylib" if mac else "ainative_jolt.dll")
     manifest = native / "native-build.json"
     if desktop:
-        if not library.is_file():
-            raise RuntimeError("Build the native Jolt bridge with python scripts/build_native.py first.")
-        if hashlib.sha256(library.read_bytes()).hexdigest() != json.loads(manifest.read_bytes())["binaryHash"]:
-            raise RuntimeError("Native library differs from its build manifest.")
+        validate_desktop_bridge(native, library.name)
 
     plugins = PROJECT / "Assets/Plugins"
     allowed = {name + ".dll" for name in (*MANAGED, *NETWORK)} | {"ainative_jolt.dll"}
