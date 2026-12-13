@@ -13,6 +13,8 @@ namespace AiNative.Headless
             Mode = mode;
         }
         internal string Mode { get; }
+        internal string TraceMode { get; private set; } = "full";
+        internal int TraceSize { get; private set; }
         internal ulong Seed { get; private set; }
         internal string? Get(string key) => _values.TryGetValue(key, out string? value) ? value : null;
         internal string Required(string key) => Get(key) ?? throw Invalid("缺少选项：" + key);
@@ -31,7 +33,7 @@ namespace AiNative.Headless
                 "compare" => new[] { "--expected", "--actual" },
                 "inspect" => new[] { "--snapshot", "--expect-config" },
                 "replay" => new[] { "--input", "--expect-config" },
-                "run" => new[] { "--scenario", "--snapshot", "--seed", "--commands", "--expect-config", "--snapshot-out", "--replay-out" },
+                "run" => new[] { "--scenario", "--snapshot", "--seed", "--commands", "--expect-config", "--snapshot-out", "--replay-out", "--trace" },
                 _ => throw Invalid("未知子命令。")
             };
             if (args.Length == 2 && args[1] == "--help")
@@ -66,6 +68,7 @@ namespace AiNative.Headless
                     break;
                 case "run":
                     options.Required("--commands");
+                    options.ParseTrace();
                     bool scene = options.Get("--scenario") != null, snapshot = options.Get("--snapshot") != null;
                     if (scene == snapshot || (snapshot && options.Get("--seed") != null) || (scene && options.Get("--expect-config") != null))
                     {
@@ -86,6 +89,30 @@ namespace AiNative.Headless
             }
             return options;
         }
+        private void ParseTrace()
+        {
+            string trace = Get("--trace") ?? "full";
+            if (trace == "full")
+            { return; }
+            if (Get("--replay-out") != null)
+            {
+                throw Invalid("只有 --trace full 可以写入 --replay-out。");
+            }
+            if (trace == "digest")
+            {
+                TraceMode = trace;
+                return;
+            }
+            string[] parts = trace.Split(':');
+            if (parts.Length != 2 || (parts[0] != "interval" && parts[0] != "tail")
+                || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int size) || size < 1)
+            {
+                throw Invalid("--trace 需要 full、digest、interval:N 或 tail:N，N 为正整数。");
+            }
+            TraceMode = parts[0];
+            TraceSize = size;
+        }
+
         private static HostOperationException Invalid(string message) => new HostOperationException("InputError", "InvalidArguments", message);
     }
 }

@@ -266,17 +266,26 @@ def validate(host, output):
         old_physics_scene = write(inputs / "old-physics-version.json", old_physics)
         evidence.invoke("old-physics-version", "run", "--scenario", old_physics_scene, "--seed", "42",
                         "--commands", inputs / "empty.commands.json", exit_code=2)
+        for trace in ("digest", "interval:60", "tail:8"):
+            compact = evidence.invoke("trace-" + trace.replace(":", "-"), "run", "--scenario", pscene,
+                                      "--seed", "42", "--commands", pcommands, "--trace", trace, code="RunCompleted")
+            require(compact["finalCheckpoint"] == physics["finalCheckpoint"], "wrong final state: " + trace)
+            require(compact["data"]["verifiedOperations"] == len(physics["checkpoints"]), "incomplete trace")
         # 通过独立进程副本验证原生库可选加载，以及不兼容版本确实被拒绝。
         isolated = output / "isolated-runner"
-        shutil.copytree(host.parent, isolated, ignore=shutil.ignore_patterns("ainative_jolt.dll", "libainative_jolt.so"))
+        shutil.copytree(host.parent, isolated, ignore=shutil.ignore_patterns("ainative_jolt.dll", "libainative_jolt.so", "libainative_jolt.dylib"))
         isolated_host = isolated / host.name
         evidence.invoke("grid-without-native", "run", "--scenario", scene, "--seed", "42", "--commands", commands, host=isolated_host)
         evidence.invoke("compare-without-native", "compare", "--expected", precord, "--actual", precord2, host=isolated_host)
-        native_name = "ainative_jolt.dll" if platform.system() == "Windows" else "libainative_jolt.so"
+        native_name = {"Windows": "ainative_jolt.dll", "Linux": "libainative_jolt.so",
+                       "Darwin": "libainative_jolt.dylib"}[platform.system()]
         library = host.parent / native_name
         altered_library = library.read_bytes().replace(b"jolt-5.6.0;e77f175;joltc=2bbcf73;abi=5", b"jolt-0.0.0;e77f175;joltc=2bbcf73;abi=5")
         require(altered_library != library.read_bytes(), "native identity vector missing")
         (isolated / native_name).write_bytes(altered_library)
+        if platform.system() == "Darwin":
+            # Sign only the disposable test fixture so that dyld reaches the ABI check.
+            subprocess.run(["codesign", "--force", "--sign", "-", str(isolated / native_name)], check=True)
         wrong_version = evidence.invoke("wrong-native-version", "run", "--scenario", pscene, "--seed", "42", "--commands", inputs / "empty.commands.json", exit_code=1, code="NativeLibraryIncompatible", host=isolated_host)
         require("NativeLibraryVersionMismatch" in wrong_version["message"], "wrong native version was not diagnosed")
         probe = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--native-probe", str(library), str(psaved)], capture_output=True, timeout=60)
