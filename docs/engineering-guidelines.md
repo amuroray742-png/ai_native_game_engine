@@ -1,5 +1,7 @@
 # 架构与代码规范
 
+[配置模块](configuration.md)中，AiNative.Config 只接收内存数据，Excel 依赖限于 AiNative.Config.Tool，UnityCore.Config 显式绑定 Assets。配置的组装不改变纯 C# 模拟的依赖边界。
+
 本规范适用于当前 v2 实现和审查，配合[设计文档](ai-native-game-engine-design.md)、[v2 契约](framework-v2.md)使用。各模块已验证的版本与环境见[验收总索引](acceptance-index.md)；旧阶段记录保留为历史证据。
 
 目标是让读者从入口顺着代码看清楚：**依赖什么、验证什么、何时修改状态、失败后会发生什么。** 简洁指概念少、路径直接、职责清楚，不以文件数或代码行数最少为目标。

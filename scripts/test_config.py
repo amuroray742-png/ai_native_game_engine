@@ -156,6 +156,13 @@ class ConfigTests(unittest.TestCase):
         result = json.loads(run(sys.executable, script, "run").strip().splitlines()[-1])
         self.assertEqual(result["observation"], 11)
         run("dotnet", "build", "Server")
+        protected = game / "Server/Generated/GameConfigs.g.cs"
+        protected.write_text("// Owned by the project")
+        with self.assertRaises(subprocess.CalledProcessError):
+            run(sys.executable, script, "config", "build")
+        self.assertEqual(protected.read_text(), "// Owned by the project")
+        with self.assertRaises(subprocess.CalledProcessError):
+            run(sys.executable, script, "config", "build", "--target", "server")
         self.assertEqual(json.loads((game/"artifacts/server-config/game.scenario.json").read_bytes()),
                          json.loads((game/"Unity/Assets/StreamingAssets/Config/game.scenario.json").read_bytes()))
 

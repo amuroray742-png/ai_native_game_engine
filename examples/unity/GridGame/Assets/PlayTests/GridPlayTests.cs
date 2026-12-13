@@ -63,6 +63,43 @@ namespace AiNative.Examples.GridGame.PlayTests
             yield return null; // 等待 Open 提交后的表现刷新
         }
 
+        [Test]
+        public void LocalReloadValidatesAllGroupsAndChangesOnlyTheNextMatch()
+        {
+            string temporary = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(temporary);
+            try
+            {
+                string source = Path.Combine(Application.streamingAssetsPath, "Config");
+                foreach (string path in Directory.GetFiles(source, "*.json"))
+                { File.Copy(path, Path.Combine(temporary, Path.GetFileName(path))); }
+                string common = Path.Combine(temporary, "Common.json");
+                string manifest = Path.Combine(temporary, "manifest.json");
+                string originalVersion = _game.MatchVersion;
+                Assert.AreEqual(2, _game.Configuration.GetProperty("attackDamage").GetInt32());
+                string hash = AiNative.Config.ConfigPlan.Hash(File.ReadAllBytes(common));
+                File.WriteAllText(common, File.ReadAllText(common).Replace("\"attackDamage\":2", "\"attackDamage\":4"));
+                Assert.Throws<FormatException>(() => _game.ReloadGameConfig(temporary));
+                Assert.AreEqual(originalVersion, _game.NextVersion);
+                string updated = File.ReadAllText(manifest).Replace(hash, AiNative.Config.ConfigPlan.Hash(File.ReadAllBytes(common)));
+                int end = updated.IndexOf(",\"contentVersion\"", StringComparison.Ordinal);
+                byte[] payload = System.Text.Encoding.UTF8.GetBytes(updated.Substring(0, end) + "}");
+                File.WriteAllText(manifest, updated.Replace(originalVersion, AiNative.Config.ConfigPlan.Hash(payload)));
+                _game.ReloadGameConfig(temporary);
+                Assert.AreNotEqual(originalVersion, _game.NextVersion);
+                Assert.AreEqual(originalVersion, _game.MatchVersion);
+                Assert.AreEqual(2, _game.Configuration.GetProperty("attackDamage").GetInt32());
+                _game.Restart();
+                Assert.AreEqual(4, _game.Configuration.GetProperty("attackDamage").GetInt32());
+                Assert.AreEqual(_game.NextVersion, _game.MatchVersion);
+            }
+            finally
+            {
+                Directory.Delete(temporary, true);
+                _game.ReloadGameConfig();
+            }
+        }
+
         [UnityTest] public IEnumerator FastPresentationMatchesActualOperations() => Record(false);
         [UnityTest] public IEnumerator SlowPresentationMatchesActualOperations() => Record(true);
 

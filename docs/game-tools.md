@@ -1,5 +1,7 @@
 # 创建、验收和升级独立游戏
 
+计分模板可以显式启用[配置构建、分组加载与临时试算](configuration.md)。
+
 使用 Git、Python 3.9+ 和 [global.json](../global.json) 指定的 .NET SDK。完整验收需要 Unity CLI、Unity 6000.3.23f1 和对应的桌面构建模块。Jolt 首次编译需要 CMake、Ninja 和 C++ 工具链，联机服务需要 OpenSSL。生成器从框架当前 Git 提交创建独立仓库，使用子模块锁定该提交。请先提交框架修改。
 
 ```sh

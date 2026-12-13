@@ -1,6 +1,6 @@
 # 配置管理模块审阅稿
 
-本稿记录第四阶段配置管理的设计决定与待审问题。以下描述的是计划交付的能力。文中的表格、按钮和调试操作均为设计示例。
+本稿记录第四阶段配置管理的设计决定。第一部分的使用方式和已测范围见[配置管理](configuration.md)。文中的表格、按钮和调试操作均为设计示例。
 
 ## 已确认的范围
 
@@ -156,13 +156,13 @@ Excel 文件里的[公式缓存](https://learn.microsoft.com/en-us/office/open-x
 
 联机调参应单独设计。若以后开放测试房，需要由服务器确定生效步，并让预测、重连和[迟到输入回算](server-rollback.md)按步骤使用对应版本。客户端独自替换数值会破坏一致性。
 
-## 待确认的交付细节
+## 交付约定
 
 ### 生成文件与 Unity 编辑器
 
-- 建议游戏仓库提交表结构、唯一编辑源、生成的 `*.g.cs` 及对应的 Unity `.meta`。[独立游戏规则项目](../templates/singleplayer/Rules/Game.Rules.csproj)和 Unity 共用同一份规则源码。共享类型放在该源码目录的 `Generated` 子目录，客户端和服务端专用类型仅进入对应端。生成代码兼容 C# 9 和 netstandard2.1，手写扩展单独存放。
+- 游戏仓库提交表结构、唯一编辑源、生成的 `*.g.cs` 及对应的 Unity `.meta`。[独立游戏规则项目](../templates/singleplayer/Rules/Game.Rules.csproj)和 Unity 共用同一份规则源码。共享类型放在该源码目录的 `Generated` 子目录，客户端和服务端专用类型仅进入对应端。生成代码兼容 C# 9 和 netstandard2.1，手写扩展单独存放。
 - 生成器只更新内容发生变化的文件。建议 CI 在临时目录重建并比较生成代码，报告缺失、过期或多余的文件。新增的运行时 JSON 和清单由准备及构建流程生成，入库的 v2 样例与回归夹具继续保留。
-- 建议沿用 [Assets 菜单](../packages/com.ainative.unitycore.assets/Editor/AssetGroupsInspector.cs)的分组方式，在 `AI Native/Config` 提供统一窗口。策划保存 Excel 后自动检查并展示差异，手动选择生成、重载或确认写回。窗口定位到文件、工作表、单元格和字段，分别显示当前对局与下局的版本。编辑器与命令行共用构建工具。
+- 建议沿用 [Assets 菜单](../packages/com.ainative.unitycore.assets/Editor/AssetGroupsInspector.cs)的分组方式，在 `AI Native/Config` 提供统一窗口。策划保存 Excel 后默认自动校验和构建，手动重载或确认写回。表结构发生变化时提示手动生成。窗口定位到文件、工作表、单元格和字段，分别显示当前对局与下局的版本。编辑器与命令行共用构建工具。
 
 ### 两个 PR 的验收建议
 

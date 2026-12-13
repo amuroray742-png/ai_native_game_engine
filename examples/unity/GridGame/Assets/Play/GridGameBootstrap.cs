@@ -79,9 +79,11 @@ namespace AiNative.Examples.GridGame.Play
             return new GridGameModule().ReadConfiguration(selected);
         }
 
-        public void ReloadGameConfig()
+        public void ReloadGameConfig() => ReloadGameConfig(ConfigDirectory);
+
+        internal void ReloadGameConfig(string directory)
         {
-            NextVersion = UiApplication.Configs.Reload(ConfigDirectory).Plan.Version;
+            NextVersion = UiApplication.Configs.Reload(directory).Plan.Version;
         }
 
         public void Restart()
