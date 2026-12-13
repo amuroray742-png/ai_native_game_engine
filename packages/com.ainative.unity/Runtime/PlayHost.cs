@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using AiNative.Core;
 using AiNative.Hosting;
 
@@ -100,7 +101,13 @@ namespace AiNative.Unity
         public void Pump(double deltaSeconds, bool paused) => Pump(deltaSeconds, paused, null);
 
         /// <summary>固定步模式每帧最多补四步。暂停保留待处理命令及已有积压。观察器在每步完成后同步调用。</summary>
-        public void Pump(double deltaSeconds, bool paused, Action<TickResult<TObservation>>? stepCompleted)
+        public void Pump(double deltaSeconds, bool paused, Action<TickResult<TObservation>>? stepCompleted) =>
+            Pump(deltaSeconds, paused, stepCompleted, null);
+
+        /// <summary>每个实际固定步前从上一步观察生成附加输入，排在已提交输入之后。
+        /// 每步前先判断是否停止，停止时保留积压。回调期间不可重入，异常使本局故障。</summary>
+        public void Pump(double deltaSeconds, bool paused, Action<TickResult<TObservation>>? stepCompleted,
+            Func<TObservation, IReadOnlyList<TCommand>>? collectStepInputs, Predicate<TObservation>? shouldStop = null)
         {
             EnsureOutsidePump();
             int frequency = Current.Timing.TicksPerSecond;
@@ -118,6 +125,15 @@ namespace AiNative.Unity
             {
                 for (int count = 0; count < 4 && _pendingSteps >= 1; count++)
                 {
+                    if (shouldStop != null && shouldStop(Realtime!.Current.State)) { break; }
+                    if (collectStepInputs != null)
+                    {
+                        var inputs = collectStepInputs(Realtime!.Current.State);
+                        for (int index = 0; index < inputs.Count; index++)
+                        {
+                            Current.Submit(inputs[index]);
+                        }
+                    }
                     var frame = Step();
                     _pendingSteps -= 1;
                     stepCompleted?.Invoke(frame);

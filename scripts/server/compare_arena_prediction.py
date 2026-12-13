@@ -1,4 +1,4 @@
-"""Compare two four-Player --arena-benchmark reports using their per-tick authority traces."""
+"""Summarize one or compare two four-Player --arena-benchmark reports against authority traces."""
 import argparse
 import csv
 import json
@@ -16,7 +16,8 @@ def stats(values):
     values = sorted(values)
     if not values:
         raise ValueError("Missing measurement samples")
-    return {"n": len(values), "median": median(values), "p95": values[math.ceil(.95 * len(values)) - 1]}
+    return {"n": len(values), "median": median(values), "p95": values[math.ceil(.95 * len(values)) - 1],
+            "p99": values[math.ceil(.99 * len(values)) - 1]}
 
 
 def position(row):
@@ -68,6 +69,8 @@ def summarize(report):
         if "rebased" in frames[0]:
             predicted = [r for r in events if r["kind"] == "predicted_jump"]
             result["profiles"][profile]["predictionWork"] = {
+                "maxStepsPerFrame": max(int(r["forward_steps"]) + int(r["replay_steps"]) for r in frames),
+                "maxReplayStepsPerFrame": max(int(r["replay_steps"]) for r in frames),
                 "forwardSteps": sum(int(r["forward_steps"]) for r in frames),
                 "replayedSteps": sum(int(r["replay_steps"]) for r in frames),
                 "forwardMs": sum(float(r["forward_ms"]) for r in frames),
@@ -83,8 +86,10 @@ def summarize(report):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path)
-    parser.add_argument("after", type=Path)
+    parser.add_argument("after", type=Path, nargs="?", help="Omit for a single-run summary.")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    comparison = {"before": summarize(args.before), "after": summarize(args.after)}
+    comparison = summarize(args.before)
+    if args.after is not None:
+        comparison = {"before": comparison, "after": summarize(args.after)}
     args.output.write_bytes((json.dumps(comparison, indent=2) + "\n").encode("utf-8"))

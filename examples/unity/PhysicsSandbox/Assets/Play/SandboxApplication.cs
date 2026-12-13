@@ -14,6 +14,8 @@ using AppCore = AiNative.UnityCore.Core;
 
 namespace AiNative.Examples.PhysicsPlay
 {
+    internal enum SandboxLoadState { Detached, Initializing, LoadingAssets, Ready, Failed, Closing }
+
     public sealed class SandboxApplication : MonoBehaviour
     {
         private readonly AssetsModule _assets = new AssetsModule();
@@ -26,6 +28,9 @@ namespace AiNative.Examples.PhysicsPlay
         private CancellationTokenSource? _lifetime;
         private Task _operation = Task.CompletedTask;
         internal bool Idle => _operation.IsCompleted;
+        internal SandboxLoadState State { get; private set; }
+        internal Exception? StartupError { get; private set; }
+        private SandboxStartupError? _errorView;
         internal AssetDiagnostics Diagnostics => _assets.GetDiagnostics();
 
         internal static SandboxApplication Create()
@@ -60,7 +65,6 @@ namespace AiNative.Examples.PhysicsPlay
             Messages = network;
             var core = AppCore.Inst;
             core.RegisterModule(_assets).RegisterModule(_ui).RegisterModule(network);
-            _operation = core.RunAsync().AsTask();
             _core = core;
         }
 
@@ -78,15 +82,17 @@ namespace AiNative.Examples.PhysicsPlay
             foreach (var text in view.GetComponentsInChildren<Text>(true)) { text.font = _font; }
         }
 
-        internal void Attach(SandboxFrontend scene)
+        internal void Attach(SandboxFrontend scene, bool reloadCatalog = false)
         {
             if (_owner != null) { throw new InvalidOperationException("Another Sandbox scene is already connected."); }
             _owner = scene;
+            StartupError = null;
+            State = SandboxLoadState.Initializing;
             _lifetime = new CancellationTokenSource();
-            _operation = LoadAsync(_operation, scene, _lifetime.Token).AsTask();
+            _operation = LoadAsync(_operation, scene, _lifetime.Token, reloadCatalog).AsTask();
         }
 
-        private async UniTask LoadAsync(Task previous, SandboxFrontend owner, CancellationToken token)
+        private async UniTask LoadAsync(Task previous, SandboxFrontend owner, CancellationToken token, bool reloadCatalog)
         {
             try
             {
@@ -94,25 +100,62 @@ namespace AiNative.Examples.PhysicsPlay
                 await UniTask.Yield();
                 await previous;
                 token.ThrowIfCancellationRequested();
+                // 目录本身可能缺少预制体，用户重试时也要重新读取已经修复的目录。
+                if (reloadCatalog || _core.State == AiNative.UnityCore.CoreState.Faulted)
+                { await _core.RestartAsync(token); }
+                else if (!_core.IsRunning) { await _core.RunAsync(token); }
+                token.ThrowIfCancellationRequested();
+                State = SandboxLoadState.LoadingAssets;
                 _bodyScope = _assets.CreateScope("Sandbox scene");
                 var box = await _bodyScope.LoadAsync<GameObject>("Assets/Presentation/Box", token);
                 var sphere = await _bodyScope.LoadAsync<GameObject>("Assets/Presentation/Sphere", token);
-                owner.Initialize(box.Value, sphere.Value);
+                token.ThrowIfCancellationRequested();
                 var page = await _ui.PushAsync<SandboxFrontView>(token);
-                if (!page.Succeeded && !token.IsCancellationRequested)
+                token.ThrowIfCancellationRequested();
+                if (!page.Succeeded)
                 { throw new InvalidOperationException("Cannot open ball match menu: " + page.Error); }
+                owner.Initialize(box.Value, sphere.Value);
+                State = SandboxLoadState.Ready;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception error)
             {
-                Debug.LogException(error);
+                // Detach 会等待本次操作。清理失败和加载失败都要可见，旧场景不可覆盖新场景的状态。
+                Exception failure = error;
+                try { await ReleaseSceneAsync(); }
+                catch (Exception cleanup) { failure = new AggregateException(error, cleanup); }
+                if (!token.IsCancellationRequested)
+                {
+                    StartupError = failure;
+                    State = SandboxLoadState.Failed;
+                    _errorView = gameObject.AddComponent<SandboxStartupError>();
+                    string message = error is AssetException asset
+                        ? $"{asset.Code} {asset.Address} {asset.Message}" : failure.Message;
+                    _errorView.Show(message, Retry);
+                }
+                Debug.LogException(failure);
             }
+        }
+
+        internal void Retry()
+        {
+            if (State != SandboxLoadState.Failed || _owner == null) { return; }
+            var scene = _owner;
+            Detach(scene);
+            Attach(scene, reloadCatalog: true);
         }
 
         internal void Detach(SandboxFrontend scene)
         {
             if (!ReferenceEquals(scene, _owner)) { return; }
             _arenaCamera.Restore();
+            State = SandboxLoadState.Closing;
+            if (_errorView != null)
+            {
+                _errorView.enabled = false;
+                Destroy(_errorView);
+                _errorView = null;
+            }
             _owner = null;
             var lifetime = _lifetime!;
             _lifetime = null;
@@ -126,6 +169,16 @@ namespace AiNative.Examples.PhysicsPlay
             try
             {
                 await previous;
+                await ReleaseSceneAsync();
+                if (_owner == null) { State = SandboxLoadState.Detached; }
+            }
+            finally { lifetime.Dispose(); }
+        }
+
+        private async UniTask ReleaseSceneAsync()
+        {
+            try
+            {
                 if (_core.IsRunning)
                 {
                     var cleared = await _ui.ClearAsync();
@@ -134,7 +187,6 @@ namespace AiNative.Examples.PhysicsPlay
             }
             finally
             {
-                lifetime.Dispose();
                 if (_bodyScope != null) { await _bodyScope.CloseAsync(); }
                 _bodyScope = null;
             }
@@ -143,6 +195,10 @@ namespace AiNative.Examples.PhysicsPlay
         private void OnDestroy()
         {
             _arenaCamera.Restore();
+            _owner = null;
+            _lifetime?.Cancel();
+            _lifetime?.Dispose();
+            _lifetime = null;
             if (_core != null) { _core.CloseAsync().Forget(Debug.LogException); }
         }
     }

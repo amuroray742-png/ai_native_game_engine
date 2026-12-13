@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -37,3 +38,4 @@ namespace AiNative.Examples.PhysicsPlay
         }
     }
 }
+#endif

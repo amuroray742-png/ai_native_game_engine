@@ -10,6 +10,7 @@ using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Hosting;
 using AiNative.Unity;
 using NUnit.Framework;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -17,6 +18,73 @@ namespace AiNative.Examples.PhysicsPlayTests
 {
     public sealed class ArenaReplayTests
     {
+        [Test]
+        public void LocalBotsUseTheSameInputsWhenCatchUpCrossesADecision()
+        {
+            using var uniform = new LocalArenaMatch(42);
+            using var grouped = new LocalArenaMatch(42);
+            int[] batches = { 4, 4, 3, 3 };
+            for (int batch = 0; batch < 100; batch++)
+            {
+                int count = batches[batch % batches.Length];
+                for (int index = 0; index < count; index++)
+                { uniform.Update(1d / 60, Vector2Int.zero); }
+                grouped.Update(count / 60d, Vector2Int.zero);
+                var expected = uniform.State;
+                var actual = grouped.State;
+                Assert.AreEqual(expected.Tick, actual.Tick);
+                CollectionAssert.AreEqual(expected.Players, actual.Players, "Players at " + actual.Tick);
+                Assert.AreEqual(expected.Bodies.Count, actual.Bodies.Count);
+                for (int i = 0; i < actual.Bodies.Count; i++)
+                {
+                    Assert.AreEqual(expected.Bodies[i].Id, actual.Bodies[i].Id);
+                    Assert.AreEqual(expected.Bodies[i].Position, actual.Bodies[i].Position, "Position at " + actual.Tick);
+                }
+            }
+            Assert.AreEqual(350, grouped.State.Tick);
+
+            // 胜负可能在整批的中途确定，后续补步不能把本地终局的 Tick 推过 OutcomeTick。
+            while (!uniform.State.OutcomeTick.HasValue && uniform.State.Tick < 36000)
+            {
+                for (int i = 0; i < 4; i++) { uniform.Update(1d / 60, Vector2Int.zero); }
+                grouped.Update(4d / 60, Vector2Int.zero);
+                Assert.AreEqual(uniform.State.Tick, grouped.State.Tick);
+            }
+            Assert.IsTrue(uniform.State.OutcomeTick.HasValue);
+            Assert.AreEqual(uniform.State.OutcomeTick, grouped.State.Tick);
+            Assert.AreEqual(grouped.State.OutcomeTick, grouped.State.Tick);
+            Assert.AreEqual(uniform.State.WinnerSeat, grouped.State.WinnerSeat);
+        }
+
+#if UNITY_EDITOR
+        [Test]
+        public void MeasureArenaStepAllocationsAfterWarmUp()
+        {
+            var module = new ArenaModule(new JoltWorldFactory());
+            using var recorder = new ProfilerRecorder(ProfilerCategory.Memory,
+                "GC.Alloc", 8192, ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+            recorder.Start();
+            GC.KeepAlive(new byte[1024]);
+            recorder.Stop();
+            Assert.Positive(recorder.Count, "GC.Alloc control sample missing");
+            foreach (int limit in new[] { 0, 60 })
+            {
+                using var game = module.CreatePlay(new[] { 0, 1, 2, 3 }, 42,
+                    new ArenaRules(dropIntervalSteps: 10, maxDropBatch: 12, neutralLimit: limit), 2);
+                for (int i = 0; i < 250; i++) { game.AdvanceTick(); }
+                recorder.Reset();
+                recorder.Start();
+                const int steps = 30;
+                int bodies = 0;
+                for (int i = 0; i < steps; i++) { bodies = game.AdvanceTick().Observation.State.Bodies.Count; }
+                recorder.Stop();
+                Assert.AreEqual(17 + limit, bodies);
+                Assert.That(recorder.Count, Is.InRange(1, recorder.Capacity - 1));
+                Debug.Log($"ArenaHost: {bodies} bodies, {steps} ticks, {recorder.Count} GC.Alloc samples");
+            }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator UnityBallMatchProducesCliReplayAndRestoresAtBothBoundaries()
         {

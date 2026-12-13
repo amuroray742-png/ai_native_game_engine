@@ -40,12 +40,22 @@ def play(project, editor, output, reload):
         text, count = re.subn(rf"(?m)^  {key}: \d+$", f"  {key}: {value}", text)
         require(count == 1, f"Missing setting {key}")
     settings.write_text(text, encoding="utf-8")
-    env = {**os.environ, "AINATIVE_DOMAIN_RELOAD": reload, "AINATIVE_PHYSICS_EVIDENCE": str(output)}
+    catalog = (project / "Assets/StreamingAssets/AiNativeAssets/catalog.json").resolve(strict=True)
+    require(project.resolve() != PROJECT.resolve() and catalog.is_relative_to(project.resolve()),
+            "Catalog fault injection requires a private project copy")
+    original = catalog.read_bytes()
+    env = {**os.environ, "AINATIVE_DOMAIN_RELOAD": reload, "AINATIVE_PHYSICS_EVIDENCE": str(output),
+           "AINATIVE_ISOLATED_CATALOG": str(catalog)}
     subprocess.run([editor, "-projectPath", str(project), "-runTests", "-testPlatform", "PlayMode",
                     "-testResults", str(output / "play.xml"), "-logFile", str(output / "editor.log")],
                    cwd=ROOT, env=env, check=True, timeout=360)
+    require(catalog.read_bytes() == original, "PlayMode tests did not restore the asset catalog")
     tests = ET.parse(output / "play.xml").findall(".//test-case")
     required = {"UnityBallMatchProducesCliReplayAndRestoresAtBothBoundaries",
+                "FailedCoreStartupCanRetryWithoutReloadingTheScene",
+                "MissingSphereReleasesBoxAndRetryReloadsRepairedCatalog",
+                "MeasureArenaStepAllocationsAfterWarmUp", "MenuFailureReleasesResourcesAndNextAttachRecovers",
+                "LocalBotsUseTheSameInputsWhenCatchUpCrossesADecision", "DetachingDuringLoadCannotPublishTheOldMenu",
                 "MenuAndLobbyAllocateNoLocalWorldAndSinglePlayerReleasesItOnReturn",
                 "MatchStickSamplesKeyboardAndTouchAndReleasesOnlyItsOwnPointer",
                 "RoomButtonSwitchesOnlyLocalPredictionDuringPlay",
@@ -61,7 +71,8 @@ def play(project, editor, output, reload):
                     "-testResults", str(cycle_xml),
                     "-logFile", str(output / "exit.log")], cwd=ROOT, env=env, check=True, timeout=300)
     cycles = ET.parse(cycle_xml).findall(".//test-case")
-    required_edit = {"RejectedSceneLeavesForeignCoreAndInputAlive", "ExitingPlayReleasesTheOnlyWorld", "TwoPlaySessionsReleaseRunningModules",
+    required_edit = {"IgnoresStaleRepliesAndUsesMonotonicTimeoutAcrossReconnect",
+                     "RejectedSceneLeavesForeignCoreAndInputAlive", "ExitingPlayReleasesTheOnlyWorld", "TwoPlaySessionsReleaseRunningModules",
                      "ExitLoggingWorksInShutdownDestroyAndEditorWithoutReopeningCore",
                      "ExitingDuringInitializationCancelsBeforeTheNextPlay", "FixedRemovalPreservesLateRegistration",
                      "TicketOwnsItsClockAndCannotRemoveReplacement", "TimerOrderReplacementDoesNotLeaveARecycledEntry"}

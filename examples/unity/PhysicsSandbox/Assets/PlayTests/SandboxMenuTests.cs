@@ -1,5 +1,13 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Threading;
+using AiNative.UnityCore.Assets;
+using AiNative.UnityCore.Exceptions;
+using AiNative.UnityCore.Interfaces;
+using AiNative.UnityCore.UI;
+using Cysharp.Threading.Tasks;
 using AiNative.Examples.PhysicsPlay;
 using AiNative.Physics.Jolt;
 using NUnit.Framework;
@@ -12,6 +20,158 @@ namespace AiNative.Examples.PhysicsPlayTests
 {
     public sealed class SandboxMenuTests
     {
+        [UnityTest]
+        public IEnumerator DetachingDuringLoadCannotPublishTheOldMenu()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            var frontend = Object.FindFirstObjectByType<SandboxFrontend>();
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            frontend.enabled = false;
+            frontend.enabled = true;
+            Assert.AreEqual(SandboxLoadState.Initializing, app.State);
+            frontend.Single();
+            Assert.IsNull(frontend.Local);
+            frontend.enabled = false;
+            frontend.enabled = true;
+            yield return Window<SandboxFrontView>();
+            Assert.AreEqual(SandboxLoadState.Ready, app.State);
+            Assert.IsNull(app.StartupError);
+            Assert.AreEqual(1, Object.FindObjectsByType<SandboxFrontView>(FindObjectsSortMode.None).Length);
+            frontend.enabled = false;
+            yield return WaitForIdle(app);
+            Assert.AreEqual(SandboxLoadState.Detached, app.State);
+            Assert.AreEqual(0, app.Diagnostics.Resources.Count);
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator MissingSphereReleasesBoxAndRetryReloadsRepairedCatalog()
+        {
+            var catalog = Path.GetFullPath(Path.Combine(Application.streamingAssetsPath, "AiNativeAssets", "catalog.json"));
+            if (System.Environment.GetEnvironmentVariable("AINATIVE_ISOLATED_CATALOG") != catalog)
+            { Assert.Ignore("Run scripts/unity_physics.py verify to inject a fault in an isolated copy."); }
+
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var frontend = Object.FindFirstObjectByType<SandboxFrontend>();
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            frontend.enabled = false;
+            yield return WaitForIdle(app);
+            yield return AiNative.UnityCore.Core.Inst.CloseAsync().ToCoroutine();
+
+            var original = File.ReadAllBytes(catalog);
+            const string address = "Assets/Presentation/Sphere";
+            string text = File.ReadAllText(catalog);
+            StringAssert.Contains(address, text);
+            try
+            {
+                // 只替换目录里的地址。保留原包，让 Box 先加载成功。
+                File.WriteAllText(catalog, text.Replace("\"" + address + "\"", "\"Assets/Presentation/MissingSphere\""));
+                LogAssert.Expect(LogType.Exception, new Regex("Unknown address"));
+                frontend.enabled = true;
+                yield return WaitForIdle(app);
+                Assert.AreEqual(SandboxLoadState.Failed, app.State);
+                var error = (AssetException)app.StartupError;
+                Assert.AreEqual("AddressNotFound", error.Code);
+                Assert.AreEqual(address, error.Address);
+                Assert.AreEqual(0, app.Diagnostics.Resources.Count);
+            }
+            finally { File.WriteAllBytes(catalog, original); }
+            app.Retry();
+            yield return WaitForIdle(app);
+            Assert.AreEqual(SandboxLoadState.Ready, app.State);
+            Assert.IsNull(app.StartupError);
+            Assert.IsNotNull(Object.FindFirstObjectByType<SandboxFrontView>());
+        }
+#endif
+
+        // 只让本次启动失败。Core 保留已注册的实例，重启后不再影响后续场景。
+        private sealed class FailOnce : IModule
+        {
+            private bool _failed;
+            public string GetModuleName() => "Sandbox startup test";
+            public void OnRegister(ICore core) { }
+            public UniTask<UniCoreException> Initialize(ICore core, CancellationToken token)
+            {
+                if (_failed) { return UniTask.FromResult<UniCoreException>(null); }
+                _failed = true;
+                throw new System.InvalidOperationException("Injected Sandbox startup failure");
+            }
+            public void AfterInitialize(ICore core) { }
+            public UniTask<UniCoreException> Start(ICore core, CancellationToken token) =>
+                UniTask.FromResult<UniCoreException>(null);
+            public void AfterStart(ICore core) { }
+            public void Shut(ICore core) { }
+        }
+
+        [UnityTest]
+        public IEnumerator FailedCoreStartupCanRetryWithoutReloadingTheScene()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var frontend = Object.FindFirstObjectByType<SandboxFrontend>();
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            frontend.enabled = false;
+            yield return WaitForIdle(app);
+            var core = AiNative.UnityCore.Core.Inst;
+            yield return core.CloseAsync().ToCoroutine();
+            core.RegisterModule(new FailOnce());
+
+            LogAssert.Expect(LogType.Exception, new Regex("Injected Sandbox startup failure"));
+            frontend.enabled = true;
+            yield return WaitForIdle(app);
+            Assert.AreEqual(AiNative.UnityCore.CoreState.Faulted, core.State);
+            Assert.AreEqual(SandboxLoadState.Failed, app.State);
+            Assert.IsNotNull(app.GetComponent<SandboxStartupError>());
+            app.Retry();
+            yield return WaitForIdle(app);
+            yield return null;
+            Assert.IsNull(app.GetComponent<SandboxStartupError>());
+            Assert.AreEqual(SandboxLoadState.Ready, app.State);
+            Assert.IsNull(app.StartupError);
+            Assert.IsTrue(core.IsRunning);
+            Assert.IsNotNull(Object.FindFirstObjectByType<SandboxFrontView>());
+        }
+
+        [UnityTest]
+        public IEnumerator MenuFailureReleasesResourcesAndNextAttachRecovers()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var frontend = Object.FindFirstObjectByType<SandboxFrontend>();
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            frontend.enabled = false;
+            yield return WaitForIdle(app);
+
+            // 在启动请求加载球体前占用同一个页面，让真实 UI 模块拒绝第二次 Push。
+            LogAssert.Expect(LogType.Exception, new Regex("Cannot open ball match menu: AlreadyOpen"));
+            frontend.enabled = true;
+            var ui = AiNative.UnityCore.Core.Inst.GetModule<IUI>();
+            var open = ui.PushAsync<SandboxFrontView>().AsTask();
+            yield return WaitForIdle(app);
+            Assert.True(open.IsCompleted && open.Result.Succeeded);
+            Assert.AreEqual(SandboxLoadState.Failed, app.State);
+            StringAssert.Contains("AlreadyOpen", app.StartupError.Message);
+            Assert.AreEqual(0, app.Diagnostics.Resources.Count);
+            Assert.IsNull(Object.FindFirstObjectByType<SandboxFrontView>());
+            frontend.Single();
+            frontend.Online();
+            Assert.IsNull(frontend.Local);
+            Assert.False(frontend.OnlineMode);
+
+            app.Retry();
+            yield return Window<SandboxFrontView>();
+            Assert.AreEqual(SandboxLoadState.Ready, app.State);
+            Assert.IsNull(app.StartupError);
+        }
+
+        private static IEnumerator WaitForIdle(SandboxApplication app)
+        {
+            double deadline = Time.realtimeSinceStartupAsDouble + 30;
+            while (!app.Idle && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+            Assert.True(app.Idle, "Sandbox startup or cleanup is still pending.");
+        }
+
         [UnityTest]
         public IEnumerator MatchStickSamplesKeyboardAndTouchAndReleasesOnlyItsOwnPointer()
         {
@@ -108,6 +268,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             var app = Object.FindFirstObjectByType<SandboxApplication>();
             while (!app.Idle && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
             Assert.True(app.Idle);
+            Assert.AreEqual(SandboxLoadState.Detached, app.State);
             var released = app.Diagnostics;
             Assert.AreEqual(0, released.Bundles.Count);
             Assert.AreEqual(0, released.Resources.Count);

@@ -64,11 +64,12 @@ python scripts/build_native.py
 python scripts/server/verify_physics_clients.py --arena --run-id arena-win-01
 ```
 
-要测本地预测性能，用 `--arena-benchmark` 替换 `--arena`。四个客户端在同一局中各跳 20 次，分别记录直连、上行 60 ms / 下行 80 ms、下行 350 ms 带抖动时的画面和预测耗时。用同一份服务端和驱动顺序跑两个版本，再汇总原始样本。每次运行都要使用新的运行名。
+要测本地预测性能，用 `--arena-benchmark` 替换 `--arena`。四个客户端在同一局中各跳 20 次，分别记录直连、上行 60 ms / 下行 80 ms、下行 350 ms 带抖动时的画面和预测耗时。用同一份服务端和驱动顺序跑两个版本，再汇总原始样本。每次运行都要使用新的运行名。汇总脚本也可以只传一份记录，查看单次预测耗时的 P95、P99 和单帧最大重算步数。普通开局的额外跳跃检查球心超过 1 米。满场压测结束后的额外跳跃可能受中立物碰撞限制，因此检查权威冷却更新并且球心比点击前上升超过 1 厘米。
 
 ```powershell
 python scripts/server/verify_physics_clients.py --arena-benchmark --built-player C:/build/before/PhysicsSandbox.exe --run-id arena-before
 python scripts/server/verify_physics_clients.py --arena-benchmark --built-player C:/build/after/PhysicsSandbox.exe --run-id arena-after
+python scripts/server/compare_arena_prediction.py TestResults/server/arena-after --output TestResults/arena-summary.json
 python scripts/server/compare_arena_prediction.py TestResults/server/arena-before TestResults/server/arena-after --output TestResults/arena-comparison.json
 ```
 
@@ -123,20 +124,26 @@ python scripts/server/stop_local.py artifacts/server/approach-manual/manifest.js
 
 ## 资源与生命周期
 
+桌面准备脚本在复制插件前检查 ABI 5、平台、固定依赖版本与文件哈希。如提示原生桥不兼容，先运行 `python scripts/build_native.py`，再重新准备工程。电脑每隔 12 个模拟步读取上一步球位并提交输入，单机在胜负确定的步号停止。帧率变化不会改变同一步的电脑决策。
+
+启动时先初始化 Core，再加载球体和页面。只有进入 `Ready` 才能开局。初始化或菜单加载失败后会清理本轮场景资源，显示错误和 `Retry` 按钮。修复资源后可原地重试。加载中退出会取消旧场景的请求，旧请求不能发布新菜单。
+
 `Assets/Presentation/ResourceGroups.asset` 收集主菜单、房间和球赛界面，以及 Box 和 Sphere 两种刚体预制体。两个刚体预制体共用 `Assets/Rendering/Body.mat`。SandboxDisplay 根据 Jolt 观察结果设置位置、缩放和每个实例的颜色。HUD 由 UnityCore UI 打开，Presenter 负责命令绑定。
 
 SandboxApplication 在场景连接时创建资源作用域，加载两种预制体，进入单机后创建本地 Jolt 世界。联机客户端接收每秒 20 次的权威快照，在两帧之间插值。启用本地预测时，按摇杆状态逐步预测本机小球和受其碰撞影响的物体。房间服务器每秒推进 60 个物理步。场景停用时同步撤销按钮绑定和释放物理世界，随后清理窗口及资源作用域。重进须等待前一次清理结束。
 
 ## 验证
 
+两个示例的自动开局、命令行驱动和性能采样只在 Editor 或设置 `AINATIVE_ACCEPTANCE` 的验收构建中编译。桌面验收脚本通过 `extraScriptingDefines` 仅为当次构建传入标记。普通 Player 保持默认编译设置。
+
 从仓库根目录执行。先按「运行」构建 Jolt，并运行 `dotnet build`。每次验收使用新的输出目录。
 
 | 要验证的内容 | 命令 |
 | --- | --- |
 | 球赛场景、存档续跑、回放和物理快照 | `python scripts/verify_v2.py --output TestResults/arena-cli` |
-| Windows Unity Editor 双 Domain Reload、退出 Play、均匀推进与补步、从第 90／91 步续跑，对照 CLI | `python scripts/unity_physics.py verify --output TestResults/arena-editor` |
+| Windows x64 或 macOS ARM64 Unity Editor 双 Domain Reload、退出 Play、均匀推进与补步、从第 90／91 步续跑，对照 CLI | `python scripts/unity_physics.py verify --output TestResults/arena-editor` |
 | Windows 单机 Player 的菜单开局、电脑席位、跳跃、掉落、退出和重进 | `python scripts/verify_unity_players.py TestResults/arena-player --examples physics --backends Il2Cpp` |
-| 单机冒烟及 Windows 四个独立客户端的建房、开赛、同步和重连 | `python scripts/server/verify_physics_clients.py --arena --run-id arena-four` |
+| Windows x64 或 macOS ARM64 单机冒烟及四个独立客户端的建房、开赛、同步和重连 | `python scripts/server/verify_physics_clients.py --arena --run-id arena-four` |
 
 命令行示例使用 `physics-sandbox` 的游戏版本 3。一次 `Input` 包含席位、两个整数摇杆分量和本步是否跳跃。例如 `{"type":"Input","seat":0,"stickX":100,"stickZ":0,"jump":true}` 让 1P 向右施力并尝试跳跃。球赛存档保存玩家、随机掉落、待增删的物体及 Jolt 状态。跨平台验收分别在 Windows 和 Linux 运行 CLI，再比较两边的产物。[运行、保存与回放命令](../../../README.md#运行) · [球赛输入文件](../../data/physics.commands.json) · [跨平台工作流](../../../.github/workflows/build.yml)
 

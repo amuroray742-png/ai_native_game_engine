@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
 #nullable enable
 using System;
 using System.Collections.Generic;
@@ -99,7 +100,8 @@ namespace AiNative.Examples.PhysicsPlay
                 }
                 int seat = _session.Seat!.Value;
                 ulong ball = _session.MotionFrame!.Players.Single(p => p.Seat == seat).BodyId;
-                if (ArenaPlayerSmoke.Argument("-arenaBenchmark") == "yes")
+                bool measured = ArenaPlayerSmoke.Argument("-arenaBenchmark") == "yes";
+                if (measured)
                 {
                     using var benchmark = new ArenaPredictionBenchmark(game, ball, seat, _output);
                     await TwoClientRun.WaitUntilAsync(() => benchmark.Complete, "prediction benchmark", 210);
@@ -123,9 +125,13 @@ namespace AiNative.Examples.PhysicsPlay
                         _session.SimulatedLatency.JitterMilliseconds != 20 || view.lobbyJitter.value != 2)
                     { throw new InvalidDataException("In-match delay sliders did not update the transport."); }
                     await ArenaSmokeUi.Click(view.arenaNetwork);
+                    // 压测结束时已有 60 个中立物，碰撞会限制跳跃高度。核对权威冷却和可见上升。
+                    long previousJump = _session.NextJumpTick;
+                    float startY = _session.Bodies.Single(b => b.Id == ball).Position.Y;
+                    float requiredY = measured ? startY + .01f : 1f;
                     await ArenaSmokeUi.Click(view.arenaJump);
-                    await Until(() => _session.JumpCooldownSeconds > 0 &&
-                        _session.Bodies.Any(b => b.Id == ball && b.Position.Y > 1f), "network jump");
+                    await Until(() => _session.NextJumpTick > previousJump && _session.JumpCooldownSeconds > 0 &&
+                        _session.Bodies.Any(b => b.Id == ball && b.Position.Y > requiredY), "network jump");
                     await ArenaSmokeUi.Click(view.arenaAuto);
                     await Until(() => _session.MotionFrame!.Players.Any(p => p.Seat == seat &&
                         (p.StickX != 0 || p.StickZ != 0)), "random movement");
@@ -198,3 +204,4 @@ namespace AiNative.Examples.PhysicsPlay
         }
     }
 }
+#endif
