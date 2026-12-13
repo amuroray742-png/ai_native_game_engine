@@ -256,7 +256,7 @@ class FeatureTests(unittest.TestCase):
         services = json.loads((game / template).read_bytes())["services"]
         for service in services:
             name = service["serviceId"]
-            run(certs, "openssl", "req", "-config", os.devnull, "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+            run(certs, "openssl", "req", "-config", str(ROOT / "scripts/server/local-leaf.cnf"), "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                 "-subj", "/CN=" + name, "-keyout", name + ".key", "-outform", "DER", "-out", name + ".cer")
         identity = cli(game, "describe", "--scenario", SCENE)
         output = subprocess.check_output(["dotnet", "Server/bin/Debug/net10.0/Server.dll", template, str(certs)],

@@ -132,11 +132,9 @@ def provision(run, dynamic_ports, ports, game="grid-game", project=None):
         with tempfile.TemporaryDirectory(dir=run) as temporary:
             key = Path(temporary) / "private.pem"
             cert = Path(temporary) / "cert.pem"
-            subprocess.run(["openssl", "req", "-config", os.devnull, "-x509", "-newkey", "rsa:2048", "-nodes",
+            subprocess.run(["openssl", "req", "-config", str(Path(__file__).with_name("local-leaf.cnf")), "-x509", "-newkey", "rsa:2048", "-nodes",
                             "-keyout", str(key), "-out", str(cert), "-days", "2",
-                            "-subj", "/CN=" + name, "-addext", "basicConstraints=critical,CA:FALSE",
-                            "-addext", "keyUsage=critical,digitalSignature",
-                            "-addext", "extendedKeyUsage=critical,serverAuth,clientAuth"],
+                            "-subj", "/CN=" + name],
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["openssl", "pkcs12", "-export", "-inkey", str(key), "-in", str(cert),
                             "-out", str(run / (name + ".pfx")), "-passout", "pass:"], check=True)
