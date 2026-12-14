@@ -45,6 +45,13 @@ namespace AiNative.Input
             _effective = _defaults.Copy();
         }
 
+        public InputProfiles Copy()
+        {
+            var copy = new InputProfiles(_defaults) { _beforeTrial = _beforeTrial?.Copy() };
+            copy.Load(Save());
+            return copy;
+        }
+
         public void Load(InputPreferences saved)
         {
             if (saved.SchemaVersion != 1 || saved.Overrides == null)

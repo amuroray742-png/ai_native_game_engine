@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using AiNative.Unity.Input.UI;
@@ -24,6 +25,132 @@ namespace AiNative.Examples.PhysicsPlayTests
 {
     public sealed class SandboxMenuTests
     {
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator InterruptedReplayReleasesItsCapturedStick()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var view = Object.FindFirstObjectByType<SandboxFrontView>();
+            GameInput game = Object.FindFirstObjectByType<SandboxApplication>().Controls;
+            view.single.onClick.Invoke();
+            yield return null;
+            var stick = (RectTransform)view.stick.transform;
+            Vector2 right = RectTransformUtility.WorldToScreenPoint(null,
+                stick.TransformPoint(stick.rect.center + Vector2.right * stick.rect.width * .25f));
+            var tape = new AiNative.Input.InputRecording
+            {
+                Start = "Neutral", Configuration = game.Digest, Layout = game.Layout, Width = Screen.width, Height = Screen.height,
+                Records = new[]
+                {
+                    new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Device, Action = "Touchscreen",
+                        Contact = 8, Phase = AiNative.Input.ContactPhase.Down, X = right.x, Y = right.y },
+                    new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Sample },
+                    new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Device, Frame = 1, Time = 30, Action = "Touchscreen",
+                        Contact = 8, Phase = AiNative.Input.ContactPhase.Up, X = right.x, Y = right.y }
+                }
+            };
+            using (var replay = new DevicePlayback(tape, game.Digest, game.Layout, releasePointer: game.ReleaseVirtual))
+            {
+                replay.Advance(game.Devices.Now);
+                yield return null;
+                Assert.Greater(view.stick.Sample.x, 0);
+            }
+            yield return null;
+            Assert.AreEqual(Vector2Int.zero, view.stick.Sample);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.A));
+                yield return null;
+                Assert.Less(view.stick.Sample.x, 0);
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
+            view.arenaLeave.onClick.Invoke();
+            view.confirm.onClick.Invoke();
+            Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+        }
+
+        [UnityTest]
+        public IEnumerator BindingTrialKeepsUiAndGameplayTogetherAndReverts()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            GameInput game = Object.FindFirstObjectByType<SandboxApplication>().Controls;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var module = game.Events.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+            string original = game.Digest;
+            try
+            {
+                game.ShowHud = true;
+                yield return null;
+                Assert.True(game.ShowHud);
+                game.ShowHud = false;
+                var profile = game.Profiles;
+                var next = profile.Defaults;
+                int move = System.Array.FindIndex(next.Bindings, b => b.BindingId == "move.right");
+                int submit = System.Array.FindIndex(next.Bindings, b => b.BindingId == "confirm.key");
+                next.Bindings[move].Control = "A";
+                Assert.Throws<AiNative.Input.BindingError>(() => profile.Reload(next, true));
+                Assert.AreEqual(original, game.Digest);
+                next.Bindings[move].Control = "J";
+                next.Bindings[submit].Control = "K";
+                profile.Reload(next, true);
+                using (game.UI.Block("Trial", priority: 1000))
+                {
+                    game.ApplyEdit(profile);
+                    Assert.AreEqual("Trial", game.Devices.Player.Blocker(GameActions.Move));
+                    Assert.True(module.submit.action.controls.Contains(keyboard.kKey));
+                    Assert.False(module.submit.action.controls.Contains(keyboard.enterKey));
+                    Assert.AreNotEqual(original, game.Digest);
+                    Assert.AreEqual("Unknown", game.Export().Start);
+                }
+                yield return null;
+                Assert.AreEqual("InactiveArena", game.Devices.Player.Blocker(GameActions.Move));
+                var view = Object.FindFirstObjectByType<SandboxFrontView>();
+                view.single.onClick.Invoke();
+                yield return null;
+                Assert.IsNull(game.Devices.Player.Blocker(GameActions.Move));
+                game.BeginRecording(2048, 60);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.J));
+                yield return null;
+                Assert.Greater(game.Devices.Player.Value(GameActions.Move).X, 0);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                Assert.AreEqual("Neutral", game.Export().Start);
+                var tape = game.Export();
+                Assert.True(game.VerifyActions(tape).Matched);
+                game.BeginRecording(2048, 60);
+                using (var replay = new DevicePlayback(tape, game.Digest, game.Layout, releasePointer: game.ReleaseVirtual))
+                {
+                    double deadline = game.Devices.Now + 5;
+                    while (!replay.Finished && game.Devices.Now < deadline)
+                    {
+                        replay.Advance(game.Devices.Now);
+                        yield return null;
+                    }
+                    Assert.True(replay.Finished && replay.Result.Matched, replay.Result.Reason);
+                    yield return null;
+                    yield return null;
+                    var comparison = AiNative.Input.InputReplay.Devices(tape, game.Export());
+                    Assert.True(comparison.Matched, $"{comparison.Reason} {comparison.Index} {comparison.Actual.Binding}");
+                }
+                profile = game.Profiles;
+                profile.Revert();
+                game.ApplyEdit(profile);
+                Assert.AreEqual(original, game.Digest);
+                Assert.True(module.submit.action.controls.Contains(keyboard.enterKey));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.J));
+                yield return null;
+                Assert.AreEqual(0, game.Devices.Player.Value(GameActions.Move).X);
+                view.arenaLeave.onClick.Invoke();
+                view.confirm.onClick.Invoke();
+                Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+            }
+            finally { InputSystem.RemoveDevice(keyboard); }
+        }
+#endif
+
         [UnityTest]
         public IEnumerator ZeroStepCommandsKeepRequestAndActualSettlement()
         {

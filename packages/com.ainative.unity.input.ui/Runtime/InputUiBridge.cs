@@ -20,6 +20,8 @@ namespace AiNative.Unity.Input.UI
         private readonly PointerEventData _probe;
         private readonly List<RaycastResult> _hits = new();
         private readonly List<InputActionReference> _references = new();
+        private readonly BindingPaths _paths = new();
+        internal void UpdatePaths(InputDocument effective) => _paths.Apply(effective);
         private readonly InputActionAsset _navigation;
         private IDisposable? _focus;
         private int _blocked;
@@ -48,15 +50,8 @@ namespace AiNative.Unity.Input.UI
                 foreach (BindingDefinition row in document.Bindings)
                 {
                     if (row.ActionId != definition.Id || row.Device == "Virtual") { continue; }
-                    if (string.IsNullOrEmpty(row.Group)) { action.AddBinding(DeviceInput.ControlPath(row)); }
-                    else if (groups.Add(row.Group))
-                    {
-                        var composite = action.AddCompositeBinding("2DVector");
-                        foreach (BindingDefinition part in document.Bindings)
-                        {
-                            if (part.Group == row.Group) { composite.With(part.Part, DeviceInput.ControlPath(part)); }
-                        }
-                    }
+                    if (string.IsNullOrEmpty(row.Group) || groups.Add(row.Group))
+                    { _paths.Add(action, row, document.Bindings); }
                 }
                 _references.Add(InputActionReference.Create(action));
             }

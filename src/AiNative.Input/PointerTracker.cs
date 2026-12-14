@@ -76,6 +76,7 @@ namespace AiNative.Input
         private readonly double _hold;
         public event Action<PointerSample>? Pointer;
         public event Action<GestureSample>? Gesture;
+        public bool IsIdle => Count == 0 && !Array.Exists(_waiting, tap => tap.HasValue);
         public int DroppedTaps { get; private set; }
         public int Count { get; private set; }
 

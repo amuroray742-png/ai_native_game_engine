@@ -337,7 +337,7 @@ namespace AiNative.Unity.Input.UI
                 foreach (InputActionKey key in _game.Keys) { Release(key); }
             }
             if (_game.History != null) { _game.History.Session = 0; }
-            if (_virtual.TouchDeviceId is int id && !Devices.IsDisposed) { _game.ReleaseVirtual?.Invoke(id); }
+            if (!Devices.IsDisposed) { _virtual.ReleasePointer = _game.ReleaseVirtual; }
             _virtual.Dispose();
             _game.Agent = null;
         }

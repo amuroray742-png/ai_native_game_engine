@@ -51,7 +51,8 @@ def play(project, editor, output, reload):
                    cwd=ROOT, env=env, check=True, timeout=360)
     require(catalog.read_bytes() == original, "PlayMode tests did not restore the asset catalog")
     tests = ET.parse(output / "play.xml").findall(".//test-case")
-    required = {"ZeroStepCommandsKeepRequestAndActualSettlement",
+    required = {"BindingTrialKeepsUiAndGameplayTogetherAndReverts", "InterruptedReplayReleasesItsCapturedStick",
+                "ZeroStepCommandsKeepRequestAndActualSettlement",
                 "ScriptedAgentDrivesMatchAndReleasesOwnership", "TimeoutAndReclaimCancelUnsubmittedMotion",
                 "VirtualDevicesPlayAndRespectExitConfirmation", "DropTrialPreservesWorldAndReplaysBotInputs",
                 "UnityBallMatchProducesCliReplayAndRestoresAtBothBoundaries",

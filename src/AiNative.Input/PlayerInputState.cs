@@ -53,6 +53,53 @@ namespace AiNative.Input
             Buffer = new InputBuffer(_actions);
         }
 
+        /// <summary>新录制从已采样且无待消费输入的边界开始。重建权限、事件序号和逻辑步，不改变游戏状态。</summary>
+        public void BeginRecording(InputHistory history)
+        {
+            CheckAlive();
+            if (history.Count != 0 || _count != 0 || _canceled.Count != 0)
+            { throw new InvalidOperationException("Wait for a completed sample and use an empty history."); }
+            foreach (InputBinding binding in _bindings.Values)
+            {
+                if (binding.Active || binding.PendingDelta != Vector2.Zero || binding.State.Presses?.Count > 0)
+                { throw new InvalidOperationException("Release held inputs and consume pending presses first."); }
+            }
+            history.Add(new InputRecord { Stage = InputStage.Origin, Time = _time, Sequence = _sequence, Tick = Buffer.Step });
+            foreach (InputBinding binding in _bindings.Values)
+            {
+                if (binding.Action is PointerAction or GestureAction && binding.Value != Vector2.Zero)
+                {
+                    history.Add(new InputRecord
+                    {
+                        Stage = InputStage.InitialValue,
+                        Binding = binding.Id,
+                        Action = binding.Action.Id,
+                        X = binding.Value.X,
+                        Y = binding.Value.Y
+                    });
+                }
+            }
+            foreach (var pair in _actions)
+            {
+                ActionState state = pair.Value;
+                if (state.Mode != ControlMode.Human)
+                { history.Add(new InputRecord { Stage = InputStage.Control, Action = pair.Key.Id, Source = state.Owner, Contact = (int)state.Mode }); }
+                if (state.Blocker != null)
+                { history.Add(new InputRecord { Stage = InputStage.Blocker, Action = pair.Key.Id, Detail = state.Blocker }); }
+            }
+            History = history;
+        }
+
+        internal void RestoreOrigin(InputRecord origin)
+        {
+            CheckSetup();
+            if (origin.Tick < 0 || origin.Sequence < 0 || origin.Sequence == long.MaxValue)
+            { throw new ArgumentOutOfRangeException(nameof(origin)); }
+            _sequence = origin.Sequence;
+            if (origin.Tick > 0)
+            { Buffer.EndSteps(origin.Tick); }
+        }
+
         public void Define(InputActionKey key, string context, MergeMode merge = MergeMode.Strongest, PressPolicy? presses = null,
             ResumeMode resume = ResumeMode.WaitForNeutral)
         {
@@ -223,6 +270,8 @@ namespace AiNative.Input
                 { _pending[i].Denial ??= reason; }
             }
             binding.AwaitNeutral = requireNeutral && binding.Active;
+            if (!requireNeutral)
+            { binding.Active = false; }
         }
 
         internal bool Queue(InputBinding binding, Vector2 value, double time,
@@ -285,11 +334,12 @@ namespace AiNative.Input
                 }
                 _accepted++;
             }
+            binding.Queued = true;
             _pending[_count++] = new PendingInput { Binding = binding, Value = value, Time = time, Denial = denial, Pointer = pointer, Gesture = gesture };
             return denial == null;
         }
 
-        private void MoveClock(double time)
+        internal void MoveClock(double time)
         {
             CheckAlive();
             if (!double.IsFinite(time) || time < _time)
@@ -323,6 +373,7 @@ namespace AiNative.Input
                 if (i == _count)
                 { break; }
                 ref PendingInput next = ref _pending[i];
+                next.Binding.Queued = false;
                 InputSampling.Apply(data, next.Binding, next.Value, next.Time, next.Denial, ++_sequence, Buffer.Step);
                 if (next.Denial == null)
                 {

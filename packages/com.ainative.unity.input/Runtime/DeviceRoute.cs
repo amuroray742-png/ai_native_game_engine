@@ -1,9 +1,11 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using AiNative.Input;
 using InputBinding = AiNative.Input.InputBinding;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using Vec = System.Numerics.Vector2;
 
 namespace AiNative.Unity.Input
@@ -12,9 +14,12 @@ namespace AiNative.Unity.Input
     {
         private readonly DeviceInput _session;
         private readonly InputBinding _binding;
-        private readonly DeviceParameters _tuning;
+        private DeviceParameters _tuning;
+        private readonly string _layout;
         private readonly bool _composite, _keyboard;
         private InputDevice? _device;
+        private readonly InputAction _action;
+        private bool _waitForRelease;
 
         internal DeviceRoute(DeviceInput session, InputActionMap map, BindingDefinition row,
             InputBinding binding, DeviceParameters tuning, BindingDefinition[] rows)
@@ -23,22 +28,47 @@ namespace AiNative.Unity.Input
             _binding = binding;
             _keyboard = row.Device == "Keyboard";
             _composite = !string.IsNullOrEmpty(row.Group);
+            _layout = row.Device;
             _tuning = tuning;
-            InputAction action = map.AddAction(binding.Id, InputActionType.PassThrough);
-            if (_composite)
+            _action = map.AddAction(binding.Id, InputActionType.PassThrough);
+            session.Paths.Add(_action, row, rows);
+            _action.performed += Read;
+        }
+
+        internal void Rebound(HashSet<InputAction> changed, InputDocument effective)
+        {
+            DeviceParameters next = DeviceInput.ParametersFor(effective, _binding.Action.Id, _layout);
+            if (!changed.Contains(_action) && next.Sensitivity == _tuning.Sensitivity && next.DeadZone == _tuning.DeadZone)
+            { return; }
+            _tuning = next;
+            changed.Add(_action);
+            _binding.Cancel("Rebind", requireNeutral: false);
+            _waitForRelease = (_binding.Action is ButtonAction || _binding.Resume == ResumeMode.WaitForNeutral) && Held();
+        }
+
+        private bool Held()
+        {
+            foreach (InputControl control in _action.controls)
             {
-                var composite = action.AddCompositeBinding("2DVector");
-                foreach (BindingDefinition part in rows)
+                if (_binding.Action is ButtonAction || _composite)
                 {
-                    if (part.Group == row.Group) { composite.With(part.Part, Path(part)); }
+                    if (control is ButtonControl button && button.isPressed) { return true; }
+                    continue;
                 }
+                // 鼠标绝对坐标没有回中位置。连续轴用与采样相同的数值和新死区。
+                if (control.device is Mouse) { continue; }
+                if (control is InputControl<Vector2> vector && vector.ReadUnprocessedValue().magnitude > _tuning.DeadZone)
+                { return true; }
+                if (control is InputControl<float> scalar && Mathf.Abs(scalar.ReadValue()) > _tuning.DeadZone)
+                { return true; }
             }
-            else { action.AddBinding(Path(row)); }
-            action.performed += Read;
+            return false;
         }
 
         internal static string Path(BindingDefinition row)
         {
+            if (row.Control.StartsWith("<Keyboard>/digit", StringComparison.OrdinalIgnoreCase))
+            { return "<Keyboard>/" + row.Control.Substring("<Keyboard>/digit".Length); }
             if (row.Control.StartsWith("<", StringComparison.Ordinal)) { return row.Control; }
             string name = row.Control;
             if (row.Device == "Keyboard" && name.StartsWith("Digit", StringComparison.Ordinal)) { name = name.Substring(5); }
@@ -52,11 +82,20 @@ namespace AiNative.Unity.Input
 
         internal void Disconnect(InputDevice device)
         {
-            if (device == _device) { _binding.Cancel("Disconnect", requireNeutral: false); }
+            if (device == _device)
+            {
+                _waitForRelease = false;
+                _binding.Cancel("Disconnect", requireNeutral: false);
+            }
         }
 
         private void Read(InputAction.CallbackContext context)
         {
+            if (_waitForRelease)
+            {
+                _waitForRelease = Held();
+                return;
+            }
             _device = context.control.device;
             double time = _session.Now;
             if (_device is Keyboard && _session.TextFocused()) { return; }

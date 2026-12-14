@@ -5,7 +5,7 @@ namespace AiNative.Input
     public enum InputStage
     {
         Device, Hit, Gesture, Mapped, Cancel, Blocker, Control, Sample, Action, Consume,
-        Steps, Command, Settled, Request, Overflow, Redacted, Decision
+        Steps, Command, Settled, Request, Overflow, Redacted, Decision, Origin, InitialValue
     }
 
     // 仅保存可移植的值和稳定标识。禁止在详情中放入表单内容或任意请求正文。

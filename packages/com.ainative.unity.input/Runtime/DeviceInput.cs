@@ -18,6 +18,7 @@ namespace AiNative.Unity.Input
         private readonly List<DeviceRoute> _routes = new();
         private readonly List<PointerRoute> _points = new();
         private readonly Dictionary<(InputActionKey, InputSource), InputBinding> _sources = new();
+        internal BindingPaths Paths { get; } = new();
         private bool _disposed;
         public PlayerInputState Player { get; } = new();
         public PointerTracker Pointers { get; } = new();
@@ -52,11 +53,7 @@ namespace AiNative.Unity.Input
                     if (!string.IsNullOrEmpty(row.Group) && !groups.Add(row.Group)) { continue; }
                     InputActionKey key = actions[row.ActionId];
                     InputBinding binding = Player.Bind(key, string.IsNullOrEmpty(row.Group) ? row.BindingId : row.Group, priority: row.Priority);
-                    var tuning = new DeviceParameters { Sensitivity = 1 };
-                    foreach (DeviceParameters parameter in effective.Parameters)
-                    {
-                        if (parameter.ActionId == key.Id && parameter.Device == row.Device) { tuning = parameter; }
-                    }
+                    var tuning = ParametersFor(effective, key.Id, row.Device);
                     if (row.Device == "Virtual") { _virtual.Add(row.Control, (binding, tuning)); }
                     else if (row.Device == "Gesture") { _gestures.Add(row.Control, binding); }
                     else if (key is PointerAction)
@@ -88,7 +85,7 @@ namespace AiNative.Unity.Input
         public bool Stick(string control, Vector2 value)
         {
             if (_disposed || !_virtual.TryGetValue(control, out var pair)) { return false; }
-            return pair.Binding.Set(value.magnitude <= pair.Tuning.DeadZone ? Vec.Zero :
+            return pair.Binding.Poll(value.magnitude <= pair.Tuning.DeadZone ? Vec.Zero :
                 new Vec(value.x, value.y) * pair.Tuning.Sensitivity, Now);
         }
 
@@ -135,6 +132,39 @@ namespace AiNative.Unity.Input
             if (change is not (InputDeviceChange.Disconnected or InputDeviceChange.Removed or InputDeviceChange.Disabled)) { return; }
             foreach (DeviceRoute route in _routes) { route.Disconnect(device); }
             foreach (PointerRoute route in _points) { route.Disconnect(device); }
+        }
+
+        internal static DeviceParameters ParametersFor(InputDocument document, string action, string device)
+        {
+            foreach (DeviceParameters parameter in document.Parameters)
+            {
+                if (parameter.ActionId == action && parameter.Device == device) { return parameter; }
+            }
+            return new DeviceParameters { Sensitivity = 1 };
+        }
+
+        public void UpdatePaths(InputDocument effective)
+        {
+            if (_disposed) { throw new ObjectDisposedException(nameof(DeviceInput)); }
+            bool enabled = _map.enabled;
+            _map.Disable();
+            HashSet<InputAction> changed;
+            try { changed = Paths.Apply(effective); }
+            finally { if (enabled) { _map.Enable(); } }
+            foreach (DeviceRoute route in _routes) { route.Rebound(changed, effective); }
+            foreach (BindingDefinition row in effective.Bindings)
+            {
+                if (row.Device != "Virtual" || !_virtual.TryGetValue(row.Control, out var existing)) { continue; }
+                DeviceParameters next = ParametersFor(effective, row.ActionId, row.Device);
+                if (next.Sensitivity == existing.Tuning.Sensitivity && next.DeadZone == existing.Tuning.DeadZone) { continue; }
+                existing.Binding.Cancel("Rebind", requireNeutral: false);
+                _virtual[row.Control] = (existing.Binding, next);
+            }
+            if (changed.Count > 0)
+            {
+                foreach (PointerRoute route in _points) { route.Reset(); }
+                Pointers.CancelAll(Now);
+            }
         }
 
         public void Interrupt(string reason)

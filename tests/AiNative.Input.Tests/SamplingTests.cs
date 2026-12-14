@@ -191,6 +191,28 @@ public sealed class SamplingTests
     }
 
     [Fact]
+    public void PollingReportsEdgesInOrderAndWaitsForNeutralAfterBlocking()
+    {
+        using var player = new PlayerInputState();
+        player.Define(Move, "play");
+        InputBinding stick = player.Bind(Move, "stick");
+        stick.Poll(Vector2.UnitX, 0);
+        stick.Poll(Vector2.Zero, 0);
+        Assert.Equal(2, player.Sample(0).EventCount);
+        stick.Poll(Vector2.Zero, 1);
+        Assert.Equal(0, player.Sample(1).EventCount);
+        stick.Poll(Vector2.UnitX, 2);
+        player.Sample(2);
+        using (player.SetContext("menu", "play", 1, false))
+        { player.Sample(2); }
+        Assert.False(stick.Poll(Vector2.UnitX, 3));
+        stick.Poll(Vector2.Zero, 3);
+        Assert.True(stick.Poll(Vector2.UnitX, 3));
+        Assert.Equal(Vector2.UnitX, player.Sample(3).Read(Move));
+        Assert.Throws<ArgumentOutOfRangeException>(() => stick.Poll(Vector2.UnitX, 2));
+    }
+
+    [Fact]
     public void WarmSamplingAndQueriesAllocateNoManagedMemory()
     {
         using var player = new PlayerInputState();
@@ -210,11 +232,15 @@ public sealed class SamplingTests
             }
         }
         Run();
+        // 先结束其他夹具大数组触发的回收，再在同一线程测量完整的 4096 次循环。
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
         long before = GC.GetAllocatedBytesForCurrentThread();
         Run();
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         GC.KeepAlive(new byte[1024]);
-        Assert.True(GC.GetAllocatedBytesForCurrentThread() > before);
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before - bytes >= 1024);
         Assert.Equal(8192, hits);
         Assert.Equal(0, bytes);
     }
