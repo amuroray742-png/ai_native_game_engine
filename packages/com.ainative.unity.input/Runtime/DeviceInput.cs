@@ -23,7 +23,11 @@ namespace AiNative.Unity.Input
         public PointerTracker Pointers { get; } = new();
         public Func<int, Vector2, string>? ResolveOwner { get; set; }
         public Func<string, GestureKind>? EnabledGestures { get; set; }
-        public double Now => Time.realtimeSinceStartupAsDouble;
+        public Func<InputControl, bool>? IsUiSubmit { get; set; }
+        internal bool Focused { get; private set; } = true;
+        private double _time;
+        // Editor 退出 Play 时可能先重置计时器，再触发 OnDisable。
+        public double Now => _time = Math.Max(_time, Time.realtimeSinceStartupAsDouble);
         public static string ControlPath(BindingDefinition binding) => DeviceRoute.Path(binding);
         public string ExportActions() => _map.ToJson();
 
@@ -99,6 +103,7 @@ namespace AiNative.Unity.Input
 
         private void Focus(bool focused)
         {
+            Focused = focused;
             if (!focused) { Interrupt("FocusLost"); }
         }
 

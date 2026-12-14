@@ -69,6 +69,20 @@ namespace AiNative.Unity.Input.UI
             }
             _navigation.Enable();
             session.ResolveOwner = Owner;
+            session.IsUiSubmit = IsUiSubmit;
+        }
+
+        private bool IsUiSubmit(InputControl control)
+        {
+            GameObject target = _system.currentSelectedGameObject;
+            if (!_system.sendNavigationEvents || target == null || !target.activeInHierarchy ||
+                !ExecuteEvents.CanHandleEvent<ISubmitHandler>(target) ||
+                (target.TryGetComponent(out Selectable selectable) && !selectable.IsInteractable())) { return false; }
+            foreach (InputControl candidate in _module.submit.action.controls)
+            {
+                if (control == candidate) { return true; }
+            }
+            return false;
         }
 
         public GameObject? Hit(Vector2 position)
@@ -128,6 +142,7 @@ namespace AiNative.Unity.Input.UI
             _disposed = true;
             _focus?.Dispose();
             _session.ResolveOwner = null;
+            _session.IsUiSubmit = null;
             if (_module != null) { _module.enabled = false; Object.Destroy(_module); }
             _navigation.Disable();
             foreach (InputActionReference item in _references) { Object.Destroy(item); }

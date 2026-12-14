@@ -14,6 +14,8 @@ unity run examples/unity/PhysicsSandbox -- -executeMethod AiNative.Examples.Phys
 
 打开入口场景并按 Play，选择「单机游戏」。你控制 1P，另外三球由电脑控制。拖摇杆或按 WASD 移动，点「跳跃」或按空格起跳。每球初始有 5 点生命，掉洞扣 1 点，有剩余生命时回到安全出生点。最后一球存活即胜。退出后再次进入会从新的一局开始。桌面单机直接运行本地 Jolt，整局可以离线玩。单机从打包的 `physics.scenario.json` 读取掉落规则和物理线程数，固定使用四个席位。
 
+单机和联机共用[输入配置](../../../docs/input.md#球赛接入)。手柄默认用左摇杆移动、南侧按键跳跃。选中可提交的 UI 控件时，该键优先确认。修改默认绑定后重跑 `prepare`，再进入 Play。
+
 修改界面或刚体预制体后，在 Editor 选择 **PhysicsSandbox / Build and deploy presentation content** 重新构建。
 
 ## 联机球赛

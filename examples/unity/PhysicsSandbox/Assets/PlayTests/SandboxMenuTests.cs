@@ -15,11 +15,84 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using Phase = UnityEngine.InputSystem.TouchPhase;
 
 namespace AiNative.Examples.PhysicsPlayTests
 {
     public sealed class SandboxMenuTests
     {
+        [UnityTest]
+        public IEnumerator VirtualDevicesPlayAndRespectExitConfirmation()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            yield return null;
+            var view = Object.FindFirstObjectByType<SandboxFrontView>();
+            var front = Object.FindFirstObjectByType<SandboxFrontend>();
+            var screen = InputSystem.AddDevice<Touchscreen>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            Vector2 Center(Component target)
+            {
+                var rect = (RectTransform)target.transform;
+                return RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+            }
+            void Touch(int id, Vector2 position, Phase phase)
+            {
+                InputSystem.QueueStateEvent(screen, new TouchState { touchId = id, position = position, phase = phase });
+            }
+            IEnumerator Tap(Component target)
+            {
+                Vector2 position = Center(target);
+                Touch(2, position, Phase.Began);
+                yield return null;
+                Touch(2, position, Phase.Ended);
+                yield return null;
+            }
+
+            try
+            {
+                yield return Tap(view.single);
+                Assert.NotNull(front.Local);
+                var stick = (RectTransform)view.stick.transform;
+                Vector2 right = RectTransformUtility.WorldToScreenPoint(null,
+                    stick.TransformPoint(stick.rect.center + Vector2.right * stick.rect.width * .25f));
+                Touch(1, right, Phase.Began);
+                yield return null;
+                yield return Tap(view.arenaJump);
+                Assert.Greater(view.stick.Sample.x, 0);
+                double deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (front.Local.Seats[0].NextJumpTick == 0 && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+                Assert.Greater(front.Local.Seats[0].NextJumpTick, 0);
+                Touch(1, right, Phase.Ended);
+                yield return null;
+                yield return Tap(view.arenaLeave);
+                Assert.True(view.dialog.activeInHierarchy);
+                Assert.AreEqual("ExitConfirm", front.Devices.Player.Blocker(GameActions.Jump));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
+                yield return null;
+                Assert.AreEqual(0, front.Devices.Player.Buffer.Pending(GameActions.Jump));
+                Assert.AreEqual(Vector2Int.zero, view.stick.Sample);
+                yield return Tap(view.cancel);
+                Assert.IsNull(front.Devices.Player.Blocker(GameActions.Jump));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+                yield return null;
+                Assert.Greater(view.stick.Sample.x, 0);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                yield return Tap(view.arenaLeave);
+                yield return Tap(view.confirm);
+                Assert.True(view.menu.activeInHierarchy);
+                Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(screen);
+            }
+        }
+
         [UnityTest]
         public IEnumerator DetachingDuringLoadCannotPublishTheOldMenu()
         {

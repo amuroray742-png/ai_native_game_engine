@@ -3,6 +3,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.UnityCore.Assets;
+using AiNative.Unity.Input.UI;
 using AiNative.UnityCore.UI;
 using AiNative.UnityCore.Network;
 using AiNative.Multiplayer.Protocol.Serialization;
@@ -23,6 +24,7 @@ namespace AiNative.Examples.PhysicsPlay
         private AppCore _core = null!;
         private SandboxFrontend? _owner;
         private Font _font = null!;
+        internal GameInput Controls { get; private set; } = null!;
         internal IMessageClient Messages { get; private set; } = null!;
         private AssetScope? _bodyScope;
         private CancellationTokenSource? _lifetime;
@@ -37,9 +39,9 @@ namespace AiNative.Examples.PhysicsPlay
         {
             var root = new GameObject("Sandbox Application");
             root.SetActive(false);
+            var app = root.AddComponent<SandboxApplication>();
             try
             {
-                var app = root.AddComponent<SandboxApplication>();
                 app.Initialize();
                 DontDestroyOnLoad(root);
                 root.SetActive(true);
@@ -47,6 +49,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             catch
             {
+                app.Controls?.Dispose();
                 Destroy(root);
                 throw;
             }
@@ -55,7 +58,7 @@ namespace AiNative.Examples.PhysicsPlay
         private void Initialize()
         {
             var input = gameObject.AddComponent<EventSystem>();
-            gameObject.AddComponent<StandaloneInputModule>();
+            Controls = new GameInput(input, GameActions.All, "PhysicsSandbox");
             _ui = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(1000, 510),
                 matchWidthOrHeight: .55f), input);
             _ui.Register(new UIWindowDefinition<SandboxFrontView>("Assets/Presentation/SandboxFrontView", UIRole.Page,
@@ -194,6 +197,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         private void OnDestroy()
         {
+            Controls?.Dispose();
             _arenaCamera.Restore();
             _owner = null;
             _lifetime?.Cancel();

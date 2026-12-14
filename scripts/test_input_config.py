@@ -34,6 +34,9 @@ class InputConfigTests(unittest.TestCase):
             document = json.loads((out / 'Input.json').read_bytes())
             self.assertEqual(result['version'], document['Version'])
             self.assertEqual(document['Actions'], json.loads((out / 'actions.json').read_bytes()))
+            if game == 'PhysicsSandbox':
+                tracked = ROOT / 'examples/unity' / game / 'Assets/Play/GameActions.g.cs'
+                self.assertEqual(tracked.read_text(encoding='utf-8'), (out / tracked.name).read_text(encoding='utf-8'))
             project = out / 'Example.csproj'
             library = ROOT / 'src/AiNative.Input/bin/Debug/netstandard2.1/AiNative.Input.dll'
             project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'

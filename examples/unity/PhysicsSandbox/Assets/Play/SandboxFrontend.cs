@@ -2,12 +2,15 @@
 using System;
 using System.Collections.Generic;
 using AiNative.Physics;
+using AiNative.Input;
+using AiNative.Unity.Input;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using Command = AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Command;
 using UnityEngine;
 
 namespace AiNative.Examples.PhysicsPlay
 {
+    [DefaultExecutionOrder(100)]
     public sealed class SandboxFrontend : MonoBehaviour
 #if UNITY_EDITOR
         , AiNative.Unity.ITrialTarget
@@ -29,6 +32,9 @@ namespace AiNative.Examples.PhysicsPlay
         private ulong _generation;
         private long _from, _to;
         private bool _running, _arenaStopped;
+        private IDisposable? _block;
+        private string? _blockReason;
+        internal DeviceInput Devices => _app.Controls.Devices;
         internal SandboxStick? Stick { get; set; }
         internal bool AutomaticInput { get; private set; }
         private Vector2 _autoDirection;
@@ -103,6 +109,21 @@ namespace AiNative.Examples.PhysicsPlay
             return _move;
         }
 
+        internal void RequestJump()
+        {
+            Devices.Button("JumpButton", true);
+            Devices.Button("JumpButton", false);
+        }
+
+        internal void SetInputBlock(string? reason)
+        {
+            if (_blockReason == reason) { return; }
+            _block?.Dispose();
+            _blockReason = reason;
+            _block = reason == null ? null : _app.Controls.UI.Block(reason);
+            if (reason != null) { ReleaseStick(); }
+        }
+
         internal void Jump()
         {
             if (Local != null) { Local.Jump(); return; }
@@ -115,6 +136,10 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (AutomaticInput == enabled) { return; }
             AutomaticInput = enabled;
+            InputSource source = enabled ? InputSource.Assistant : InputSource.Human;
+            ControlMode mode = enabled ? ControlMode.Exclusive : ControlMode.Human;
+            Devices.Player.SetControl(source, mode, GameActions.Move);
+            Devices.Player.SetControl(source, mode, GameActions.Jump);
             _nextAutoChange = 0;
             _autoDirection = Vector2.zero;
             if (!enabled && Stick != null)
@@ -126,25 +151,39 @@ namespace AiNative.Examples.PhysicsPlay
 
         private void SampleArenaControls()
         {
-            if (Stick == null || !Stick.isActiveAndEnabled || !CanSteer) { return; }
-            if (!AutomaticInput)
+            bool steering = CanSteer && Stick != null && Stick.isActiveAndEnabled && _block == null;
+            if (AutomaticInput && steering)
             {
-                Stick.Poll();
-                if (Application.isFocused && Input.GetKeyDown(KeyCode.Space)) { Jump(); }
-                return;
+                double now = Time.unscaledTimeAsDouble;
+                if (now >= _nextAutoChange)
+                {
+                    _autoDirection = UnityEngine.Random.insideUnitCircle;
+                    _nextAutoChange = now + UnityEngine.Random.Range(.45f, 1.25f);
+                    if (UnityEngine.Random.value < .35f)
+                    {
+                        var jump = Devices.Source(GameActions.Jump, InputSource.Assistant);
+                        jump.Set(true, Devices.Now);
+                        jump.Set(false, Devices.Now);
+                    }
+                }
+                Devices.Source(GameActions.Move, InputSource.Assistant).Set(
+                    new System.Numerics.Vector2(_autoDirection.x, _autoDirection.y), Devices.Now);
             }
-            double now = Time.unscaledTimeAsDouble;
-            if (now >= _nextAutoChange)
-            {
-                _autoDirection = UnityEngine.Random.insideUnitCircle;
-                _nextAutoChange = now + UnityEngine.Random.Range(.45f, 1.25f);
-                if (UnityEngine.Random.value < .35f) { Jump(); }
-            }
-            Stick.ShowDirection(_autoDirection);
+            if (steering) { Devices.Stick("MoveStick", Stick!.Touch); }
+            InputFrame frame = Devices.Sample();
+            if (!steering) { return; }
+            var move = frame.Read(GameActions.Move);
+            Stick!.ShowDirection(new Vector2(move.X, move.Y));
+            // 同一次采样只有一个目标步，多次快按不能泄漏至后续目标步。
+            bool jumpRequested = false;
+            while (Devices.Player.Buffer.TryConsume(GameActions.Jump)) { jumpRequested = true; }
+            if (jumpRequested) { Jump(); }
         }
 
         internal void ReleaseStick()
         {
+            if (Stick != null) { Stick.Release(); }
+            Devices.Interrupt("ControlsReleased");
             if (OnlineMode && Session.ArenaMatch) { Session.PollHeldButtons(); }
         }
 
@@ -161,6 +200,11 @@ namespace AiNative.Examples.PhysicsPlay
 #endif
             Local?.Dispose();
             Local = null;
+            if (_app != null && !_app.Controls.Devices.IsDisposed)
+            {
+                Devices.Player.Reclaim();
+                Devices.Interrupt("Menu");
+            }
             AutomaticInput = false;
             OnlineMode = false;
             ClearWorld();
@@ -199,6 +243,7 @@ namespace AiNative.Examples.PhysicsPlay
             _previous = reset ? Session.Bodies : _current;
             _from = reset ? Session.Tick.Value : _to;
             _to = Session.Tick.Value;
+            if (_to > _from) { Devices.Player.Buffer.EndSteps(_to - _from); }
             _generation = Session.Generation;
             _arenaStopped = Session.ArenaStopped;
             _current = Session.Bodies;
@@ -214,15 +259,17 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Update()
         {
+            if (_app == null || Devices.IsDisposed) { return; }
+            SampleArenaControls();
             if (Local != null)
             {
-                SampleArenaControls();
+                long before = Local.State.Tick;
                 Local.Update(Time.deltaTime, Stick?.Sample ?? Vector2Int.zero);
+                if (Local.State.Tick > before) { Devices.Player.Buffer.EndSteps(Local.State.Tick - before); }
                 Local.Draw(_display!);
             }
             else if (OnlineMode)
             {
-                SampleArenaControls();
 #if UNITY_EDITOR || AINATIVE_ACCEPTANCE
                 Session.Benchmark?.SampleInput();
 #endif
@@ -259,6 +306,9 @@ namespace AiNative.Examples.PhysicsPlay
         private void OnDisable()
         {
             Menu();
+            _block?.Dispose();
+            _block = null;
+            _blockReason = null;
             if (_app != null) { _app.Detach(this); }
         }
     }
