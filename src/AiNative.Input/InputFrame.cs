@@ -10,6 +10,8 @@ namespace AiNative.Input
         internal int Presses;
         internal int Releases;
         internal int Cancellations;
+        internal PointerSample? Pointer;
+        internal GestureSample? Gesture;
     }
 
     internal sealed class FrameData
@@ -75,6 +77,8 @@ namespace AiNative.Input
             return data.Values[data.Indices[key]];
         }
 
+        public PointerSample? Read(PointerAction key) => Get(key).Pointer;
+        public GestureSample? Read(GestureAction key) => Get(key).Gesture;
         public Vector2 Read(VectorAction key) => Get(key).Value;
         public float Read(AxisAction key) => Get(key).Value.X;
         public bool WasPressed(ButtonAction key) => Get(key).Presses > 0;

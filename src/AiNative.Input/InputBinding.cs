@@ -82,6 +82,20 @@ namespace AiNative.Input
             Priority = priority;
         }
 
+        public bool Set(PointerSample point, double time)
+        {
+            if (!(Action is PointerAction))
+            { throw new InvalidOperationException("Expected a pointer binding."); }
+            return _player.Queue(this, point.Position, time, pointer: point);
+        }
+
+        public bool Set(GestureSample gesture, double time)
+        {
+            if (!(Action is GestureAction))
+            { throw new InvalidOperationException("Expected a gesture binding."); }
+            return _player.Queue(this, gesture.Center, time, gesture: gesture);
+        }
+
         public bool Set(bool held, double time)
         {
             if (!(Action is ButtonAction))

@@ -19,9 +19,24 @@ namespace AiNative.Input
         public string? Reason { get; }
         public PressResult BufferResult { get; }
 
+        public PointerSample? Pointer { get; }
+        public GestureSample? Gesture { get; }
+
+        internal InputEvent WithDetails(PointerSample? pointer, GestureSample? gesture) =>
+            new InputEvent(this, pointer, gesture);
+
+        private InputEvent(InputEvent original, PointerSample? pointer, GestureSample? gesture)
+        {
+            this = original;
+            Pointer = pointer;
+            Gesture = gesture;
+        }
+
         internal InputEvent(long sequence, double time, InputBinding binding, Vector2 input, Vector2 value,
             InputChange change, string? reason = null, PressResult bufferResult = PressResult.None)
         {
+            Pointer = null;
+            Gesture = null;
             Sequence = sequence;
             Time = time;
             ActionId = binding.Action.Id;

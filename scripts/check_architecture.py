@@ -25,6 +25,9 @@ PROJECTS = {
     "PhysicsSandbox": ("Core", "Physics"),
 }
 RUNTIME = {
+    "UnityCore.Input": ("AiNative.Unity.Input", "AiNative.UnityCore", "UniTask", "AiNative.Input.dll"),
+    "Unity.Input.UI": ("AiNative.Unity.Input", "UnityEngine.UI", "Unity.InputSystem", "AiNative.Input.dll"),
+    "Unity.Input": ("Unity.InputSystem", "AiNative.Input.dll"),
     "Unity": ("AiNative.Core.dll", "AiNative.Hosting.dll", "System.Text.Json.dll"),
     "Unity.Multiplayer": ("AiNative.UnityCore.Network", "UniTask"),
     "UnityCore": ("UniTask",),
