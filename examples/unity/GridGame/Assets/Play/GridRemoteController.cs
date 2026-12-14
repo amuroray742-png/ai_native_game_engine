@@ -10,6 +10,7 @@ using UnityEngine;
 namespace AiNative.Examples.GridGame.Play
 {
     [RequireComponent(typeof(GridRemotePanel))]
+    [DefaultExecutionOrder(100)]
     public sealed class GridRemoteController : MonoBehaviour
     {
         [SerializeField] private Camera boardCamera = null!;
@@ -76,13 +77,14 @@ namespace AiNative.Examples.GridGame.Play
                 Session.Changed += Refresh;
                 Changed?.Invoke();
             }
+            if (_app.OwnsBoard(_panel) && _app.TakeBoardClick(CanAct, out Vector2 screen))
+            { HandlePointer(screen); }
             Present();
-            if (Input.GetMouseButtonDown(0)) { HandlePointer(Input.mousePosition); }
         }
 
         internal void HandlePointer(Vector2 screen)
         {
-            if (!_panel.enabled || !_app.UI.TryGet<GridRemoteView>(out _, out _) || _app.BlocksPointer(screen)) { return; }
+            if (!_app.OwnsBoard(_panel) || !_app.UI.TryGet<GridRemoteView>(out _, out _) || _app.BlocksPointer(screen)) { return; }
             Vector3 local = board.transform.InverseTransformPoint(boardCamera.ScreenToWorldPoint(screen));
             ChooseCell(new GridPosition(Mathf.FloorToInt(local.x + .5f), Mathf.FloorToInt(local.y + .5f)));
         }
@@ -108,6 +110,7 @@ namespace AiNative.Examples.GridGame.Play
             if (view == null || !Session.Tick.HasValue) { RemoveBoard(); return; }
             if (baseline)
             {
+                if (_app.OwnsBoard(_panel)) { _app.ResetBoard(); }
                 RemoveBoard();
                 Display = board.Stage(view, boardCamera, art);
                 Display.gameObject.SetActive(true);

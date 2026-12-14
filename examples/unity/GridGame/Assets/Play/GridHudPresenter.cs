@@ -1,4 +1,5 @@
 #nullable enable
+using AiNative.Unity.Input.UI;
 using AiNative.UnityCore.UI;
 
 namespace AiNative.Examples.GridGame.Play
@@ -14,6 +15,9 @@ namespace AiNative.Examples.GridGame.Play
         public override void Bind()
         {
             _app.ApplyFont(_view);
+            ControlId.Assign(_view.back, "GridHud.Back");
+            ControlId.Assign(_view.EndTurn, "GridHud.EndTurn");
+            ControlId.Assign(_view.Restart, "GridHud.Restart");
             _view.back.onClick.AddListener(Back);
             _view.EndTurn.onClick.AddListener(_model.EndTurn);
             _view.Restart.onClick.AddListener(_model.Restart);

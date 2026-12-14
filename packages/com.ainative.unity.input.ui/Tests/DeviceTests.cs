@@ -97,8 +97,13 @@ namespace InputAcceptance
             doc.Bindings = doc.Bindings.Concat(new[] { "Up", "Down", "Left", "Right" }.Select(part =>
                 new BindingDefinition { ActionId = "navigate", BindingId = "nav." + part, Group = "arrows",
                     Device = "Keyboard", Control = part + "Arrow", Part = part })).ToArray();
+            doc.Actions = doc.Actions.Append(new ActionDefinition
+                { Id = "confirm", Symbol = "Confirm", Kind = "Button", Context = "UI" }).ToArray();
+            doc.Bindings = doc.Bindings.Append(new BindingDefinition
+                { ActionId = "confirm", BindingId = "ui.key", Device = "Keyboard", Control = "Enter" }).ToArray();
             var nav = new VectorAction("navigate");
-            using var input = new DeviceInput(new InputProfiles(doc).Effective, new InputActionKey[] { _jump, _move, _point, nav });
+            var confirm = new ButtonAction("confirm");
+            using var input = new DeviceInput(new InputProfiles(doc).Effective, new InputActionKey[] { _jump, _move, _point, nav, confirm });
             var root = new GameObject("Navigation", typeof(EventSystem));
             using var bridge = new InputUiBridge(root.GetComponent<EventSystem>(), input, doc);
             try

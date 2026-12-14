@@ -46,6 +46,10 @@ class StarterTests(unittest.TestCase):
             self.assertEqual(run(game, "git", "rev-parse", ":Framework"), revision)
             self.assertEqual(run(game, "git", "config", "-f", ".gitmodules", "submodule.Framework.url"), upstream)
             self.assertTrue((game / "Unity/Assets/Plugins/Framework/AiNative.Hosting.dll").is_file())
+            dependencies = json.loads((game / "Unity/Packages/manifest.json").read_bytes())["dependencies"]
+            self.assertNotIn("com.ainative.unity.input", dependencies)
+            self.assertNotIn("com.ainative.unity.input.ui", dependencies)
+            self.assertFalse(any((game / "Unity/Assets").rglob("AiNative.Input.dll")))
             run(game, "dotnet", "build", "Runner")
             scene = "Unity/Assets/StreamingAssets/game.scenario.json"
             command = ("--commands", "click.commands.json")

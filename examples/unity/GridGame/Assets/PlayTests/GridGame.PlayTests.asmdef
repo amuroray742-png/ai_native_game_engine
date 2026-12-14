@@ -9,7 +9,10 @@
     "AiNative.UnityCore.Network",
     "AiNative.UnityCore.UI",
     "UniTask",
-    "AiNative.Unity.Multiplayer"
+    "AiNative.Unity.Multiplayer",
+    "AiNative.Unity.Input",
+    "AiNative.Unity.Input.UI",
+    "Unity.InputSystem"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"
@@ -27,6 +30,7 @@
     "System.Text.Json.dll",
     "System.Text.Encodings.Web.dll",
     "System.IO.Pipelines.dll",
-    "AiNative.Config.dll"
+    "AiNative.Config.dll",
+    "AiNative.Input.dll"
   ]
 }

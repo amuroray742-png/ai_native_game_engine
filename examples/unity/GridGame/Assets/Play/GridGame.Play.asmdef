@@ -10,6 +10,9 @@
     "UniTask",
     "AiNative.Unity.Multiplayer.Acceptance",
     "AiNative.Unity.Multiplayer",
-    "AiNative.UnityCore.Config"
+    "AiNative.UnityCore.Config",
+    "AiNative.Unity.Input",
+    "AiNative.Unity.Input.UI",
+    "Unity.InputSystem"
   ]
 }

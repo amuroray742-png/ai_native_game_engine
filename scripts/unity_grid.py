@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 
+from input_config import prepare_input
 from unity_packages import copy_verification_project, local_packages, verification_workspace
 
 
@@ -34,7 +35,7 @@ def prepare():
     subprocess.run([os.sys.executable, "scripts/game.py", "config", "build"], cwd=ROOT, check=True)
     target = PROJECT / "Assets/Plugins/AiNative"
     target.mkdir(parents=True, exist_ok=True)
-    expected = {name + ".dll" for name in PLUGINS}
+    expected = {name + ".dll" for name in PLUGINS} | {"AiNative.Input.dll"}
     extra = {path.name for path in target.glob("*.dll")} - expected
     if extra:
         raise ValueError(f"Unexpected Editor plugins in {target}: {sorted(extra)}")
@@ -49,6 +50,7 @@ def prepare():
             source, dest = Path(publish) / filename, target / filename
             if not dest.exists() or source.read_bytes() != dest.read_bytes():
                 shutil.copyfile(source, dest)
+    prepare_input(PROJECT)
     # 只清除上一次 Editor 专用准备生成的文件。
     legacy = PROJECT / "Assets/Editor/Plugins"
     for filename in expected:
@@ -111,7 +113,7 @@ def run_play_tests(output, gateway_ports=None):
                             "-testResults", str(xml), "-logFile", str(report / "editor.log")],
                            env=env, cwd=ROOT, timeout=360, check=True)
             cases = ET.parse(xml).findall(".//test-case")
-            required = {"DamageTrialRestoresPositionAndReplaysEachBranch",
+            required = {"VirtualPointerRespectsHudAndPresentation", "DamageTrialRestoresPositionAndReplaysEachBranch",
                         "BothModesStartFromMenuAndReleaseTheirWindows", "CatalogRequiresMatchingPlayerPlatform",
                         "FastPresentationMatchesActualOperations", "SlowPresentationMatchesActualOperations",
                         "BoardAndHudFinishMatchAndReleaseOnRestartAndUnload",

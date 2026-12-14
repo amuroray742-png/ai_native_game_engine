@@ -4,6 +4,8 @@
 
 `python scripts/unity_grid.py prepare` 准备托管插件；`python scripts/unity_grid.py verify --output TestResults/grid-new` 在独立工程验证快慢表现、双 Domain Reload、重入及 CLI 权威轨迹。输出目录不得已存在，隔离工程位置记录在 `workspace.txt`。
 
+单机和联机都支持鼠标和触屏。按下与抬起均属于棋盘、且没有拖动或取消时才处理点击。动画期间的操作不会延迟到下一回合。改键、手柄导航和新游戏接入见 [Input 指南](../../../docs/input.md#棋盘接入)。
+
 ## 双人联机
 
 在仓库根目录运行 `python scripts/server/start_local.py --run-id grid-duel`，保留输出的 manifest 路径用于停机。执行下文的 prepare 和 UI 内容构建命令，打开 `Assets/Scenes/GridGame.unity`，从主菜单选择「联机游戏」。在 **Window → Play Mode → Scenarios** 创建场景配置，启用主 Editor 并添加 **1 个 Additional Editor**。选中该配置并进入 Play，两个窗口分别操作 A、B。[Unity 插件操作说明](https://docs.unity3d.com/Packages/com.unity.multiplayer.playmode@2.0/manual/instance-types/main-and-additional-editor-instances.html)

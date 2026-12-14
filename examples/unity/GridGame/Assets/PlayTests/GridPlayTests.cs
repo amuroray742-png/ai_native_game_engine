@@ -17,6 +17,8 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -52,6 +54,81 @@ namespace AiNative.Examples.GridGame.PlayTests
                 Assert.AreEqual(reload == "off", disabled);
             }
 #endif
+        }
+
+        [UnityTest]
+        public IEnumerator VirtualPointerRespectsHudAndPresentation()
+        {
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var touch = InputSystem.AddDevice<Touchscreen>();
+            var hud = Object.FindFirstObjectByType<GridHud>();
+            var overlay = (RectTransform)hud.EndTurn.transform;
+            Vector3 original = overlay.position;
+            Vector2 Cell(int x) => Camera.main.WorldToScreenPoint(new Vector3(x, 0));
+            IEnumerator Down(int x)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Cell(x) }.WithButton(MouseButton.Left));
+                yield return null;
+            }
+            IEnumerator Up(int x)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Cell(x) });
+                yield return null;
+            }
+            try
+            {
+                _game.SecondsPerEvent = .5f;
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 9, position = Cell(0),
+                    phase = UnityEngine.InputSystem.TouchPhase.Began });
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 9, position = Cell(0),
+                    phase = UnityEngine.InputSystem.TouchPhase.Canceled });
+                yield return null;
+                Assert.IsNull(_game.Selected, "A canceled contact is not a click");
+                yield return Down(0);
+                _game.Restart();
+                yield return Up(0);
+                Assert.IsNull(_game.Selected, "Old board contact survived restart");
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, position = Cell(0),
+                    phase = UnityEngine.InputSystem.TouchPhase.Began });
+                yield return null;
+                InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, position = Cell(0),
+                    phase = UnityEngine.InputSystem.TouchPhase.Ended });
+                yield return null;
+                Assert.AreEqual(1, _game.Selected);
+
+                overlay.position += (Vector3)(Cell(1) - RectTransformUtility.WorldToScreenPoint(null, overlay.TransformPoint(overlay.rect.center)));
+                Canvas.ForceUpdateCanvases();
+                Assert.True(_game.UiApplication.BlocksPointer(Cell(1)));
+                yield return Down(1);
+                overlay.position = original;
+                Canvas.ForceUpdateCanvases();
+                yield return Up(1);
+                Assert.AreEqual(0, _game.Session.Tick, "Moving the HUD cannot return a press to the board");
+                yield return Down(1);
+                yield return Up(1);
+                Assert.AreEqual(1, _game.Session.Tick);
+                Assert.Greater(_game.Frames.PendingCount, 0);
+                yield return Down(2);
+                yield return Up(2);
+                double deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (_game.Frames.PendingCount != 0 && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+                Assert.AreEqual(1, _game.Frames.Presented.Tick);
+                Assert.AreEqual(1, _game.Session.Tick);
+                hud.EndTurn.Select();
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Enter));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                Assert.AreEqual(2, _game.Session.Tick, "One UI submit must advance exactly once");
+            }
+            finally
+            {
+                if (overlay != null) { overlay.position = original; }
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(touch);
+            }
         }
 
         private static IEnumerator WaitForHud(GridGameBootstrap game)
