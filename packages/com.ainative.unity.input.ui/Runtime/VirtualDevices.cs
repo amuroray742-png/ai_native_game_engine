@@ -16,7 +16,7 @@ namespace AiNative.Unity.Input.UI
         private Mouse? _mouse;
         private Keyboard? _keyboard;
         private Touchscreen? _screen;
-        internal int? TouchDeviceId => _screen?.deviceId;
+        internal Action<int>? ReleasePointer { get; set; }
         private Gamepad? _pad;
         private KeyboardState _keys;
         private GamepadState _buttons;
@@ -75,9 +75,17 @@ namespace AiNative.Unity.Input.UI
         {
             if (_closed) { return; }
             _closed = true;
-            foreach (InputDevice? device in new InputDevice?[] { _mouse, _screen, _keyboard, _pad })
+            try
             {
-                if (device != null && device.added) { InputSystem.RemoveDevice(device); }
+                if (_screen != null) { ReleasePointer?.Invoke(_screen.deviceId); }
+                if (_mouse != null) { ReleasePointer?.Invoke(_mouse.deviceId); }
+            }
+            finally
+            {
+                foreach (InputDevice? device in new InputDevice?[] { _mouse, _screen, _keyboard, _pad })
+                {
+                    if (device != null && device.added) { InputSystem.RemoveDevice(device); }
+                }
             }
         }
     }
@@ -92,8 +100,9 @@ namespace AiNative.Unity.Input.UI
         public InputComparison Result { get; private set; }
         public bool Finished => !Result.Matched || _cursor >= _tape.Records.Length;
 
-        public DevicePlayback(InputRecording tape, string configuration, string layout, bool experiment = false)
+        public DevicePlayback(InputRecording tape, string configuration, string layout, bool experiment = false, Action<int>? releasePointer = null)
         {
+            _devices.ReleasePointer = releasePointer;
             _tape = tape;
             Result = InputReplay.CheckStart(tape, configuration, "L3", layout, Screen.width, Screen.height, experiment);
         }

@@ -26,6 +26,15 @@ public sealed class ProfileTests
     };
 
     [Fact]
+    public void KeyboardPathsAndDigitNamesConflict()
+    {
+        var profile = new InputProfiles(Defaults());
+        profile.Rebind("jump.key", "<Keyboard>/1");
+        Assert.Throws<BindingError>(() => profile.Rebind("dash.key", "Digit1"));
+        Assert.Throws<BindingError>(() => profile.Rebind("dash.key", "<Keyboard>/digit1"));
+    }
+
+    [Fact]
     public void PreferencesSurviveJsonRoundTripAndDefaultUpgrade()
     {
         var profile = new InputProfiles(Defaults());

@@ -21,6 +21,76 @@ public sealed class HistoryTests
         return player;
     }
 
+    [Fact]
+    public void ManualRecordingPreservesSequencePermissionsAndStepsWithoutDiscardingLiveInputs()
+    {
+        using var player = Create(out var move, out var jump);
+        player.SetControl(InputSource.Test, ControlMode.Exclusive, _jump);
+        jump.Set(true, 1);
+        var history = new InputHistory(50);
+        Assert.Throws<InvalidOperationException>(() => player.BeginRecording(history));
+        player.Sample(1);
+        Assert.Throws<InvalidOperationException>(() => player.BeginRecording(history));
+        jump.Set(false, 2);
+        player.Sample(2);
+        Assert.Throws<InvalidOperationException>(() => player.BeginRecording(history));
+        Assert.True(player.Buffer.TryConsume(_jump));
+        player.Buffer.EndSteps(13);
+        using var context = player.SetContext("pause", "game", 1, false, _move);
+        player.Sample(3);
+        player.BeginRecording(history);
+        move.Set(Vector2.UnitX, 4);
+        jump.Set(true, 4);
+        player.Sample(4);
+        Assert.True(player.Buffer.TryConsume(_jump));
+        var tape = new InputRecording { Start = "Neutral", Configuration = "a", Records = history.Copy() };
+        Assert.True(Replay(tape).Matched);
+        tape.Records[0].Sequence++;
+        Assert.False(Replay(tape).Matched);
+    }
+
+    [Fact]
+    public void ManualRecordingRestoresPointerPositionBeforeTheFirstCancellation()
+    {
+        var point = new PointerAction("point");
+        using var player = new PlayerInputState();
+        player.Define(point, "game");
+        var mouse = player.Bind(point, "mouse");
+        mouse.Set(new PointerSample(1, "Scene", ContactPhase.Up, Vector2.One, 1), 1);
+        player.Sample(1);
+        player.BeginRecording(new InputHistory(50));
+        mouse.Set(new PointerSample(1, "Scene", ContactPhase.Down, Vector2.One, 2), 2);
+        Assert.Equal(InputChange.Unchanged, player.Sample(2).EventAt(0).Change);
+        using var scope = player.SetContext("menu", "game", 1, false);
+        Assert.Equal(InputChange.Canceled, player.Sample(3).EventAt(0).Change);
+        var tape = new InputRecording { Start = "Neutral", Configuration = "a", Records = player.History!.Copy() };
+        using var fresh = new PlayerInputState();
+        fresh.Define(point, "game");
+        fresh.Bind(point, "mouse");
+        Assert.True(InputReplay.Actions(tape, fresh, "a").Matched);
+    }
+
+    [Fact]
+    public void DeviceComparisonRejectsStalePointerBeforeReplayingAtTheSamePosition()
+    {
+        var point = new PointerAction("point");
+        using var player = new PlayerInputState();
+        player.Define(point, "game");
+        var mouse = player.Bind(point, "mouse");
+        player.BeginRecording(new InputHistory(50));
+        player.History!.Add(new InputRecord { Stage = InputStage.Device, Action = "Mouse", X = 100, Y = 100 });
+        mouse.Set(new PointerSample(-1, "Scene", ContactPhase.Down, new Vector2(100), 1), 1);
+        mouse.Set(new PointerSample(-1, "Scene", ContactPhase.Up, new Vector2(100), 1), 1);
+        player.Sample(1);
+        var tape = new InputRecording { Start = "Neutral", Configuration = "a", Records = player.History.Copy() };
+        player.BeginRecording(new InputHistory(50));
+        var current = new InputRecording { Start = "Neutral", Configuration = "a", Records = player.History.Copy() };
+        Assert.Equal("InitialValue", InputReplay.CheckDeviceOrigin(tape, current).Reason);
+        Assert.True(InputReplay.CheckDeviceOrigin(current, current).Matched);
+        current.Records = current.Records.Concat(tape.Records.Skip(1)).ToArray();
+        Assert.Equal("InitialValue", InputReplay.Devices(tape, current).Reason);
+    }
+
     private InputRecording Game()
     {
         using var player = Create(out var move, out var jump);

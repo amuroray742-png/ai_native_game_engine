@@ -103,13 +103,4 @@
 2. 预览受影响的绑定、实际操作及回退结果。若玩家已经改为 K，应明确显示默认值变动与个人设置的区别。
 3. 写回前展示源文件、表、绑定主键、字段和前后值。用户确认后复核源摘要。文件已变化时停止写回并重新载入差异。更新源文件后重建并验证，失败时保留原有运行版本。
 
-现有[配置工具](configuration.md)提供单字段预览、源摘要校验和写回。多处关联改动需要补充整批校验与失败恢复，不能将数次独立写回宣称为一次完整修改。动作定义仍由程序维护，改键操作只更新对应的 Excel 绑定。
-
-## 当前工具边界
-
-| 现有能力 | 本方案需要补充 |
-| --- | --- |
-| [Schema](../src/AiNative.Config.Tool/Schema.cs) 与 [Workbook](../src/AiNative.Config.Tool/Workbook.cs) 支持同目录多文件、多工作表和单主键引用 | 控件清单、组合绑定校验、输入语义诊断 |
-| [Generator](../src/AiNative.Config.Tool/Generator.cs) 根据表结构生成行类型和查询接口 | 按动作数据行生成类型安全的动作标识，检查符号重名和代码兼容性 |
-| [游戏配置命令](../scripts/game_config.py) 已有 GridGame 和计分模板的场景装配 | 输入目录的独立构建入口，避免强制轻量项目接入玩法配表或 UnityCore |
-| Unity 设备输入与 [运行时改键](https://docs.unity3d.com/Packages/com.unity.inputsystem@1.20/manual/rebind-action-runtime.html) | 将改键结果关联到稳定的绑定 ID，处理冲突、版本变化和失效反馈 |
+[当前编辑器和命令行工具](input-tools.md#改键与试调)在临时副本上执行整批改键，使用[配置工具](configuration.md)的工作簿解析、字段规范化和单元格定位。动作定义仍由程序维护，改键操作只更新对应的 Excel 绑定。灵敏度和死区可以用 C# 临时试调，持久化时仍维护 Parameters 页。

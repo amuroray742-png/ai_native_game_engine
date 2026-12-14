@@ -14,7 +14,7 @@ using UnityEngine.UI;
 
 namespace InputAcceptance
 {
-    public class DeviceTests : InputTestFixture
+    public partial class DeviceTests : InputTestFixture
     {
         private readonly ButtonAction _jump = new("jump");
         private readonly VectorAction _move = new("move");
@@ -40,6 +40,82 @@ namespace InputAcceptance
         };
 
         private DeviceInput Create() => new(new InputProfiles(Defaults()).Effective, new InputActionKey[] { _jump, _move, _point });
+
+        [Test]
+        public void TrialRetunesAnalogAndVirtualSticksAndReverts()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            using var devices = Create();
+            var profile = new InputProfiles(Defaults());
+            var candidate = profile.Defaults;
+            candidate.Parameters = new[]
+            {
+                new DeviceParameters { ActionId = "move", Device = "Virtual", Sensitivity = .5f },
+                new DeviceParameters { ActionId = "move", Device = "Gamepad", DeadZone = .6f, Sensitivity = 1 }
+            };
+            Set(pad.leftStick, Vector2.right * .5f);
+            Assert.Greater(devices.Sample().Read(_move).X, .4f);
+            profile.Reload(candidate, true);
+            devices.UpdatePaths(profile.Effective);
+            devices.Stick("MoveStick", Vector2.up);
+            Assert.AreEqual(.5f, devices.Sample().Read(_move).Y);
+            devices.Stick("MoveStick", Vector2.zero);
+            Assert.AreEqual(0, devices.Sample().Read(_move).X);
+            Set(pad.leftStick, Vector2.right * .8f);
+            Assert.Greater(devices.Sample().Read(_move).X, .7f);
+            Set(pad.leftStick, Vector2.zero);
+            profile.Revert();
+            devices.UpdatePaths(profile.Effective);
+            Set(pad.leftStick, Vector2.right * .5f);
+            Assert.Greater(devices.Sample().Read(_move).X, .4f);
+            devices.Stick("MoveStick", Vector2.up);
+            Assert.AreEqual(1, devices.Sample().Read(_move).Y);
+        }
+
+        [Test]
+        public void DigitPathBindsAndUnrelatedEditsKeepPendingPress()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            using var devices = Create();
+            var profile = new InputProfiles(Defaults());
+            profile.Rebind("jump.key", "<Keyboard>/digit1");
+            devices.UpdatePaths(profile.Effective);
+            Press(keyboard.digit1Key);
+            Assert.True(devices.Sample().WasPressed(_jump));
+            profile.Rebind("move.pad", "RightStick");
+            devices.UpdatePaths(profile.Effective);
+            Assert.True(devices.Sample().Read(_jump).Held);
+            Assert.True(devices.Player.Buffer.TryConsume(_jump));
+        }
+
+        [Test]
+        public void RebindingCancelsHeldKeysAndRequiresANewPress()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            using var devices = Create();
+            Press(keyboard.spaceKey);
+            Press(keyboard.jKey);
+            Assert.True(devices.Sample().WasPressed(_jump));
+            var profiles = new InputProfiles(Defaults());
+            profiles.Rebind("jump.key", "J");
+            devices.UpdatePaths(profiles.Effective);
+            Assert.False(devices.Sample().Read(_jump).Held);
+            Assert.AreEqual(0, devices.Player.Buffer.Pending(_jump));
+            Release(keyboard.spaceKey);
+            Release(keyboard.jKey);
+            Assert.False(devices.Sample().WasPressed(_jump));
+            Press(keyboard.jKey);
+            Assert.True(devices.Sample().WasPressed(_jump));
+            profiles.Clear("jump.key");
+            devices.UpdatePaths(profiles.Effective);
+            Release(keyboard.jKey);
+            Press(keyboard.jKey);
+            Assert.False(devices.Sample().Read(_jump).Held);
+            profiles.Reset();
+            devices.UpdatePaths(profiles.Effective);
+            Press(keyboard.spaceKey);
+            Assert.True(devices.Sample().WasPressed(_jump));
+        }
 
         [UnityTest]
         public IEnumerator ReplaysMappedKeysThroughVirtualDevice()

@@ -71,6 +71,21 @@ namespace AiNative.Input
                 {
                     switch (e.Stage)
                     {
+                        case InputStage.Origin:
+                            if (i != 0)
+                            { result.Reason = "UnexpectedOrigin"; break; }
+                            fresh.RestoreOrigin(e);
+                            break;
+                        case InputStage.InitialValue:
+                            if (i == 0 || tape.Records[i - 1].Stage is not (InputStage.Origin or InputStage.InitialValue))
+                            { result.Reason = "UnexpectedInitialValue"; break; }
+                            InputBinding initial = fresh.Binding(e.Binding!);
+                            if (initial.Action.Id != e.Action || initial.Action is not (PointerAction or GestureAction) ||
+                                !float.IsFinite(e.X) || !float.IsFinite(e.Y))
+                            { result.Reason = "InvalidInitialValue"; break; }
+                            initial.Value = new Vector2(e.X, e.Y);
+                            initial.State.Value = initial.State.Combined();
+                            break;
                         case InputStage.Mapped:
                             mapped = true;
                             InputBinding binding = fresh.Binding(e.Binding!);
@@ -194,6 +209,32 @@ namespace AiNative.Input
         private static bool DeviceOutput(InputRecord item) => item.Stage == InputStage.Hit ||
             item.Stage == InputStage.Gesture || item.Stage == InputStage.Action || item.Stage == InputStage.Mapped;
 
+        // L3 直接操作现场设备。上次抬起的坐标也影响下一次按下是 Changed 还是 Unchanged。
+        public static InputComparison CheckDeviceOrigin(InputRecording expected, InputRecording actual, bool experiment = false)
+        {
+            var result = new InputComparison { Layer = "L3", Experiment = experiment };
+            int left = 0, right = 0;
+            while (true)
+            {
+                int a = Array.FindIndex(expected.Records, left, e => e.Stage == InputStage.InitialValue);
+                int b = Array.FindIndex(actual.Records, right, e => e.Stage == InputStage.InitialValue);
+                if (a < 0 && b < 0)
+                { return result; }
+                if (a < 0 || b < 0 || !Equivalent(expected.Records[a], actual.Records[b]))
+                {
+                    result.Index = a < 0 ? b : a;
+                    if (a >= 0)
+                    { result.Expected = expected.Records[a]; }
+                    if (b >= 0)
+                    { result.Actual = actual.Records[b]; }
+                    result.Reason = "InitialValue";
+                    return result;
+                }
+                left = a + 1;
+                right = b + 1;
+            }
+        }
+
         public static InputComparison Devices(InputRecording expected, InputRecording actual, bool experiment = false)
         {
             InputComparison result = CheckStart(expected, actual.Configuration, "L3",
@@ -204,6 +245,9 @@ namespace AiNative.Input
                 actual.Width, actual.Height, experiment);
             if (!validation.Matched)
             { return validation; }
+            InputComparison origin = CheckDeviceOrigin(expected, actual, experiment);
+            if (!origin.Matched)
+            { return origin; }
             int cursor = 0;
             for (int i = 0; i < expected.Records.Length; i++)
             {

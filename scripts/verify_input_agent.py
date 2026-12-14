@@ -29,6 +29,8 @@ def verify(output):
         metadata, = app.rglob("global-metadata.dat")
         data = metadata.read_bytes()
         markers = {name: name.encode() in data for name in ("InputAgentDriver", "-ainativeInputSession", "VirtualDevices")}
+        if label == "release" and b"InputDebugHud" in data:
+            raise RuntimeError("Debug HUD in release player")
         if any(present != (label == "acceptance") for present in markers.values()):
             raise RuntimeError(f"Unexpected {label} code: {markers}")
         if subprocess.check_output(["lipo", "-archs", assembly], text=True).strip() != "arm64":

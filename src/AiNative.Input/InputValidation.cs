@@ -63,7 +63,9 @@ namespace AiNative.Input
                 var key = (action.Context, binding.Device, ControlId(binding));
                 if (!controls.TryAdd(key, binding.BindingId))
                 {
-                    throw new BindingError(binding.BindingId, "Control already used by " + controls[key]);
+                    string other = controls[key];
+                    string conflict = document.Bindings.Single(b => b.BindingId == other).ActionId;
+                    throw new BindingError(binding.BindingId, $"Control already used by {other} ({conflict} / {binding.ActionId}, {action.Context})");
                 }
                 if (!string.IsNullOrEmpty(binding.Group))
                 {
@@ -109,6 +111,8 @@ namespace AiNative.Input
             {
                 control = control.Substring(control.IndexOf('/') + 1);
             }
+            if (row.Device == "Keyboard" && control.Length == 1 && char.IsDigit(control[0]))
+            { control = "Digit" + control; }
             return control.ToUpperInvariant();
         }
 
@@ -134,7 +138,8 @@ namespace AiNative.Input
                     return row.Device is not ("Virtual" or "Gesture");
                 }
                 string name = row.Control.Substring(row.Control.IndexOf('/') + 1);
-                row.Control = char.ToUpperInvariant(name[0]) + name.Substring(1);
+                row.Control = row.Device == "Keyboard" && name.Length == 1 && char.IsDigit(name[0]) ?
+                    "Digit" + name : char.ToUpperInvariant(name[0]) + name.Substring(1);
             }
             return row.Device switch
             {

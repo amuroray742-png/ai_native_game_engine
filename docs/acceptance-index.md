@@ -5,6 +5,8 @@ Total output lines: 264
 
 # 当前验收总索引
 
+第四阶段 Input 的两款游戏、回放层级、改键写回、压力测量与待验设备见[输入工具及验收](input-tools.md)。
+
 [独立游戏与桌面性能验收入口](desktop-baseline.md)
 
 智能体会话见[输入缩减与对局验证](agent-play.md#开发验证)。

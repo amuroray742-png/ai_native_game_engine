@@ -1,6 +1,6 @@
 # Input 开发与验收
 
-[首版范围](input-proposal.md) · [配置示例](input-authoring.md) · [分批交付和验收条件](input-review.md)
+[调试窗口、改键与验收](input-tools.md) · [首版范围](input-proposal.md) · [配置示例](input-authoring.md) · [分批交付和验收条件](input-review.md)
 
 ## 纯 C# 接入
 

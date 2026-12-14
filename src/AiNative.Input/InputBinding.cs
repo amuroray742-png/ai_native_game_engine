@@ -62,9 +62,10 @@ namespace AiNative.Input
         public string Id { get; }
         public InputSource Source { get; }
         public int Priority { get; }
+        public ResumeMode Resume => State.Resume;
         internal Vector2 Value;
         internal Vector2 PendingDelta;
-        internal bool Active;
+        internal bool Active, Queued;
         internal bool AwaitNeutral;
         internal int CancelAt;
         internal double CancelTime;
@@ -108,6 +109,16 @@ namespace AiNative.Input
             if (!(Action is AxisAction))
             { throw new InvalidOperationException("Expected an axis binding."); }
             return _player.Queue(this, new Vector2(value, 0), time);
+        }
+
+        /// <summary>每帧轮询的摇杆只上报变化。仍需送达中断后的回中值，同一帧中的多次改变不得省略。</summary>
+        public bool Poll(Vector2 value, double time)
+        {
+            _player.MoveClock(time);
+            if (Action is VectorAction && State.Merge != MergeMode.Delta && !Queued && CancelReason == null &&
+                !AwaitNeutral && Active == (value != Vector2.Zero) && Value == value && State.Denial(Source) == null)
+            { return true; }
+            return Set(value, time);
         }
 
         public bool Set(Vector2 value, double time)

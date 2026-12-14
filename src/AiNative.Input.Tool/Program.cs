@@ -6,17 +6,31 @@ using AiNative.Input;
 ClientTables? source = null;
 try
 {
-    if (args.Length != 2)
-    { throw new ArgumentException("Usage: AiNative.Input.Tool <source> <new-output>"); }
-    source = new ClientTables(args[0]);
-    Dictionary<string, byte[]> groups = source.Compile();
+    if (args.Length is not (2 or 4 or 6) || (args.Length >= 4 && args[2] != "--changes") ||
+        (args.Length == 6 && args[4] != "--apply"))
+    { throw new ArgumentException("Usage: AiNative.Input.Tool <source> <new-output> [--changes request.json [--apply token]]"); }
+    string root = Path.GetFullPath(args[0]);
     var options = new JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true };
-    InputDocument document = JsonSerializer.Deserialize<InputDocument>(groups["Input"], options)
-        ?? throw new FormatException("Missing Input group.");
-    using var manifest = JsonDocument.Parse(groups["manifest"]);
-    document.SchemaVersion = manifest.RootElement.GetProperty("schemaVersion").GetInt32();
-    document.Version = manifest.RootElement.GetProperty("contentVersion").GetString() ?? "";
-    InputValidation.CheckDefaults(document);
+    InputDocument Compile(string path)
+    {
+        source = new ClientTables(path);
+        Dictionary<string, byte[]> groups = source.Compile();
+        InputDocument document = JsonSerializer.Deserialize<InputDocument>(groups["Input"], options)
+            ?? throw new FormatException("Missing Input group.");
+        using var manifest = JsonDocument.Parse(groups["manifest"]);
+        document.SchemaVersion = manifest.RootElement.GetProperty("schemaVersion").GetInt32();
+        document.Version = manifest.RootElement.GetProperty("contentVersion").GetString() ?? "";
+        InputValidation.CheckDefaults(document);
+        return document;
+    }
+    using var batch = args.Length < 4 ? null : new BindingBatch(root, args[3]);
+    InputDocument document = Compile(root);
+    if (batch != null)
+    {
+        batch.Prepare(source!, document);
+        document = Compile(batch.Folder);
+        batch.Verify(document);
+    }
     string folder = Path.GetFullPath(args[1]);
     if (Directory.Exists(folder))
     { throw new IOException("Use a new output directory."); }
@@ -27,14 +41,26 @@ try
         File.WriteAllBytes(Path.Combine(staging, "Input.json"), JsonSerializer.SerializeToUtf8Bytes(document, options));
         File.WriteAllText(Path.Combine(staging, "GameActions.g.cs"), Generate(document.Actions), new UTF8Encoding(false));
         File.WriteAllBytes(Path.Combine(staging, "actions.json"), JsonSerializer.SerializeToUtf8Bytes(document.Actions, options));
-        Directory.Move(staging, folder);
+        if (batch != null)
+        { File.WriteAllBytes(Path.Combine(staging, "plan.json"), batch.Plan()); }
+        if (args.Length == 6)
+        {
+            batch!.Commit(args[5], () =>
+            {
+                if (Compile(root).Version != document.Version)
+                { throw new IOException("WriteMismatch"); }
+                Directory.Move(staging, folder);
+            });
+        }
+        else
+        { Directory.Move(staging, folder); }
     }
     finally
     {
         if (Directory.Exists(staging))
         { Directory.Delete(staging, true); }
     }
-    Console.WriteLine(JsonSerializer.Serialize(new { ok = true, version = document.Version, warnings = source.Warnings }));
+    Console.WriteLine(JsonSerializer.Serialize(new { ok = true, version = document.Version, warnings = source!.Warnings, applied = args.Length == 6 }));
     return 0;
 }
 catch (Exception error)

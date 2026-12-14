@@ -36,14 +36,39 @@ namespace AiNative.Unity.Input.UI
             _width = Screen.width;
             _height = Screen.height;
             Active.Add(this);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            UnityEngine.InputSystem.InputSystem.onAfterUpdate += ToggleHud;
+#endif
 #if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             InputAgent.Attach(this);
 #endif
         }
 
+        private void MappingChanged(InputDocument effective)
+        {
+            Digest = Hash128.Compute(JsonUtility.ToJson(effective)).ToString();
+            _neutral = false;
+        }
+
+        public void BeginRecording(int capacity = 262144, double seconds = 300)
+        {
+            if (capacity < 1 || capacity > 524288) { throw new ArgumentOutOfRangeException(nameof(capacity)); }
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
+            if (Agent != null) { throw new InvalidOperationException("Stop the active Agent before resetting history."); }
+#endif
+            if (!Devices.Pointers.IsIdle || UI.Sensitive()) { throw new InvalidOperationException("Wait for gestures or text input to finish."); }
+            Devices.Player.BeginRecording(new InputHistory(capacity, seconds));
+            _width = Screen.width;
+            _height = Screen.height;
+            _neutral = true;
+        }
+
         public void ConfigureHistory(int capacity = 32768, double seconds = 30)
         {
             if (capacity < 0 || capacity > 524288) { throw new ArgumentOutOfRangeException(nameof(capacity)); }
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
+            if (capacity == 0 && Agent != null) { throw new InvalidOperationException("Stop the Agent first."); }
+#endif
             InputHistory? previous = History;
             var history = capacity == 0 ? null : new InputHistory(capacity, seconds);
             if (history != null && previous != null) { history.Import(previous); }
@@ -61,7 +86,7 @@ namespace AiNative.Unity.Input.UI
 
         public InputComparison VerifyActions(InputRecording tape)
         {
-            using var isolated = new DeviceInput(Profiles.Effective, Keys, listen: false);
+            using var isolated = new DeviceInput(LayoutFor(_profiles), Keys, listen: false);
             return InputReplay.Actions(tape, isolated.Player, Digest, Translate);
         }
 
@@ -69,6 +94,9 @@ namespace AiNative.Unity.Input.UI
         {
 #if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             Agent?.Dispose();
+#endif
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            RemoveHud();
 #endif
             Active.Remove(this);
         }

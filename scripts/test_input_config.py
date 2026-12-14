@@ -63,6 +63,65 @@ class InputConfigTests(unittest.TestCase):
         self.assertRegex(report['path'], r'Input.xlsx/Bindings!D[0-9]+')
         self.assertFalse((self.folder / 'rejected').exists())
 
+    def changes(self, *pairs):
+        path = self.folder / 'edits.json'
+        path.write_text(json.dumps(dict(changes=[dict(bindingId=key, control=control)
+                                                 for key, control in pairs])))
+        return path
+
+    def test_batch_swap_preview_apply_and_rebuild(self):
+        files = {path: path.read_bytes() for path in self.source.iterdir()}
+        request = self.changes(('move.left', 'D'), ('move.right', 'A'))
+        preview = self.folder / 'preview'
+        run(TOOL, self.source, preview, '--changes', request)
+        plan = json.loads((preview / 'plan.json').read_bytes())
+        self.assertEqual([('A', 'D'), ('D', 'A')], [(c['previous'], c['control']) for c in plan['changes']])
+        self.assertEqual(files, {path: path.read_bytes() for path in self.source.iterdir()})
+        result = run(TOOL, self.source, self.folder / 'confirmed', '--changes', request, '--apply', plan['token'])
+        self.assertTrue(result['applied'])
+        rebuilt = self.folder / 'rebuilt'
+        run(TOOL, self.source, rebuilt)
+        self.assertEqual((preview / 'Input.json').read_bytes(), (rebuilt / 'Input.json').read_bytes())
+        self.assertEqual(['Input.xlsx'], [p.name for p, data in files.items() if p.read_bytes() != data])
+        self.assertEqual(set(files), set(self.source.iterdir()))
+
+    def test_failed_publication_restores_the_entire_workbook(self):
+        book = self.source / 'Input.xlsx'
+        original = book.read_bytes()
+        request = self.changes(('jump.key', '<Keyboard>/digit1'))
+        preview = self.folder / 'preview'
+        run(TOOL, self.source, preview, '--changes', request)
+        token = json.loads((preview / 'plan.json').read_bytes())['token']
+        occupied = self.folder / 'file'
+        occupied.write_bytes(b'in use')
+        run(TOOL, self.source, occupied, '--changes', request, '--apply', token, ok=False)
+        self.assertEqual(original, book.read_bytes())
+        self.assertEqual(b'in use', occupied.read_bytes())
+        self.assertEqual(3, len(list(self.source.iterdir())))
+
+    def test_no_partial_update_on_conflict_or_stale_diff(self):
+        book = self.source / 'Input.xlsx'
+        original = book.read_bytes()
+        fail = self.folder / 'rejected'
+        for invalid in [(('move.left', 'D'),), (('jump.key', 'J'), ('jump.key', 'K')),
+                        (('jump.key', 'J'), ('unknown', 'K')), (('jump.touch', 'J'),)]:
+            run(TOOL, self.source, fail, '--changes', self.changes(*invalid), ok=False)
+            self.assertEqual(original, book.read_bytes())
+        preview = self.folder / 'preview'
+        request = self.changes(('jump.key', 'J'))
+        run(TOOL, self.source, preview, '--changes', request)
+        token = json.loads((preview / 'plan.json').read_bytes())['token']
+        self.changes(('jump.key', 'K'))
+        run(TOOL, self.source, fail, '--changes', request, '--apply', token, ok=False)
+        self.assertEqual(original, book.read_bytes())
+        self.changes(('jump.key', 'J'))
+        self.set_key('L')
+        changed = book.read_bytes()
+        report = run(TOOL, self.source, fail, '--changes', request, '--apply', token, ok=False)
+        self.assertIn('SourceChanged', report['message'])
+        self.assertEqual(changed, book.read_bytes())
+        self.assertFalse(fail.exists())
+
     def test_duplicate_symbol_reports_source(self):
         path = self.source / 'actions.json'
         actions = json.loads(path.read_bytes())
