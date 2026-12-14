@@ -44,7 +44,7 @@ def verify(output):
                         'InputAcceptance.DeviceTests', '-testResults', xml, '-logFile', log], check=True, timeout=600)
         check_log(log)
         read_unity_version(log, version)
-        result = read_test_report(xml, 'InputAcceptance.DeviceTests', minimum=6)
+        result = read_test_report(xml, 'InputAcceptance.DeviceTests', minimum=8)
         results.append(result)
     write_json(output / 'summary.json', dict(editor=version, results=results))
 

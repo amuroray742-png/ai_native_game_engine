@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
+using AiNative.Unity.Input.UI;
 using AiNative.UnityCore.Assets;
 using AiNative.UnityCore.Exceptions;
 using AiNative.UnityCore.Interfaces;
@@ -23,6 +24,116 @@ namespace AiNative.Examples.PhysicsPlayTests
 {
     public sealed class SandboxMenuTests
     {
+        [UnityTest]
+        public IEnumerator ZeroStepCommandsKeepRequestAndActualSettlement()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            GameInput game = Object.FindFirstObjectByType<SandboxApplication>().Controls;
+            using var devices = new AiNative.Unity.Input.DeviceInput(game.Profiles.Effective, GameActions.All, listen: false);
+            var history = new AiNative.Input.InputHistory();
+            devices.Player.History = history;
+            using var match = new LocalArenaMatch(42) { History = () => history };
+            for (int i = 1; i <= 3; i++)
+            {
+                history.Request = i;
+                devices.Stick("MoveStick", i == 1 ? Vector2.right : Vector2.left);
+                devices.Sample();
+                match.Update(i == 3 ? .07 : 0, new Vector2Int(i == 1 ? 100 : -100, 0));
+            }
+            Assert.Greater(match.State.Tick, 1);
+            for (int id = 1; id <= 2; id++)
+            {
+                var settled = System.Array.FindAll(history.Copy(id), e => e.Stage == AiNative.Input.InputStage.Settled);
+                Assert.AreEqual(1, settled.Length);
+                Assert.AreEqual(1, settled[0].Tick);
+                Assert.AreEqual(id, settled[0].Sequence);
+            }
+            var tape = new AiNative.Input.InputRecording { Configuration = game.Digest, Start = "Neutral", Records = history.Copy() };
+            var comparison = game.VerifyActions(tape);
+            Assert.True(comparison.Matched, comparison.Reason + " at " + comparison.Index);
+        }
+
+        [UnityTest]
+        public IEnumerator ScriptedAgentDrivesMatchAndReleasesOwnership()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            yield return null;
+            GameInput game = Object.FindFirstObjectByType<SandboxApplication>().Controls;
+            using var agent = game.EnableAgent();
+            string script = Path.Combine(Application.dataPath, "PlayTests", "Scripts", "InputMatch.json");
+            agent.Send(File.ReadAllText(script));
+            int replies = 0;
+            double deadline = Time.realtimeSinceStartupAsDouble + 25;
+            while (!agent.Closed && Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                yield return null;
+                while (agent.Receive(out string line))
+                {
+                    InputReply reply = JsonUtility.FromJson<InputReply>(line);
+                    if (!reply.ok)
+                    {
+                        for (int i = System.Math.Max(0, game.History.Count - 22); i < game.History.Count; i++)
+                        {
+                            var record = game.History[i];
+                            Debug.Log($"{record.Frame} {record.Stage} {record.Action} {record.Binding} {record.Detail} {record.X} {record.Y}");
+                        }
+                        Assert.Fail(line);
+                    }
+                    Assert.AreEqual(++replies, reply.id);
+                    if (reply.id == 24)
+                    {
+                        Assert.True(System.Array.Exists(reply.events, e => e.Stage == AiNative.Input.InputStage.Command && e.X < 0));
+                        Assert.True(System.Array.Exists(reply.events, e => e.Stage == AiNative.Input.InputStage.Action && e.Action == "move"));
+                    }
+                }
+            }
+            Assert.AreEqual(29, replies);
+            Assert.True(agent.Closed);
+            Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+            Assert.AreEqual(AiNative.Input.InputSource.Human, game.Devices.Player.Owner(GameActions.Move));
+        }
+
+        [UnityTest]
+        public IEnumerator TimeoutAndReclaimCancelUnsubmittedMotion()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            yield return null;
+            GameInput game = Object.FindFirstObjectByType<SandboxApplication>().Controls;
+            using var agent = game.EnableAgent();
+            agent.Send(@"[{""id"":1,""op"":""click"",""target"":""MainMenu.StartButton""},
+                {""id"":2,""op"":""set"",""action"":""move"",""value"":[1,0]},
+                {""id"":3,""op"":""waitFor"",""condition"":""ExitConfirm.Visible"",""timeoutMs"":80}]");
+            double deadline = Time.realtimeSinceStartupAsDouble + 6;
+            while (!agent.Closed && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+            Assert.AreEqual("Timeout", agent.CloseReason);
+            yield return null;
+            Assert.AreEqual(AiNative.Input.InputSource.Human, game.Devices.Player.Owner(GameActions.Move));
+            Assert.AreEqual(System.Numerics.Vector2.Zero, game.Devices.Player.Value(GameActions.Move));
+            using var next = game.EnableAgent();
+            next.Send(@"{""id"":4,""op"":""set"",""action"":""move"",""value"":[1,0]}");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(AiNative.Input.InputSource.Test, game.Devices.Player.Owner(GameActions.Move));
+            next.Dispose();
+            yield return null;
+            using var touch = game.EnableAgent();
+            touch.Send(@"[{""id"":1,""op"":""touch"",""phase"":""Down"",""target"":""Battle.MoveJoystick"",""pointer"":1,""value"":[0.25,0]},
+                {""id"":2,""op"":""waitFor"",""condition"":""ExitConfirm.Visible"",""timeoutMs"":100}]");
+            yield return null;
+            yield return null;
+            Assert.True(game.Condition("Battle.Moving"));
+            deadline = Time.realtimeSinceStartupAsDouble + 3;
+            while (!touch.Closed && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+            Assert.AreEqual("Timeout", touch.CloseReason);
+            yield return null;
+            Assert.True(game.Condition("Battle.Stopped"));
+            Assert.AreEqual(System.Numerics.Vector2.Zero, game.Devices.Player.Value(GameActions.Move));
+            Assert.AreEqual(AiNative.Input.InputSource.Human, game.Devices.Player.Owner(GameActions.Move));
+        }
+
         [UnityTest]
         public IEnumerator VirtualDevicesPlayAndRespectExitConfirmation()
         {
@@ -263,6 +374,8 @@ namespace AiNative.Examples.PhysicsPlayTests
             var sample = stick.Poll(Vector2.right);
             Assert.AreEqual(0, sample.x);
             Assert.That(sample.y, Is.InRange(49, 50));
+            stick.ReleaseDevice(100);
+            Assert.AreEqual(sample, stick.Poll(Vector2.zero));
             stick.OnPointerUp(new PointerEventData(EventSystem.current) { pointerId = 5 });
             Assert.AreEqual(sample, stick.Poll(Vector2.zero));
             stick.SendMessage("OnApplicationFocus", false);

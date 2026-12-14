@@ -293,8 +293,25 @@ namespace AiNative.Examples.GridGame.Play
 
         private void Act(GridCommand command)
         {
-            Submit(command);
-            Advance();
+            long sequence = Submit(command);
+            var step = Advance();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            var history = UiApplication.Controls.History;
+            if (history != null)
+            {
+                history.Add(new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Command, Tick = step.Tick,
+                    Sequence = sequence, Detail = command.GetType().Name });
+                foreach (var result in step.Inputs)
+                {
+                    if (result.Sequence == sequence)
+                    {
+                        history.Add(new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Settled,
+                            Tick = step.Tick, Sequence = sequence, Flag = result.Result.Succeeded,
+                            Request = history.Request, Session = history.Session });
+                    }
+                }
+            }
+#endif
         }
 
         internal long Submit(GridCommand command)

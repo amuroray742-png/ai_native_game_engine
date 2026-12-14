@@ -32,6 +32,10 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly Func<Command?>? _readHeldInput;
         private int _lastStickX, _lastStickZ;
         private long _lastTarget;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+        internal Func<AiNative.Input.InputHistory?>? History;
+        private readonly Dictionary<long, (long Session, long Request)> _submitted = new();
+#endif
         private Command? _collected;
         private long _collectedLocalStep, _collectedSequence;
         private long _next, _processed;
@@ -93,7 +97,13 @@ namespace AiNative.Examples.PhysicsPlay
             PollUplinkLatency();
         }
 
-        protected override void OnDisconnected() => _inputSender.Resynchronize();
+        protected override void OnDisconnected()
+        {
+            _inputSender.Resynchronize();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            _submitted.Clear();
+#endif
+        }
 
         internal IReadOnlyList<ObservedBody>? PredictThrough(long tick)
         {
@@ -187,6 +197,13 @@ namespace AiNative.Examples.PhysicsPlay
             }
             _next = sequence;
             _lastTarget = frame.TargetTick;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            var history = History?.Invoke();
+            if (history != null) { _submitted[sequence] = (history.Session, history.Request); }
+            history?.Add(new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Command,
+                Detail = "NetworkInput", Tick = frame.TargetTick, Sequence = sequence,
+                X = frame.StickX, Y = frame.StickZ, Flag = (buttons & SandboxInputFrame.JumpMask) != 0 });
+#endif
             return SendPipelinedCommandAsync(sequence, frame.ToByteString(), scheduledInput: true);
         }
 
@@ -196,12 +213,25 @@ namespace AiNative.Examples.PhysicsPlay
             if (!Welcomed || !HasBaseline || Status != "Running" || Paused) { ClearPrediction(); }
         }
 
-        protected override void OnPipelinedCommandError(long sequence) => _inputSender.Confirm(sequence, false);
+        protected override void OnPipelinedCommandError(long sequence)
+        {
+            _inputSender.Confirm(sequence, false);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            _submitted.Remove(sequence);
+#endif
+        }
 
         protected override void OnCommandResult(Receipt result)
         {
             _inputSender.Confirm(result.RequestSequence, result.Accepted && result.Consumed);
             LastAppliedTick = result.TickNull ? null : (long?)result.Tick;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            _submitted.Remove(result.RequestSequence, out var source);
+            History?.Invoke()?.Add(new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Settled,
+                Request = source.Request, Session = source.Session,
+                Detail = "Receipt", Tick = LastAppliedTick ?? -1, Sequence = result.RequestSequence,
+                Flag = result.Accepted && result.Consumed });
+#endif
             // 成功回执引用修订后的最新步，其位姿可能稍后送达。
             if (!result.Accepted) { _prediction.Confirm(result.RequestSequence, false, null); }
             if (!result.Consumed) { ClearPrediction(); }

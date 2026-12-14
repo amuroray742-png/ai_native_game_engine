@@ -73,6 +73,13 @@ namespace AiNative.Unity.Input.UI
             _navigation.Enable();
             session.ResolveOwner = Owner;
             session.IsUiSubmit = IsUiSubmit;
+            session.Sensitive = Sensitive;
+        }
+
+        public bool Sensitive()
+        {
+            GameObject selected = _system.currentSelectedGameObject;
+            return _focus != null || (selected != null && selected.GetComponentInParent<InputField>() != null);
         }
 
         private bool IsUiSubmit(InputControl control)
@@ -104,7 +111,10 @@ namespace AiNative.Unity.Input.UI
         private string Owner(int id, Vector2 point)
         {
             GameObject? hit = Hit(point);
-            return hit == null ? (_blocked > 0 ? "Blocked" : "Scene") : "UI/" + hit.name;
+            if (hit == null) { return _blocked > 0 ? "Blocked" : "Scene"; }
+            if (hit.GetComponentInParent<InputField>() != null) { return "Sensitive"; }
+            ControlId marker = hit.GetComponentInParent<ControlId>();
+            return marker == null ? "UI" : marker.Id;
         }
 
         public IDisposable Block(string owner, string context = "Gameplay", int priority = 10)
@@ -146,6 +156,7 @@ namespace AiNative.Unity.Input.UI
             _focus?.Dispose();
             _session.ResolveOwner = null;
             _session.IsUiSubmit = null;
+            _session.Sensitive = null;
             if (_module != null) { _module.enabled = false; Object.Destroy(_module); }
             _navigation.Disable();
             foreach (InputActionReference item in _references) { Object.Destroy(item); }

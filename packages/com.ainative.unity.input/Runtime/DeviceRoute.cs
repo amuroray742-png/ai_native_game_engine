@@ -13,7 +13,7 @@ namespace AiNative.Unity.Input
         private readonly DeviceInput _session;
         private readonly InputBinding _binding;
         private readonly DeviceParameters _tuning;
-        private readonly bool _composite;
+        private readonly bool _composite, _keyboard;
         private InputDevice? _device;
 
         internal DeviceRoute(DeviceInput session, InputActionMap map, BindingDefinition row,
@@ -21,6 +21,7 @@ namespace AiNative.Unity.Input
         {
             _session = session;
             _binding = binding;
+            _keyboard = row.Device == "Keyboard";
             _composite = !string.IsNullOrEmpty(row.Group);
             _tuning = tuning;
             InputAction action = map.AddAction(binding.Id, InputActionType.PassThrough);
@@ -44,6 +45,11 @@ namespace AiNative.Unity.Input
             return "<" + row.Device + ">/" + char.ToLowerInvariant(name[0]) + name.Substring(1);
         }
 
+        internal void SuspendKeyboard()
+        {
+            if (_keyboard) { _binding.Cancel("TextFocus", false); }
+        }
+
         internal void Disconnect(InputDevice device)
         {
             if (device == _device) { _binding.Cancel("Disconnect", requireNeutral: false); }
@@ -53,6 +59,16 @@ namespace AiNative.Unity.Input
         {
             _device = context.control.device;
             double time = _session.Now;
+            if (_device is Keyboard && _session.TextFocused()) { return; }
+            if (_session.Player.History is InputHistory history)
+            {
+                InputControl control = context.control;
+                Vector2 value = control is InputControl<Vector2> vector ? vector.ReadUnprocessedValue() :
+                    new Vector2(control is InputControl<float> scalar ? scalar.ReadUnprocessedValue() : 0, 0);
+                history.Add(new InputRecord { Stage = InputStage.Device, Time = time,
+                    Action = _device is Keyboard ? "Keyboard" : _device is Gamepad ? "Gamepad" : _device.layout,
+                    Binding = control.name, X = value.x, Y = value.y });
+            }
             if (_binding.Action is ButtonAction)
             {
                 bool pressed = context.ReadValueAsButton();

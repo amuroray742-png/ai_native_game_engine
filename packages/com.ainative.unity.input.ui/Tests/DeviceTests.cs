@@ -41,6 +41,68 @@ namespace InputAcceptance
 
         private DeviceInput Create() => new(new InputProfiles(Defaults()).Effective, new InputActionKey[] { _jump, _move, _point });
 
+        [UnityTest]
+        public IEnumerator ReplaysMappedKeysThroughVirtualDevice()
+        {
+            InputRecording Record(DeviceInput device) => new InputRecording
+            {
+                Configuration = "fixture", Start = "Neutral", Layout = "keys",
+                Width = Screen.width, Height = Screen.height, Records = device.Player.History.Copy()
+            };
+            InputRecording tape;
+            using (DeviceInput input = Create())
+            {
+                input.Player.History = new InputHistory();
+                Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+                Press(keyboard.spaceKey);
+                yield return null;
+                Assert.True(input.Sample().WasPressed(_jump));
+                Release(keyboard.spaceKey);
+                yield return null;
+                input.Sample();
+                tape = Record(input);
+                InputSystem.RemoveDevice(keyboard);
+            }
+            using DeviceInput replay = Create();
+            replay.Player.History = new InputHistory();
+            using var device = new DevicePlayback(tape, "fixture", "keys");
+            double time = replay.Now;
+            for (int i = 0; i < 10 && !device.Finished; i++)
+            {
+                device.Advance(time + i);
+                yield return null;
+                replay.Sample();
+            }
+            Assert.True(device.Finished && device.Result.Matched);
+            Assert.True(replay.Player.Buffer.TryConsume(_jump));
+            var comparison = InputReplay.Devices(tape, Record(replay));
+            Assert.True(comparison.Matched, comparison.Reason);
+        }
+
+        [UnityTest]
+        public IEnumerator TextFocusExcludesKeyboardEvents()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            using DeviceInput input = Create();
+            var root = new GameObject("Events", typeof(EventSystem));
+            using var bridge = new InputUiBridge(root.GetComponent<EventSystem>(), input, Defaults());
+            try
+            {
+                bridge.TextFocus(true);
+                input.Player.History = new InputHistory();
+                Press(keyboard.spaceKey);
+                yield return null;
+                Release(keyboard.spaceKey);
+                yield return null;
+                Assert.False(input.Sample().WasPressed(_jump));
+                var rows = input.Player.History.Copy();
+                Assert.True(rows.Any(e => e.Stage == InputStage.Redacted));
+                Assert.False(rows.Any(e => e.Stage == InputStage.Mapped || e.Stage == InputStage.Device));
+                Assert.True(input.Player.History.Incomplete);
+            }
+            finally { Object.Destroy(root); }
+        }
+
         [Test]
         public void TapsAndDisconnect()
         {

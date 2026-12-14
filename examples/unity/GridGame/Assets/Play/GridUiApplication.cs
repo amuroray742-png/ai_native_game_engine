@@ -115,6 +115,19 @@ namespace AiNative.Examples.GridGame.Play
             input.transform.SetParent(transform, false);
             Events = input.AddComponent<EventSystem>();
             Controls = new GameInput(Events, GameActions.All, "GridGame");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            Controls.Tick = () => _windowOwner is GridRemotePanel panel ?
+                panel.GetComponent<GridRemoteController>().Session?.Tick : _current?.Frame?.Tick;
+            Controls.Conditions = new[] { "GridMenu.Ready", "Grid.Ready", "Grid.Selected", "GridRemote.Ready" };
+            Controls.Condition = condition => condition switch
+            {
+                "GridMenu.Ready" => _windowOwner is GridMenuScene && Idle,
+                "Grid.Ready" => _current?.Ready == true && _current.Settled,
+                "Grid.Selected" => _current?.Selected != null,
+                "GridRemote.Ready" => _windowOwner is GridRemotePanel panel && panel.GetComponent<GridRemoteController>().CanAct,
+                _ => false
+            };
+#endif
             var core = AiNative.UnityCore.Core.Inst;
             Assets = new AssetsModule();
             UI = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(900, 650)), Events);

@@ -23,6 +23,17 @@ namespace AiNative.Input
         private double _time;
         private bool _disposed;
         public InputBuffer Buffer { get; }
+        public InputHistory? History { get => Buffer.History; set => Buffer.History = value; }
+        internal InputBinding Binding(string id) => _bindings[id];
+        internal InputActionKey Key(string id)
+        {
+            foreach (InputActionKey key in _actions.Keys)
+            {
+                if (key.Id == id)
+                { return key; }
+            }
+            throw new ArgumentException(nameof(id));
+        }
 
         private struct PendingInput
         {
@@ -127,10 +138,14 @@ namespace AiNative.Input
                     foreach (InputBinding binding in state.Bindings)
                     { Cancel(binding, blocker, state.Resume == ResumeMode.WaitForNeutral); }
                 }
+                if (state.Blocker != blocker)
+                { History?.Add(new InputRecord { Stage = InputStage.Blocker, Action = pair.Key.Id, Detail = blocker }); }
                 state.Blocker = blocker;
             }
         }
 
+        public Vector2 Value(InputActionKey key) => _actions[key].Value;
+        public string Context(InputActionKey key) => _actions[key].Context;
         public string? Blocker(InputActionKey key) => _actions[key].Blocker;
         public InputSource Owner(InputActionKey key) => _actions[key].Owner;
         public ControlMode Control(InputActionKey key) => _actions[key].Mode;
@@ -145,6 +160,7 @@ namespace AiNative.Input
             {
                 throw new ArgumentException("Invalid control mode.");
             }
+            History?.Add(new InputRecord { Stage = InputStage.Control, Action = action?.Id, Source = owner, Contact = (int)mode });
             if (action != null)
             { SetControl(_actions[action], owner, mode); }
             else
@@ -182,6 +198,15 @@ namespace AiNative.Input
             CheckAlive();
             if (string.IsNullOrWhiteSpace(reason))
             { throw new ArgumentException(nameof(reason)); }
+            History?.Add(new InputRecord
+            {
+                Stage = InputStage.Cancel,
+                Action = binding.Action.Id,
+                Binding = binding.Id,
+                Source = binding.Source,
+                Detail = reason,
+                Flag = requireNeutral
+            });
             // 保留撤销在采样批次中的位置。先接手的另一来源不能因此多触发一次按下。
             if (binding.CancelReason == null)
             {
@@ -206,6 +231,30 @@ namespace AiNative.Input
             if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
             { throw new ArgumentOutOfRangeException(nameof(value)); }
             MoveClock(time);
+            if (History != null)
+            {
+                PointerSample? contact = pointer ?? gesture?.Pointer;
+                History.Add(new InputRecord
+                {
+                    Stage = InputStage.Mapped,
+                    Time = time,
+                    Binding = binding.Id,
+                    Action = binding.Action.Id,
+                    Source = binding.Source,
+                    X = value.X,
+                    Y = value.Y,
+                    Contact = contact?.Id ?? 0,
+                    Phase = contact?.Phase ?? default,
+                    Detail = contact?.Owner,
+                    Gesture = gesture?.Kind ?? default,
+                    Other = gesture?.OtherId ?? 0,
+                    Flag = gesture?.OtherId != null,
+                    DeltaX = gesture?.Delta.X ?? 0,
+                    DeltaY = gesture?.Delta.Y ?? 0,
+                    Scale = gesture?.Scale ?? 0,
+                    Radians = gesture?.Radians ?? 0
+                });
+            }
             string? denial = binding.State.Denial(binding.Source);
             if (binding.State.Merge != MergeMode.Delta && pointer == null && gesture == null)
             {
@@ -289,7 +338,9 @@ namespace AiNative.Input
             _omitted = 0;
             _count = 0;
             _lost = 0;
-            return new InputFrame(data);
+            var frame = new InputFrame(data);
+            History?.Sample(frame);
+            return frame;
         }
 
         public void Dispose()

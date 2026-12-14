@@ -20,6 +20,10 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly ArenaSeat[] _seats = { new(), new(), new(), new() };
         private Vector2Int _lastStick;
         private bool _jump;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+        internal Func<AiNative.Input.InputHistory?>? History;
+        private readonly Dictionary<long, (long Session, long Request)> _submitted = new();
+#endif
 
 #if UNITY_EDITOR
         internal TrialControls Trials { get; }
@@ -38,6 +42,7 @@ namespace AiNative.Examples.PhysicsPlay
             Trials = new TrialControls(module, game, local, () => SandboxIdentity.Read(module), (next, _) =>
             {
                 _host.Replace(() => (ArenaHost)next);
+                _submitted.Clear();
                 SyncSeats();
                 var player = State.Players[0];
                 _lastStick = new Vector2Int(player.StickX, player.StickZ);
@@ -61,9 +66,23 @@ namespace AiNative.Examples.PhysicsPlay
             HudChanged = false;
             if (State.OutcomeTick.HasValue) { return; }
             int cooldown = Cooldown;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            var history = History?.Invoke();
+            history?.Add(new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Decision,
+                Action = "jump", Tick = State.Tick + 1, Sequence = _host.Realtime!.Current.Submitted + _submitted.Count + 1,
+                X = _lastStick.x, Y = _lastStick.y, Flag = CanSteer, Other = cooldown });
+#endif
             if (CanSteer && (_jump || stick != _lastStick))
             {
-                _host.Submit(new ArenaInput(0, stick.x, stick.y, _jump));
+                long sequence = _host.Submit(new ArenaInput(0, stick.x, stick.y, _jump));
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+                if (history != null)
+                {
+                    _submitted[sequence] = (history.Session, history.Request);
+                    history.Add(new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Command, Detail = "ArenaInput",
+                        Sequence = sequence, Tick = State.Tick + 1, X = stick.x, Y = stick.y, Flag = _jump, Other = cooldown });
+                }
+#endif
                 _lastStick = stick;
             }
             _jump = false;
@@ -83,7 +102,19 @@ namespace AiNative.Examples.PhysicsPlay
             SyncSeats();
             HudChanged |= cooldown != Cooldown;
             // HUD 直接读取当前记分板。
-            while (_host.Realtime!.TakeEvents() != null) { }
+            while (_host.Realtime!.TakeEvents() is PresentationEvents batch)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+                for (int i = 0; i < batch.Inputs.Count; i++)
+                {
+                    var input = batch.Inputs[i];
+                    if (!_submitted.Remove(input.Sequence, out var source)) { continue; }
+                    history?.Add(new AiNative.Input.InputRecord { Stage = AiNative.Input.InputStage.Settled,
+                        Tick = batch.Tick, Sequence = input.Sequence, Session = source.Session, Request = source.Request,
+                        Flag = input.Result.Succeeded });
+                }
+#endif
+            }
         }
 
         private void SyncSeats()

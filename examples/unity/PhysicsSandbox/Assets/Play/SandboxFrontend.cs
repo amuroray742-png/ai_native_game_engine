@@ -58,7 +58,38 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _app = FindFirstObjectByType<SandboxApplication>() ?? SandboxApplication.Create();
             _app.Attach(this);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            _app.Controls.ReleaseVirtual = device => Stick?.ReleaseDevice(device);
+            _app.Controls.Tick = () => OnlineMode ? Session.Tick : Local?.State.Tick;
+            _app.Controls.Conditions = new[] { "MainMenu.Ready", "Battle.Ready", "Battle.Moving", "Battle.Jumped",
+                "Battle.Stopped", "ExitConfirm.Visible", "MainMenu.Released" };
+            _app.Controls.Condition = ObserveInput;
+            _app.Controls.Translate = TranslateInput;
+#endif
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+        private bool ObserveInput(string condition) => condition switch
+        {
+            "MainMenu.Ready" => _app.State == SandboxLoadState.Ready && !OnlineMode && Local == null,
+            "MainMenu.Released" => !OnlineMode && Local == null && _display == null &&
+                AiNative.Physics.Jolt.JoltWorldFactory.ActiveWorldCount == 0,
+            "Battle.Ready" => CanSteer && _block == null,
+            "Battle.Moving" => CanSteer && Stick != null && Stick.Sample != Vector2Int.zero,
+            "Battle.Stopped" => Stick != null && Stick.Sample == Vector2Int.zero,
+            "Battle.Jumped" => CanSteer && JumpCooldown > 0,
+            "ExitConfirm.Visible" => _blockReason == "ExitConfirm",
+            _ => false
+        };
+
+        private static InputRecord TranslateInput(InputFrame frame, bool ready)
+        {
+            var move = frame.Read(GameActions.Move);
+            SandboxInputFrame.QuantizeStick(move.X, move.Y, out int x, out int z);
+            return new InputRecord { Stage = InputStage.Command, Detail = "ArenaInput", X = x, Y = z,
+                Flag = ready && frame.WasPressed(GameActions.Jump) };
+        }
+#endif
 
         internal void Initialize(GameObject box, GameObject sphere)
         {
@@ -70,6 +101,9 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null) { return; }
             Local = new LocalArenaMatch((ulong)DateTime.UtcNow.Ticks);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            Local.History = () => Devices.Player.History;
+#endif
 #if UNITY_EDITOR
             Local.Trials.Switched += RedrawTrial;
 #endif
@@ -94,6 +128,9 @@ namespace AiNative.Examples.PhysicsPlay
         {
             if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null) { return; }
             Session = new SandboxRemoteSession(client, _inputResendIntervalSteps, ReadStick, _inputSlackSteps);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            Session.History = () => Devices.Player.History;
+#endif
             Session.Frame += Frame;
             Session.Changed += Refresh;
             OnlineMode = true;
@@ -309,6 +346,15 @@ namespace AiNative.Examples.PhysicsPlay
             _block?.Dispose();
             _block = null;
             _blockReason = null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            if (_app != null)
+            {
+                _app.Controls.ReleaseVirtual = null;
+                _app.Controls.Tick = null;
+                _app.Controls.Condition = null;
+                _app.Controls.Translate = null;
+            }
+#endif
             if (_app != null) { _app.Detach(this); }
         }
     }

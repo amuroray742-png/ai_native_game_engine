@@ -23,6 +23,7 @@ namespace AiNative.Unity.Input
         public PointerTracker Pointers { get; } = new();
         public Func<int, Vector2, string>? ResolveOwner { get; set; }
         public Func<string, GestureKind>? EnabledGestures { get; set; }
+        public Func<bool>? Sensitive { get; set; }
         public Func<InputControl, bool>? IsUiSubmit { get; set; }
         internal bool Focused { get; private set; } = true;
         private double _time;
@@ -31,7 +32,7 @@ namespace AiNative.Unity.Input
         public static string ControlPath(BindingDefinition binding) => DeviceRoute.Path(binding);
         public string ExportActions() => _map.ToJson();
 
-        public DeviceInput(InputDocument effective, IReadOnlyList<InputActionKey> keys)
+        public DeviceInput(InputDocument effective, IReadOnlyList<InputActionKey> keys, bool listen = true)
         {
             try
             {
@@ -67,6 +68,7 @@ namespace AiNative.Unity.Input
                         _routes.Add(new DeviceRoute(this, _map, row, binding, tuning, effective.Bindings));
                     }
                 }
+                if (!listen) { return; }
                 Pointers.Gesture += OnGesture;
                 _map.Enable();
                 InputSystem.onDeviceChange += OnDevice;
@@ -92,11 +94,30 @@ namespace AiNative.Unity.Input
 
         private void OnGesture(GestureSample gesture)
         {
-            if (_gestures.TryGetValue(gesture.Kind.ToString(), out InputBinding binding)) { binding.Set(gesture, Now); }
+            Player.History?.Add(new InputRecord { Stage = InputStage.Gesture, Time = Now, Gesture = gesture.Kind,
+                Contact = gesture.Pointer.Id, Other = gesture.OtherId ?? 0, Detail = gesture.Pointer.Owner,
+                X = gesture.Center.X, Y = gesture.Center.Y, DeltaX = gesture.Delta.X, DeltaY = gesture.Delta.Y,
+                Radians = gesture.Radians, Scale = gesture.Scale });
+            if (_gestures.Count != 0 && _gestures.TryGetValue(gesture.Kind.ToString(), out InputBinding binding)) { binding.Set(gesture, Now); }
+        }
+
+        private bool _typing;
+        internal bool TextFocused()
+        {
+            bool focused = Sensitive?.Invoke() == true;
+            if (focused && !_typing)
+            {
+                // 进入文本框统一撤销所有键盘绑定。焦点期间不按键名生成取消记录。
+                foreach (DeviceRoute route in _routes) { route.SuspendKeyboard(); }
+                Player.History?.Add(new InputRecord { Stage = InputStage.Redacted, Time = Now });
+            }
+            _typing = focused;
+            return focused;
         }
 
         public InputFrame Sample()
         {
+            TextFocused();
             Pointers.Advance(Now);
             return Player.Sample(Now);
         }
