@@ -1,5 +1,7 @@
 # 工程路线图
 
+第四阶段的[客户端本地化](localization.md)复用 Excel 配置工具，已接入 GridGame 和 PhysicsSandbox。新增语言时随目标平台复验字体与排版。
+
 第四阶段在[配置管理](configuration.md)之后交付 Input 输入系统。[七个 PR](input-review.md#q53-交付顺序)覆盖纯 C# 输入库、Excel、Unity 适配、两款示例、Agent、回放与编辑工具。[使用和验收](input-tools.md)列出复现入口及证据边界。Windows 图形执行机、实体手柄与移动设备仍待验收。
 
 2026-12-01 已完成 JSON v1 与 Protobuf v2 的六对 Windows 六进程业务负载对照，并对首次登录和入房分别补测。查房帧缩小约 71%，两版的断线恢复耗时接近。当前保留服务器实现与重连策略。PhysicsSandbox 单机球赛与本地联机部署见[试玩说明](../examples/unity/PhysicsSandbox/README.md)。[实测报告与原始证据](server-protocol-load-comparison.md) · [全仓验收索引](acceptance-index.md)

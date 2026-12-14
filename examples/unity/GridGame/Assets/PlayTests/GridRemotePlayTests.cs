@@ -101,6 +101,7 @@ namespace AiNative.Examples.GridGame.PlayTests
 
             // 重连后的第一次攻击必须通过真实设备映射、UI 归属与可交互棋盘。
             yield return Wait(() => a.CanAct, "Reconnected board is not ready");
+            long firstFrame = a.Application.Controls.History!.Frame;
             var mouse = InputSystem.AddDevice<Mouse>();
             try
             {
@@ -115,7 +116,15 @@ namespace AiNative.Examples.GridGame.PlayTests
                 }
             }
             finally { InputSystem.RemoveDevice(mouse); }
-            yield return Wait(() => a.DisplayedTick == 2 && b.DisplayedTick == 2, "Reconnected input did not reach both boards");
+            string InputDetails()
+            {
+                var records = a.Application.Controls.History!.Copy().Where(e => e.Frame >= firstFrame &&
+                    e.Stage is AiNative.Input.InputStage.Device or AiNative.Input.InputStage.Hit or AiNative.Input.InputStage.Cancel);
+                return $"A={a.DisplayedTick} B={b.DisplayedTick} focus={Application.isFocused} " +
+                    string.Join(", ", records.Take(20).Select(e => $"{e.Frame}/{e.Stage}/{e.Phase}/{e.Detail} ({e.X},{e.Y})"));
+            }
+            yield return Wait(() => a.DisplayedTick == 2 && b.DisplayedTick == 2,
+                "Reconnected input did not reach both boards", InputDetails);
             RecordBoth("tick", 2);
             yield return Step(3, a, a.EndTurn);
             yield return Step(4, b, () => SelectAndTarget(b, 2, 1));
@@ -127,7 +136,11 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.AreEqual(Side.A, owner.View!.Winner);
             Assert.AreEqual(Side.A, guest.View!.Winner);
             StringAssert.Contains("A", a.TurnText);
+            a.Application.Language.Select("zh-CN");
             StringAssert.Contains("胜利", a.TurnText);
+            a.Application.Language.Select("en");
+            Assert.AreEqual("A wins", a.TurnText);
+            a.Application.Language.Select("zh-CN");
             Assert.AreEqual(a.TurnText, b.TurnText);
             File.WriteAllText(Path.Combine(output!, "remote-frames.json"), JsonSerializer.Serialize(frames));
             // 可见客户端重连并显示最终棋盘。叠加加载的对手场景省略交互面板。

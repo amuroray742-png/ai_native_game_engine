@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.UnityCore.Assets;
 using AiNative.Unity.Input.UI;
+using AiNative.Unity.Localization;
 using AiNative.UnityCore.UI;
 using AiNative.UnityCore.Network;
 using AiNative.Multiplayer.Protocol.Serialization;
@@ -23,7 +24,7 @@ namespace AiNative.Examples.PhysicsPlay
         private UIModule _ui = null!;
         private AppCore _core = null!;
         private SandboxFrontend? _owner;
-        private Font _font = null!;
+        public GameLanguage Language { get; private set; } = null!;
         internal GameInput Controls { get; private set; } = null!;
         internal IMessageClient Messages { get; private set; } = null!;
         private AssetScope? _bodyScope;
@@ -63,7 +64,7 @@ namespace AiNative.Examples.PhysicsPlay
                 matchWidthOrHeight: .55f), input);
             _ui.Register(new UIWindowDefinition<SandboxFrontView>("Assets/Presentation/SandboxFrontView", UIRole.Page,
                 (view, _) => new SandboxFrontPresenter(view, _owner!, this)));
-            _font = Font.CreateDynamicFontFromOSFont(new[] { "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Arial Unicode MS" }, 20);
+            Language = new GameLanguage("PhysicsSandbox");
             var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
             Messages = network;
             var core = AppCore.Inst;
@@ -78,11 +79,6 @@ namespace AiNative.Examples.PhysicsPlay
                 _ui.TryGet<SandboxFrontView>(out var page, out _))
             { _arenaCamera.Fit(camera, (RectTransform)page.arenaStatus.transform.parent, floor); }
             else { _arenaCamera.Restore(); }
-        }
-
-        internal void ApplyFont(UIView view)
-        {
-            foreach (var text in view.GetComponentsInChildren<Text>(true)) { text.font = _font; }
         }
 
         internal void Attach(SandboxFrontend scene, bool reloadCatalog = false)
@@ -134,7 +130,7 @@ namespace AiNative.Examples.PhysicsPlay
                     _errorView = gameObject.AddComponent<SandboxStartupError>();
                     string message = error is AssetException asset
                         ? $"{asset.Code} {asset.Address} {asset.Message}" : failure.Message;
-                    _errorView.Show(message, Retry);
+                    _errorView.Show(Language, message, Retry);
                 }
                 Debug.LogException(failure);
             }
@@ -198,6 +194,7 @@ namespace AiNative.Examples.PhysicsPlay
         private void OnDestroy()
         {
             Controls?.Dispose();
+            Language?.Dispose();
             _arenaCamera.Restore();
             _owner = null;
             _lifetime?.Cancel();

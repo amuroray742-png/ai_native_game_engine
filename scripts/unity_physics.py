@@ -9,6 +9,7 @@ import tempfile
 
 from game_native import compatible_native
 from input_config import prepare_input
+from localization import prepare_localization
 from unity_grid import ROOT
 from unity_packages import copy_verification_project, local_packages, verification_workspace
 
@@ -57,7 +58,7 @@ def prepare(*, desktop=True):
         validate_desktop_bridge(native, library.name)
 
     plugins = PROJECT / "Assets/Plugins"
-    allowed = {name + ".dll" for name in (*MANAGED, *NETWORK)} | {"ainative_jolt.dll", "AiNative.Input.dll"}
+    allowed = {name + ".dll" for name in (*MANAGED, *NETWORK)} | {"ainative_jolt.dll", "AiNative.Input.dll", "AiNative.Localization.dll"}
     extra = {p.name for p in plugins.rglob("*.dll")} - allowed
     if extra:
         raise ValueError(f"Unexpected PhysicsSandbox plugins: {sorted(extra)}")
@@ -71,6 +72,7 @@ def prepare(*, desktop=True):
         for name in (*MANAGED, *NETWORK):
             copy(published / (name + ".dll"), plugins / "AiNative" / (name + ".dll"))
     prepare_input(PROJECT)
+    prepare_localization(PROJECT)
     if not desktop:
         return
     copy(library, plugins / ("macOS" if mac else "x86_64") / library.name)

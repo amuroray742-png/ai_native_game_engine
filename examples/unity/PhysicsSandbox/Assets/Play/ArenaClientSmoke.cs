@@ -64,6 +64,7 @@ namespace AiNative.Examples.PhysicsPlay
                 long menuBytes = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
                 var view = FindFirstObjectByType<SandboxFrontView>();
                 var game = FindFirstObjectByType<SandboxFrontend>();
+                FindFirstObjectByType<SandboxApplication>().Language.Select("zh-CN");
                 await ArenaSmokeUi.Click(view.online);
                 _session = game.Session;
                 if (contactScenario != null)

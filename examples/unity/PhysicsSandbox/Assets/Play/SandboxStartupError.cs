@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using AiNative.Unity.Localization;
 using UnityEngine;
 
 namespace AiNative.Examples.PhysicsPlay
@@ -8,18 +9,22 @@ namespace AiNative.Examples.PhysicsPlay
     internal sealed class SandboxStartupError : MonoBehaviour
     {
         private string _message = "";
+        private GameLanguage _language = null!;
         private Action _retry = null!;
 
-        internal void Show(string message, Action retry)
+        internal void Show(GameLanguage language, string message, Action retry)
         {
-            _message = "Unable to load ball match.\n" + message;
+            _language = language;
+            _message = message;
             _retry = retry;
         }
 
         private void OnGUI()
         {
-            GUI.Box(new Rect(16, 16, Screen.width - 32, 96), _message);
-            if (GUI.Button(new Rect(24, 76, 120, 30), "Retry")) { _retry(); }
+            var box = new GUIStyle(GUI.skin.box) { font = _language.CurrentFont };
+            var button = new GUIStyle(GUI.skin.button) { font = _language.CurrentFont };
+            GUI.Box(new Rect(16, 16, Screen.width - 32, 96), _language[TextKeys.StartupFailure] + "\n" + _message, box);
+            if (GUI.Button(new Rect(24, 76, 120, 30), _language[TextKeys.Retry], button)) { _retry(); }
         }
     }
 }

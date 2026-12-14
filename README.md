@@ -8,6 +8,7 @@ GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
+| 翻译游戏界面或切换语言 | [本地化与 Excel 配表](docs/localization.md)覆盖 GridGame 和 PhysicsSandbox 的菜单、对局与联机界面 |
 | 在自己的仓库开发游戏 | 运行 `python scripts/game.py create ../MyGame`，按提示选择单人／多人和 Jolt 物理。打开 `MyGame/Unity` 并按 Play 即可试玩计分小游戏。需要 Git、Python 3.9+、本仓库指定的 .NET SDK 和 Unity 6000.3.23f1。[改规则、添加功能与升级](templates/singleplayer/README.md) |
 | 在命令行完成并回放一局 | [运行单机示例](#运行)；Unity 操作见 [GridGame](examples/unity/GridGame/README.md) 和 [PhysicsSandbox](examples/unity/PhysicsSandbox/README.md) |
 | 在本机玩双人 GridGame | [启动六进程服务器](examples/server/GridGame/README.md)，再按[双人联机步骤](examples/unity/GridGame/README.md#双人联机)连接两个客户端 |

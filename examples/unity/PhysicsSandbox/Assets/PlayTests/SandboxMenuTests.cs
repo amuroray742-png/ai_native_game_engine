@@ -17,6 +17,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using Phase = UnityEngine.InputSystem.TouchPhase;
@@ -25,10 +26,92 @@ namespace AiNative.Examples.PhysicsPlayTests
 {
     public sealed class SandboxMenuTests
     {
+        // 仅隔离验收中的虚拟设备用例需要脱离 Game 视图焦点。保留真实事件队列和 uGUI 命中流程。
+        private sealed class VirtualInputScope : System.IDisposable
+        {
 #if UNITY_EDITOR
+            private readonly InputSettings _settings;
+            private readonly InputSettings.EditorInputBehaviorInPlayMode _routing;
+            private readonly InputSettings.BackgroundBehavior _background;
+
+            public VirtualInputScope()
+            {
+                if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("AINATIVE_ISOLATED_CATALOG"))) { return; }
+                // 替换整个 settings 会让 Input System 销毁当前的临时配置。只保存并还原两项值。
+                _settings = InputSystem.settings;
+                _routing = _settings.editorInputBehaviorInPlayMode;
+                _background = _settings.backgroundBehavior;
+                _settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                _settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            }
+#endif
+
+            public void Dispose()
+            {
+#if UNITY_EDITOR
+                if (_settings == null) { return; }
+                _settings.backgroundBehavior = _background;
+                _settings.editorInputBehaviorInPlayMode = _routing;
+#endif
+            }
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator LanguageSwitchUpdatesTheMenuScoreAndExitDialog()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var view = Object.FindFirstObjectByType<SandboxFrontView>();
+            var language = Object.FindFirstObjectByType<SandboxApplication>().Language;
+            const string preference = "AiNative.Language.PhysicsSandbox";
+            bool saved = PlayerPrefs.HasKey(preference);
+            string original = PlayerPrefs.GetString(preference);
+            try
+            {
+                language.Select("zh-CN");
+                var button = view.menu.transform.Find("Language").GetComponent<Button>();
+                yield return ArenaSmokeUi.Click(button).ToCoroutine();
+                Assert.AreEqual("en", language.Current);
+                Assert.AreEqual("Multiplayer", view.online.GetComponentInChildren<Text>().text);
+                var folder = System.Environment.GetEnvironmentVariable("AINATIVE_PHYSICS_EVIDENCE");
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    yield return new WaitForEndOfFrame();
+                    var image = ScreenCapture.CaptureScreenshotAsTexture();
+                    File.WriteAllBytes(Path.Combine(folder, "menu-en.png"), image.EncodeToPNG());
+                    Object.Destroy(image);
+                }
+                view.single.onClick.Invoke();
+                var game = Object.FindFirstObjectByType<SandboxFrontend>();
+                var match = game.Local;
+                StringAssert.Contains("You", view.lives[0].text);
+                Assert.AreEqual("Solo match", view.arenaStatus.text);
+                view.arenaLeave.onClick.Invoke();
+                Assert.AreEqual("Exit this match?", view.question.text);
+                language.Select("zh-CN");
+                Assert.AreEqual("确定退出这场球赛？", view.question.text);
+                Assert.AreSame(match, game.Local);
+                Assert.True(view.dialog.activeInHierarchy);
+                view.cancel.onClick.Invoke();
+                StringAssert.Contains("我", view.lives[0].text);
+                view.arenaLeave.onClick.Invoke();
+                view.confirm.onClick.Invoke();
+                Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+            }
+            finally
+            {
+                if (saved) { PlayerPrefs.SetString(preference, original); }
+                else { PlayerPrefs.DeleteKey(preference); }
+                PlayerPrefs.Save();
+                language.Select("zh-CN");
+            }
+        }
+
         [UnityTest]
         public IEnumerator InterruptedReplayReleasesItsCapturedStick()
         {
+            using var routing = new VirtualInputScope();
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
             yield return Window<SandboxFrontView>();
             var view = Object.FindFirstObjectByType<SandboxFrontView>();
@@ -74,6 +157,7 @@ namespace AiNative.Examples.PhysicsPlayTests
         [UnityTest]
         public IEnumerator BindingTrialKeepsUiAndGameplayTogetherAndReverts()
         {
+            using var routing = new VirtualInputScope();
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
             yield return Window<SandboxFrontView>();
             GameInput game = Object.FindFirstObjectByType<SandboxApplication>().Controls;
@@ -184,6 +268,7 @@ namespace AiNative.Examples.PhysicsPlayTests
         [UnityTest]
         public IEnumerator ScriptedAgentDrivesMatchAndReleasesOwnership()
         {
+            using var routing = new VirtualInputScope();
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
             yield return Window<SandboxFrontView>();
             yield return null;
@@ -204,9 +289,9 @@ namespace AiNative.Examples.PhysicsPlayTests
                         for (int i = System.Math.Max(0, game.History.Count - 22); i < game.History.Count; i++)
                         {
                             var record = game.History[i];
-                            Debug.Log($"{record.Frame} {record.Stage} {record.Action} {record.Binding} {record.Detail} {record.X} {record.Y}");
+                            Debug.Log($"{record.Frame} {record.Stage} {record.Phase} {record.Action} {record.Binding} {record.Detail} {record.X} {record.Y}");
                         }
-                        Assert.Fail(line);
+                        Assert.Fail($"{line} frame={Time.frameCount} focus={Application.isFocused} uiFocus={EventSystem.current.isFocused}");
                     }
                     Assert.AreEqual(++replies, reply.id);
                     if (reply.id == 24)
@@ -225,6 +310,7 @@ namespace AiNative.Examples.PhysicsPlayTests
         [UnityTest]
         public IEnumerator TimeoutAndReclaimCancelUnsubmittedMotion()
         {
+            using var routing = new VirtualInputScope();
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
             yield return Window<SandboxFrontView>();
             yield return null;
@@ -264,6 +350,7 @@ namespace AiNative.Examples.PhysicsPlayTests
         [UnityTest]
         public IEnumerator VirtualDevicesPlayAndRespectExitConfirmation()
         {
+            using var routing = new VirtualInputScope();
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
             yield return Window<SandboxFrontView>();
             yield return null;
@@ -521,6 +608,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
             yield return Window<SandboxFrontView>();
             var view = Object.FindFirstObjectByType<SandboxFrontView>();
+            Object.FindFirstObjectByType<SandboxApplication>().Language.Select("zh-CN");
             Assert.True(view.menu.activeInHierarchy);
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             view.online.onClick.Invoke();

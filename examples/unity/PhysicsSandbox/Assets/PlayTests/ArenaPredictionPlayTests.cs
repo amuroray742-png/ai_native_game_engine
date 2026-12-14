@@ -357,6 +357,10 @@ namespace AiNative.Examples.PhysicsPlayTests
                 var world = ArenaFrame();
                 link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
                 Assert.True(view.arenaPrediction.isActiveAndEnabled);
+                var language = UnityEngine.Object.FindFirstObjectByType<SandboxApplication>().Language;
+                language.Select("en");
+                StringAssert.EndsWith("RTT Measuring", view.arenaFrames.text);
+                language.Select("zh-CN");
                 StringAssert.EndsWith("我的往返延迟 测量中", view.arenaFrames.text);
                 var label = view.arenaPrediction.GetComponentInChildren<UnityEngine.UI.Text>();
                 view.arenaPrediction.onClick.Invoke();

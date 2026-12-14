@@ -79,7 +79,7 @@ namespace AiNative.Examples.GridGame.Play
                 await Presented(game, 6);
                 result.completedTick = (int)game.Session.Tick;
                 Check(game.Frames.Presented.State.Winner == AiNative.GridGame.Side.A &&
-                    hud.GetComponentsInChildren<UnityEngine.UI.Text>().Any(label => label.text == "A 方胜利"),
+                    hud.GetComponentsInChildren<UnityEngine.UI.Text>().Any(label => label.text == TextKeys.Winner(app.Language, "A")),
                     "The final board did not show the winner.");
                 float resultShown = Time.realtimeSinceStartup;
                 menu = await GridSmokeInput.Window<GridMenu>();

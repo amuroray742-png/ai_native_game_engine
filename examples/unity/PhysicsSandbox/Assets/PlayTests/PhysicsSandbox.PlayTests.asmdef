@@ -12,7 +12,8 @@
     "AiNative.Unity.Multiplayer",
     "AiNative.Unity.Input",
     "AiNative.Unity.Input.UI",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "AiNative.Unity.Localization"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"
@@ -30,6 +31,7 @@
     "Google.Protobuf.dll",
     "AiNative.Multiplayer.Protocol.dll",
     "AiNative.PhysicsSandbox.Multiplayer.Protocol.dll",
-    "AiNative.Input.dll"
+    "AiNative.Input.dll",
+    "AiNative.Localization.dll"
   ]
 }

@@ -26,6 +26,9 @@
       },
       "ainative.config": {
         "type": "Project"
+      },
+      "ainative.localization": {
+        "type": "Project"
       }
     }
   }

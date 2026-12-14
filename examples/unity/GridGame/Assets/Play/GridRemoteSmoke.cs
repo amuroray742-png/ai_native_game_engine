@@ -171,7 +171,7 @@ namespace AiNative.Examples.GridGame.Play
                 foreach (JsonElement frame in _frames) { frame.WriteTo(writer); }
                 writer.WriteEndArray();
             }));
-            if (!_panel.turn.gameObject.activeInHierarchy || _panel.confirmation.activeSelf || _panel.turn.text != "A 方胜利") { throw new InvalidDataException("The final board did not show the winner."); }
+            if (!_panel.turn.gameObject.activeInHierarchy || _panel.confirmation.activeSelf || _panel.turn.text != TextKeys.Winner(_controller.Application.Language, "A")) { throw new InvalidDataException("The final board did not show the winner."); }
             float resultShown = Time.realtimeSinceStartup;
             await Until(() => session.RoomId == null && _controller.Display == null && _panel.form.activeInHierarchy &&
                 _panel.create.IsInteractable() && _panel.join.IsInteractable(), "automatic return to the connected lobby");

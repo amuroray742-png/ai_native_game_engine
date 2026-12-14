@@ -1,6 +1,7 @@
 #nullable enable
 using AiNative.Unity.Input.UI;
 using AiNative.UnityCore.UI;
+using UnityEngine.UI;
 
 namespace AiNative.Examples.GridGame.Play
 {
@@ -14,7 +15,6 @@ namespace AiNative.Examples.GridGame.Play
         private void Back() { if (_model.Connected) { _app.Navigate("GridGame"); } }
         public override void Bind()
         {
-            _app.ApplyFont(_view);
             ControlId.Assign(_view.back, "GridHud.Back");
             ControlId.Assign(_view.EndTurn, "GridHud.EndTurn");
             ControlId.Assign(_view.Restart, "GridHud.Restart");
@@ -22,11 +22,21 @@ namespace AiNative.Examples.GridGame.Play
             _view.EndTurn.onClick.AddListener(_model.EndTurn);
             _view.Restart.onClick.AddListener(_model.Restart);
         }
-        public override void Resume() { _model.Changed += Refresh; Refresh(); }
-        public override void Suspend() { _model.Changed -= Refresh; }
+        public override void Resume() { _model.Changed += Refresh; _app.Language.Changed += Translate; Translate(); }
+        public override void Suspend() { _model.Changed -= Refresh; _app.Language.Changed -= Translate; }
+
+        private void Translate()
+        {
+            var language = _app.Language;
+            language.ApplyFont(_view);
+            _view.back.GetComponentInChildren<Text>(true).text = language[TextKeys.Back];
+            _view.EndTurn.GetComponentInChildren<Text>(true).text = language[TextKeys.EndTurn];
+            _view.Restart.GetComponentInChildren<Text>(true).text = language[TextKeys.Restart];
+            Refresh();
+        }
         public override void Unbind()
         {
-            _model.Changed -= Refresh;
+            Suspend();
             if (_view == null) { return; }
             _view.back.onClick.RemoveListener(Back);
             _view.EndTurn.onClick.RemoveListener(_model.EndTurn);
@@ -36,7 +46,7 @@ namespace AiNative.Examples.GridGame.Play
         {
             if (_view == null) { return; }
             if (_model.Frame != null)
-            { _view.Show(_model.Frame, _model.Selected, _model.Feedback, _model.Settled); }
+            { _view.Show(_app.Language, _model.Frame, _model.Selected, _model.Feedback, _model.Settled); }
             else { _view.ShowFailure(_model.Feedback); }
             _view.SetConnected(_model.Connected && _model.Ready);
         }

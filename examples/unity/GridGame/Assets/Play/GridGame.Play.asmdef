@@ -13,6 +13,7 @@
     "AiNative.UnityCore.Config",
     "AiNative.Unity.Input",
     "AiNative.Unity.Input.UI",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "AiNative.Unity.Localization"
   ]
 }

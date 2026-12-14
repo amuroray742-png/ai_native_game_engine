@@ -1,0 +1,6 @@
+{
+  "name": "AiNative.Unity.Localization",
+  "references": ["UnityEngine.UI"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Localization.dll"]
+}

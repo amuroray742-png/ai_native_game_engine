@@ -1,6 +1,7 @@
 #nullable enable
 using System.Linq;
 using AiNative.Core;
+using AiNative.Unity.Localization;
 using AiNative.GridGame;
 using AiNative.UnityCore.UI;
 using UnityEngine;
@@ -19,14 +20,15 @@ namespace AiNative.Examples.GridGame.Play
         internal Button EndTurn => endTurn;
         internal Button Restart => restart;
 
-        internal void Show(Observation<GridGameView> frame, int? id, string feedback, bool settled)
+        internal void Show(GameLanguage language, Observation<GridGameView> frame, int? id, string feedback, bool settled)
         {
             var view = frame.State;
-            turn.text = view.Winner.HasValue ? $"{view.Winner} 方胜利" : $"{view.ActiveSide} 方行动   /   第 {view.TurnIndex} 回合";
-            counters.text = $"行动点 {view.ActionPoints}   ·   步数 {frame.Tick}";
+            turn.text = GridText.Turn(language, view);
+            counters.text = TextKeys.Counters(language, view.ActionPoints, frame.Tick);
             var unit = view.Units.FirstOrDefault(item => item.Id == id);
-            selection.text = view.Winner.HasValue ? "即将返回主菜单" :
-                unit == null ? feedback : $"{unit.Side}{unit.Id}    生命 {unit.Health}     {feedback}";
+            string message = GridText.Feedback(language, feedback);
+            selection.text = view.Winner.HasValue ? language[TextKeys.Returning] :
+                unit == null ? message : TextKeys.Selected(language, unit.Side, unit.Id, unit.Health, message);
             endTurn.interactable = settled && !view.Winner.HasValue;
         }
 

@@ -1,0 +1,118 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using AiNative.Localization;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace AiNative.Unity.Localization
+{
+    /// <summary>应用拥有一个实例。切换只刷新表现，只有显式确认才写入本机偏好。</summary>
+    public sealed class GameLanguage : IDisposable
+    {
+        private readonly TextCatalog _catalog;
+        private readonly string _preference;
+        private readonly Font _systemFont;
+        private readonly Font[] _fonts;
+        public Font CurrentFont => _fonts[_index];
+        private int _index;
+        public string Current => Languages[_index];
+        public IReadOnlyList<string> Languages => _catalog.Languages;
+        public event Action? Changed;
+
+        public GameLanguage(string game, string resource = "AiNativeLocalization")
+        {
+            _preference = "AiNative.Language." + game;
+            var source = Resources.Load<TextAsset>(resource);
+            if (source == null) { throw new InvalidOperationException("Missing language resource: " + resource); }
+            var table = JsonUtility.FromJson<TranslationTable>(source.text);
+            _catalog = new TextCatalog(table);
+            string initial = _catalog.Resolve(PlayerPrefs.GetString(_preference, Languages[0]));
+            _index = IndexOf(initial);
+            _systemFont = Font.CreateDynamicFontFromOSFont(new[]
+            {
+                "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Arial Unicode MS", "Arial"
+            }, 20);
+            _fonts = new Font[Languages.Count];
+            for (int i = 0; i < _fonts.Length; i++) { _fonts[i] = FontFor(table, i); }
+        }
+
+        public string this[string key] => _catalog.Get(Current, key);
+        public string Format(string key, params object?[] arguments) => _catalog.Get(Current, key, arguments);
+
+        private int IndexOf(string language)
+        {
+            for (int i = 0; i < Languages.Count; i++)
+            {
+                if (string.Equals(language, Languages[i], StringComparison.OrdinalIgnoreCase)) { return i; }
+            }
+            return -1;
+        }
+
+        private Font FontFor(TranslationTable table, int column)
+        {
+            string language = Languages[column];
+            var font = Resources.Load<Font>("Localization/Fonts/" + language);
+            if (font == null) { return _systemFont; }
+            // 同一语言可能混有默认译文。整套字体先检查静态字形，避免切换后回退文本显示方框。
+            foreach (TranslationRow row in table.Rows)
+            {
+                string value = row.Values[column];
+                if (string.IsNullOrWhiteSpace(value)) { value = row.Values[0]; }
+                foreach (char character in value)
+                {
+                    if (char.IsWhiteSpace(character) || font.HasCharacter(character)) { continue; }
+                    Debug.LogWarning($"Font {font.name} lacks U+{(int)character:X4} for {language}/{row.Key}. Using system font.");
+                    return _systemFont;
+                }
+            }
+            return font;
+        }
+
+        /// <summary>未声明的语言返回 false 且不改动偏好。切换成功后同步通知已绑定的界面。</summary>
+        public bool Select(string language, bool remember = false)
+        {
+            int index = IndexOf(language);
+            if (index == -1) { return false; }
+            if (remember)
+            {
+                PlayerPrefs.SetString(_preference, Languages[index]);
+                PlayerPrefs.Save();
+            }
+            if (index == _index) { return true; }
+            _index = index;
+            Changed?.Invoke();
+            return true;
+        }
+
+        private int NextIndex => (_index + 1) % Languages.Count;
+
+        public void ShowNext(Button button, string nameKey)
+        {
+            button.gameObject.SetActive(Languages.Count > 1);
+            Text label = button.GetComponentInChildren<Text>(true);
+            label.font = _fonts[NextIndex];
+            label.text = _catalog.Get(Languages[NextIndex], nameKey);
+        }
+
+        public void SelectNext() => Select(Languages[NextIndex], remember: true);
+
+        public void ApplyFont(Component view)
+        {
+            foreach (var label in view.GetComponentsInChildren<Text>(true))
+            {
+                label.font = CurrentFont;
+                if (label.GetComponentInParent<InputField>(true) != null) { continue; }
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = Mathf.Min(12, label.fontSize);
+                label.resizeTextForBestFit = true;
+            }
+        }
+
+        public void Dispose()
+        {
+            Changed = null;
+            if (_systemFont != null) { UnityEngine.Object.Destroy(_systemFont); }
+        }
+    }
+}

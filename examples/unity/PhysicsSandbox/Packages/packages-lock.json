@@ -24,6 +24,15 @@
         "com.unity.ugui": "2.0.0"
       }
     },
+    "com.ainative.unity.localization": {
+      "version": "file:../../../../packages/com.ainative.unity.localization",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.ugui": "2.0.0"
+      }
+    },
     "com.ainative.unity.multiplayer": {
       "version": "file:../../../../packages/com.ainative.unity.multiplayer",
       "depth": 0,

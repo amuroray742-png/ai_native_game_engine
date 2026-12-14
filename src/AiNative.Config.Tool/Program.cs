@@ -61,6 +61,12 @@ static object Run(string[] args)
 
     var tables = new Tables(schema);
     tables.Import(root);
+    if (command == "localize")
+    {
+        if (target != "client")
+        { throw new ArgumentException("Localization is client only."); }
+        return LocalizationBuild.Run(schema, tables, Option("out"), args.Contains("--strict"));
+    }
     if (command == "get")
     { return tables.Get(schema.Find(Required("table")), Required("key")).Data; }
     if (command is not ("build" or "validate" or "diff"))
