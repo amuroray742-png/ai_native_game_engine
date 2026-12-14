@@ -1,0 +1,10 @@
+{
+  "name": "AiNative.Unity.Input",
+  "references": [
+    "Unity.InputSystem"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "AiNative.Input.dll"
+  ]
+}

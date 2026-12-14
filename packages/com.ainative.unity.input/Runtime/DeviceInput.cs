@@ -1,0 +1,133 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using AiNative.Input;
+using InputBinding = AiNative.Input.InputBinding;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Vec = System.Numerics.Vector2;
+
+namespace AiNative.Unity.Input
+{
+    /// <summary>每个本地玩家独占映射和事件订阅。采样由游戏显式安排在 UI 处理之后。</summary>
+    public sealed class DeviceInput : IDisposable
+    {
+        private readonly InputActionMap _map = new InputActionMap("Player");
+        private readonly Dictionary<string, (InputBinding Binding, DeviceParameters Tuning)> _virtual = new();
+        private readonly Dictionary<string, InputBinding> _gestures = new();
+        private readonly List<DeviceRoute> _routes = new();
+        private readonly List<PointerRoute> _points = new();
+        private readonly Dictionary<(InputActionKey, InputSource), InputBinding> _sources = new();
+        private bool _disposed;
+        public PlayerInputState Player { get; } = new();
+        public PointerTracker Pointers { get; } = new();
+        public Func<int, Vector2, string>? ResolveOwner { get; set; }
+        public Func<string, GestureKind>? EnabledGestures { get; set; }
+        public double Now => Time.realtimeSinceStartupAsDouble;
+        public static string ControlPath(BindingDefinition binding) => DeviceRoute.Path(binding);
+        public string ExportActions() => _map.ToJson();
+
+        public DeviceInput(InputDocument effective, IReadOnlyList<InputActionKey> keys)
+        {
+            try
+            {
+                effective.Configure(Player, keys);
+                var actions = new Dictionary<string, InputActionKey>();
+                foreach (InputActionKey key in keys)
+                {
+                    actions.Add(key.Id, key);
+                    foreach (InputSource source in new[] { InputSource.Assistant, InputSource.Test, InputSource.Replay })
+                    {
+                        _sources.Add((key, source), Player.Bind(key, "$" + source + ":" + key.Id, source));
+                    }
+                }
+                var groups = new HashSet<string>();
+                foreach (BindingDefinition row in effective.Bindings)
+                {
+                    if (!string.IsNullOrEmpty(row.Group) && !groups.Add(row.Group)) { continue; }
+                    InputActionKey key = actions[row.ActionId];
+                    InputBinding binding = Player.Bind(key, string.IsNullOrEmpty(row.Group) ? row.BindingId : row.Group, priority: row.Priority);
+                    var tuning = new DeviceParameters { Sensitivity = 1 };
+                    foreach (DeviceParameters parameter in effective.Parameters)
+                    {
+                        if (parameter.ActionId == key.Id && parameter.Device == row.Device) { tuning = parameter; }
+                    }
+                    if (row.Device == "Virtual") { _virtual.Add(row.Control, (binding, tuning)); }
+                    else if (row.Device == "Gesture") { _gestures.Add(row.Control, binding); }
+                    else if (key is PointerAction)
+                    {
+                        _points.Add(new PointerRoute(this, _map, binding, row.Device));
+                    }
+                    else
+                    {
+                        _routes.Add(new DeviceRoute(this, _map, row, binding, tuning, effective.Bindings));
+                    }
+                }
+                Pointers.Gesture += OnGesture;
+                _map.Enable();
+                InputSystem.onDeviceChange += OnDevice;
+                Application.focusChanged += Focus;
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        public InputBinding Source(InputActionKey key, InputSource source) => _sources[(key, source)];
+        public bool Button(string control, bool held) =>
+            !_disposed && _virtual.TryGetValue(control, out var pair) && pair.Binding.Set(held, Now);
+
+        public bool Stick(string control, Vector2 value)
+        {
+            if (_disposed || !_virtual.TryGetValue(control, out var pair)) { return false; }
+            return pair.Binding.Set(value.magnitude <= pair.Tuning.DeadZone ? Vec.Zero :
+                new Vec(value.x, value.y) * pair.Tuning.Sensitivity, Now);
+        }
+
+        private void OnGesture(GestureSample gesture)
+        {
+            if (_gestures.TryGetValue(gesture.Kind.ToString(), out InputBinding binding)) { binding.Set(gesture, Now); }
+        }
+
+        public InputFrame Sample()
+        {
+            Pointers.Advance(Now);
+            return Player.Sample(Now);
+        }
+
+        private void Focus(bool focused)
+        {
+            if (!focused) { Interrupt("FocusLost"); }
+        }
+
+        public bool IsDisposed => _disposed;
+
+        private void OnDevice(InputDevice device, InputDeviceChange change)
+        {
+            if (change is not (InputDeviceChange.Disconnected or InputDeviceChange.Removed or InputDeviceChange.Disabled)) { return; }
+            foreach (DeviceRoute route in _routes) { route.Disconnect(device); }
+            foreach (PointerRoute route in _points) { route.Disconnect(device); }
+        }
+
+        public void Interrupt(string reason)
+        {
+            foreach (PointerRoute route in _points) { route.Reset(); }
+            Pointers.CancelAll(Now);
+            Player.Interrupt(reason);
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) { return; }
+            _disposed = true;
+            Application.focusChanged -= Focus;
+            InputSystem.onDeviceChange -= OnDevice;
+            Pointers.Gesture -= OnGesture;
+            _map.Disable();
+            _map.Dispose();
+            Player.Dispose();
+        }
+    }
+}

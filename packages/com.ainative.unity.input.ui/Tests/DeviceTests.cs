@@ -1,0 +1,171 @@
+using System.Collections;
+using System.Linq;
+using System.Threading;
+using AiNative.Input;
+using AiNative.Unity.Input;
+using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace InputAcceptance
+{
+    public class DeviceTests : InputTestFixture
+    {
+        private readonly ButtonAction _jump = new("jump");
+        private readonly VectorAction _move = new("move");
+        private readonly PointerAction _point = new("point");
+        private InputDocument Defaults() => new()
+        {
+            SchemaVersion = 1,
+            Actions = new[]
+            {
+                new ActionDefinition { Id = "jump", Symbol = "Jump", Kind = "Button", Context = "Gameplay" },
+                new ActionDefinition { Id = "move", Symbol = "Move", Kind = "Vector2", Context = "Gameplay" },
+                new ActionDefinition { Id = "point", Symbol = "Point", Kind = "Pointer", Context = "Gameplay" }
+            },
+            Bindings = new[]
+            {
+                new BindingDefinition { ActionId = "jump", BindingId = "jump.key", Device = "Keyboard", Control = "Space" },
+                new BindingDefinition { ActionId = "jump", BindingId = "jump.pad", Device = "Gamepad", Control = "ButtonSouth" },
+                new BindingDefinition { ActionId = "move", BindingId = "move.pad", Device = "Gamepad", Control = "LeftStick" },
+                new BindingDefinition { ActionId = "move", BindingId = "move.touch", Device = "Virtual", Control = "MoveStick" },
+                new BindingDefinition { ActionId = "point", BindingId = "point.mouse", Device = "Mouse", Control = "Pointer" },
+                new BindingDefinition { ActionId = "point", BindingId = "point.touch", Device = "Touchscreen", Control = "Pointer" }
+            }
+        };
+
+        private DeviceInput Create() => new(new InputProfiles(Defaults()).Effective, new InputActionKey[] { _jump, _move, _point });
+
+        [Test]
+        public void TapsAndDisconnect()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            using DeviceInput input = Create();
+            Press(keyboard.spaceKey);
+            Release(keyboard.spaceKey);
+            Assert.That(input.Sample().Read(_jump).Presses, Is.EqualTo(1));
+            Set(pad.leftStick, new Vector2(.8f, 0));
+            Assert.That(input.Sample().Read(_move).X, Is.GreaterThan(.6f));
+            InputSystem.RemoveDevice(pad);
+            Assert.That(input.Sample().Read(_move).X, Is.Zero);
+            Assert.That(input.ExportActions(), Does.Contain("jump.key"));
+        }
+
+        [Test]
+        public void TouchOwnershipAndVirtualStick()
+        {
+            Touchscreen screen = InputSystem.AddDevice<Touchscreen>();
+            using DeviceInput input = Create();
+            input.ResolveOwner = (_, p) => p.x < 100 ? "Stick" : "Scene";
+            BeginTouch(1, new Vector2(30, 40), screen: screen);
+            BeginTouch(2, new Vector2(200, 40), screen: screen);
+            Assert.That(input.Pointers.Count, Is.EqualTo(2));
+            input.Stick("MoveStick", Vector2.up);
+            InputFrame frame = input.Sample();
+            Assert.That(frame.Read(_move).Y, Is.EqualTo(1));
+            Assert.That(frame.Read(_point)?.Id, Is.EqualTo(2));
+            input.Interrupt("LostFocus");
+            Assert.That(input.Pointers.Count, Is.Zero);
+            Assert.That(input.Sample().Read(_move).Y, Is.Zero);
+        }
+
+        [Test]
+        public void LifecycleIsRestartable()
+        {
+            var module = new InputModule(Create);
+            module.Initialize(null, CancellationToken.None).GetAwaiter().GetResult();
+            DeviceInput first = module.Current;
+            module.Shut(null);
+            module.Initialize(null, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.That(module.Current, Is.Not.SameAs(first));
+            module.Shut(null);
+        }
+
+        [UnityTest]
+        public IEnumerator NavigationCompositeAndModalCancel()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            InputDocument doc = Defaults();
+            doc.Actions = doc.Actions.Append(new ActionDefinition
+                { Id = "navigate", Symbol = "Navigate", Kind = "Vector2", Context = "UI" }).ToArray();
+            doc.Bindings = doc.Bindings.Concat(new[] { "Up", "Down", "Left", "Right" }.Select(part =>
+                new BindingDefinition { ActionId = "navigate", BindingId = "nav." + part, Group = "arrows",
+                    Device = "Keyboard", Control = part + "Arrow", Part = part })).ToArray();
+            var nav = new VectorAction("navigate");
+            using var input = new DeviceInput(new InputProfiles(doc).Effective, new InputActionKey[] { _jump, _move, _point, nav });
+            var root = new GameObject("Navigation", typeof(EventSystem));
+            using var bridge = new InputUiBridge(root.GetComponent<EventSystem>(), input, doc);
+            try
+            {
+                yield return null;
+                Press(keyboard.upArrowKey);
+                yield return null;
+                Assert.That(keyboard.upArrowKey.isPressed, Is.True);
+                Assert.That(input.Sample().Read(nav).Y, Is.GreaterThan(.9f));
+                Assert.That(root.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>().move.action.ReadValue<Vector2>().y, Is.GreaterThan(.9f));
+                Release(keyboard.upArrowKey);
+                int taps = 0;
+                input.Pointers.Gesture += _ => taps++;
+                input.Pointers.Down(99, "Scene", System.Numerics.Vector2.Zero, input.Now);
+                input.Pointers.Up(99, System.Numerics.Vector2.Zero, input.Now);
+                using (bridge.Block("Menu"))
+                {
+                    Assert.That(input.ResolveOwner(0, Vector2.zero), Is.Not.EqualTo("Scene"));
+                }
+                input.Pointers.Advance(input.Now + 1);
+                Assert.That(taps, Is.Zero);
+            }
+            finally { Object.Destroy(root); }
+        }
+
+        [UnityTest]
+        public IEnumerator UiCapturesPressAndPointer()
+        {
+            Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
+            Mouse mouse = InputSystem.AddDevice<Mouse>();
+            using DeviceInput input = Create();
+            var root = new GameObject("InputUI", typeof(EventSystem));
+            var canvas = new GameObject("Canvas", typeof(Canvas), typeof(GraphicRaycaster));
+            canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var window = new GameObject("Dialog", typeof(RectTransform), typeof(Image), typeof(Button));
+            window.transform.SetParent(canvas.transform, false);
+            window.GetComponent<RectTransform>().sizeDelta = new Vector2(300, 300);
+            int clicks = 0;
+            window.GetComponent<Button>().onClick.AddListener(() => clicks++);
+            using var bridge = new InputUiBridge(root.GetComponent<EventSystem>(), input, Defaults());
+            try
+            {
+                yield return null;
+                using (bridge.Block("Dialog"))
+                {
+                    Press(keyboard.spaceKey);
+                    yield return null;
+                }
+                InputFrame blocked = input.Sample();
+                Assert.That(blocked.EventCount, Is.GreaterThan(0));
+                Assert.That(blocked.EventAt(0).Reason, Is.EqualTo("Dialog"));
+                Assert.That(blocked.WasPressed(_jump), Is.False);
+                Release(keyboard.spaceKey);
+                yield return null;
+                Set(mouse.position, new Vector2(Screen.width / 2f, Screen.height / 2f));
+                Press(mouse.leftButton);
+                yield return null;
+                Release(mouse.leftButton);
+                yield return null;
+                Assert.That(clicks, Is.EqualTo(1));
+                Assert.That(input.Sample().Read(_point), Is.Null);
+            }
+            finally
+            {
+                Object.Destroy(root);
+                Object.Destroy(canvas);
+            }
+        }
+    }
+}

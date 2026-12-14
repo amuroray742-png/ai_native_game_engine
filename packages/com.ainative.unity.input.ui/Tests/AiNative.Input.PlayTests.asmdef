@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.Input.PlayTests",
+  "references": ["AiNative.Unity.Input", "AiNative.Unity.Input.UI", "AiNative.UnityCore.Input", "AiNative.UnityCore", "UniTask", "UnityEngine.UI", "Unity.InputSystem", "Unity.InputSystem.TestFramework"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Input.dll", "nunit.framework.dll"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

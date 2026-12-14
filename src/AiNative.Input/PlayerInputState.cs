@@ -29,6 +29,8 @@ namespace AiNative.Input
             internal InputBinding Binding;
             internal Vector2 Value;
             internal double Time;
+            internal PointerSample? Pointer;
+            internal GestureSample? Gesture;
             internal string? Denial;
         }
 
@@ -198,13 +200,14 @@ namespace AiNative.Input
             binding.AwaitNeutral = requireNeutral && binding.Active;
         }
 
-        internal bool Queue(InputBinding binding, Vector2 value, double time)
+        internal bool Queue(InputBinding binding, Vector2 value, double time,
+            PointerSample? pointer = null, GestureSample? gesture = null)
         {
             if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
             { throw new ArgumentOutOfRangeException(nameof(value)); }
             MoveClock(time);
             string? denial = binding.State.Denial(binding.Source);
-            if (binding.State.Merge != MergeMode.Delta)
+            if (binding.State.Merge != MergeMode.Delta && pointer == null && gesture == null)
             {
                 if (binding.AwaitNeutral)
                 { denial ??= "AwaitNeutral"; }
@@ -233,7 +236,7 @@ namespace AiNative.Input
                 }
                 _accepted++;
             }
-            _pending[_count++] = new PendingInput { Binding = binding, Value = value, Time = time, Denial = denial };
+            _pending[_count++] = new PendingInput { Binding = binding, Value = value, Time = time, Denial = denial, Pointer = pointer, Gesture = gesture };
             return denial == null;
         }
 
@@ -272,6 +275,13 @@ namespace AiNative.Input
                 { break; }
                 ref PendingInput next = ref _pending[i];
                 InputSampling.Apply(data, next.Binding, next.Value, next.Time, next.Denial, ++_sequence, Buffer.Step);
+                if (next.Denial == null)
+                {
+                    ref SampleValue sample = ref data.Values[next.Binding.State.Index];
+                    sample.Pointer = next.Pointer;
+                    sample.Gesture = next.Gesture;
+                    data.Events[data.Count - 1] = data.Events[data.Count - 1].WithDetails(next.Pointer, next.Gesture);
+                }
             }
             Buffer.Expire(time);
             _canceled.Clear();

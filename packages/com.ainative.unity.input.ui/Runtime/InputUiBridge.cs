@@ -1,0 +1,137 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using AiNative.Input;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace AiNative.Unity.Input.UI
+{
+    /// <summary>游戏持有一个 EventSystem。归属以按下时的 uGUI 命中为准，关闭界面不会把事件交回场景。</summary>
+    public sealed class InputUiBridge : IDisposable
+    {
+        private readonly DeviceInput _session;
+        private readonly EventSystem _system;
+        private readonly InputSystemUIInputModule _module;
+        private readonly PointerEventData _probe;
+        private readonly List<RaycastResult> _hits = new();
+        private readonly List<InputActionReference> _references = new();
+        private readonly InputActionAsset _navigation;
+        private IDisposable? _focus;
+        private int _blocked;
+        private bool _disposed;
+
+        public InputUiBridge(EventSystem system, DeviceInput session, InputDocument document)
+        {
+            _session = session;
+            _system = system;
+            _probe = new PointerEventData(system);
+            if (system.GetComponent<BaseInputModule>() != null)
+            {
+                throw new InvalidOperationException("Remove the previous input module before installing InputUiBridge.");
+            }
+            _module = system.gameObject.AddComponent<InputSystemUIInputModule>();
+            _module.AssignDefaultActions();
+            _navigation = ScriptableObject.CreateInstance<InputActionAsset>();
+            var map = new InputActionMap("Navigation");
+            _navigation.AddActionMap(map);
+            foreach (ActionDefinition definition in document.Actions)
+            {
+                if (definition.Context != "UI" || definition.Id is not ("confirm" or "cancel" or "navigate")) { continue; }
+                InputAction action = map.AddAction(definition.Id, definition.Id == "navigate"
+                    ? InputActionType.PassThrough : InputActionType.Button);
+                var groups = new HashSet<string>();
+                foreach (BindingDefinition row in document.Bindings)
+                {
+                    if (row.ActionId != definition.Id || row.Device == "Virtual") { continue; }
+                    if (string.IsNullOrEmpty(row.Group)) { action.AddBinding(DeviceInput.ControlPath(row)); }
+                    else if (groups.Add(row.Group))
+                    {
+                        var composite = action.AddCompositeBinding("2DVector");
+                        foreach (BindingDefinition part in document.Bindings)
+                        {
+                            if (part.Group == row.Group) { composite.With(part.Part, DeviceInput.ControlPath(part)); }
+                        }
+                    }
+                }
+                InputActionReference reference = InputActionReference.Create(action);
+                _references.Add(reference);
+                switch (definition.Id)
+                {
+                    case "confirm": _module.submit = reference; break;
+                    case "cancel": _module.cancel = reference; break;
+                    case "navigate": _module.move = reference; break;
+                }
+            }
+            _navigation.Enable();
+            session.ResolveOwner = Owner;
+        }
+
+        public GameObject? Hit(Vector2 position)
+        {
+            _probe.Reset();
+            _probe.position = position;
+            _hits.Clear();
+            _system.RaycastAll(_probe, _hits);
+            foreach (RaycastResult result in _hits)
+            {
+                if (result.module is GraphicRaycaster) { return result.gameObject; }
+            }
+            return null;
+        }
+
+        private string Owner(int id, Vector2 point)
+        {
+            GameObject? hit = Hit(point);
+            return hit == null ? (_blocked > 0 ? "Blocked" : "Scene") : "UI/" + hit.name;
+        }
+
+        public IDisposable Block(string owner, string context = "Gameplay", int priority = 10)
+        {
+            InputContext rule = _session.Player.SetContext(owner, context, priority, false);
+            _blocked++;
+            _session.Pointers.CancelAll(_session.Now, "Scene");
+            return new BlockScope(this, rule);
+        }
+
+        private sealed class BlockScope : IDisposable
+        {
+            private readonly InputUiBridge _bridge;
+            private InputContext? _rule;
+            internal BlockScope(InputUiBridge bridge, InputContext rule)
+            {
+                _bridge = bridge;
+                _rule = rule;
+            }
+            public void Dispose()
+            {
+                if (_rule == null) { return; }
+                _rule.Dispose();
+                _rule = null;
+                _bridge._blocked--;
+            }
+        }
+
+        public void TextFocus(bool focused)
+        {
+            if (focused) { _focus ??= Block("TextFocus", priority: 100); }
+            else { _focus?.Dispose(); _focus = null; }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) { return; }
+            _disposed = true;
+            _focus?.Dispose();
+            _session.ResolveOwner = null;
+            if (_module != null) { _module.enabled = false; Object.Destroy(_module); }
+            _navigation.Disable();
+            foreach (InputActionReference item in _references) { Object.Destroy(item); }
+            Object.Destroy(_navigation);
+        }
+    }
+}

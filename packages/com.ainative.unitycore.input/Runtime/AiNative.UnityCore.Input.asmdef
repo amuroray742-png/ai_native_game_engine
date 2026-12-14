@@ -1,0 +1,12 @@
+{
+  "name": "AiNative.UnityCore.Input",
+  "references": [
+    "AiNative.Unity.Input",
+    "AiNative.UnityCore",
+    "UniTask"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "AiNative.Input.dll"
+  ]
+}
