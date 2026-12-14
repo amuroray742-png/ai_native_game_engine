@@ -1,0 +1,26 @@
+[
+  {
+    "id": "point",
+    "kind": "Pointer",
+    "symbol": "Point",
+    "context": "Board"
+  },
+  {
+    "id": "confirm",
+    "kind": "Button",
+    "symbol": "Confirm",
+    "context": "UI"
+  },
+  {
+    "id": "cancel",
+    "kind": "Button",
+    "symbol": "Cancel",
+    "context": "UI"
+  },
+  {
+    "id": "navigate",
+    "kind": "Vector2",
+    "symbol": "Navigate",
+    "context": "UI"
+  }
+]

@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = {
     "Core": (),
     "Input": (),
+    "Input.Tool": ("Input", "Config.Tool"),
     "Config": (),
     "Config.Tool": ("Config",),
     "Physics": (),
