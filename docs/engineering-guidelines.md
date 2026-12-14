@@ -16,6 +16,7 @@
 | --- | --- | --- |
 | 内核与核心契约 | 标准库、明确评审过的纯计算依赖 | Unity、具体游戏、宿主、CLI、文件与网络实现 |
 | 具体玩法 | 内核契约、已校验的配置数据 | Unity、宿主生命周期、CLI 协议 |
+| AiNative.Input | 标准库、宿主提供的时间与内存数据 | Unity、Hosting、游戏规则、文件和网络实现 |
 | 共享 Hosting | 内核、明确锁定的 JSON 依赖 | 具体游戏、Unity、文件/网络实现、具体宿主 |
 | 游戏协议适配 | 对应玩法、Hosting | 文件/网络实现、具体宿主 |
 | Physics / Jolt | 标准库；Jolt 适配可依赖 Physics 与显式原生桥接 | Example、Core 游戏规则、Unity |
