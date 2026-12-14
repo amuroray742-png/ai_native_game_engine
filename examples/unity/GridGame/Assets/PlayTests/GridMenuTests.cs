@@ -8,11 +8,61 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
+using AiNative.Unity.Localization;
 
 namespace AiNative.Examples.GridGame.PlayTests
 {
     public sealed class GridMenuTests
     {
+        [UnityTest]
+        public IEnumerator LanguageSwitchRefreshesVisibleTextAndPreservesTheMatch() => SwitchLanguage().ToCoroutine();
+
+        private static async UniTask SwitchLanguage()
+        {
+            const string preference = "AiNative.Language.GridGame";
+            bool saved = PlayerPrefs.HasKey(preference);
+            string original = PlayerPrefs.GetString(preference);
+            await SceneManager.LoadSceneAsync("GridGame");
+            var menu = await GridSmokeInput.Window<GridMenu>();
+            var app = Object.FindFirstObjectByType<GridUiApplication>();
+            try
+            {
+                app.Language.Select("zh-CN");
+                var button = menu.single.transform.parent.Find("Language").GetComponent<Button>();
+                Assert.AreEqual("English", button.GetComponentInChildren<Text>().text);
+                await GridSmokeInput.PressAsync(button);
+                Assert.AreEqual("Single player", menu.single.GetComponentInChildren<Text>().text);
+                Assert.AreEqual("简体中文", button.GetComponentInChildren<Text>().text);
+                using (var restored = new GameLanguage("GridGame")) { Assert.AreEqual("en", restored.Current); }
+                string folder = Environment.GetEnvironmentVariable("AINATIVE_GRID_EVIDENCE");
+                if (!string.IsNullOrEmpty(folder))
+                { await GridSmokeInput.Screenshot(System.IO.Path.Combine(folder, "menu-en.png")); }
+                await GridSmokeInput.PressAsync(menu.single);
+                var hud = await GridSmokeInput.Window<GridHud>();
+                var game = Object.FindFirstObjectByType<GridGameBootstrap>();
+                await UniTask.WaitUntil(() => game.UIReady).Timeout(TimeSpan.FromSeconds(10));
+                Assert.AreEqual("End turn", hud.EndTurn.GetComponentInChildren<Text>().text);
+                var session = game.Session;
+                long tick = session.Tick;
+                Assert.False(app.Language.Select("unknown"));
+                Assert.AreEqual("en", app.Language.Current);
+                Assert.True(app.Language.Select("zh-CN"));
+                Assert.AreEqual("结束回合", hud.EndTurn.GetComponentInChildren<Text>().text);
+                Assert.AreSame(session, game.Session);
+                Assert.AreEqual(tick, game.Session.Tick);
+                await GridSmokeInput.PressAsync(hud.back);
+                await GridSmokeInput.Window<GridMenu>();
+            }
+            finally
+            {
+                if (saved) { PlayerPrefs.SetString(preference, original); }
+                else { PlayerPrefs.DeleteKey(preference); }
+                PlayerPrefs.Save();
+                app.Language.Select("zh-CN");
+            }
+        }
+
         [Test]
         public void CatalogRequiresMatchingPlayerPlatform()
         {
@@ -49,9 +99,15 @@ namespace AiNative.Examples.GridGame.PlayTests
             await GridSmokeInput.PressAsync(menu.online);
             var online = await GridSmokeInput.Window<GridRemoteView>();
             Assert.IsTrue(online.form.activeInHierarchy);
+            app.Language.Select("zh-CN");
             online.port.text = "0";
             await GridSmokeInput.PressAsync(online.connect);
             StringAssert.Contains("有效端口", online.status.text);
+            app.Language.Select("en");
+            StringAssert.Contains("valid port", online.status.text);
+            Assert.AreEqual("0", online.port.text);
+            Assert.AreEqual("Paste room code", ((Text)online.code.placeholder).text);
+            app.Language.Select("zh-CN");
             var pos = online.port.transform.TransformPoint(((RectTransform)online.port.transform).rect.center);
             Assert.IsTrue(app.BlocksPointer(RectTransformUtility.WorldToScreenPoint(null, pos)));
             await GridSmokeInput.PressAsync(online.back);

@@ -33,16 +33,16 @@ namespace AiNative.Examples.GridGame.Play
         internal long? DisplayedTick { get; private set; }
         internal string? DisplayError { get; private set; }
         internal bool ShowsWinner => _presented?.Winner != null;
-        internal string TurnText => _presented?.Winner != null ? $"{_presented.Winner} 方胜利" :
-            _presented == null ? "双人对战" : $"{_presented.ActiveSide} 方行动   /   第 {_presented.TurnIndex} 回合";
+        internal string TurnText => _presented == null ? _app.Language[TextKeys.Versus] :
+            GridText.Turn(_app.Language, _presented);
         internal string Counters
         {
             get
             {
                 if (_presented == null) { return ""; }
-                string text = $"行动点 {_presented.ActionPoints}   ·   步数 {DisplayedTick}";
+                string text = TextKeys.Counters(_app.Language, _presented.ActionPoints, DisplayedTick);
                 var unit = _presented.Units.FirstOrDefault(item => item.Id == _selected);
-                return unit == null ? text : $"{text}   ·   {unit.Side}{unit.Id} 生命 {unit.Health}";
+                return unit == null ? text : TextKeys.UnitHealth(_app.Language, text, unit.Side, unit.Id, unit.Health);
             }
         }
         internal bool CanAct => Session?.CanSubmit == true && _updates.Count == 0 && _presented != null &&

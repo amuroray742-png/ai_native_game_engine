@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "namespace": "Translations",
+  "tables": [
+    {
+      "name": "Strings",
+      "file": "Strings.xlsx",
+      "sheet": "Strings",
+      "target": "client",
+      "group": "Text",
+      "key": [
+        "id"
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "title": "文案键",
+          "note": "首字母大写，代码使用，勿随文案改名"
+        },
+        {
+          "name": "zh_CN",
+          "type": "string",
+          "title": "简体中文",
+          "note": "默认语言，参数从 {0} 编号"
+        },
+        {
+          "name": "en",
+          "type": "string",
+          "title": "英文",
+          "nullable": true,
+          "note": "可调换参数顺序，留空回退中文"
+        }
+      ]
+    }
+  ]
+}

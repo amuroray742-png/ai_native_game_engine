@@ -11,7 +11,8 @@ PROJECTS = {
     "Input": (),
     "Input.Tool": ("Input", "Config.Tool"),
     "Config": (),
-    "Config.Tool": ("Config",),
+    "Config.Tool": ("Config", "Localization"),
+    "Localization": (),
     "Physics": (),
     "Physics.Jolt": ("Physics",),
     "Hosting": ("Core",),
@@ -25,6 +26,7 @@ PROJECTS = {
     "PhysicsSandbox": ("Core", "Physics"),
 }
 RUNTIME = {
+    "Unity.Localization": ("UnityEngine.UI", "AiNative.Localization.dll"),
     "UnityCore.Input": ("AiNative.Unity.Input", "AiNative.UnityCore", "UniTask", "AiNative.Input.dll"),
     "Unity.Input.UI": ("AiNative.Unity.Input", "UnityEngine.UI", "Unity.InputSystem", "AiNative.Input.dll"),
     "Unity.Input": ("Unity.InputSystem", "AiNative.Input.dll"),
@@ -57,7 +59,7 @@ def check_projects():
             if element.tag == "ProjectReference" and (path.parent / ref).resolve() not in allowed:
                 yield f"{path.name}: unexpected project reference {ref}"
             if element.tag == "Reference" or (element.tag == "PackageReference" and
-                                               name in ("Core", "Input", "Physics", "GridGame", "PhysicsSandbox")):
+                                               name in ("Core", "Input", "Localization", "Physics", "GridGame", "PhysicsSandbox")):
                 yield f"{path.name}: unexpected {element.tag} {ref}"
 
 

@@ -195,7 +195,7 @@ namespace AiNative.Examples.GridGame.Play
             _returnToMenuAt = null;
             _selected = null;
             _active = null;
-            _feedback = "选择己方棋子";
+            _feedback = TextKeys.SelectUnit;
             Draw(0);
         }
 
@@ -240,7 +240,7 @@ namespace AiNative.Examples.GridGame.Play
                 if (progress >= 1)
                 {
                     var rejection = _active.Inputs.FirstOrDefault(input => !input.Result.Succeeded);
-                    _feedback = GridText.Error(rejection?.Result.Error);
+                    _feedback = rejection?.Result.Error ?? "";
                     Frames.Complete(_active);
                     _active = null;
                 }
@@ -277,7 +277,7 @@ namespace AiNative.Examples.GridGame.Play
             if (input.SelectedUnit.HasValue)
             {
                 _selected = input.SelectedUnit;
-                _feedback = "选择相邻空格或敌方棋子";
+                _feedback = TextKeys.SelectTarget;
             }
             if (input.Command != null) { Act(input.Command); }
         }

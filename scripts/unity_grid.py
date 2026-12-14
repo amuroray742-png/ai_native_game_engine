@@ -12,6 +12,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from input_config import prepare_input
+from localization import prepare_localization
 from unity_packages import copy_verification_project, local_packages, verification_workspace
 
 
@@ -35,7 +36,7 @@ def prepare():
     subprocess.run([os.sys.executable, "scripts/game.py", "config", "build"], cwd=ROOT, check=True)
     target = PROJECT / "Assets/Plugins/AiNative"
     target.mkdir(parents=True, exist_ok=True)
-    expected = {name + ".dll" for name in PLUGINS} | {"AiNative.Input.dll"}
+    expected = {name + ".dll" for name in PLUGINS} | {"AiNative.Input.dll", "AiNative.Localization.dll"}
     extra = {path.name for path in target.glob("*.dll")} - expected
     if extra:
         raise ValueError(f"Unexpected Editor plugins in {target}: {sorted(extra)}")
@@ -51,6 +52,7 @@ def prepare():
             if not dest.exists() or source.read_bytes() != dest.read_bytes():
                 shutil.copyfile(source, dest)
     prepare_input(PROJECT)
+    prepare_localization(PROJECT)
     # 只清除上一次 Editor 专用准备生成的文件。
     legacy = PROJECT / "Assets/Editor/Plugins"
     for filename in expected:
@@ -113,7 +115,8 @@ def run_play_tests(output, gateway_ports=None):
                             "-testResults", str(xml), "-logFile", str(report / "editor.log")],
                            env=env, cwd=ROOT, timeout=360, check=True)
             cases = ET.parse(xml).findall(".//test-case")
-            required = {"VirtualPointerRespectsHudAndPresentation", "DamageTrialRestoresPositionAndReplaysEachBranch",
+            required = {"LanguageSwitchRefreshesVisibleTextAndPreservesTheMatch",
+                        "VirtualPointerRespectsHudAndPresentation", "DamageTrialRestoresPositionAndReplaysEachBranch",
                         "BothModesStartFromMenuAndReleaseTheirWindows", "CatalogRequiresMatchingPlayerPlatform",
                         "FastPresentationMatchesActualOperations", "SlowPresentationMatchesActualOperations",
                         "BoardAndHudFinishMatchAndReleaseOnRestartAndUnload",

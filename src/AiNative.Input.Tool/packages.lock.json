@@ -30,10 +30,14 @@
         "type": "Project",
         "dependencies": {
           "AiNative.Config": "[1.0.0, )",
+          "AiNative.Localization": "[1.0.0, )",
           "DocumentFormat.OpenXml": "[3.5.1, )"
         }
       },
       "ainative.input": {
+        "type": "Project"
+      },
+      "ainative.localization": {
         "type": "Project"
       }
     }

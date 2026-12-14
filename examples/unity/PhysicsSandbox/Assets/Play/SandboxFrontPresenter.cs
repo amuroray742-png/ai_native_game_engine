@@ -4,6 +4,7 @@ using System;
 using AiNative.Unity.Multiplayer;
 using AiNative.UnityCore.UI;
 using AiNative.Unity.Input.UI;
+using AiNative.Unity.Localization;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,6 +19,9 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly System.Collections.Generic.List<System.Action> _unbind = new();
         private string _error = "";
         private bool _writing, _bound;
+        private GameLanguage Language => _app.Language;
+        private Button _languageButton = null!;
+        private string _shownLanguage = "";
         private Text _jumpLabel = null!, _autoLabel = null!;
         private Text _arenaPredictionLabel = null!;
         private long? _shownClientFrame, _shownServerFrame, _shownInputTarget;
@@ -47,7 +51,13 @@ namespace AiNative.Examples.PhysicsPlay
             ControlId.Assign(_view.cancel, "ExitConfirm.CancelButton");
             _view.single.gameObject.SetActive(JoltWorldFactory.SupportsPrediction);
             _view.stick.InputInterrupted += _game.ReleaseStick;
-            _app.ApplyFont(_view);
+            _languageButton = LanguageButton.Create(_view.online);
+            var rect = (RectTransform)_languageButton.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 1);
+            rect.sizeDelta = new Vector2(108, 36);
+            rect.anchoredPosition = new Vector2(-30, -28);
+            ControlId.Assign(_languageButton, "MainMenu.Language");
+            Listen(_languageButton, Language.SelectNext);
             _jumpLabel = _view.arenaJump.GetComponentInChildren<Text>(true);
             _autoLabel = _view.arenaAuto.GetComponentInChildren<Text>(true);
             _arenaPredictionLabel = _view.arenaPrediction.GetComponentInChildren<Text>(true);
@@ -92,14 +102,45 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _game.Changed += Refresh;
             _game.MatchUpdated += UpdateMatch;
-            Refresh();
+            Language.Changed += Translate;
+            Translate();
         }
 
         public override void Suspend()
         {
+            Language.Changed -= Translate;
             _game.Changed -= Refresh;
             _game.MatchUpdated -= UpdateMatch;
             if (_view != null) { _game.SetAutomaticInput(false); }
+        }
+
+        private void Translate()
+        {
+            Language.ApplyFont(_view);
+            void Caption(Button button, string key) => button.GetComponentInChildren<Text>(true).text = Language[key];
+            var title = _view.menu.transform.Find(_view.menu.name + " Title").GetComponent<Text>();
+            title.rectTransform.sizeDelta = new Vector2(182, 48);
+            title.text = Language[TextKeys.Title];
+            Language.ShowNext(_languageButton, TextKeys.LanguageName);
+            Caption(_view.single, TextKeys.Single);
+            Caption(_view.online, TextKeys.Online);
+            Caption(_view.back, TextKeys.Back);
+            Caption(_view.connect, TextKeys.Connect);
+            Caption(_view.disconnect, TextKeys.Disconnect);
+            Caption(_view.create, TextKeys.Create);
+            Caption(_view.join, TextKeys.Join);
+            Caption(_view.copy, TextKeys.Copy);
+            Caption(_view.startMatch, TextKeys.StartMatch);
+            Caption(_view.leaveLobby, TextKeys.Leave);
+            Caption(_view.arenaLeave, TextKeys.LeaveMatch);
+            Caption(_view.arenaNetwork, TextKeys.Network);
+            Caption(_view.confirm, TextKeys.Confirm);
+            Caption(_view.cancel, TextKeys.Cancel);
+            var lobby = _view.lobby;
+            lobby.transform.Find(lobby.name + " Title").GetComponent<Text>().text = Language[TextKeys.Lobby];
+            lobby.transform.Find(lobby.name + " Server").GetComponent<Text>().text = Language[TextKeys.Server];
+            lobby.transform.Find(lobby.name + " CodeLabel").GetComponent<Text>().text = Language[TextKeys.RoomPrompt];
+            Refresh();
         }
 
         private void UpdateMatch()
@@ -117,16 +158,17 @@ namespace AiNative.Examples.PhysicsPlay
             var roundTrip = Session.RoundTripMilliseconds;
             bool timedOut = Session.LatencyProbeTimedOut;
             if (client == _shownClientFrame && server == _shownServerFrame && input == _shownInputTarget &&
-                roundTrip == _shownRoundTrip && timedOut == _shownTimeout) { return; }
+                roundTrip == _shownRoundTrip && timedOut == _shownTimeout && Language.Current == _shownLanguage) { return; }
+            _shownLanguage = Language.Current;
             _shownClientFrame = client;
             _shownServerFrame = server;
             _shownInputTarget = input;
             _shownRoundTrip = roundTrip;
             _shownTimeout = timedOut;
-            string latency = timedOut ? "超时" : "测量中";
+            string latency = Language[timedOut ? TextKeys.Timeout : TextKeys.Measuring];
             if (roundTrip.HasValue) { latency = $"{roundTrip.Value:F0} ms"; }
-            _view.arenaFrames.text = $"客户端帧 {client}    服务端帧（已收） {server}    帧差 {SignedDelta(client - server)}\n" +
-                $"输入目标帧 {input?.ToString() ?? "—"}    输入帧差 {SignedDelta(input - server)}    我的往返延迟 {latency}";
+            _view.arenaFrames.text = TextKeys.Frames(Language, client, server, SignedDelta(client - server),
+                input?.ToString() ?? "—", SignedDelta(input - server), latency);
         }
 
         private static string SignedDelta(long? difference) => difference?.ToString("+0;-0;0") ?? "—";
@@ -162,14 +204,14 @@ namespace AiNative.Examples.PhysicsPlay
         private void Connect()
         {
             if (!RoomEndpoint.TryParse(_view.host.text, _view.port.text, out string host, out int port))
-            { Fail("请填写服务器地址和有效端口。"); return; }
+            { Fail(TextKeys.InvalidEndpoint); return; }
             Run(() => Session.ConnectAsync(host, port)).Forget();
         }
 
         private void Join()
         {
             if (!RoomInvitation.TryParse(_view.code.text, "physics-sandbox", out string epoch, out string roomId))
-            { Fail("请粘贴对方复制的完整房间码。"); return; }
+            { Fail(TextKeys.InvalidCode); return; }
             Run(() => Session.JoinRoomAsync(epoch, roomId)).Forget();
         }
 
@@ -213,7 +255,7 @@ namespace AiNative.Examples.PhysicsPlay
             _view.arenaPrediction.gameObject.SetActive(online);
             _view.arenaFrames.gameObject.SetActive(online);
             _view.dialog.SetActive(dialog);
-            _view.question.text = arena ? "确定退出这场球赛？" : "确定离开房间？";
+            _view.question.text = Language[arena ? TextKeys.ExitQuestion : TextKeys.LeaveQuestion];
             if (local) { RefreshArena(""); }
             if (!online) { return; }
             bool ready = !Session.Busy && !_writing;
@@ -228,8 +270,8 @@ namespace AiNative.Examples.PhysicsPlay
             _view.startMatch.interactable = Session.CanStartMatch && !_writing;
             _view.join.gameObject.SetActive(!hostWaiting);
             _view.leaveLobby.interactable = ready && connected && room;
-            string problem = _error.Length > 0 ? _error : Explain(Session.LastError);
-            string uplink = Session.UplinkMilliseconds is long ms ? $"上行约 {ms} ms" : "上行 --";
+            string problem = Explain(_error.Length > 0 ? _error : Session.LastError);
+            string uplink = Session.UplinkMilliseconds is long ms ? TextKeys.Uplink(Language, ms) : Language[TextKeys.NoUplink];
             _view.lobbyUplink.text = connected ? uplink : "";
             _view.lobbyDelay.SetValueWithoutNotify(Session.SimulatedLatency.UplinkMilliseconds / 10);
             _view.arenaDelay.SetValueWithoutNotify(Session.SimulatedLatency.UplinkMilliseconds / 10);
@@ -237,12 +279,12 @@ namespace AiNative.Examples.PhysicsPlay
             _view.lobbyDownlink.SetValueWithoutNotify(Session.SimulatedLatency.DownlinkMilliseconds / 10);
             _view.arenaJitter.SetValueWithoutNotify(Session.SimulatedLatency.JitterMilliseconds / 10);
             _view.lobbyJitter.SetValueWithoutNotify(Session.SimulatedLatency.JitterMilliseconds / 10);
-            _view.arenaJitterLabel.text = _view.lobbyJitterLabel.text = $"延迟波动 ±{Session.SimulatedLatency.JitterMilliseconds} ms";
-            _view.arenaDownlinkLabel.text = _view.lobbyDownlinkLabel.text = $"模拟下行 +{Session.SimulatedLatency.DownlinkMilliseconds} ms";
-            _view.arenaDelayLabel.text = _view.lobbyDelayLabel.text = $"模拟上行 +{Session.SimulatedLatency.UplinkMilliseconds} ms";
-            _view.status.text = problem.Length > 0 ? problem : !connected ? (room ? "已掉线，请重连" : "连接服务器后可建房或加入") :
-                !room ? "已连接，可建房或加入" : Session.Status == "WaitingForReconnect" ? "等待玩家重连" :
-                $"已就绪 {Session.ReadyPlayerCount}/{Session.PlayerCount} · 2–4 人，由房主开始";
+            _view.arenaJitterLabel.text = _view.lobbyJitterLabel.text = TextKeys.Jitter(Language, Session.SimulatedLatency.JitterMilliseconds);
+            _view.arenaDownlinkLabel.text = _view.lobbyDownlinkLabel.text = TextKeys.DownlinkDelay(Language, Session.SimulatedLatency.DownlinkMilliseconds);
+            _view.arenaDelayLabel.text = _view.lobbyDelayLabel.text = TextKeys.UplinkDelay(Language, Session.SimulatedLatency.UplinkMilliseconds);
+            _view.status.text = problem.Length > 0 ? problem : !connected ? Language[room ? TextKeys.Reconnect : TextKeys.Offline] :
+                !room ? Language[TextKeys.Connected] : Session.Status == "WaitingForReconnect" ? Language[TextKeys.WaitingForReconnect] :
+                TextKeys.Ready(Language, Session.ReadyPlayerCount, Session.PlayerCount);
             _view.room.text = room ? RoomCode : "";
             if (arena) { RefreshArena(problem); }
         }
@@ -264,30 +306,40 @@ namespace AiNative.Examples.PhysicsPlay
                 var label = seats[player.Seat];
                 visible |= 1 << player.Seat;
                 label.color = SandboxDisplay.PlayerColor(player.Seat);
-                string name = (player.Seat + 1) + "P" + (mine == player.Seat ? " (我)" : local != null ? " (电脑)" : "");
-                label.text = player.Lives > 0 ? $"{name} · {player.Lives} 生命" : $"{name} · 淘汰";
+                int number = player.Seat + 1;
+                string name = mine == player.Seat ? TextKeys.Me(Language, number) :
+                    local != null ? TextKeys.Bot(Language, number) : TextKeys.Other(Language, number);
+                label.text = player.Lives > 0 ? TextKeys.Lives(Language, name, player.Lives) :
+                    TextKeys.Eliminated(Language, name);
             }
             for (int i = 0; i < seats.Length; i++) { seats[i].gameObject.SetActive((visible & (1 << i)) != 0); }
-            string status = winner.HasValue ? winner.Value < 0 ? "平局" : $"{winner.Value + 1}P 获胜" :
-                alive <= 1 ? "等待比赛结果" : _game.CanSteer ? (local != null ? "单机球赛" : "滚动球赛") : "观战中";
+            string status = winner.HasValue ? winner.Value < 0 ? Language[TextKeys.Draw] : TextKeys.Winner(Language, winner.Value + 1) :
+                alive <= 1 ? Language[TextKeys.WaitingResult] : !_game.CanSteer ? Language[TextKeys.Spectating] :
+                Language[local != null ? TextKeys.LocalMatch : TextKeys.OnlineMatch];
             _view.arenaStatus.text = problem.Length != 0 ? problem : status;
             _view.stick.gameObject.SetActive(_game.CanSteer && alive > 1);
             int cooldown = _game.JumpCooldown;
             _view.arenaJump.interactable = _game.CanSteer && cooldown == 0 && !_game.AutomaticInput;
-            _jumpLabel.text = cooldown > 0 ? $"跳跃 · {cooldown} 秒" : "跳跃";
+            _jumpLabel.text = cooldown > 0 ? TextKeys.Cooldown(Language, cooldown) : Language[TextKeys.Jump];
             _view.arenaAuto.interactable = _game.CanSteer;
-            _autoLabel.text = _game.AutomaticInput ? "停止随机" : "随机操作";
-            if (local == null) { _arenaPredictionLabel.text = JoltWorldFactory.SupportsPrediction ?
-                (Session.PredictionEnabled ? "本地预测：开" : "本地预测：关") : "服务器同步"; }
+            _autoLabel.text = Language[_game.AutomaticInput ? TextKeys.StopAuto : TextKeys.Auto];
+            if (local == null) { _arenaPredictionLabel.text = Language[!JoltWorldFactory.SupportsPrediction ?
+                TextKeys.ServerSync : Session.PredictionEnabled ? TextKeys.PredictionOn : TextKeys.PredictionOff]; }
             _view.arenaPrediction.interactable = JoltWorldFactory.SupportsPrediction;
             _view.arenaLeave.interactable = local != null || (!_writing && !Session.Busy);
         }
 
-        private static string Explain(string? code) => code switch
+        private string Explain(string? code) => code switch
         {
-            null => "", "PlayerLeft" => "玩家已离开，本局结束。", "ReconnectTimeout" => "重连超时，房间已关闭。",
-            "HostOnly" => "只有房主可以操作。", "RoomFull" => "房间已满。",
-            "RoomNotFound" or "RoomLost" => "房间已关闭或房间码有误。", "ConnectFailed" => "连接失败，请检查服务器和端口。",
+            null => "",
+            TextKeys.InvalidCode => Language[TextKeys.InvalidCode],
+            TextKeys.InvalidEndpoint => Language[TextKeys.InvalidEndpoint],
+            "PlayerLeft" => Language[TextKeys.PlayerLeft],
+            "ReconnectTimeout" => Language[TextKeys.ReconnectTimeout],
+            "HostOnly" => Language[TextKeys.HostOnly],
+            "RoomFull" => Language[TextKeys.RoomFull],
+            "RoomNotFound" or "RoomLost" => Language[TextKeys.RoomNotFound],
+            "ConnectFailed" => Language[TextKeys.ConnectFailed],
             _ => code
         };
     }

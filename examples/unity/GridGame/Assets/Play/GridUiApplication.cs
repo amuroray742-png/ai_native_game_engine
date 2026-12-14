@@ -2,6 +2,7 @@
 using System;
 using AiNative.Input;
 using AiNative.Unity.Input.UI;
+using AiNative.Unity.Localization;
 using System.Threading.Tasks;
 using AiNative.UnityCore;
 using AiNative.UnityCore.Assets;
@@ -44,17 +45,12 @@ namespace AiNative.Examples.GridGame.Play
         private MonoBehaviour? _windowOwner;
         private CancellationTokenSource? _windowLifetime;
         private AsyncOperation? _navigation;
-        private Font _font = null!;
+        public GameLanguage Language { get; private set; } = null!;
 
         internal void Navigate(string scene)
         {
             if (_navigation != null && !_navigation.isDone) { return; }
             _navigation = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
-        }
-
-        internal void ApplyFont(UIView view)
-        {
-            foreach (var label in view.GetComponentsInChildren<Text>(true)) { label.font = _font; }
         }
 
         internal void AttachWindow<T>(MonoBehaviour owner) where T : UIView
@@ -133,7 +129,7 @@ namespace AiNative.Examples.GridGame.Play
             UI = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(900, 650)), Events);
             UI.Register(new UIWindowDefinition<GridHud>(HudAddress, UIRole.Hud,
                 (view, assets) => new GridHudPresenter(view, _presenterModel, this)));
-            _font = Font.CreateDynamicFontFromOSFont(new[] { "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Arial Unicode MS" }, 20);
+            Language = new GameLanguage("GridGame");
             UI.Register(new UIWindowDefinition<GridMenu>("Assets/UI/GridMenu", UIRole.Page,
                 (view, assets) => new GridMenuPresenter(view, this), opaqueFullscreen: true));
             UI.Register(new UIWindowDefinition<GridRemoteView>("Assets/UI/GridRemoteView", UIRole.Hud,
@@ -287,8 +283,8 @@ namespace AiNative.Examples.GridGame.Play
         {
             _typing?.Dispose();
             Controls?.Dispose();
+            Language?.Dispose();
             _current?.Dispose();
-            if (_font != null) { Destroy(_font); }
             if (Core != null) { Core.CloseAsync().Forget(Debug.LogException); }
         }
     }

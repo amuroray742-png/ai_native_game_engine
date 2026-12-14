@@ -5,6 +5,8 @@ Total output lines: 264
 
 # 当前验收总索引
 
+[客户端本地化](localization.md#验收)记录两款示例的中英文切换、工作簿校验与设备覆盖范围。
+
 第四阶段 Input 的两款游戏、回放层级、改键写回、压力测量与待验设备见[输入工具及验收](input-tools.md)。
 
 [独立游戏与桌面性能验收入口](desktop-baseline.md)
