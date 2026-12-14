@@ -13,6 +13,8 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace AiNative.Examples.GridGame.PlayTests
 {
@@ -37,7 +39,9 @@ namespace AiNative.Examples.GridGame.PlayTests
             var b = ControllerIn(SceneManager.GetSceneAt(SceneManager.sceneCount - 1));
             Assert.AreNotSame(a, b);
             b.BoardCamera.enabled = false;
-            b.GetComponent<GridRemotePanel>().enabled = false;
+            yield return null;
+            Assert.True(a.Application.OwnsBoard(a.GetComponent<GridRemotePanel>()));
+            Assert.False(b.Application.OwnsBoard(b.GetComponent<GridRemotePanel>()));
             yield return Wait(() => a.Session != null && b.Session != null, "Remote controllers did not initialize");
             var owner = a.Session!;
             var guest = b.Session!;
@@ -95,7 +99,24 @@ namespace AiNative.Examples.GridGame.PlayTests
             yield return Wait(() => File.Exists(screenshot) && new FileInfo(screenshot).Length > 100,
                 "Game view screenshot was not written");
 
-            yield return Step(2, a, () => SelectAndTarget(a, 1, 2));
+            // 重连后的第一次攻击必须通过真实设备映射、UI 归属与可交互棋盘。
+            yield return Wait(() => a.CanAct, "Reconnected board is not ready");
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                for (int x = 1; x <= 2; x++)
+                {
+                    Vector2 position = a.BoardCamera.WorldToScreenPoint(new Vector3(x, 0));
+                    Assert.False(a.Application.BlocksPointer(position), "HUD covers the target cell");
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = position }.WithButton(MouseButton.Left));
+                    yield return null;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+                    yield return null;
+                }
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+            yield return Wait(() => a.DisplayedTick == 2 && b.DisplayedTick == 2, "Reconnected input did not reach both boards");
+            RecordBoth("tick", 2);
             yield return Step(3, a, a.EndTurn);
             yield return Step(4, b, () => SelectAndTarget(b, 2, 1));
             yield return Step(5, b, b.EndTurn);

@@ -84,3 +84,55 @@ python3 scripts/verify_unity_input.py --output TestResults/input-device
 python3 scripts/unity_physics.py verify --output TestResults/input-arena
 python3 scripts/server/verify_physics_clients.py --arena --run-id input-arena
 ```
+
+## 棋盘接入
+
+运行 [GridGame 的准备和内容构建](../examples/unity/GridGame/README.md)。[应用](../examples/unity/GridGame/Assets/Play/GridUiApplication.cs) 复用一个 EventSystem。UI 先处理输入，应用在执行顺序 50 采样，[单机](../examples/unity/GridGame/Assets/Play/GridGameBootstrap.cs) 或[联机](../examples/unity/GridGame/Assets/Play/GridRemoteController.cs) 在 100 消费。仅绑定当前面板的客户端可操作。输入框焦点和退出确认屏蔽 Board。
+
+每帧最多处理一次点击。鼠标或触摸在棋盘按下，用同一指针抬起后交给棋盘。拖动、取消、表现排队期间的点击不提交。重开成功、基线替换或离开窗口时清除旧输入。联机操作仍需等待权威状态和表现追平。
+
+```sh
+python3 scripts/server/verify_unity.py --run-id input-grid-editor
+python3 scripts/server/verify_remote_clients.py --clients macos --run-id input-grid-player
+```
+
+第一条包括本地表现、双网关、两种 Domain Reload 和逐步对照。第二条在 Apple Silicon Mac 上构建单机和两个联机进程使用的同一份 IL2CPP Player。仅执行普通 `unity_grid.py verify` 时可能跳过远端用例。
+
+## 新项目按需接入
+
+以[单机模板](../templates/singleplayer/Unity/Assets/Game/ScoreScreen.cs)为例。模板默认保留已有的 uGUI 按钮路径。要增加键盘或手柄确认，按以下步骤接入。路径相对于新游戏仓库。
+
+1. 把 [GridGame 输入源](../examples/config/GridGame/Input) 复制到游戏的 `Config/Input`，保留 UI 动作。执行 `dotnet run -c Release --project Framework/src/AiNative.Input.Tool -- Config/Input Build/Input`。
+2. 把 `Build/Input/GameActions.g.cs` 放入 `Unity/Assets/Game`，把同目录的 `Input.json` 复制为 `Unity/Assets/Resources/AiNativeInput.json`。将 `Framework/src/AiNative.Input/bin/Release/netstandard2.1/AiNative.Input.dll` 复制到 `Unity/Assets/Plugins/Input`。将这三项加入游戏自己的准备流程。修改 Excel 后重新构建。
+3. 在 `Unity/Packages/manifest.json` 中加入下面四个依赖。在 Game.Play 的 asmdef 引用 `AiNative.Unity.Input` 和 `AiNative.Unity.Input.UI`。Active Input Handling 选择 Input System Package (New)。保留场景的 EventSystem，移除旧的 StandaloneInputModule。
+
+```json
+{
+  "com.ainative.unity.input": "file:../../Framework/packages/com.ainative.unity.input",
+  "com.ainative.unity.input.ui": "file:../../Framework/packages/com.ainative.unity.input.ui",
+  "com.unity.inputsystem": "1.20.0",
+  "com.unity.modules.jsonserialize": "1.0.0"
+}
+```
+
+将以下组件保存为 `Unity/Assets/Game/ClickControls.cs`，挂在 EventSystem 上。把计分按钮指定为 EventSystem 首选对象。鼠标点按或按钮获得焦点后按确认键，都由原来的 onClick 提交一次计分。避免再从采样帧提交相同操作。
+
+```csharp
+using AiNative.Unity.Input.UI;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+[DefaultExecutionOrder(50)]
+[RequireComponent(typeof(EventSystem))]
+public sealed class ClickControls : MonoBehaviour
+{
+    private GameInput controls;
+    private void Awake() => controls = new GameInput(GetComponent<EventSystem>(), GameActions.All, "ClickGame");
+    private void Update() => controls.Devices.Sample();
+    private void OnDestroy() => controls?.Dispose();
+}
+```
+
+保持 Game.Rules 和 Runner 的引用不变。可运行 `python3 scripts/test_new_game.py` 核对未接入模板的创建、克隆、运行、回放与依赖隔离。手动接入示例还需在游戏工程验证按钮焦点和提交次数。
+
+2026-12-14 在临时游戏中按上述方式接入，Mac Editor 的 Game 视图获得焦点后，通过虚拟键盘按下和松开 Enter，计分从 0 变为 1。未接入的模板另用原点击用例验证。此模板直接排队虚拟键盘事件的测试在无焦点的批处理运行中未观察到按键，不能计为通过。需要批处理时使用[独立设备夹具](../packages/com.ainative.unity.input.ui/Tests/DeviceTests.cs)，并分别保留游戏画面验收。

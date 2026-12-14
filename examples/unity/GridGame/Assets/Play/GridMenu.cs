@@ -1,3 +1,4 @@
+using AiNative.Unity.Input.UI;
 using AiNative.UnityCore.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,6 +19,8 @@ namespace AiNative.Examples.GridGame.Play
         public override void Bind()
         {
             _app.ApplyFont(_view);
+            ControlId.Assign(_view.single, "GridMenu.Single");
+            ControlId.Assign(_view.online, "GridMenu.Online");
             _view.single.onClick.AddListener(Single);
             _view.online.onClick.AddListener(Online);
         }

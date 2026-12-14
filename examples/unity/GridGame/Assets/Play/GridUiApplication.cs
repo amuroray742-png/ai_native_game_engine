@@ -1,6 +1,7 @@
 #nullable enable
 using System;
-using System.Collections.Generic;
+using AiNative.Input;
+using AiNative.Unity.Input.UI;
 using System.Threading.Tasks;
 using AiNative.UnityCore;
 using AiNative.UnityCore.Assets;
@@ -17,6 +18,7 @@ using System.Threading;
 namespace AiNative.Examples.GridGame.Play
 {
     // 应用依赖显式装配并跨场景重载复用，由应用实例持有。
+    [DefaultExecutionOrder(50)]
     public sealed class GridUiApplication : MonoBehaviour
     {
         internal const float ResultDisplaySeconds = 3f;
@@ -33,7 +35,11 @@ namespace AiNative.Examples.GridGame.Play
         private Task _operation = Task.CompletedTask;
         private GridHudModel? _current;
         private GridHudModel _presenterModel = null!;
-        private readonly List<RaycastResult> _hits = new List<RaycastResult>();
+        internal GameInput Controls { get; private set; } = null!;
+        private int _sampledFrame = -1;
+        private InputFrame _frame;
+        private PointerSample? _held;
+        private IDisposable? _typing;
 
         private MonoBehaviour? _windowOwner;
         private CancellationTokenSource? _windowLifetime;
@@ -75,6 +81,7 @@ namespace AiNative.Examples.GridGame.Play
         internal void DetachWindow(MonoBehaviour owner)
         {
             if (!ReferenceEquals(_windowOwner, owner)) { return; }
+            if (owner is GridRemotePanel) { ResetBoard(); }
             _windowOwner = null;
             _windowLifetime!.Cancel();
             _windowLifetime.Dispose();
@@ -86,9 +93,9 @@ namespace AiNative.Examples.GridGame.Play
         {
             var root = new GameObject("Grid UI Application");
             root.SetActive(false);
+            var app = root.AddComponent<GridUiApplication>();
             try
             {
-                var app = root.AddComponent<GridUiApplication>();
                 app.Initialize();
                 DontDestroyOnLoad(root);
                 root.SetActive(true);
@@ -96,6 +103,7 @@ namespace AiNative.Examples.GridGame.Play
             }
             catch
             {
+                app.Controls?.Dispose();
                 Destroy(root);
                 throw;
             }
@@ -106,7 +114,7 @@ namespace AiNative.Examples.GridGame.Play
             var input = new GameObject("Grid UI EventSystem");
             input.transform.SetParent(transform, false);
             Events = input.AddComponent<EventSystem>();
-            input.AddComponent<StandaloneInputModule>();
+            Controls = new GameInput(Events, GameActions.All, "GridGame");
             var core = AiNative.UnityCore.Core.Inst;
             Assets = new AssetsModule();
             UI = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(900, 650)), Events);
@@ -201,15 +209,71 @@ namespace AiNative.Examples.GridGame.Play
             }
         }
 
-        internal bool BlocksPointer(Vector2 screen)
+        internal bool BlocksPointer(Vector2 screen) => Controls.UI.Hit(screen) != null;
+
+        private void Update()
         {
-            _hits.Clear();
-            Events.RaycastAll(new PointerEventData(Events) { position = screen }, _hits);
-            return _hits.Count != 0;
+            // EventSystem 先处理控件。每帧只采样一次，附加加载的观察客户端不参与消费。
+            GameObject selected = Events.currentSelectedGameObject;
+            if (selected != null && selected.TryGetComponent(out InputField field) && field.isFocused)
+            { _typing ??= Controls.UI.Block("TextFocus", "Board", 100); }
+            else { _typing?.Dispose(); _typing = null; }
+
+            _frame = Controls.Devices.Sample();
+            _sampledFrame = Time.frameCount;
+            if (_frame.LostEvents != 0 || (_navigation != null && !_navigation.isDone))
+            {
+                _sampledFrame = -1;
+                _held = null;
+            }
+        }
+
+        internal bool OwnsBoard(GridRemotePanel panel) => _windowOwner == panel && panel.isActiveAndEnabled;
+
+        internal void ResetBoard()
+        {
+            _sampledFrame = -1;
+            _held = null;
+            if (Controls.Devices.IsDisposed) { return; }
+            // 场景或基线成功替换后，旧棋盘尚未采样的按下也须作废。
+            Controls.UI.Block("BoardReplaced", "Board").Dispose();
+        }
+
+        internal bool TakeBoardClick(bool interactive, out Vector2 screen)
+        {
+            screen = default;
+            if (_sampledFrame != Time.frameCount) { return false; }
+            _sampledFrame = -1;
+            if (!interactive) { _held = null; return false; }
+            for (int i = 0; i < _frame.EventCount; i++)
+            {
+                InputEvent sample = _frame.EventAt(i);
+                if (sample.ActionId != GameActions.Point.Id || sample.Pointer is not PointerSample point ||
+                    point.Owner != "Scene") { continue; }
+                if (point.Phase == ContactPhase.Down)
+                {
+                    _held ??= point;
+                    continue;
+                }
+                if (!_held.HasValue || _held.Value.Id != point.Id) { continue; }
+                if (point.Phase == ContactPhase.Cancel ||
+                    (point.Position - _held.Value.Position).LengthSquared() >= Events.pixelDragThreshold * Events.pixelDragThreshold)
+                { _held = null; continue; }
+                if (point.Phase == ContactPhase.Up)
+                {
+                    _held = null;
+                    screen = new Vector2(point.Position.X, point.Position.Y);
+                    return true;
+                }
+            }
+            if (_held.HasValue && Controls.Devices.Pointers.Owner(_held.Value.Id) != "Scene") { _held = null; }
+            return false;
         }
 
         private void OnDestroy()
         {
+            _typing?.Dispose();
+            Controls?.Dispose();
             _current?.Dispose();
             if (_font != null) { Destroy(_font); }
             if (Core != null) { Core.CloseAsync().Forget(Debug.LogException); }

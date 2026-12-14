@@ -12,6 +12,7 @@ using UnityEngine;
 
 namespace AiNative.Examples.GridGame.Play
 {
+    [DefaultExecutionOrder(100)]
     public sealed class GridGameBootstrap : PlaySceneHost<GridCommand, GridGameView>, AiNative.UnityCore.Config.IConfigPreview
 #if UNITY_EDITOR
         , ITrialTarget
@@ -189,6 +190,7 @@ namespace AiNative.Examples.GridGame.Play
             _display = staged!;
             _display.gameObject.SetActive(true);
             Session = candidate!;
+            UiApplication.ResetBoard();
             Configuration = config;
             _returnToMenuAt = null;
             _selected = null;
@@ -220,10 +222,7 @@ namespace AiNative.Examples.GridGame.Play
 
         protected override void SampleInput()
         {
-            if (Input.GetMouseButtonDown(0))
-            {
-                HandlePointer(Input.mousePosition);
-            }
+            if (UiApplication.TakeBoardClick(UIReady && Frames.PendingCount == 0, out Vector2 screen)) { HandlePointer(screen); }
         }
 
         protected override void PresentFrame()

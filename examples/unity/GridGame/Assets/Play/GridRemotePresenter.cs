@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using AiNative.Unity.Multiplayer;
+using AiNative.Unity.Input.UI;
 using AiNative.UnityCore.UI;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -14,6 +15,7 @@ namespace AiNative.Examples.GridGame.Play
         private readonly GridRemoteController _game;
         private readonly GridUiApplication _app;
         private bool _expanded = true, _confirm, _returnAfterLeave, _waitingForLeave, _writing, _bound, _running;
+        private IDisposable? _boardBlock;
         private Coroutine? _returnToLobby;
         private bool _autoReturnFailed;
         private string _error = "";
@@ -25,6 +27,13 @@ namespace AiNative.Examples.GridGame.Play
         public override void Bind()
         {
             _app.ApplyFont(_view);
+            ControlId.Assign(_view.connect, "GridRemote.Connect");
+            ControlId.Assign(_view.create, "GridRemote.Create");
+            ControlId.Assign(_view.join, "GridRemote.Join");
+            ControlId.Assign(_view.endTurn, "GridRemote.EndTurn");
+            ControlId.Assign(_view.back, "GridRemote.Back");
+            ControlId.Assign(_view.cancel, "GridRemote.Cancel");
+            ControlId.Assign(_view.confirm, "GridRemote.Confirm");
             _bound = true;
             _view.details.onClick.AddListener(Toggle);
             _view.endTurn.onClick.AddListener(_game.EndTurn);
@@ -42,6 +51,8 @@ namespace AiNative.Examples.GridGame.Play
         public override void Suspend()
         {
             _game.Changed -= Refresh;
+            _boardBlock?.Dispose();
+            _boardBlock = null;
             CancelResultReturn();
         }
         public override void Unbind()
@@ -165,6 +176,8 @@ namespace AiNative.Examples.GridGame.Play
             _view.details.transform.parent.gameObject.SetActive(!_confirm);
             _view.endTurn.gameObject.SetActive(!_confirm);
             _view.form.SetActive(_expanded && !_confirm);
+            if (_confirm || _waitingForLeave) { _boardBlock ??= _app.Controls.UI.Block("ExitConfirm", "Board"); }
+            else { _boardBlock?.Dispose(); _boardBlock = null; }
             _view.confirmation.SetActive(_confirm);
             _view.question.text = s?.Status == "Finished" ? "确定离开已结束的房间？" : "离开房间会结束本局，确定离开？";
             _view.room.text = inRoom ? RoomCode() : "";

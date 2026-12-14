@@ -58,9 +58,12 @@ namespace AiNative.Unity.Input.UI
                         }
                     }
                 }
-                InputActionReference reference = InputActionReference.Create(action);
-                _references.Add(reference);
-                switch (definition.Id)
+                _references.Add(InputActionReference.Create(action));
+            }
+            // 活跃的 EventSystem 会在赋值时立即启用动作。先完整构建，避免修改已启用的映射。
+            foreach (InputActionReference reference in _references)
+            {
+                switch (reference.action.name)
                 {
                     case "confirm": _module.submit = reference; break;
                     case "cancel": _module.cancel = reference; break;

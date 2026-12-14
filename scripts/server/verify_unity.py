@@ -1,4 +1,4 @@
-"""Run the real Windows GridGame PlayMode clients and compare their boards with the v2 CLI."""
+"""Run the real GridGame PlayMode clients and compare their boards with the v2 CLI."""
 
 import argparse
 import json
