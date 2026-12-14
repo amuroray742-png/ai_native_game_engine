@@ -10,7 +10,8 @@ namespace AiNative.UnityCore.Assets.Editor
     /// <summary>按 -playerOutput 构建使用已部署资源的 Windows x64 或 macOS ARM64 验收 Player，并还原项目设置。</summary>
     public static class StandaloneAcceptanceBuild
     {
-        public static void Build(string[] scenes, ScriptingImplementation backend, BuildTarget platform, Action prepareScenes = null)
+        public static void Build(string[] scenes, ScriptingImplementation backend, BuildTarget platform, Action prepareScenes = null,
+            bool acceptance = true)
         {
             string[] arguments = Environment.GetCommandLineArgs();
             int index = Array.IndexOf(arguments, "-playerOutput");
@@ -41,7 +42,7 @@ namespace AiNative.UnityCore.Assets.Editor
                 var options = new BuildPlayerOptions
                 {
                     scenes = scenes,
-                    extraScriptingDefines = new[] { "AINATIVE_ACCEPTANCE" },
+                    extraScriptingDefines = acceptance ? new[] { "AINATIVE_ACCEPTANCE" } : Array.Empty<string>(),
                     locationPathName = output,
                     target = platform,
                     options = backend == ScriptingImplementation.Mono2x ? BuildOptions.Development : BuildOptions.None

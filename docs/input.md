@@ -136,3 +136,7 @@ public sealed class ClickControls : MonoBehaviour
 保持 Game.Rules 和 Runner 的引用不变。可运行 `python3 scripts/test_new_game.py` 核对未接入模板的创建、克隆、运行、回放与依赖隔离。手动接入示例还需在游戏工程验证按钮焦点和提交次数。
 
 2026-12-14 在临时游戏中按上述方式接入，Mac Editor 的 Game 视图获得焦点后，通过虚拟键盘按下和松开 Enter，计分从 0 变为 1。未接入的模板另用原点击用例验证。此模板直接排队虚拟键盘事件的测试在无焦点的批处理运行中未观察到按键，不能计为通过。需要批处理时使用[独立设备夹具](../packages/com.ainative.unity.input.ui/Tests/DeviceTests.cs)，并分别保留游戏画面验收。
+
+## 自动化和回放
+
+[本机输入会话与回放](input-agent.md)说明如何开启本地控制，运行球赛脚本，按请求查询动作、命令和回执，并复验设备与动作记录。默认使用现有的无头接口验证玩法命令。

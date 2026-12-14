@@ -93,11 +93,25 @@ namespace AiNative.Input
     public sealed class InputBuffer
     {
         private readonly Dictionary<InputActionKey, ActionState> _actions;
+        internal InputHistory? History { get; set; }
         internal long Step { get; private set; }
         internal InputBuffer(Dictionary<InputActionKey, ActionState> actions) => _actions = actions;
 
         public bool TryConsume(ButtonAction key) => TryConsume(key, out _);
-        public bool TryConsume(ButtonAction key, out Press press) => _actions[key].Presses!.Take(out press);
+        public bool TryConsume(ButtonAction key, out Press press)
+        {
+            bool taken = _actions[key].Presses!.Take(out press);
+            History?.Add(new InputRecord
+            {
+                Stage = InputStage.Consume,
+                Action = key.Id,
+                Flag = taken,
+                Sequence = press.Sequence,
+                Binding = press.BindingId,
+                Tick = Step
+            });
+            return taken;
+        }
         public int Pending(ButtonAction key) => _actions[key].Presses!.Count;
         public int Expired(ButtonAction key) => _actions[key].Presses!.Expired;
 
@@ -131,6 +145,7 @@ namespace AiNative.Input
             if (count < 1)
             { throw new ArgumentOutOfRangeException(nameof(count)); }
             Step = checked(Step + count);
+            History?.Add(new InputRecord { Stage = InputStage.Steps, Tick = count });
             Expire(double.NegativeInfinity);
         }
     }

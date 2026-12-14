@@ -8,15 +8,17 @@ using UnityEngine.EventSystems;
 namespace AiNative.Unity.Input.UI
 {
     /// <summary>示例游戏的客户端装配。配置与个人偏好分开加载，游戏显式持有和释放。</summary>
-    public sealed class GameInput : IDisposable
+    public sealed partial class GameInput : IDisposable
     {
         private readonly string _preferenceKey;
+        public IReadOnlyList<InputActionKey> Keys { get; }
         public InputProfiles Profiles { get; }
         public DeviceInput Devices { get; }
         public InputUiBridge UI { get; }
 
         public GameInput(EventSystem events, IReadOnlyList<InputActionKey> keys, string gameId)
         {
+            Keys = keys;
             _preferenceKey = gameId + ".input.v1";
             var resource = Resources.Load<TextAsset>("AiNativeInput");
             if (resource == null) { throw new InvalidOperationException("Run the game's input preparation first."); }
@@ -36,9 +38,16 @@ namespace AiNative.Unity.Input.UI
             }
             InputDocument effective = Profiles.Effective;
             Devices = new DeviceInput(effective, keys);
-            try { UI = new InputUiBridge(events, Devices, effective); }
+            try
+            {
+                UI = new InputUiBridge(events, Devices, effective);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+                Inspect(events, effective);
+#endif
+            }
             catch
             {
+                UI?.Dispose();
                 Devices.Dispose();
                 throw;
             }
@@ -52,6 +61,9 @@ namespace AiNative.Unity.Input.UI
 
         public void Dispose()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
+            StopInspecting();
+#endif
             UI.Dispose();
             Devices.Dispose();
         }

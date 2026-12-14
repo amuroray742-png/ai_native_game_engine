@@ -9,6 +9,7 @@ namespace AiNative.Examples.PhysicsPlay
     {
         [SerializeField] internal RectTransform knob = null!;
         private int? _pointer;
+        private int? _device;
         private Vector2 _touch;
         private Vector2Int _sample;
         private bool _focused = true;
@@ -40,11 +41,16 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal Vector2 Touch => _pointer.HasValue && isActiveAndEnabled ? _touch : Vector2.zero;
         internal void Release() => ResetStick();
+        internal void ReleaseDevice(int id)
+        {
+            if (_device == id) { ResetStick(); }
+        }
 
         public void OnPointerDown(PointerEventData e)
         {
             if (_pointer.HasValue || e.button != PointerEventData.InputButton.Left) { return; }
             _pointer = e.pointerId;
+            _device = (e as UnityEngine.InputSystem.UI.ExtendedPointerEventData)?.device?.deviceId;
             OnDrag(e);
         }
 
@@ -64,6 +70,7 @@ namespace AiNative.Examples.PhysicsPlay
         private void ResetStick()
         {
             _pointer = null;
+            _device = null;
             _touch = Vector2.zero;
             _sample = Vector2Int.zero;
             knob.anchoredPosition = Vector2.zero;

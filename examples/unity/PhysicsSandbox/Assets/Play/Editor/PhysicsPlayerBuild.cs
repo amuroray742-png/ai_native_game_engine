@@ -11,6 +11,10 @@ namespace AiNative.Examples.PhysicsPlay.Editor
         public static void Il2Cpp() => Build(ScriptingImplementation.IL2CPP);
         public static void MacIl2Cpp() => Build(ScriptingImplementation.IL2CPP, BuildTarget.StandaloneOSX);
 
+        public static void MacRelease() => StandaloneAcceptanceBuild.Build(
+            new[] { "Assets/Scenes/PhysicsSandbox.unity" }, ScriptingImplementation.IL2CPP,
+            BuildTarget.StandaloneOSX, acceptance: false);
+
         // 使用 -buildTarget Android，使打包的 UI 和着色器与 Player 目标一致。
         public static void AndroidArena()
         {

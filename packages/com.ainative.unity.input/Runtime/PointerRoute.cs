@@ -62,6 +62,18 @@ namespace AiNative.Unity.Input
                     else { tracker.Cancel(id, time); }
                 }
             }
+            if (_session.Player.History is InputHistory history)
+            {
+                if (owner == "Sensitive")
+                { history.Add(new InputRecord { Stage = InputStage.Redacted, Time = time }); }
+                else
+                {
+                    history.Add(new InputRecord { Stage = InputStage.Device, Time = time, Action = touch == null ? "Mouse" : "Touchscreen",
+                        Phase = phase, Contact = id, X = point.X, Y = point.Y });
+                    if (phase == ContactPhase.Down)
+                    { history.Add(new InputRecord { Stage = InputStage.Hit, Time = time, Contact = id, Detail = owner }); }
+                }
+            }
             if (owner == "Scene") { _binding.Set(new PointerSample(id, owner, phase, point, time), _session.Now); }
         }
 

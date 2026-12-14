@@ -4,6 +4,11 @@ using Xunit;
 
 namespace AiNative.Input.Tests;
 
+// 避免并发测试的运行时初始化干扰当前线程的分配测量。
+[CollectionDefinition("Input allocation", DisableParallelization = true)]
+public sealed class InputAllocationCollection { }
+
+[Collection("Input allocation")]
 public sealed class SamplingTests
 {
     private static readonly ButtonAction Jump = new("jump");
