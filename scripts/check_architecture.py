@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Each entry lists only direct references. Changes to a public boundary need an explicit review.
 PROJECTS = {
     "Core": (),
+    "Input": (),
     "Config": (),
     "Config.Tool": ("Config",),
     "Physics": (),
@@ -52,7 +53,7 @@ def check_projects():
             if element.tag == "ProjectReference" and (path.parent / ref).resolve() not in allowed:
                 yield f"{path.name}: unexpected project reference {ref}"
             if element.tag == "Reference" or (element.tag == "PackageReference" and
-                                               name in ("Core", "Physics", "GridGame", "PhysicsSandbox")):
+                                               name in ("Core", "Input", "Physics", "GridGame", "PhysicsSandbox")):
                 yield f"{path.name}: unexpected {element.tag} {ref}"
 
 

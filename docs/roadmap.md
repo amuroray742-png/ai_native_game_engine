@@ -1,5 +1,7 @@
 # 工程路线图
 
+第四阶段在[配置管理](configuration.md)之后推进 Input 输入系统。2026-12-14 已确认[首版设计](input-proposal.md)和[七个 PR 的交付顺序](input-review.md#q53-交付顺序)。先交付纯 C# 输入能力，再接入 Unity，依次迁移 PhysicsSandbox 和 GridGame，最后完成 Agent、回放和编辑器工具。实际交付和验收证据按版本另记。
+
 2026-12-01 已完成 JSON v1 与 Protobuf v2 的六对 Windows 六进程业务负载对照，并对首次登录和入房分别补测。查房帧缩小约 71%，两版的断线恢复耗时接近。当前保留服务器实现与重连策略。PhysicsSandbox 单机球赛与本地联机部署见[试玩说明](../examples/unity/PhysicsSandbox/README.md)。[实测报告与原始证据](server-protocol-load-comparison.md) · [全仓验收索引](acceptance-index.md)
 
 ## 1. 六进程性能基线与复测口径

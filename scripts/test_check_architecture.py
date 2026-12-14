@@ -35,3 +35,18 @@ class ReferenceTests(unittest.TestCase):
             self.assertEqual(len(errors), 2)
             self.assertIn("Hosting", errors[0])
             self.assertIn("Google.Protobuf", errors[1])
+
+    def test_input_is_portable_and_simulation_cannot_import_it(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(check_architecture, "ROOT", Path(folder)):
+            for game in ("GridGame", "PhysicsSandbox"):
+                path = Path(folder) / f"examples/AiNative.{game}/AiNative.{game}.csproj"
+                path.parent.mkdir(parents=True)
+                path.write_text("<Project/>")
+            for project, dependency in (("Input", "Hosting"), ("Core", "Input")):
+                path = Path(folder) / f"src/AiNative.{project}/AiNative.{project}.csproj"
+                path.parent.mkdir(parents=True)
+                path.write_text(f'<Project><ItemGroup><ProjectReference Include="../AiNative.{dependency}/AiNative.{dependency}.csproj" /></ItemGroup></Project>')
+            errors = list(check_architecture.check_projects())
+            self.assertEqual(len(errors), 2)
+            self.assertTrue(any("Input.csproj:" in msg and "Hosting" in msg for msg in errors))
+            self.assertTrue(any("Core.csproj:" in msg and "Input" in msg for msg in errors))
