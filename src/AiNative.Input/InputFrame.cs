@@ -64,7 +64,8 @@ namespace AiNative.Input
         public InputEvent EventAt(int index)
         {
             FrameData data = Data;
-            if ((uint)index >= data.Count) { throw new ArgumentOutOfRangeException(nameof(index)); }
+            if ((uint)index >= data.Count)
+            { throw new ArgumentOutOfRangeException(nameof(index)); }
             return data.Events[index];
         }
 

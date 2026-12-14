@@ -198,7 +198,8 @@ public sealed class SamplingTests
                 key.Set(true, 0);
                 key.Set(false, 0);
                 InputFrame frame = player.Sample(0);
-                if (frame.WasPressed(Jump) && player.Buffer.TryConsume(Jump)) { hits++; }
+                if (frame.WasPressed(Jump) && player.Buffer.TryConsume(Jump))
+                { hits++; }
                 player.Buffer.EndStep();
             }
         }

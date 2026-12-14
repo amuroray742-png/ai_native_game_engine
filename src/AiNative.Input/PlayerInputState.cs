@@ -34,7 +34,8 @@ namespace AiNative.Input
 
         public PlayerInputState(int capacity = 512)
         {
-            if (capacity < 1) { throw new ArgumentOutOfRangeException(nameof(capacity)); }
+            if (capacity < 1)
+            { throw new ArgumentOutOfRangeException(nameof(capacity)); }
             _pending = new PendingInput[checked(2 * capacity)];
             Buffer = new InputBuffer(_actions);
         }
@@ -49,11 +50,14 @@ namespace AiNative.Input
             {
                 throw new ArgumentException("Invalid action options.");
             }
-            if (!_ids.Add(key.Id)) { throw new ArgumentException("Duplicate action " + key.Id); }
-            if (key is ButtonAction) { presses ??= new PressPolicy(); }
+            if (!_ids.Add(key.Id))
+            { throw new ArgumentException("Duplicate action " + key.Id); }
+            if (key is ButtonAction)
+            { presses ??= new PressPolicy(); }
             _indices.Add(key, _actions.Count);
             _actions.Add(key, new ActionState(_actions.Count, context, merge, presses, resume));
-            if (_contexts.Count != 0) { RefreshContexts(); }
+            if (_contexts.Count != 0)
+            { RefreshContexts(); }
         }
 
         public InputBinding Bind(InputActionKey key, string id, InputSource source = InputSource.Human, int priority = 0)
@@ -73,12 +77,14 @@ namespace AiNative.Input
         private void CheckSetup()
         {
             CheckAlive();
-            if (_frame != null || _count != 0) { throw new InvalidOperationException("Input setup is complete."); }
+            if (_frame != null || _count != 0)
+            { throw new InvalidOperationException("Input setup is complete."); }
         }
 
         private void CheckAlive()
         {
-            if (_disposed) { throw new ObjectDisposedException(nameof(PlayerInputState)); }
+            if (_disposed)
+            { throw new ObjectDisposedException(nameof(PlayerInputState)); }
         }
 
         public InputContext SetContext(string owner, string target, int priority, bool allow, InputActionKey? action = null)
@@ -97,7 +103,8 @@ namespace AiNative.Input
 
         internal void Remove(InputContext context)
         {
-            if (_contexts.Remove(context)) { RefreshContexts(); }
+            if (_contexts.Remove(context))
+            { RefreshContexts(); }
         }
 
         private void RefreshContexts()
@@ -109,12 +116,14 @@ namespace AiNative.Input
                 foreach (InputContext rule in _contexts)
                 {
                     if (rule.Target == state.Context && (rule.Action == null || rule.Action == pair.Key) &&
-                        (best == null || rule.Priority >= best.Priority)) { best = rule; }
+                        (best == null || rule.Priority >= best.Priority))
+                    { best = rule; }
                 }
                 string? blocker = best != null && !best.Allow ? best.Owner : null;
                 if (blocker != null && state.Blocker == null)
                 {
-                    foreach (InputBinding binding in state.Bindings) { Cancel(binding, blocker, state.Resume == ResumeMode.WaitForNeutral); }
+                    foreach (InputBinding binding in state.Bindings)
+                    { Cancel(binding, blocker, state.Resume == ResumeMode.WaitForNeutral); }
                 }
                 state.Blocker = blocker;
             }
@@ -134,10 +143,12 @@ namespace AiNative.Input
             {
                 throw new ArgumentException("Invalid control mode.");
             }
-            if (action != null) { SetControl(_actions[action], owner, mode); }
+            if (action != null)
+            { SetControl(_actions[action], owner, mode); }
             else
             {
-                foreach (ActionState state in _actions.Values) { SetControl(state, owner, mode); }
+                foreach (ActionState state in _actions.Values)
+                { SetControl(state, owner, mode); }
             }
         }
 
@@ -147,7 +158,8 @@ namespace AiNative.Input
             state.Mode = mode;
             foreach (InputBinding binding in state.Bindings)
             {
-                if (state.Denial(binding.Source) != null) { Cancel(binding, "Control", binding.Source == InputSource.Human && state.Resume == ResumeMode.WaitForNeutral); }
+                if (state.Denial(binding.Source) != null)
+                { Cancel(binding, "Control", binding.Source == InputSource.Human && state.Resume == ResumeMode.WaitForNeutral); }
             }
         }
 
@@ -166,7 +178,8 @@ namespace AiNative.Input
         internal void Cancel(InputBinding binding, string reason, bool requireNeutral)
         {
             CheckAlive();
-            if (string.IsNullOrWhiteSpace(reason)) { throw new ArgumentException(nameof(reason)); }
+            if (string.IsNullOrWhiteSpace(reason))
+            { throw new ArgumentException(nameof(reason)); }
             // 保留撤销在采样批次中的位置。先接手的另一来源不能因此多触发一次按下。
             if (binding.CancelReason == null)
             {
@@ -179,19 +192,22 @@ namespace AiNative.Input
             binding.State.Presses?.Cancel(binding.Id);
             for (int i = 0; i < _count; i++)
             {
-                if (_pending[i].Binding == binding) { _pending[i].Denial ??= reason; }
+                if (_pending[i].Binding == binding)
+                { _pending[i].Denial ??= reason; }
             }
             binding.AwaitNeutral = requireNeutral && binding.Active;
         }
 
         internal bool Queue(InputBinding binding, Vector2 value, double time)
         {
-            if (!float.IsFinite(value.X) || !float.IsFinite(value.Y)) { throw new ArgumentOutOfRangeException(nameof(value)); }
+            if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+            { throw new ArgumentOutOfRangeException(nameof(value)); }
             MoveClock(time);
             string? denial = binding.State.Denial(binding.Source);
             if (binding.State.Merge != MergeMode.Delta)
             {
-                if (binding.AwaitNeutral) { denial ??= "AwaitNeutral"; }
+                if (binding.AwaitNeutral)
+                { denial ??= "AwaitNeutral"; }
                 binding.Active = value != Vector2.Zero;
                 binding.AwaitNeutral = binding.Active && (binding.AwaitNeutral ||
                     (denial != null && binding.State.Resume == ResumeMode.WaitForNeutral));
@@ -224,7 +240,8 @@ namespace AiNative.Input
         private void MoveClock(double time)
         {
             CheckAlive();
-            if (!double.IsFinite(time) || time < _time) { throw new ArgumentOutOfRangeException(nameof(time)); }
+            if (!double.IsFinite(time) || time < _time)
+            { throw new ArgumentOutOfRangeException(nameof(time)); }
             _time = time;
         }
 
@@ -239,7 +256,8 @@ namespace AiNative.Input
             data.Count = 0;
             foreach (ActionState action in _actions.Values)
             {
-                if (action.Merge == MergeMode.Delta) { action.Value = Vector2.Zero; }
+                if (action.Merge == MergeMode.Delta)
+                { action.Value = Vector2.Zero; }
                 data.Values[action.Index] = new SampleValue { Value = action.Value };
             }
             int cancel = 0;
@@ -250,7 +268,8 @@ namespace AiNative.Input
                     InputBinding binding = _canceled[cancel++];
                     InputSampling.Cancel(data, binding, binding.CancelTime, ref _sequence);
                 }
-                if (i == _count) { break; }
+                if (i == _count)
+                { break; }
                 ref PendingInput next = ref _pending[i];
                 InputSampling.Apply(data, next.Binding, next.Value, next.Time, next.Denial, ++_sequence, Buffer.Step);
             }
@@ -265,9 +284,11 @@ namespace AiNative.Input
 
         public void Dispose()
         {
-            if (_disposed) { return; }
+            if (_disposed)
+            { return; }
             _disposed = true;
-            if (_frame != null) { _frame.Version++; }
+            if (_frame != null)
+            { _frame.Version++; }
             _contexts.Clear();
             _bindings.Clear();
             _actions.Clear();

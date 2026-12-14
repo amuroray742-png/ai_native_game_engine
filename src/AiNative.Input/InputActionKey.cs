@@ -15,7 +15,8 @@ namespace AiNative.Input
 
         internal InputActionKey(string id)
         {
-            if (string.IsNullOrWhiteSpace(id)) { throw new ArgumentException(nameof(id)); }
+            if (string.IsNullOrWhiteSpace(id))
+            { throw new ArgumentException(nameof(id)); }
             Id = id;
         }
     }
@@ -46,7 +47,8 @@ namespace AiNative.Input
         public PressPolicy(BufferMode mode = BufferMode.UntilStep, double duration = 0,
             int capacity = 8, FullBuffer whenFull = FullBuffer.KeepLatest)
         {
-            if (capacity < 1) { throw new ArgumentOutOfRangeException(nameof(capacity)); }
+            if (capacity < 1)
+            { throw new ArgumentOutOfRangeException(nameof(capacity)); }
             if (mode < BufferMode.UntilStep || mode > BufferMode.Steps || whenFull < FullBuffer.KeepLatest ||
                 whenFull > FullBuffer.KeepOldest || !double.IsFinite(duration) ||
                 (mode == BufferMode.UntilStep ? duration != 0 : duration <= 0) ||

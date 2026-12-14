@@ -143,7 +143,8 @@ public sealed class PermissionTests
         player.Define(Jump, "play");
         InputBinding key = player.Bind(Jump, "key");
         InputBinding bot = player.Bind(Jump, "bot", InputSource.Assistant);
-        for (int i = 0; i < 1000; i++) { Assert.False(bot.Set(true, 0)); }
+        for (int i = 0; i < 1000; i++)
+        { Assert.False(bot.Set(true, 0)); }
         Assert.True(key.Set(true, 0));
         InputFrame frame = player.Sample(0);
         Assert.Equal(999, frame.OmittedDenials);

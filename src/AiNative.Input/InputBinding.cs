@@ -23,13 +23,16 @@ namespace AiNative.Input
             Context = context;
             Merge = merge;
             Resume = resume;
-            if (presses != null) { Presses = new PressQueue(presses); }
+            if (presses != null)
+            { Presses = new PressQueue(presses); }
         }
 
         internal string? Denial(InputSource source)
         {
-            if (Blocker != null) { return Blocker; }
-            if (source == Owner || (Mode == ControlMode.Assist && source == InputSource.Human)) { return null; }
+            if (Blocker != null)
+            { return Blocker; }
+            if (source == Owner || (Mode == ControlMode.Assist && source == InputSource.Human))
+            { return null; }
             return "Control";
         }
 
@@ -38,7 +41,8 @@ namespace AiNative.Input
             InputBinding? best = null;
             foreach (InputBinding binding in Bindings)
             {
-                if (binding.Value == Vector2.Zero) { continue; }
+                if (binding.Value == Vector2.Zero)
+                { continue; }
                 if (best == null || (Merge == MergeMode.Priority
                     ? binding.Priority > best.Priority
                     : binding.Value.LengthSquared() > best.Value.LengthSquared()))
@@ -80,19 +84,22 @@ namespace AiNative.Input
 
         public bool Set(bool held, double time)
         {
-            if (!(Action is ButtonAction)) { throw new InvalidOperationException("Expected a button binding."); }
+            if (!(Action is ButtonAction))
+            { throw new InvalidOperationException("Expected a button binding."); }
             return _player.Queue(this, held ? Vector2.UnitX : Vector2.Zero, time);
         }
 
         public bool Set(float value, double time)
         {
-            if (!(Action is AxisAction)) { throw new InvalidOperationException("Expected an axis binding."); }
+            if (!(Action is AxisAction))
+            { throw new InvalidOperationException("Expected an axis binding."); }
             return _player.Queue(this, new Vector2(value, 0), time);
         }
 
         public bool Set(Vector2 value, double time)
         {
-            if (!(Action is VectorAction)) { throw new InvalidOperationException("Expected a vector binding."); }
+            if (!(Action is VectorAction))
+            { throw new InvalidOperationException("Expected a vector binding."); }
             return _player.Queue(this, value, time);
         }
 

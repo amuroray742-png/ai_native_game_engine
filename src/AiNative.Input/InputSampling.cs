@@ -12,10 +12,12 @@ namespace AiNative.Input
                 binding.Value = Vector2.Zero;
                 Vector2 before = action.Value;
                 // 本批失效的增量已在入队处标记。保留其他来源本帧已累加的值。
-                if (action.Merge != MergeMode.Delta) { action.Value = action.Combined(); }
+                if (action.Merge != MergeMode.Delta)
+                { action.Value = action.Combined(); }
                 ref SampleValue sample = ref frame.Values[action.Index];
                 sample.Value = action.Value;
-                if (before != Vector2.Zero && action.Value == Vector2.Zero) { sample.Cancellations++; }
+                if (before != Vector2.Zero && action.Value == Vector2.Zero)
+                { sample.Cancellations++; }
                 InputChange change = binding.Overflow ? InputChange.Overflow : InputChange.Canceled;
                 frame.Events[frame.Count++] = new InputEvent(++sequence, time, binding, Vector2.Zero,
                     action.Value, change, binding.CancelReason);

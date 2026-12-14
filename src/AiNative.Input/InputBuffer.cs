@@ -38,7 +38,8 @@ namespace AiNative.Input
             bool full = Count == _items.Length;
             if (full)
             {
-                if (_policy.WhenFull == FullBuffer.KeepOldest) { return PressResult.DroppedNewest; }
+                if (_policy.WhenFull == FullBuffer.KeepOldest)
+                { return PressResult.DroppedNewest; }
                 Take(out _);
             }
             _items[Count++] = press;
@@ -56,7 +57,8 @@ namespace AiNative.Input
                     BufferMode.Steps => step - first.Step >= _policy.Duration,
                     _ => step > first.Step
                 };
-                if (!expired) { break; }
+                if (!expired)
+                { break; }
                 Take(out _);
                 Expired++;
             }
@@ -80,7 +82,8 @@ namespace AiNative.Input
             int kept = 0;
             for (int i = 0; i < Count; i++)
             {
-                if (_items[i].BindingId != binding) { _items[kept++] = _items[i]; }
+                if (_items[i].BindingId != binding)
+                { _items[kept++] = _items[i]; }
             }
             Count = kept;
         }
@@ -103,7 +106,8 @@ namespace AiNative.Input
 
         private static Vector2 TakeDelta(ActionState action)
         {
-            if (action.Merge != MergeMode.Delta) { throw new InvalidOperationException("Expected a delta action."); }
+            if (action.Merge != MergeMode.Delta)
+            { throw new InvalidOperationException("Expected a delta action."); }
             Vector2 value = Vector2.Zero;
             foreach (InputBinding binding in action.Bindings)
             {
@@ -115,7 +119,8 @@ namespace AiNative.Input
 
         internal void Expire(double time)
         {
-            foreach (ActionState action in _actions.Values) { action.Presses?.Expire(time, Step); }
+            foreach (ActionState action in _actions.Values)
+            { action.Presses?.Expire(time, Step); }
         }
 
         public void EndStep()
