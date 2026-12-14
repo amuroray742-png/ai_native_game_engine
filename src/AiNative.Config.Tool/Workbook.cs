@@ -11,7 +11,7 @@ internal sealed record SourceRow(JsonObject Raw, string Source, IReadOnlyDiction
         Source.Replace("!", "!" + Workbook.Column(Columns[field]));
 }
 
-internal sealed class Problem(string code, string location, string message) : Exception(message)
+public sealed class Problem(string code, string location, string message) : Exception(message)
 {
     public string Code { get; } = code;
     public string Location { get; } = location;

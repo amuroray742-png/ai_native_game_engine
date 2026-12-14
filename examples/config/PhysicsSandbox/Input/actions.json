@@ -1,0 +1,38 @@
+[
+  {
+    "id": "point",
+    "kind": "Pointer",
+    "symbol": "Point",
+    "context": "UI"
+  },
+  {
+    "id": "confirm",
+    "kind": "Button",
+    "symbol": "Confirm",
+    "context": "UI"
+  },
+  {
+    "id": "cancel",
+    "kind": "Button",
+    "symbol": "Cancel",
+    "context": "UI"
+  },
+  {
+    "id": "navigate",
+    "kind": "Vector2",
+    "symbol": "Navigate",
+    "context": "UI"
+  },
+  {
+    "id": "move",
+    "kind": "Vector2",
+    "symbol": "Move",
+    "context": "Gameplay"
+  },
+  {
+    "id": "jump",
+    "kind": "Button",
+    "symbol": "Jump",
+    "context": "Gameplay"
+  }
+]

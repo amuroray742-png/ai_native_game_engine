@@ -64,6 +64,8 @@ jobs:
       - run: dotnet test --no-build --no-restore --logger trx --results-directory TestResults/unit
       - name: Validate config sources, generated types and Excel round-trips
         run: python scripts/test_config.py -v
+      - name: Build Excel input bindings and compile generated actions
+        run: python scripts/test_input_config.py -v
       - name: Verify interactive agents, deterministic batches and reduced reproductions
         run: python scripts/test_agent_play.py -v
       - run: dotnet format --verify-no-changes --no-restore

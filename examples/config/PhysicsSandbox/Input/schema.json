@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "namespace": "InputTables",
+  "tables": [
+    {
+      "name": "Actions",
+      "fields": [
+        {
+          "name": "id",
+          "title": "动作编号",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "title": "类型",
+          "type": "string"
+        },
+        {
+          "name": "symbol",
+          "title": "代码名",
+          "type": "string"
+        },
+        {
+          "name": "context",
+          "title": "上下文",
+          "type": "string"
+        }
+      ],
+      "key": [
+        "id"
+      ],
+      "group": "Input",
+      "target": "client",
+      "file": "actions.json"
+    },
+    {
+      "name": "Bindings",
+      "fields": [
+        {
+          "name": "bindingId",
+          "title": "绑定编号",
+          "type": "string",
+          "note": "永久唯一，改键记录按此匹配"
+        },
+        {
+          "name": "actionId",
+          "title": "动作编号",
+          "type": "string",
+          "ref": "Actions"
+        },
+        {
+          "name": "device",
+          "title": "设备",
+          "type": "string"
+        },
+        {
+          "name": "control",
+          "title": "控件",
+          "type": "string",
+          "note": "例如 Space、LeftStick"
+        },
+        {
+          "name": "group",
+          "title": "组合编号",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "part",
+          "title": "组合方向",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "priority",
+          "title": "优先级",
+          "type": "int",
+          "default": 0
+        }
+      ],
+      "key": [
+        "bindingId"
+      ],
+      "group": "Input",
+      "target": "client",
+      "file": "Input.xlsx",
+      "sheet": "Bindings",
+      "indexes": [
+        "actionId"
+      ]
+    },
+    {
+      "name": "Parameters",
+      "fields": [
+        {
+          "name": "actionId",
+          "title": "动作编号",
+          "type": "string",
+          "ref": "Actions"
+        },
+        {
+          "name": "device",
+          "title": "设备",
+          "type": "string"
+        },
+        {
+          "name": "sensitivity",
+          "title": "灵敏度",
+          "type": "float",
+          "min": 0.01
+        },
+        {
+          "name": "deadZone",
+          "title": "死区",
+          "type": "float",
+          "min": 0,
+          "max": 0.99
+        }
+      ],
+      "key": [
+        "actionId",
+        "device"
+      ],
+      "group": "Input",
+      "target": "client",
+      "file": "Input.xlsx",
+      "sheet": "Parameters"
+    },
+    {
+      "name": "Policies",
+      "fields": [
+        {
+          "name": "actionId",
+          "title": "动作编号",
+          "type": "string",
+          "ref": "Actions"
+        },
+        {
+          "name": "merge",
+          "title": "合并方式",
+          "type": "string"
+        },
+        {
+          "name": "bufferPolicy",
+          "title": "提前输入策略",
+          "type": "string"
+        },
+        {
+          "name": "capacity",
+          "title": "容量",
+          "type": "int",
+          "min": 0,
+          "max": 256
+        },
+        {
+          "name": "duration",
+          "title": "有效时间",
+          "type": "float",
+          "min": 0
+        },
+        {
+          "name": "unit",
+          "title": "时间单位",
+          "type": "string"
+        },
+        {
+          "name": "resume",
+          "title": "恢复方式",
+          "type": "string"
+        }
+      ],
+      "key": [
+        "actionId"
+      ],
+      "group": "Input",
+      "target": "client",
+      "file": "Input.xlsx",
+      "sheet": "Policies"
+    }
+  ]
+}
