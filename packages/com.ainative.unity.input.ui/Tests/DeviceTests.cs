@@ -125,6 +125,48 @@ namespace InputAcceptance
         }
 
         [UnityTest]
+        public IEnumerator SubmitDoesNotAlsoJump()
+        {
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            var confirm = new ButtonAction("confirm");
+            InputDocument doc = Defaults();
+            doc.Actions = doc.Actions.Append(new ActionDefinition
+                { Id = "confirm", Symbol = "Confirm", Kind = "Button", Context = "UI" }).ToArray();
+            doc.Bindings = doc.Bindings.Append(new BindingDefinition
+                { ActionId = "confirm", BindingId = "ui.pad", Device = "Gamepad", Control = "ButtonSouth" }).ToArray();
+            using var input = new DeviceInput(new InputProfiles(doc).Effective, new InputActionKey[] { _jump, _move, _point, confirm });
+            var root = new GameObject("Events", typeof(EventSystem));
+            var target = new GameObject("Target", typeof(RectTransform), typeof(Button));
+            EventSystem system = root.GetComponent<EventSystem>();
+            using var bridge = new InputUiBridge(system, input, doc);
+            try
+            {
+                yield return null;
+                int clicks = 0;
+                target.GetComponent<Button>().onClick.AddListener(() => clicks++);
+                system.SetSelectedGameObject(target);
+                Press(pad.buttonSouth);
+                yield return null;
+                InputFrame frame = input.Sample();
+                Assert.That(frame.WasPressed(confirm));
+                Assert.That(clicks, Is.EqualTo(1));
+                Assert.That(frame.WasPressed(_jump), Is.False);
+                Assert.That(input.Player.Buffer.TryConsume(_jump), Is.False);
+                Release(pad.buttonSouth);
+                yield return null;
+                system.SetSelectedGameObject(null);
+                Press(pad.buttonSouth);
+                yield return null;
+                Assert.That(input.Sample().WasPressed(_jump));
+            }
+            finally
+            {
+                Object.Destroy(target);
+                Object.Destroy(root);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UiCapturesPressAndPointer()
         {
             Keyboard keyboard = InputSystem.AddDevice<Keyboard>();

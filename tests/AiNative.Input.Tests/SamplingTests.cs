@@ -148,7 +148,8 @@ public sealed class SamplingTests
         player.Buffer.EndStep();
         Assert.False(player.Buffer.TryConsume(Jump));
         Assert.Equal(1, player.Buffer.Pending(third));
-        player.Buffer.EndStep();
+        Assert.Throws<ArgumentOutOfRangeException>(() => player.Buffer.EndSteps(0));
+        player.Buffer.EndSteps(10);
         Assert.False(player.Buffer.TryConsume(third));
     }
 

@@ -9,7 +9,10 @@
     "AiNative.UnityCore.Assets",
     "AiNative.UnityCore.Network",
     "UniTask",
-    "AiNative.Unity.Multiplayer"
+    "AiNative.Unity.Multiplayer",
+    "AiNative.Unity.Input",
+    "AiNative.Unity.Input.UI",
+    "Unity.InputSystem"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"
@@ -26,6 +29,7 @@
     "System.Text.Json.dll",
     "Google.Protobuf.dll",
     "AiNative.Multiplayer.Protocol.dll",
-    "AiNative.PhysicsSandbox.Multiplayer.Protocol.dll"
+    "AiNative.PhysicsSandbox.Multiplayer.Protocol.dll",
+    "AiNative.Input.dll"
   ]
 }

@@ -67,3 +67,20 @@ python3 scripts/test_input_config.py -v
 在已授权的图形 Mac 上运行 `python3 scripts/verify_unity_input.py --output TestResults/input-verify`。使用全新目录，检查运行日志和两种 Domain Reload 下的 PlayMode XML。纯 C# 手势用例和 Unity PlayMode 分别复验。
 
 2026-12-14 在 macOS ARM64、Unity 6000.3.23f1 的隔离 AssetsDemo 验证了本批改动。带图形的批处理模式下，开启和关闭 Domain Reload 各通过 5 项 PlayMode，均无跳过，日志检查通过。覆盖虚拟键盘组合导航、鼠标点击与 UI 归属、手柄断开、双触点与虚拟摇杆、模块重启。纯 C# Release 测试 37 项通过。实体设备和 Windows 图形验收尚未执行。
+
+## 球赛接入
+
+运行[球赛准备步骤](../examples/unity/PhysicsSandbox/README.md#运行)。准备脚本从 [Input 源目录](../examples/config/PhysicsSandbox/Input) 生成动作代码、Resources 下的输入表与客户端 DLL。输入版本独立于模拟环境和网络协议。
+
+- [GameInput](../packages/com.ainative.unity.input.ui/Runtime/GameInput.cs) 随应用创建和释放。玩家偏好按游戏隔离。输入表缺失会终止装配，损坏的偏好保留原记录并回到默认绑定。
+- [SandboxFrontend](../examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontend.cs) 在 UI 之后采样。移动由触控、键盘或手柄合并，再按球赛规则量化。一次采样中的多次跳跃合成一个请求。单机按实际步数、联机按同局权威快照的前进量推进缓存，继续沿用原有目标步、补发与重连流程。
+- 退出确认屏蔽玩法。提交给已选 UI 控件的同键操作不能触发跳跃。随机操作期间由助手独占移动和跳跃，停止或返回菜单时撤销控制。失焦时清理捕获和持续输入。
+- [SandboxFrontPresenter](../examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs) 为主菜单、移动摇杆、跳跃、退出和确认按钮分配稳定标识，测试无需依赖界面文字。
+
+复验时分别使用新的输出目录和运行名。第一条命令检查独立设备夹具，后两条覆盖游戏与客户端。
+
+```sh
+python3 scripts/verify_unity_input.py --output TestResults/input-device
+python3 scripts/unity_physics.py verify --output TestResults/input-arena
+python3 scripts/server/verify_physics_clients.py --arena --run-id input-arena
+```

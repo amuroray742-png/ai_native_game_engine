@@ -55,7 +55,10 @@ namespace AiNative.Unity.Input
             double time = _session.Now;
             if (_binding.Action is ButtonAction)
             {
-                _binding.Set(context.ReadValueAsButton(), time);
+                bool pressed = context.ReadValueAsButton();
+                _binding.Set(pressed, time);
+                if (pressed && _binding.Action.Id != "confirm" && _session.IsUiSubmit?.Invoke(context.control) == true)
+                { _binding.Cancel("UISubmit"); }
             }
             else if (_binding.Action is AxisAction)
             {
@@ -70,6 +73,7 @@ namespace AiNative.Unity.Input
                 _binding.Set(value.magnitude <= _tuning.DeadZone ? Vec.Zero :
                     new Vec(value.x, value.y) * _tuning.Sensitivity, time);
             }
+            if (!_session.Focused) { _binding.Cancel("FocusLost"); }
         }
     }
 }

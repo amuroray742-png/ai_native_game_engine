@@ -3,6 +3,7 @@ using AiNative.Physics.Jolt;
 using System;
 using AiNative.Unity.Multiplayer;
 using AiNative.UnityCore.UI;
+using AiNative.Unity.Input.UI;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,6 +38,13 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _bound = true;
             _game.Stick = _view.stick;
+            ControlId.Assign(_view.single, "MainMenu.StartButton");
+            ControlId.Assign(_view.online, "MainMenu.OnlineButton");
+            ControlId.Assign(_view.arenaJump, "Battle.JumpButton");
+            ControlId.Assign(_view.stick, "Battle.MoveJoystick");
+            ControlId.Assign(_view.arenaLeave, "Battle.ExitButton");
+            ControlId.Assign(_view.confirm, "ExitConfirm.ConfirmButton");
+            ControlId.Assign(_view.cancel, "ExitConfirm.CancelButton");
             _view.single.gameObject.SetActive(JoltWorldFactory.SupportsPrediction);
             _view.stick.InputInterrupted += _game.ReleaseStick;
             _app.ApplyFont(_view);
@@ -52,7 +60,7 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.join, Join);
             Listen(_view.copy, () => GUIUtility.systemCopyBuffer = RoomCode);
             Listen(_view.leaveLobby, () => Ask(Confirmation.Leave));
-            Listen(_view.arenaJump, _game.Jump);
+            Listen(_view.arenaJump, _game.RequestJump);
             Listen(_view.arenaAuto, () => { _game.SetAutomaticInput(!_game.AutomaticInput); Refresh(); });
             Listen(_view.arenaNetwork, () => _view.arenaNetworkPanel.SetActive(!_view.arenaNetworkPanel.activeSelf));
             Listen(_view.arenaLeave, () => Ask(Confirmation.Leave));
@@ -196,6 +204,7 @@ namespace AiNative.Examples.PhysicsPlay
                 (Session.Status == "Running" || Session.Status == "Finished"));
             if (!local && (!room || !Session.Welcomed)) { _confirmation = Confirmation.None; }
             bool dialog = _confirmation != Confirmation.None;
+            _game.SetInputBlock(dialog ? "ExitConfirm" : !arena || !_game.CanSteer ? "InactiveArena" : null);
             _view.lobby.SetActive(online && !arena && !dialog);
             _view.arena.SetActive(arena && !dialog);
             if (!arena || dialog || !_game.CanSteer) { _game.SetAutomaticInput(false); }

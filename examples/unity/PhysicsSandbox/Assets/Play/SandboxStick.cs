@@ -38,12 +38,8 @@ namespace AiNative.Examples.PhysicsPlay
             return _sample;
         }
 
-        internal Vector2Int Poll()
-        {
-            float x = (Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0);
-            float z = (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0);
-            return Poll(new Vector2(x, z));
-        }
+        internal Vector2 Touch => _pointer.HasValue && isActiveAndEnabled ? _touch : Vector2.zero;
+        internal void Release() => ResetStick();
 
         public void OnPointerDown(PointerEventData e)
         {

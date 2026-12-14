@@ -123,9 +123,14 @@ namespace AiNative.Input
             { action.Presses?.Expire(time, Step); }
         }
 
-        public void EndStep()
+        public void EndStep() => EndSteps(1);
+
+        // 多步快照只需检查一次过期，不按远端步差循环。
+        public void EndSteps(long count)
         {
-            Step++;
+            if (count < 1)
+            { throw new ArgumentOutOfRangeException(nameof(count)); }
+            Step = checked(Step + count);
             Expire(double.NegativeInfinity);
         }
     }
