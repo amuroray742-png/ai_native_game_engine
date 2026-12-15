@@ -27,3 +27,6 @@ __pycache__/
 # Local Excel writeback lock and recovery journal
 .localization.lock
 .localization-recovery/
+
+# Unity TextMeshPro adapter is a package directory
+!/packages/com.ainative.unity.localization.tmp/
