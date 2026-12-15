@@ -1,0 +1,13 @@
+{
+  "name": "AiNative.Unity.Localization.Input",
+  "references": [
+    "AiNative.Unity.Localization",
+    "AiNative.Unity.Input.UI",
+    "AiNative.Unity.Input",
+    "Unity.InputSystem"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "AiNative.Input.dll"
+  ]
+}

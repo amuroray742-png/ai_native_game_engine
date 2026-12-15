@@ -44,6 +44,20 @@ public sealed class MessageTests
     }
 
     [Fact]
+    public void EscapingPreservesTrustedTagsSelectionAndNestedValues()
+    {
+        var row = Row("Name", "{player}");
+        row.Parameters = new[] { Parameter("player", "string", "select") };
+        row.Variants = new[] { Variant("<b>{player}</b>", When("player", "select", "<test>")) };
+        var nested = Row("Line", "{inner}");
+        nested.Parameters = new[] { Parameter("inner", "text") };
+        var catalog = Build(row, nested);
+        Assert.Equal("<b>&lt;test></b>", catalog.FormatForDisplay("en", "Line", s => s.Replace("<", "&lt;"),
+            new TextReference("Name", "<test>")));
+        Assert.Equal("<b><test></b>", catalog.Get("en", "Name", "<test>"));
+    }
+
+    [Fact]
     public void NamedArgumentsReorderFormatAndValidate()
     {
         var row = Row("Score", "{{{who}}} {gold:N0} {who}");

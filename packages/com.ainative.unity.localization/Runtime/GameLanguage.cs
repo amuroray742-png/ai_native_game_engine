@@ -44,6 +44,11 @@ namespace AiNative.Unity.Localization
             for (int i = 0; i < _fonts.Length; i++) { _fonts[i] = FontFor(table, i); }
         }
 
+        public int ArgumentCount(string key) => _catalog.ArgumentCount(key);
+        public bool Contains(string key) => _catalog.Contains(key);
+        public string RichText(string key, params object?[] arguments) =>
+            _catalog.FormatForDisplay(Current, key, value => value.Replace("\\", "\\\u200b").Replace("<", "<\u200b"), arguments);
+
         public string this[string key] => _catalog.Get(Current, key);
         public string Format(string key, params object?[] arguments) => _catalog.Get(Current, key, arguments);
 

@@ -14,6 +14,7 @@ namespace AiNative.Unity.Input.UI
         private readonly string _preferenceKey;
         public IReadOnlyList<InputActionKey> Keys { get; }
         private InputProfiles _profiles;
+        public event Action? BindingsChanged;
         public InputProfiles Profiles => _profiles.Copy();
         public DeviceInput Devices { get; }
         public InputUiBridge UI { get; }
@@ -100,6 +101,12 @@ namespace AiNative.Unity.Input.UI
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             MappingChanged(effective);
 #endif
+            if (BindingsChanged == null) { return; }
+            foreach (Action callback in BindingsChanged.GetInvocationList())
+            {
+                try { callback(); }
+                catch (Exception error) { Debug.LogException(error); }
+            }
         }
 
         private void SetPaths(InputDocument effective)
@@ -119,6 +126,7 @@ namespace AiNative.Unity.Input.UI
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             StopInspecting();
 #endif
+            BindingsChanged = null;
             UI.Dispose();
             Devices.Dispose();
         }

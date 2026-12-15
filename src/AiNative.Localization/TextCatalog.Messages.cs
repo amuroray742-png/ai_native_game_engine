@@ -181,6 +181,7 @@ namespace AiNative.Localization
         private sealed class Expansion
         {
             public readonly HashSet<(string, int)> Active = new();
+            public Func<string, string>? Escape;
             public int Remaining = 4096;
         }
 
@@ -208,7 +209,7 @@ namespace AiNative.Localization
             var template = message.Locales[actual].Select(args);
             if (template.Constant != null)
             { return template.Constant; }
-            return RenderDynamic(template, actual, key, args, path);
+            return RenderDynamic(template, actual, key, DisplayArguments(args, path), path);
         }
 
         private string RenderDynamic(MessageTemplate template, int actual, string key, object?[] args, Expansion? path)

@@ -1,0 +1,8 @@
+{
+  "name": "AiNative.Unity.Localization.Toolkit",
+  "references": [
+    "AiNative.Unity.Localization"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": []
+}

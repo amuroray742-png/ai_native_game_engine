@@ -1,0 +1,9 @@
+{
+  "name": "AiNative.Unity.Localization.TMP",
+  "references": [
+    "AiNative.Unity.Localization",
+    "Unity.TextMeshPro"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": []
+}

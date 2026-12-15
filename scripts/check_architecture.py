@@ -27,6 +27,9 @@ PROJECTS = {
 }
 RUNTIME = {
     "UnityCore.Localization": ("AiNative.Unity.Localization", "AiNative.UnityCore.Assets", "UniTask", "AiNative.Localization.dll"),
+    "Unity.Localization.TMP": ("AiNative.Unity.Localization", "Unity.TextMeshPro"),
+    "Unity.Localization.Toolkit": ("AiNative.Unity.Localization",),
+    "Unity.Localization.Input": ("AiNative.Unity.Localization", "AiNative.Unity.Input.UI", "AiNative.Unity.Input", "Unity.InputSystem", "AiNative.Input.dll"),
     "Unity.Localization": ("UnityEngine.UI", "AiNative.Localization.dll"),
     "UnityCore.Input": ("AiNative.Unity.Input", "AiNative.UnityCore", "UniTask", "AiNative.Input.dll"),
     "Unity.Input.UI": ("AiNative.Unity.Input", "UnityEngine.UI", "Unity.InputSystem", "AiNative.Input.dll"),

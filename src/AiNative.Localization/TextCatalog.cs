@@ -171,6 +171,28 @@ namespace AiNative.Localization
             return Read(_columns[language], key, arguments, null);
         }
 
+        /// <summary>由表现层转义外部字符串。保留原值用于选句，嵌套引用沿用同一处理。</summary>
+        public string FormatForDisplay(string language, string key, Func<string, string> escape, params object?[] arguments)
+        {
+            return Read(_columns[language], key, arguments, new Expansion { Escape = escape });
+        }
+
+        private static object?[] DisplayArguments(object?[] args, Expansion? path)
+        {
+            if (path?.Escape == null)
+            { return args; }
+            object?[]? copy = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] is string text)
+                {
+                    copy ??= (object?[])args.Clone();
+                    copy[i] = path.Escape(text);
+                }
+            }
+            return copy ?? args;
+        }
+
         private string Read(int column, string key, object?[] arguments, Expansion? path)
         {
             if (!_texts.TryGetValue(key, out var row))
@@ -183,7 +205,7 @@ namespace AiNative.Localization
             }
             string text = row.Values[column];
 
-            return arguments.Length == 0 ? text : string.Format(_cultures[column], text, arguments);
+            return arguments.Length == 0 ? text : string.Format(_cultures[column], text, DisplayArguments(arguments, path));
         }
     }
 }

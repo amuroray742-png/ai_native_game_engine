@@ -114,3 +114,18 @@ python3 scripts/server/verify_physics_clients.py --arena --run-id localization-a
 4. 加载成功才关闭窗口。缓存容量 CacheCapacity 默认 0。取消、过期或验证失败会释放候选。旧包在 Changed 通知后归还。先解绑业务界面，再调用 ReturnToStartup 并关闭 Assets 作用域。应用退出时 Dispose。没有更新服务器或独立客户端热更新。
 
 可用 `python3 scripts/verify_unity_localization.py --output TestResults/localization-boot` 在新目录运行隔离验收。包含真实预制体构建检查、Assets 编辑器模式下失败后重试，以及两种 Domain Reload 设置下的启动、乱序完成和资源释放测试。
+
+## 绑定控件和按键提示
+
+uGUI Text 添加 LocalizedLabel，填入 Key。由宿主调用 Bind(language)。静态按钮到这一步即可。带参数的标签再调用 Set，例如 `label.Set("Turn", team, turn)`。隐藏时取消监听，重新显示时按当前语言重绘。不要把玩家输入框交给文案组件。一个标签只能有一个最终写入者。
+
+| 包 | 接入方式 |
+| --- | --- |
+| [基础包](../packages/com.ainative.unity.localization/Runtime/TextBinding.cs) | 也可用 TextBinding(language, write) 绑定自定义文本，先 Set，窗口缓存调用 Pause，恢复调用 Resume，销毁时 Dispose。 |
+| [TMP](../packages/com.ainative.unity.localization.tmp/Runtime/LocalizedTmp.cs) | 在 TMP_Text 所在对象添加 LocalizedTmp，按语言顺序配置可选的 TMP 字体。Bind、Set 和 Unbind 与 uGUI 相同。 |
+| [UI Toolkit](../packages/com.ainative.unity.localization.toolkit/Runtime/ToolkitLabel.cs) | 创建 ToolkitLabel(language, label)，调用 Set。脱离面板自动暂停。可传入按语言选择字体的函数。用完 Dispose。 |
+| [Input](../packages/com.ainative.unity.localization.input/Runtime/InputPrompt.cs) | 创建 InputPrompt(gameInput, language, actionId, pathToKey, write)，传入控件路径到文案键的映射。设备按键、玩家改键和语言变化会更新提示。摇杆等非按钮活动可显式调用 UseDevice。窗口销毁时 Dispose。 |
+
+RichText 默认关闭。打开时保留翻译里的标签，并在字符串参数中的尖括号起始符和反斜杠后插入零宽字符，避免昵称被当成标记或 Unicode 转义。普通 Format 仍返回原始文字。
+
+LocalizedLayout 只按显式配置镜像锚点、枢轴和位置，图片本身不翻转。按需打开尺寸、偏移覆盖或指定图片。独立布局通过 TryReplace 替换应用自己持有的内容子树。transfer 在停用候选上恢复原输入、选区和滚动等状态，无法恢复时返回 false 保留旧布局。UnityCore.UI 持有的窗口根、资源实例和 Presenter 生命周期仍归窗口系统管理。
