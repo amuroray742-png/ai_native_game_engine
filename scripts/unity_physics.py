@@ -72,7 +72,7 @@ def prepare(*, desktop=True):
         for name in (*MANAGED, *NETWORK):
             copy(published / (name + ".dll"), plugins / "AiNative" / (name + ".dll"))
     prepare_input(PROJECT)
-    prepare_localization(PROJECT)
+    prepare_localization(PROJECT, strict=True)
     if not desktop:
         return
     copy(library, plugins / ("macOS" if mac else "x86_64") / library.name)

@@ -81,10 +81,14 @@ namespace AiNative.Localization
             _default = new MessageTemplate(text, parameters, options, Array.Empty<string>());
             foreach (var variant in variants)
             {
-                var branch = new Branch(variant, parameters, options);
-                foreach (var previous in _branches)
-                { CheckOverlap(previous, branch, parameters); }
-                _branches.Add(branch);
+                try
+                {
+                    var branch = new Branch(variant, parameters, options);
+                    foreach (var previous in _branches)
+                    { CheckOverlap(previous, branch, parameters); }
+                    _branches.Add(branch);
+                }
+                catch (FormatException error) { throw new MessageError(error.Message, variant); }
             }
             _branches.Sort((a, b) => b.Rank.CompareTo(a.Rank));
         }

@@ -10,6 +10,7 @@ internal sealed class Schema
     public required int SchemaVersion { get; init; }
     public required string Namespace { get; init; }
     public Dictionary<string, string[]> Enums { get; init; } = new();
+    public LocalizationSettings? Localization { get; init; }
     public required Table[] Tables { get; init; }
 
     public static Schema Read(string path)

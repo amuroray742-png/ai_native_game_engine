@@ -59,13 +59,64 @@ static object Run(string[] args)
             command == "export" && args.Contains("--apply") ? Required("expected") : null);
     }
 
+    if (command.StartsWith("localize", StringComparison.Ordinal) && Directory.Exists(Path.Combine(root, ".localization-recovery")))
+    { throw new Problem("PendingRecovery", root, "Recover the interrupted workbook transaction first."); }
     var tables = new Tables(schema);
     tables.Import(root);
+    if (command == "localize-inspect")
+    {
+        var settings = LocalizationSettings.Resolve(schema);
+        return new
+        {
+            ok = true,
+            settings,
+            rows = schema.Tables.SelectMany(table => tables.Rows(table).Select(row => new
+            {
+                table = table.Name,
+                role = settings.Roles[table.Name],
+                key = JsonNode.Parse(table.Identity(row.Data)),
+                row.Data,
+                cells = table.Fields.ToDictionary(field => field.Name, field => row.Source.At(field.Name))
+            }))
+        };
+    }
+    if (command == "localize-copy")
+    {
+        string folder = Path.GetFullPath(Required("out"));
+        if (Directory.Exists(folder))
+        { throw new IOException("Use a new directory for the edited workbooks."); }
+        var edits = Values.Strict(File.ReadAllText(Required("changes"))).AsArray();
+        string stage = folder + ".editing-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(stage);
+        try
+        {
+            foreach (string name in schema.Tables.Select(t => t.File).Append("schema.json").Distinct())
+            { File.Copy(Path.Combine(root, name), Path.Combine(stage, name)); }
+            var verify = new List<Action<Tables>>();
+            foreach (var group in edits.Select(node => node!.AsObject()).GroupBy(edit => edit["table"]!.ToString()))
+            {
+                Table table = schema.Find(group.Key);
+                Workbook.EditCopy(Path.Combine(stage, table.File), table, tables, group, new Values(schema), verify);
+            }
+            var after = new Tables(schema);
+            after.Import(stage);
+            foreach (var check in verify)
+            { check(after); }
+            var result = new LocalizationBuild(schema, after, args.Contains("--strict")).Run(null);
+            Directory.Move(stage, folder);
+            return result;
+        }
+        finally
+        {
+            if (Directory.Exists(stage))
+            { Directory.Delete(stage, true); }
+        }
+    }
     if (command == "localize")
     {
         if (target != "client")
         { throw new ArgumentException("Localization is client only."); }
-        return LocalizationBuild.Run(schema, tables, Option("out"), args.Contains("--strict"));
+        return new LocalizationBuild(schema, tables, args.Contains("--strict")).Run(Option("out"));
     }
     if (command == "get")
     { return tables.Get(schema.Find(Required("table")), Required("key")).Data; }

@@ -162,6 +162,53 @@ internal static class Workbook
         cell.InlineString = new InlineString(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
     }
 
+    // 只修改隔离副本。删除清空声明列，保留辅助列、行号和其他工作表。
+    public static void EditCopy(string path, Table table, Tables before, IEnumerable<JsonObject> edits, Values values, List<Action<Tables>> verify)
+    {
+        using var file = SpreadsheetDocument.Open(path, true);
+        WorkbookPart book = file.WorkbookPart!;
+        var sheet = Data(book, table);
+        var columns = Columns(sheet, book.SharedStringTablePart?.SharedStringTable, table);
+        uint last = sheet.Elements<Row>().Max(row => row.RowIndex!.Value);
+        var seen = new HashSet<uint>();
+        foreach (JsonObject edit in edits)
+        {
+            string op = edit["op"]?.ToString() ?? "update";
+            uint line = op == "insert" ? ++last :
+                uint.Parse(before.Get(table, edit["key"]!.ToJsonString()).Source.Source.Split('!')[^1]);
+            if (line > 1048576 || !seen.Add(line))
+            { throw new Problem("InvalidEditRow", table.Name, line.ToString()); }
+            if (op == "delete")
+            {
+                foreach (int column in columns.Values)
+                { Set(sheet, line, column, ""); }
+                continue;
+            }
+            if (op is not ("insert" or "update"))
+            { throw new FormatException("Unknown edit operation."); }
+            var supplied = edit["values"]!.AsObject();
+            if (supplied.Count == 0 || (op == "insert" && table.Key.Any(k => supplied[k] == null)))
+            { throw new Problem("EmptyEdit", table.Name, line.ToString()); }
+            string key = op == "insert" ? table.Identity(supplied) : edit["key"]!.ToJsonString();
+            foreach (var item in supplied)
+            {
+                Field field = table.Field(item.Key);
+                if (op == "update" && table.Key.Contains(field.Name))
+                { throw new Problem("ImmutableKey", table.Name, field.Name); }
+                var normalized = values.Normalize(field, item.Value, table.Name + "!" + Column(columns[field.Name]) + line);
+                verify.Add(after =>
+                {
+                    if (!JsonNode.DeepEquals(after.Get(table, key).Data[field.Name], normalized))
+                    { throw new Problem("WriteMismatch", table.Name, field.Name); }
+                });
+                string text = normalized?.ToString() ?? "";
+                if (text.Length > 32767)
+                { throw new Problem("CellTooLong", table.Name, field.Name); }
+                Set(sheet, line, columns[field.Name], text, field.Type);
+            }
+        }
+    }
+
     public static void Update(string path, Table table, SourceRow source, Field field, JsonNode? value)
     {
         using var file = SpreadsheetDocument.Open(path, true);

@@ -52,7 +52,7 @@ def prepare():
             if not dest.exists() or source.read_bytes() != dest.read_bytes():
                 shutil.copyfile(source, dest)
     prepare_input(PROJECT)
-    prepare_localization(PROJECT)
+    prepare_localization(PROJECT, strict=True)
     # 只清除上一次 Editor 专用准备生成的文件。
     legacy = PROJECT / "Assets/Editor/Plugins"
     for filename in expected:

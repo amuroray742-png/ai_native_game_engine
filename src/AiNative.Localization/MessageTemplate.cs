@@ -7,6 +7,17 @@ using System.Text.RegularExpressions;
 
 namespace AiNative.Localization
 {
+    internal sealed class MessageError : FormatException
+    {
+        public TextVariant? Variant { get; }
+        public TextParameter? Parameter { get; }
+        public MessageError(string message, TextVariant? variant = null, TextParameter? parameter = null) : base(message)
+        {
+            Variant = variant;
+            Parameter = parameter;
+        }
+    }
+
     internal sealed class MessageTemplate
     {
         private readonly List<(string Literal, int Index, string Format)> _parts = new();
@@ -26,7 +37,7 @@ namespace AiNative.Localization
                     || (p.Role == "plural" && !Numeric(p.Type))
                     || (p.Role == "select" && p.Type != "string")
                     || (!Numeric(p.Type) && p.Type is not ("string" or "text" or "date" or "duration")))
-                { throw new FormatException("Invalid parameter declaration: " + p?.Name); }
+                { throw new MessageError("Invalid parameter declaration: " + p?.Name, parameter: p); }
             }
         }
 
