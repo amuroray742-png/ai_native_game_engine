@@ -93,7 +93,9 @@ def verify(output):
     shutil.copytree(ROOT / location, workspace / location)
     (workspace / 'scripts').mkdir()
     for script in ['localization.py', 'localization_editor.py', 'localization_workbooks.py',
-                   'localization_reload.py', 'localization_trial.py', 'game_files.py']:
+                   'localization_agent.py', 'localization_quality.py', 'localization_tasks.py',
+                   'localization_queue.py', 'localization_model.py', 'localization_reload.py',
+                   'localization_trial.py', 'game_files.py']:
         shutil.copyfile(ROOT / 'scripts' / script, workspace / 'scripts' / script)
     from localization_workbooks import compiler
     edit = output / 'edit.json'
@@ -105,7 +107,7 @@ def verify(output):
                     '-testFilter', fixture, '-testResults', xml, '-logFile', log], check=True, timeout=600)
     check_log(log)
     read_unity_version(log, version)
-    editor_result = read_test_report(xml, fixture, minimum=4)
+    editor_result = read_test_report(xml, fixture, minimum=5)
     tmp_essentials(project)
     settings = project / 'ProjectSettings/EditorSettings.asset'
     original = settings.read_text()

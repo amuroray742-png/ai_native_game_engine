@@ -124,7 +124,8 @@ def read(root, configuration='Release', project=None):
     add_suggestions(tasks.values(), approved)
     if metadata(root) != extra or fingerprints(root) != before:
         raise ValueError('Sources changed during task export')
-    return dict(game=game, before=before, extra=extra, reviews=reviews, tasks=tasks, positions=positions)
+    used = sorted(r['Data']['id'] for r in book['rows'] if r['role'] == 'Strings')
+    return dict(game=game, used=used, before=before, extra=extra, reviews=reviews, tasks=tasks, positions=positions)
 
 
 def reusable(t):
