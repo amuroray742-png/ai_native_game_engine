@@ -96,6 +96,7 @@ class LocalizationTests(unittest.TestCase):
                                       requiredCategories={'en': ['one', 'other']})
         table = schema['tables'][0]
         table['fields'].append(dict(name='context', type='string', nullable=True))
+        table['fields'].append(dict(name='usage', type='string', nullable=True))
         schema['tables'].append(dict(table, name='Mail', file='Mail.xlsx'))
         for name, sheet, key, fields in [
                 ('Args', 'Parameters', ['id', 'name'], 'id name position valueType role example'),
@@ -167,6 +168,138 @@ class LocalizationTests(unittest.TestCase):
         self.assertNotIn('Created', [r['id'] for r in use()['rows']])
         with self.assertRaisesRegex(ValueError, 'Source changed'):
             use(op='apply', revision=report['revision'], plan=preview['plan'])
+
+    def translate(self, operation, **args):
+        from localization_agent import execute
+        from localization_editor import token
+        return execute(self.source, dict({'game': 'local-' + token(str(self.source.resolve()))}, op=operation, **args), 'Debug')
+
+    def approve(self, *items):
+        preview = self.translate('diff', items=items)
+        return self.translate('apply', confirm=True, items=items, revision=preview['revision'])
+
+    def test_agent_isolation_approved_memory_lock_and_replay(self):
+        task, = self.translate('export', ids=['Single'])['items']
+        candidate = dict(task, text='Solo', reason='Menu width')
+        before = fingerprints(self.source)
+        preview = self.translate('preview', items=[candidate])
+        self.assertIn('Solo', preview['catalog'])
+        self.assertEqual(before, fingerprints(self.source))
+        self.assertRaisesRegex(ValueError, 'Wrong game', self.translate, 'diff', items=[candidate], game='Other')
+        self.assertRaisesRegex(ValueError, 'confirm', self.translate, 'apply', items=[candidate])
+        result = self.approve(candidate)
+        self.assertCountEqual(['Strings.xlsx', 'reviews.json'], result['written'])
+        before = fingerprints(self.source)
+        self.assertEqual([], self.approve(candidate)['written'])
+        self.assertEqual(before, fingerprints(self.source))
+        memory = self.translate('memory')['approved']
+        self.assertEqual(['Solo'], [m['base'] for m in memory])
+        transact(self.source, [dict(table='Strings', key=['Single'], values=dict(en='Manual'))],
+                 expected=fingerprints(self.source), configuration='Debug')
+        self.approve(dict(candidate, base='Manual', reason='Reviewed again'))
+        history = self.translate('history', ids=['Single'])['records'][task['task']]['history']
+        self.assertEqual('Manual', history[-1]['old'])
+        self.assertEqual('Reviewed again', history[-1]['reason'])
+        self.approve(dict(candidate, action='lock', base='Solo'))
+        self.assertFalse(self.translate('export', ids=['Single'])['items'])
+        self.assertEqual('Locked', self.approve(dict(candidate, text='Play'))['conflicts'][0]['conflict'])
+        transact(self.source, [dict(table='Strings', op='insert', values=dict(
+            id='Other', zh_CN=task['source'], en='Local'))], expected=fingerprints(self.source), configuration='Debug')
+        match, = self.translate('export', ids=['Other'])['items']
+        self.assertEqual('Solo', match['memory'])
+        self.assertNotEqual(task['task'], match['task'])
+        self.assertEqual(3, len(self.translate('history', ids=['Single'])['records'][task['task']]['history']))
+
+    def test_agent_typed_branches_and_stale_human_edits(self):
+        edits = self.extend()
+        transact(self.source, edits, expected=fingerprints(self.source), configuration='Debug')
+        default, one = self.translate('export', ids=['Unread'])['items']
+        self.assertNotEqual(default['task'], one['task'])
+        self.assertEqual('private note', one['context']['context'])
+        self.assertEqual('12', one['parameters'][0]['example'])
+        result = self.approve(dict(one, text='inbox'), dict(default, text='Inbox {count}'))
+        self.assertEqual(['InvalidParameters'], result['invalid'][0]['quality']['errors'])
+        self.assertIn('Mail.xlsx', result['written'])
+        turn, = self.translate('export', ids=['Turn'])['items']
+        change = dict(turn, text='Now {1} / {0}')
+        diff = self.translate('diff', items=[change])
+        self.edit('en', 'Hand edited {0} {1}')
+        self.assertRaisesRegex(ValueError, 'latest diff', self.translate, 'apply', items=[change],
+                               revision=diff['revision'], confirm=True)
+        self.assertEqual('CellChanged', self.approve(change)['conflicts'][0]['conflict'])
+        self.edit('zh_CN', '新回合 {0} {1}')
+        self.assertEqual('SourceChanged', self.approve(change)['conflicts'][0]['conflict'])
+
+    def test_agent_separate_projects_usage_and_exact_zero(self):
+        from localization_agent import execute
+        edits = self.extend()
+        edits.append(dict(edits[2], values=dict(edits[2]['values'], match='指定数量', value='0', text='No mail')))
+        transact(self.source, edits, expected=fingerprints(self.source), configuration='Debug')
+        tasks = self.translate('export', ids=['Unread'])['items']
+        zero, = [t for t in tasks if t['base'] == 'No mail']
+        self.assertFalse(zero['quality']['errors'])
+        self.approve(dict(zero, text='Empty inbox'))
+        from localization_tasks import conditions
+        self.assertEqual(zero['conditions'], conditions(dict(parameter='count', match='指定数量', value='0.0')))
+        other = self.root / 'second' / self.root.name / 'Localization'
+        shutil.copytree(self.source, other)
+        with self.assertRaisesRegex(ValueError, 'another game'):
+            execute(other, dict(op='export'), 'Debug')
+        (other / 'reviews.json').unlink()
+        request = dict(op='diff', game=zero['game'], items=[dict(zero, text='Nothing')])
+        with self.assertRaisesRegex(ValueError, 'Wrong game'):
+            execute(other, request, 'Debug')
+        transact(self.source, [dict(table='Mail', key=['Unread'], values=dict(usage='对话'))],
+                 expected=fingerprints(self.source), configuration='Debug')
+        self.assertEqual([], self.translate('memory')['approved'])
+        self.assertEqual('SourceChanged', self.approve(dict(zero, text='Nothing'))['conflicts'][0]['conflict'])
+
+    def test_agent_real_glossary_changes_revoke_approval(self):
+        import zipfile
+        template = ROOT / 'templates/localization/Terms'
+        terms = self.source / 'Terms'
+        run('template', '--root', template, '--out', terms)
+        shutil.copyfile(template / 'schema.json', terms / 'schema.json')
+        book = terms / 'Terms.xlsx'
+        with zipfile.ZipFile(book) as original:
+            parts = {n: original.read(n) for n in original.namelist()}
+
+        def set_term(target):
+            values = ['Mode', 'Menu', 'Single', 'en', '单人', '单机|独玩', 'required', target]
+            cells = ''.join(f'<x:c r="{col}7" t="inlineStr"><x:is><x:t>{value}</x:t></x:is></x:c>'
+                            for col, value in zip('ABCDEFGH', values))
+            row = f'<x:row r="7">{cells}</x:row>'
+            with zipfile.ZipFile(book, 'w') as changed:
+                for name, raw in parts.items():
+                    if name.endswith('sheet1.xml'):
+                        raw = raw.replace(b'</x:sheetData>', row.encode() + b'</x:sheetData>')
+                    changed.writestr(name, raw)
+
+        set_term('Solo')
+        task, = self.translate('export', ids=['Single'])['items']
+        self.assertEqual(['MissingTerm/Mode'], task['quality']['errors'])
+        self.approve(dict(task, text='Solo'))
+        task, = self.translate('export', ids=['Single'])['items']
+        self.assertEqual('approved', task['review'])
+        self.assertFalse(task['stale'])
+        set_term('Offline')
+        self.assertEqual([], self.translate('memory')['approved'])
+        self.assertTrue(self.translate('query', ids=['Single'])['items'][0]['stale'])
+        self.assertEqual('SourceChanged', self.approve(dict(task, text='Solo mode'))['conflicts'][0]['conflict'])
+
+    def test_local_quality_and_rich_text(self):
+        from localization_quality import check
+        task = dict(source='<b>任务 3 {x}!</b>', terms=[
+            dict(rule='required', id='Quest', translation='quest'),
+            dict(rule='forbidden', id='Task', translation='task')],
+            parameters=[], omit=[], context=dict(maxLength=3))
+        bad = check(task, '<b>task 4 {x}</i>')
+        self.assertCountEqual(['InvalidTags', 'MissingTerm/Quest', 'ForbiddenTerm/Task'], bad['errors'])
+        self.assertCountEqual(['Numbers', 'Length'], bad['warnings'])
+        self.assertEqual([], check(task, '<b>{x} quest 3 {x}</b>')['errors'])
+        task.update(source='获得 {@Gold} {{{0}}}', terms=[])
+        self.assertEqual([], check(task, '{0} {@Gold}')['errors'])
+        self.assertEqual(['InvalidParameters'], check(task, '{0} {@Diamond}')['errors'])
 
     def test_trial_conflicts_history_and_selective_restore(self):
         from localization_trial import execute

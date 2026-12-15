@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "namespace": "TranslationTerms",
+  "localization": {
+    "languages": [
+      "zh-CN",
+      "en"
+    ],
+    "sourceLanguage": "zh-CN",
+    "roles": {
+      "Terms": "Terms"
+    }
+  },
+  "tables": [
+    {
+      "name": "Terms",
+      "file": "Terms.xlsx",
+      "sheet": "Terms",
+      "key": [
+        "id"
+      ],
+      "target": "client",
+      "group": "Glossary",
+      "fields": [
+        {
+          "name": "id",
+          "title": "术语编号",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "category",
+          "title": "分类",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "scope",
+          "title": "适用模块、分类或文案键",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "language",
+          "title": "目标语言",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "source",
+          "title": "原词",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "synonyms",
+          "title": "同义词（用 | 分隔）",
+          "type": "string",
+          "nullable": true
+        },
+        {
+          "name": "rule",
+          "title": "required、suggested 或 forbidden",
+          "type": "string",
+          "nullable": false
+        },
+        {
+          "name": "translation",
+          "title": "目标词",
+          "type": "string",
+          "nullable": false
+        }
+      ]
+    }
+  ]
+}

@@ -137,3 +137,5 @@ LocalizedLayout 只按显式配置镜像锚点、枢轴和位置，图片本身�
 FontCoverage.Characters 收集静态文案、分支、嵌套引用和回退文字，按 Unicode 码点去重。用户名、日期、按键提示和动态引用请补充代表样本。字形存在不能保证连写、混排和断行正确，需在目标设备查看实际渲染。
 
 Unity 编辑、迁移及预览操作见[管理窗口说明](localization-editor.md)。
+
+离线翻译、术语、锁定和审核见[翻译工具说明](localization-agent.md)。

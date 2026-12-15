@@ -43,6 +43,11 @@ def prepare_localization(project, *, strict=False, source=None):
         if strict:
             cmd.append('--strict')
         subprocess.run(cmd, cwd=ROOT, check=True)
+        if strict and any((root / f).exists() for f in ('translation.json', 'Terms', 'reviews.json')):
+            from localization_agent import execute
+            issues = execute(root, dict(op='check'))['errors']
+            if issues:
+                raise ValueError([(t['location'], t['quality']['errors']) for t in issues])
         data = (output / 'Localization.json').read_bytes()
         keys = generate_keys(output)
     edits = Changes(project)
