@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+from localization_workbooks import fingerprints, transact
 from localization import ROOT, TOOL, generate_keys
 
 
@@ -84,6 +85,108 @@ class LocalizationTests(unittest.TestCase):
         run('build', '--root', self.source, '--target', 'server', '--out', output)
         self.assertEqual(['manifest.json'], [p.name for p in output.iterdir()])
         run('localize', '--root', self.source, '--target', 'server', ok=False)
+
+
+
+    def extend(self):
+        schema = json.loads((self.source / 'schema.json').read_bytes())
+        schema['schemaVersion'] = 2
+        schema['localization'] = dict(languages=['zh-CN', 'en'], sourceLanguage='zh-CN',
+                                      roles=dict(Strings='Strings', Mail='Strings', Args='Parameters', Rules='Variants'),
+                                      requiredCategories={'en': ['one', 'other']})
+        table = schema['tables'][0]
+        table['fields'].append(dict(name='context', type='string', nullable=True))
+        schema['tables'].append(dict(table, name='Mail', file='Mail.xlsx'))
+        for name, sheet, key, fields in [
+                ('Args', 'Parameters', ['id', 'name'], 'id name position valueType role example'),
+                ('Rules', 'Variants', ['id', 'language', 'parameter', 'match', 'value'],
+                 'id language parameter match value text')]:
+            schema['tables'].append(dict(table, name=name, file='Mail.xlsx', sheet=sheet, key=key, fields=[
+                dict(name=f, type='int' if f == 'position' else 'string', nullable=f in ('example', 'text'))
+                for f in fields.split()]))
+        (self.source / 'schema.json').write_text(json.dumps(schema), encoding='utf-8')
+        output = self.root / 'books'
+        run('template', '--root', self.source, '--out', output)
+        for book in output.glob('*.xlsx'):
+            shutil.copyfile(book, self.source / book.name)
+        return [
+            dict(table='Mail', op='insert', values=dict(id='Unread', zh_CN='{count} 封', en='{count} messages',
+                                                       context='private note')),
+            dict(table='Args', op='insert', values=dict(id='Unread', name='count', position=0, valueType='int',
+                                                       role='数量', example='12')),
+            dict(table='Rules', op='insert', values=dict(id='Unread', language='en', parameter='count',
+                                                        match='数量类别', value='one', text='{count} message')),
+            dict(table='Strings', key=['Turn'], values={'en': 'Turn {1}, {0}'})]
+
+    def test_three_roles_upgrade_move_and_duplicate(self):
+        edits = self.extend()
+        before = transact(self.source, edits, configuration='Debug')['before']
+        transact(self.source, edits, expected=before, configuration='Debug')
+        output = self.root / 'compiled'
+        run('localize', '--root', self.source, '--strict', '--out', output)
+        self.assertIn('Unread(GameLanguage language, int @count)', generate_keys(output).decode())
+        data = (output / 'Localization.json').read_text()
+        self.assertNotIn('private note', data)
+        self.assertEqual(2, json.loads(data)['FormatVersion'])
+        moved = dict(edits[0], table='Strings')
+        with self.assertRaisesRegex(ValueError, 'DuplicateKey'):
+            transact(self.source, [moved], configuration='Debug')
+        transact(self.source, [moved, dict(table='Mail', op='delete', key=['Unread'])],
+                 expected=fingerprints(self.source), configuration='Debug')
+        run('localize', '--root', self.source, '--strict', '--out', self.root / 'moved')
+        self.assertEqual(generate_keys(output), generate_keys(self.root / 'moved'))
+        self.assertEqual(data, (self.root / 'moved/Localization.json').read_text())
+
+    def test_invalid_edits_leave_workbooks_untouched(self):
+        edits = self.extend()
+        before = fingerprints(self.source)
+        with self.assertRaisesRegex(ValueError, 'MissingTranslation'):
+            transact(self.source, edits[:2], expected=before, configuration='Debug')
+        edits.append(dict(edits[2], values=dict(edits[2]['values'], value='few', text='{typo}')))
+        with self.assertRaises(ValueError) as caught:
+            transact(self.source, edits, expected=before, configuration='Debug')
+        self.assertEqual('Mail.xlsx/Variants!F8', json.loads(str(caught.exception))['path'])
+        for edit in [dict(edits[0], values={}), dict(edits[3], values={'en': 123})]:
+            with self.assertRaisesRegex(ValueError, 'EmptyEdit|InvalidValue'):
+                transact(self.source, [edit], expected=before, configuration='Debug')
+        self.assertEqual(before, fingerprints(self.source))
+
+    def test_interrupted_transaction_blocks_publication_until_recovery(self):
+        from localization_workbooks import digest, rollback
+        book = self.source / 'Strings.xlsx'
+        backup = self.root / 'before.xlsx'
+        shutil.copyfile(book, backup)
+        self.edit('en', 'Altered {1} by {0}')
+        journal = self.source / '.localization-recovery'
+        journal.mkdir()
+        shutil.copyfile(backup, journal / book.name)
+        (journal / 'transaction.json').write_text(json.dumps({book.name: [digest(backup), digest(book)]}))
+        error = run('localize', '--root', self.source, '--strict', ok=False)
+        self.assertEqual('PendingRecovery', error['code'])
+        self.assertEqual([book.name], rollback(self.source))
+        self.assertEqual(digest(backup), digest(book))
+        run('localize', '--root', self.source, '--strict')
+
+    def test_second_write_failure_rolls_back_and_stale_preview_is_rejected(self):
+        from unittest.mock import patch
+        from game_files import atomic_write
+        edits = self.extend()
+        before = fingerprints(self.source)
+        writes = []
+
+        def fail_second(path, data):
+            writes.append(path)
+            if len(writes) == 2:
+                raise OSError('injected')
+            atomic_write(path, data)
+
+        with patch('localization_workbooks.atomic_write', fail_second), self.assertRaisesRegex(ValueError, 'injected'):
+            transact(self.source, edits, expected=before, configuration='Debug')
+        self.assertEqual(3, len(writes))
+        self.assertEqual(before, fingerprints(self.source))
+        self.edit('en', 'Turn {1} by {0}')
+        with self.assertRaisesRegex(ValueError, 'Source changed'):
+            transact(self.source, edits, expected=before, configuration='Debug')
 
 
 if __name__ == '__main__':

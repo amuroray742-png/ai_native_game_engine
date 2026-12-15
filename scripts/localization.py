@@ -19,10 +19,17 @@ def generate_keys(output):
         if count == 0:
             lines.append(f'    internal const string {key} = "{key}";')
             continue
-        args = [f'arg{i}' for i in range(count)]
-        parameters = ', '.join(f'object? {name}' for name in args)
-        lines.append(f'    internal static string {key}(GameLanguage language, {parameters}) =>')
-        lines.append(f'        language.Format("{key}", {", ".join(args)});')
+        if isinstance(count, list):
+            types = {'text': 'global::AiNative.Localization.TextReference', 'date': 'global::System.DateTime',
+                     'duration': 'global::System.TimeSpan'}
+            args = ['@' + p['name'] for p in count]
+            parameters = ', '.join(types.get(p['type'], p['type']) + ' ' + name for p, name in zip(count, args))
+        else:
+            args = [f'arg{i}' for i in range(count)]
+            parameters = ', '.join(f'object? {name}' for name in args)
+        receiver = '_language' if '@language' in args else 'language'
+        lines.append(f'    internal static string {key}(GameLanguage {receiver}, {parameters}) =>')
+        lines.append(f'        {receiver}.Format("{key}", {", ".join(args)});')
     return ('\n'.join([*lines, '}', ''])).encode()
 
 

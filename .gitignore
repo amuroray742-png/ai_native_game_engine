@@ -23,3 +23,7 @@ Thumbs.db
 
 # Python build helper cache
 __pycache__/
+
+# Local Excel writeback lock and recovery journal
+.localization.lock
+.localization-recovery/

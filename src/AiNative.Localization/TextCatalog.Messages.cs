@@ -114,7 +114,7 @@ namespace AiNative.Localization
                 _texts.Add(row.Key, (texts, message.Parameters.Length));
                 _messages.Add(row.Key, message);
             }
-            catch (FormatException error) { throw new TranslationError(row.Key, i, error.Message); }
+            catch (FormatException error) { throw new TranslationError(row.Key, i, error.Message, error as MessageError); }
         }
 
         private void CheckReferences()

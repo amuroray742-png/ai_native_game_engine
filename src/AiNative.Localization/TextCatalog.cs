@@ -8,6 +8,7 @@ namespace AiNative.Localization
     [Serializable]
     public sealed class TranslationTable
     {
+        public int FormatVersion;
         public string[] Languages = Array.Empty<string>();
         public LanguageFallback[] Fallbacks = Array.Empty<LanguageFallback>();
         public TranslationRow[] Rows = Array.Empty<TranslationRow>();
@@ -28,10 +29,15 @@ namespace AiNative.Localization
         public string Key { get; }
         public int Column { get; }
 
-        internal TranslationError(string key, int column, string reason) : base($"{key}: {reason}")
+        public TextVariant? Variant { get; }
+        public TextParameter? Parameter { get; }
+
+        internal TranslationError(string key, int column, string reason, MessageError? detail = null) : base($"{key}: {reason}")
         {
             Key = key;
             Column = column;
+            Variant = detail?.Variant;
+            Parameter = detail?.Parameter;
         }
     }
 
@@ -55,6 +61,8 @@ namespace AiNative.Localization
                 foreach (var pair in options.Formats)
                 { _options.Formats.Add(pair.Key, pair.Value); }
             }
+            if (table.FormatVersion is < 0 or > 2)
+            { throw new FormatException("Unsupported localization format."); }
             if (table.Languages == null || table.Languages.Length == 0 || table.Rows == null || table.Rows.Length == 0)
             { throw new FormatException("Expected languages and translations."); }
             Languages = Array.AsReadOnly((string[])table.Languages.Clone());

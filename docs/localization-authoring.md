@@ -1,6 +1,6 @@
 # 本地化配表与写回契约
 
-本文细化[本地化设计](localization-proposal.md)中的 Excel、选句和审核流程。下文用示例说明扩展字段和冲突处理。现有[本地化导入器](../src/AiNative.Config.Tool/LocalizationBuild.cs)只接受一张 Strings 表，尚不能读取下列扩展。旧表仍按[当前说明](localization.md#策划改文案)使用。
+本文细化[本地化设计](localization-proposal.md)中的 Excel、选句和审核流程。下文用示例说明扩展字段和冲突处理。[本地化导入器](../src/AiNative.Config.Tool/LocalizationBuild.cs)支持旧表和多表。旧表仍按[当前说明](localization.md#策划改文案)使用。
 
 ## 从一条按钮文案开始
 
@@ -13,6 +13,38 @@
 | 根据数量或关系选句 | 再加 Variants | 未读数量为零时显示「没有未读邮件」 |
 
 评审样表的「试填」页用公式演示选句，不参与导出。正式表按定义登记多个文件和工作表。导出列禁止公式，第二行以 `#` 开头的辅助列仍由原工具跳过。需要给翻译工具读取的上下文须显式声明。
+
+## 登记扩展表
+
+在 schema.json 的 tables 中增加工作表，目标端设为 client。每张表的 name 唯一，sheet 可以相同。字符串表用 id 作主键，参数表用 id 和 name，分支表可另设唯一行号作主键。下例的表名分别为 Menu、Mail、Args、Rules。把下列对象放在 schema.json 的 localization 字段。
+
+```json
+{
+  "languages": ["zh-CN", "en"],
+  "sourceLanguage": "zh-CN",
+  "roles": {"Menu": "Strings", "Mail": "Strings", "Args": "Parameters", "Rules": "Variants"},
+  "fallbacks": {"en": ["zh-CN"]},
+  "requiredCategories": {"en": ["one"]}
+}
+```
+
+首个语言是默认语言。position 用 int，其余必需列用 string。条件组可追加 parameter2、match2、value2 等列。omit 用英文逗号分隔允许省略的参数。requiredCategories 按语言声明每个数量参数需要的独立类别分支，默认句负责 other。格式版本 2 的运行数据排除工具列。TextKeys.json 保留旧的参数个数，命名参数使用有序的名称和类型列表。示例的准备命令启用严格检查。
+
+运行 `dotnet build src/AiNative.Config.Tool -c Release` 后使用下列流程。localize-inspect 返回每行身份、数据和单元格位置。localize-copy 对副本应用整批修改并重新校验。两者都接受 `--root`。后者需要 `--changes` 和新的 `--out` 目录。修改同一行的字段请合在一条记录中。
+
+```json
+[
+  {"table":"Menu","key":["StartGame"],"values":{"en":"Play"}},
+  {"op":"insert","table":"Mail","values":{"id":"NoMail","zh_CN":"没有邮件","en":"No mail"}}
+]
+```
+
+删除用 op 为 delete 和完整的 key 数组。下面的命令先预览，核对 preview.json 后再执行第二行。预览和恢复文件留在本机。若替换中断，先核对工作簿及 .localization-recovery 目录，再用同一入口的 `--recover` 恢复。恢复时若发现新的手动编辑，会保留备份并提示人工处理。
+
+```sh
+python3 scripts/localization_workbooks.py --root "$ROOT" --changes changes.json > preview.json
+python3 scripts/localization_workbooks.py --root "$ROOT" --apply preview.json
+```
 
 ## Strings
 
