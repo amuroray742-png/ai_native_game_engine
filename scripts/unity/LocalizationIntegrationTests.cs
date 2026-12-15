@@ -100,6 +100,76 @@ namespace LocalizationAcceptance
         }
 
         [UnityTest]
+        public IEnumerator SaveExcelInTheSameSession()
+        {
+            bool reload = !EditorSettings.enterPlayModeOptionsEnabled ||
+                (EditorSettings.enterPlayModeOptions & EnterPlayModeOptions.DisableDomainReload) == 0;
+            yield return new EnterPlayMode(expectDomainReload: reload);
+            yield return UniTask.ToCoroutine(async () =>
+            {
+                string file = Path.Combine(LocalizationTools.DefaultSource, "Strings.xlsx");
+                byte[] before = File.ReadAllBytes(file);
+                var startup = new TranslationTable { Languages = new[] { "zh-CN", "en" }, Rows = new[]
+                { new TranslationRow { Key = "Single", Values = new[] { "启动", "Starting" } } } };
+                using var service = new GameLanguage("AssetsDemo", startup, new StartupLanguage { Override = "en" });
+                string displayed = "";
+                using var label = new TextBinding(service, value => displayed = value);
+                label.Set("Single");
+                async UniTask Until(Func<bool> ready)
+                {
+                    float end = Time.realtimeSinceStartup + 20;
+                    while (!ready() && Time.realtimeSinceStartup < end) { await UniTask.Yield(); }
+                    Assert.IsTrue(ready(), LocalizationReload.Status);
+                }
+                try
+                {
+                    LocalizationReload.Schedule();
+                    await Until(() => displayed == "Single player");
+                    int writes = 0;
+                    using var other = new TextBinding(service, _ => writes++);
+                    other.Set("LanguageName");
+                    long revision = service.Revision;
+                    File.WriteAllText(file, "broken");
+                    await Until(() => LocalizationReload.Status.Contains("ok"));
+                    Assert.AreEqual(revision, service.Revision);
+                    Assert.AreEqual("Single player", displayed);
+                    File.WriteAllBytes(file, before);
+                    File.Copy(Path.Combine(LocalizationTools.Repository, "Edited/Strings.xlsx"), file, true);
+                    float start = Time.realtimeSinceStartup;
+                    await Until(() => displayed == "Reloaded");
+                    Debug.Log("Excel refresh ms " + (Time.realtimeSinceStartup - start) * 1000);
+                    Assert.AreEqual(1, writes);
+                    Assert.AreEqual("en", service.Current);
+                    var report = await LocalizationTools.Send(LocalizationTools.DefaultSource, new EditorRequest { op = "list" });
+                    await LocalizationReload.Publish(report.catalog.Replace("Reloaded", "Trial"), true);
+                    Assert.AreEqual("Trial", displayed);
+                    long stale = LocalizationReload.BeginTrial();
+                    revision = service.Revision;
+                    File.WriteAllBytes(file, before);
+                    bool updated = false;
+                    void Received() => updated = true;
+                    LocalizationReload.Reloaded += Received;
+                    try { await Until(() => updated); }
+                    finally { LocalizationReload.Reloaded -= Received; }
+                    Assert.AreEqual(revision, service.Revision);
+                    LocalizationReload.EndTrial();
+                    await LocalizationReload.Publish(report.catalog.Replace("Reloaded", "Stale"), true, stale);
+                    Assert.AreEqual("Single player", displayed);
+                    Assert.IsFalse(service.IsTryingText);
+                    using var newcomer = new GameLanguage("AssetsDemo", startup, new StartupLanguage { Override = "en" });
+                    string late = "";
+                    using var lateLabel = new TextBinding(newcomer, value => late = value);
+                    lateLabel.Set("Single");
+                    var unchanged = report.catalog.Replace("Reloaded", "Single player");
+                    await LocalizationReload.Publish(unchanged, false);
+                    Assert.AreEqual("Single player", late);
+                }
+                finally { File.WriteAllBytes(file, before); }
+            });
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
         public IEnumerator MissingFontReleasesTheLoadedCatalogThenRetrySucceeds()
         {
             bool reload = !EditorSettings.enterPlayModeOptionsEnabled ||

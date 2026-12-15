@@ -67,6 +67,9 @@ namespace AiNative.Unity.Localization
             _index = index;
             _business = pack;
             _catalog = pack?.Catalog ?? _builtIn;
+#if UNITY_EDITOR
+            _catalog = _trial ?? _baseline ?? _catalog;
+#endif
             Notify();
             if (previous == null || previous == pack) { return; }
             if (!_disposed && _business == pack && pack != null && previous.Locale != null && previous.Locale != Current)

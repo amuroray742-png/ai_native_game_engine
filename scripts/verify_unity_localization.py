@@ -84,13 +84,28 @@ def verify(output):
         dict(Key='StartupRetry', Values=['重试', 'Retry']),
         dict(Key='StartupFailure', Values=['{0} 错误 {1}', '{0} Error {1}']),
         dict(Key='StartupProgress', Values=['{0} 进度 {1}', '{0} Loading {1}'])]))
+    # The Editor only sees this copy of the Excel sources and the prebuilt CLI.
+    source = workspace / 'examples/config/AssetsDemo/Localization'
+    shutil.copytree(ROOT / 'examples/config/GridGame/Localization', source)
+    subprocess.run(['dotnet', 'build', 'src/AiNative.Config.Tool', '-c', 'Release', '-p:RestoreLockedMode=true'],
+                   cwd=ROOT, check=True)
+    location = Path('src/AiNative.Config.Tool/bin/Release/net10.0')
+    shutil.copytree(ROOT / location, workspace / location)
+    (workspace / 'scripts').mkdir()
+    for script in ['localization.py', 'localization_editor.py', 'localization_workbooks.py',
+                   'localization_reload.py', 'localization_trial.py', 'game_files.py']:
+        shutil.copyfile(ROOT / 'scripts' / script, workspace / 'scripts' / script)
+    from localization_workbooks import compiler
+    edit = output / 'edit.json'
+    write_json(edit, [dict(table='Strings', key=['Single'], values={'en': 'Reloaded'})])
+    compiler(source, 'localize-copy', '--strict', '--changes', edit, '--out', workspace / 'Edited')
     log, xml = output / 'editor.log', output / 'editor.xml'
     fixture = 'LocalizationAcceptance.IntegrationTests'
     subprocess.run([editor, '-batchmode', '-projectPath', project, '-runTests', '-testPlatform', 'EditMode',
                     '-testFilter', fixture, '-testResults', xml, '-logFile', log], check=True, timeout=600)
     check_log(log)
     read_unity_version(log, version)
-    editor_result = read_test_report(xml, fixture, minimum=3)
+    editor_result = read_test_report(xml, fixture, minimum=4)
     tmp_essentials(project)
     settings = project / 'ProjectSettings/EditorSettings.asset'
     original = settings.read_text()

@@ -168,6 +168,56 @@ class LocalizationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Source changed'):
             use(op='apply', revision=report['revision'], plan=preview['plan'])
 
+    def test_trial_conflicts_history_and_selective_restore(self):
+        from localization_trial import execute
+
+        def trial(operation, name='draft', **values):
+            return execute(self.source, self.root / 'cache', dict(op=operation, name=name, **values), 'Debug')
+
+        trial('checkpoint', 'start')
+        trial('save', changes=[dict(id='Turn', language='en', value='Round {0} {1}'),
+                               dict(id='Single', language='en', value='Solo')])
+        self.edit('en', 'Human {0} {1}')
+        report = trial('diff')
+        self.assertEqual('CellChanged', report['conflicts'][0]['reason'])
+        self.assertEqual('Single', report['changes'][0]['id'])
+        trial('apply', revision=report['revision'])
+        self.assertEqual('Human {0} {1}', run('get', '--root', self.source, '--table', 'Strings',
+                                               '--key', '["Turn"]')['en'])
+        self.assertEqual([], trial('diff')['changes'])
+        self.edit('zh_CN', '新回合 {0} {1}')
+        self.assertEqual('SourceChanged', trial('diff')['conflicts'][0]['reason'])
+        with self.assertRaisesRegex(ValueError, 'Choose'):
+            trial('diff', 'start')
+        stale = trial('diff', 'start', selected=[['Turn', 'en']])
+        self.assertEqual('SourceChanged', stale['conflicts'][0]['reason'])
+        source = dict(selected=[['Turn', 'zh-CN']])
+        restore = trial('diff', 'start', **source)
+        self.assertEqual([], restore['conflicts'])
+        self.assertEqual(1, len(restore['changes']))
+        trial('apply', 'start', revision=restore['revision'], **source)
+        restored = run('get', '--root', self.source, '--table', 'Strings', '--key', '["Turn"]')
+        self.assertEqual(restore['changes'][0]['value'], restored['zh_CN'])
+        self.assertEqual('Human {0} {1}', restored['en'])
+        selection = dict(selected=[['Single', 'en']])
+        restore = trial('diff', 'start', **selection)
+        self.assertEqual(1, len(restore['changes']))
+        trial('apply', 'start', revision=restore['revision'], **selection)
+        self.assertEqual('Single player', run('get', '--root', self.source, '--table', 'Strings',
+                                              '--key', '["Single"]')['en'])
+
+    def test_lenient_preview_preserves_last_valid_cell_without_publishing(self):
+        from localization_reload import build
+        old = json.loads(build(self.source, configuration='Debug')['catalog'])
+        self.edit('en', 'Broken')
+        before = fingerprints(self.source)
+        with self.assertRaisesRegex(ValueError, 'InvalidTranslation'):
+            build(self.source, configuration='Debug')
+        preview = build(self.source, old, 'Debug')
+        self.assertEqual(1, len(preview['warnings']))
+        self.assertEqual(old, json.loads(preview['catalog']))
+        self.assertEqual(before, fingerprints(self.source))
+
     def test_three_roles_upgrade_move_and_duplicate(self):
         edits = self.extend()
         before = transact(self.source, edits, configuration='Debug')['before']

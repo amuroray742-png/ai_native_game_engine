@@ -42,6 +42,9 @@ namespace AiNative.Unity.Localization
             }, 20);
             _fonts = new Font[Languages.Count];
             for (int i = 0; i < _fonts.Length; i++) { _fonts[i] = FontFor(table, i); }
+#if UNITY_EDITOR
+            Register(game);
+#endif
         }
 
         public int ArgumentCount(string key) => _catalog.ArgumentCount(key);
@@ -111,6 +114,11 @@ namespace AiNative.Unity.Localization
         {
             if (_disposed) { return; }
             _disposed = true;
+#if UNITY_EDITOR
+            Sessions.Remove(this);
+            _baseline = null;
+            _trial = null;
+#endif
             Changed = null;
             ReturnToStartup();
             if (_systemFont != null) { UnityEngine.Object.Destroy(_systemFont); }
