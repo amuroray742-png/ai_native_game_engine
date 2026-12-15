@@ -135,3 +135,5 @@ LocalizedLayout 只按显式配置镜像锚点、枢轴和位置，图片本身�
 在工具包中用 TextDirection.Apply 为指定标签设置文字方向、对齐和动态字体。三语对照和 TMP 可选依赖见[独立排版样例](../examples/unity/LocalizationDemo/README.md)。有授权源字体时，可在 AI Native → Localization → Font coverage 中选择词表和语言，检查 TMP 字体及其回退，或生成新的静态 TMP 字体资源。动态输入另配回退字体。不会覆盖原文件。
 
 FontCoverage.Characters 收集静态文案、分支、嵌套引用和回退文字，按 Unicode 码点去重。用户名、日期、按键提示和动态引用请补充代表样本。字形存在不能保证连写、混排和断行正确，需在目标设备查看实际渲染。
+
+Unity 编辑、迁移及预览操作见[管理窗口说明](localization-editor.md)。
