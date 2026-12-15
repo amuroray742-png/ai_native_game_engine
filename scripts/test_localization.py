@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+from test_localization_models import ModelTests
 from localization_workbooks import fingerprints, transact
 from localization import ROOT, TOOL, generate_keys
 

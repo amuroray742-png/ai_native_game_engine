@@ -60,6 +60,8 @@ def prepare(state, request, report):
     entries = state['reviews']['entries']
     edits, seen, changed = {}, set(), False
     for item in request['items']:
+        if item.get('mode', 'translate') != 'translate' or item.get('status', 'ready') != 'ready':
+            raise ValueError('Only finished translation candidates enter approval')
         key = item['task']
         if key in seen:
             raise ValueError('Duplicate task')

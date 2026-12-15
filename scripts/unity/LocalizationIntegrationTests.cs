@@ -100,6 +100,41 @@ namespace LocalizationAcceptance
         }
 
         [UnityTest]
+        public IEnumerator ApproveFromEditorAndReadFromExcel() => UniTask.ToCoroutine(async () =>
+        {
+            string source = LocalizationTools.DefaultSource;
+            string folder = Path.Combine(LocalizationTools.Repository, "ReviewCopy");
+            Directory.CreateDirectory(folder);
+            foreach (string name in new[] { "Strings.xlsx", "schema.json" })
+            { File.Copy(Path.Combine(source, name), Path.Combine(folder, name), true); }
+            var query = new TranslationRequest { op = "query" };
+            var original = await TranslationTools.Send(folder, query);
+            var row = Array.Find(original.items, item => item.id == "Single");
+            Assert.AreEqual("Single player", row.@base);
+            row.text = "Solo";
+            Assert.AreEqual("ready", row.status);
+            var request = new TranslationRequest { op = "preview", game = original.game, items = new[] { row } };
+            var preview = await TranslationTools.Send(folder, request);
+            Assert.AreEqual(1, preview.changes.Length);
+            StringAssert.Contains("Solo", preview.catalog);
+            request.op = "apply";
+            request.revision = preview.revision;
+            request.confirm = true;
+            await TranslationTools.Send(folder, request);
+            var after = await TranslationTools.Send(folder, query);
+            var saved = Array.Find(after.items, item => item.id == "Single");
+            Assert.AreEqual("Solo", saved.@base);
+            Assert.AreEqual("approved", saved.review);
+            row.text = "Unsubmitted";
+            row.reason = "Too long";
+            var merged = TranslationTools.KeepDrafts(new[] { row }, new[] { saved }, Array.Empty<Candidate>());
+            Assert.AreEqual("Unsubmitted", merged[0].text);
+            Assert.AreEqual("Too long", merged[0].reason);
+            Assert.IsTrue(merged[0].stale);
+            Assert.AreEqual("Solo", TranslationTools.KeepDrafts(merged, new[] { saved }, preview.changes)[0].text);
+        });
+
+        [UnityTest]
         public IEnumerator SaveExcelInTheSameSession()
         {
             bool reload = !EditorSettings.enterPlayModeOptionsEnabled ||

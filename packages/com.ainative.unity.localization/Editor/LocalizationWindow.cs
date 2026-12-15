@@ -98,7 +98,7 @@ namespace AiNative.Unity.Localization.Editor
                 using (new EditorGUI.DisabledScope(_pending.Count > 0))
                 {
                     string folder = EditorGUILayout.TextField("Excel 目录", _source);
-                    if (folder != _source) { _source = folder; _snapshot = null; _undo = null; }
+                    if (folder != _source) { _source = folder; _snapshot = null; _undo = null; _translations = Array.Empty<Candidate>(); _paused = null; }
                 }
                 if (GUILayout.Button("读取", GUILayout.Width(60)) &&
                     (_pending.Count == 0 || EditorUtility.DisplayDialog("重新读取", "放弃未保存文案？", "放弃", "取消")))
@@ -120,6 +120,7 @@ namespace AiNative.Unity.Localization.Editor
                 _scroll = list.scrollPosition;
                 DrawChanges();
                 DrawTrials();
+                DrawReview();
                 if (_selected != null) { DrawRow(_selected); }
                 DrawMigration();
                 foreach (var row in _snapshot.rows.Concat(_pending).Distinct())
@@ -214,6 +215,8 @@ namespace AiNative.Unity.Localization.Editor
                 EditorGUILayout.LabelField(item.Location + " · " + item.Original);
                 var keys = new[] { "" }.Concat(item.Options).ToArray();
                 item.Key = keys[EditorGUILayout.Popup(Math.Max(0, Array.IndexOf(keys, item.Key)), keys)];
+                if (item.Options.Length == 0 && GUILayout.Button("AI 命名"))
+                { Execute(() => Estimate("name", item.Original)); }
                 if (item.Options.Length == 0 && GUILayout.Button("填入新键"))
                 { _newKey = item.Label.name; _message = "新建并写回该键的各语言译文后重新扫描"; }
             }
