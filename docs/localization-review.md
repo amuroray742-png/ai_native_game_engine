@@ -1,6 +1,6 @@
 # 本地化模块依赖与交付计划
 
-根据[本地化工具设计](localization-proposal.md)和[配表契约](localization-authoring.md)，本次扩展已确定分十个 PR 交付。下文编号表示实施顺序，每批列出交付目标和验收方法。现有版本的实测记录见[客户端本地化](localization.md#验收)。
+根据[本地化工具设计](localization-proposal.md)和[配表契约](localization-authoring.md)，本次扩展已确定分十个 PR 交付。下文编号表示实施顺序，每批列出交付目标和验收方法。各批验证范围和实际结果见[综合验收](localization-acceptance.md)。
 
 ## 模块如何协作
 

@@ -8,6 +8,7 @@ namespace AiNative.Examples.PhysicsPlay
     // 菜单资源自身失败时也能显示，正常对局无需运行 IMGUI。
     internal sealed class SandboxStartupError : MonoBehaviour
     {
+        private StartupPanel? _panel;
         private string _message = "";
         private GameLanguage _language = null!;
         private Action _retry = null!;
@@ -17,14 +18,24 @@ namespace AiNative.Examples.PhysicsPlay
             _language = language;
             _message = message;
             _retry = retry;
+            _panel = new StartupPanel(transform);
+            _language.Changed += Refresh;
+            Refresh();
         }
+
+        private void Refresh() => _panel?.Show(_language.CurrentFont,
+            _language[TextKeys.StartupFailure] + "\n" + _message, _language[TextKeys.Retry]);
 
         private void OnGUI()
         {
-            var box = new GUIStyle(GUI.skin.box) { font = _language.CurrentFont };
-            var button = new GUIStyle(GUI.skin.button) { font = _language.CurrentFont };
-            GUI.Box(new Rect(16, 16, Screen.width - 32, 96), _language[TextKeys.StartupFailure] + "\n" + _message, box);
-            if (GUI.Button(new Rect(24, 76, 120, 30), _language[TextKeys.Retry], button)) { _retry(); }
+            if (_panel?.Clicked() == true) { _retry(); }
+        }
+
+        private void OnDisable()
+        {
+            if (_language != null) { _language.Changed -= Refresh; }
+            _panel?.Dispose();
+            _panel = null;
         }
     }
 }

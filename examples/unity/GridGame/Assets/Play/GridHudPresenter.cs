@@ -1,12 +1,14 @@
 #nullable enable
 using AiNative.Unity.Input.UI;
 using AiNative.UnityCore.UI;
+using AiNative.Unity.Localization;
 using UnityEngine.UI;
 
 namespace AiNative.Examples.GridGame.Play
 {
     internal sealed class GridHudPresenter : UIPresenter
     {
+        private readonly StaticLabels _labels = new();
         private readonly GridHud _view;
         private readonly GridHudModel _model;
         private readonly GridUiApplication _app;
@@ -22,16 +24,20 @@ namespace AiNative.Examples.GridGame.Play
             _view.EndTurn.onClick.AddListener(_model.EndTurn);
             _view.Restart.onClick.AddListener(_model.Restart);
         }
-        public override void Resume() { _model.Changed += Refresh; _app.Language.Changed += Translate; Translate(); }
-        public override void Suspend() { _model.Changed -= Refresh; _app.Language.Changed -= Translate; }
+        public override void Resume() { _model.Changed += Refresh; BindLabels(); _app.Language.Changed += Translate; Translate(); }
+        public override void Suspend() { _model.Changed -= Refresh; _labels.Clear(); _app.Language.Changed -= Translate; }
+
+        private void BindLabels()
+        {
+            _labels.Bind(_app.Language, _view.back, TextKeys.Back);
+            _labels.Bind(_app.Language, _view.EndTurn, TextKeys.EndTurn);
+            _labels.Bind(_app.Language, _view.Restart, TextKeys.Restart);
+        }
 
         private void Translate()
         {
             var language = _app.Language;
             language.ApplyFont(_view);
-            _view.back.GetComponentInChildren<Text>(true).text = language[TextKeys.Back];
-            _view.EndTurn.GetComponentInChildren<Text>(true).text = language[TextKeys.EndTurn];
-            _view.Restart.GetComponentInChildren<Text>(true).text = language[TextKeys.Restart];
             Refresh();
         }
         public override void Unbind()

@@ -18,7 +18,7 @@ using Object = UnityEngine.Object;
 
 namespace LocalizationAcceptance
 {
-    public sealed class IntegrationTests
+    public sealed partial class IntegrationTests
     {
         private const string CatalogPath = "Assets/LocProbe";
 

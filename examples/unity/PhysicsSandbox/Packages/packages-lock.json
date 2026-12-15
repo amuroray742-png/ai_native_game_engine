@@ -335,6 +335,16 @@
       "depth": 1,
       "source": "builtin",
       "dependencies": {}
+    },
+    "com.ainative.unitycore.localization": {
+      "version": "file:../../../../packages/com.ainative.unitycore.localization",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.ainative.unity.localization": "0.1.0",
+        "com.ainative.unitycore.assets": "0.1.0",
+        "com.cysharp.unitask": "2.5.11"
+      }
     }
   }
 }

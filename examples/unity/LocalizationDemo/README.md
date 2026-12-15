@@ -12,7 +12,11 @@ gh api repos/pnarimani/RTLTMPro/tarball/f480419bbbffed1be3c129d68cc0182afcfbcac3
 python3 scripts/verify_localization_rtl.py --archive TestResults/rtl/rtl.tar.gz --output TestResults/rtl/mac
 ```
 
-打开输出目录内的 zh-CN.png、en.png、ar.png 和 restored.png。screen.log 保存字体覆盖、混排字形顺序和尺寸。测试读取已安装的 uGUI TMP Essential Resources，在副本中开启 [Unity 6.3 高级文本生成器](https://docs.unity.com/en-us/engine/6000.3/manual/uitoolkits/uielements/uie-work-with-text/uie-advanced-text-generator/enable-and-use-atg)。正式工程需自行开启对应项目设置并配置动态字体。脚本使用该版本的内部编辑器设置，升级时须复核。
+打开输出目录内的 zh-CN.png、en.png、ar.png、pseudo.png 和 restored.png。首组为 960 × 540，第二组在 1280x720 子目录中。screen.log 保存字体覆盖、混排字形顺序和尺寸。summary.json 包含每个控件的文案键、请求语言、实际语言、裁切、重叠和截图摘要。
+
+复验时用新输出目录，加上 `--baseline TestResults/rtl/mac` 对照前一次结果。相同文件标为 same，新画面标为 new，有变化时标为 human review。请对照数字顺序、换行、按钮位置和镜像恢复。截图变化和可能重叠需人工判断。详细结果见[综合验收](../../../docs/localization-acceptance.md)。
+
+测试读取已安装的 uGUI TMP Essential Resources，在副本中开启 [Unity 6.3 高级文本生成器](https://docs.unity.com/en-us/engine/6000.3/manual/uitoolkits/uielements/uie-work-with-text/uie-advanced-text-generator/enable-and-use-atg)。正式工程需自行开启对应项目设置并配置动态字体。脚本使用该版本的内部编辑器设置，升级时须复核。
 
 ## 字体与依赖
 

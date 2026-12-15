@@ -1,0 +1,61 @@
+{
+  "version": "6000.3.23f1",
+  "editor": {
+    "name": "editor",
+    "result": "Passed",
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "skipped": 0,
+    "xmlSha256": "16068e6462633ec743796183c7997a41bfac2aac4a9e14fa96e51fb78890d563",
+    "tests": [
+      "LocalizationAcceptance.IntegrationTests.ApproveFromEditorAndReadFromExcel",
+      "LocalizationAcceptance.IntegrationTests.CheckRealPrefabDependencyChain",
+      "LocalizationAcceptance.IntegrationTests.MeasureCatalogCost",
+      "LocalizationAcceptance.IntegrationTests.MeasureExcelToCanvas",
+      "LocalizationAcceptance.IntegrationTests.MigrateOncePreviewAndUndo",
+      "LocalizationAcceptance.IntegrationTests.MissingFontReleasesTheLoadedCatalogThenRetrySucceeds",
+      "LocalizationAcceptance.IntegrationTests.SaveExcelInTheSameSession"
+    ]
+  },
+  "results": [
+    {
+      "name": "on",
+      "result": "Passed",
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "82ed31726cffab5e90fd9b90464077b437f3033c4b632b4e9658033c7e66e15b",
+      "tests": [
+        "AiNative.Unity.Localization.Tests.BindingTests.DetachedPanelDefersWritesUntilReattached",
+        "AiNative.Unity.Localization.Tests.BindingTests.ExplicitMirrorRestoresAndRejectedTransferKeepsOldWindow",
+        "AiNative.Unity.Localization.Tests.BindingTests.PromptTracksBindingsDevicesLocaleAndDisposal",
+        "AiNative.Unity.Localization.Tests.BindingTests.ThreeLabelTypesStaticDynamicAndReopen",
+        "AiNative.Unity.Localization.Tests.LanguageTests.BadSignatureAndReentrantShutdownDoNotLeak",
+        "AiNative.Unity.Localization.Tests.LanguageTests.ConfiguredOfflineWindowRejectsMissingKeys",
+        "AiNative.Unity.Localization.Tests.LanguageTests.LateOrCancelledLeasesAreReturned",
+        "AiNative.Unity.Localization.Tests.LanguageTests.OfflineBootHasExactlyOneRetryAndSurvivesMissingCatalog"
+      ]
+    },
+    {
+      "name": "off",
+      "result": "Passed",
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "215772d00f18f0737687495a08c2c67391a3a73c13fbed940c3e9c0e7c28f7be",
+      "tests": [
+        "AiNative.Unity.Localization.Tests.BindingTests.DetachedPanelDefersWritesUntilReattached",
+        "AiNative.Unity.Localization.Tests.BindingTests.ExplicitMirrorRestoresAndRejectedTransferKeepsOldWindow",
+        "AiNative.Unity.Localization.Tests.BindingTests.PromptTracksBindingsDevicesLocaleAndDisposal",
+        "AiNative.Unity.Localization.Tests.BindingTests.ThreeLabelTypesStaticDynamicAndReopen",
+        "AiNative.Unity.Localization.Tests.LanguageTests.BadSignatureAndReentrantShutdownDoNotLeak",
+        "AiNative.Unity.Localization.Tests.LanguageTests.ConfiguredOfflineWindowRejectsMissingKeys",
+        "AiNative.Unity.Localization.Tests.LanguageTests.LateOrCancelledLeasesAreReturned",
+        "AiNative.Unity.Localization.Tests.LanguageTests.OfflineBootHasExactlyOneRetryAndSurvivesMissingCatalog"
+      ]
+    }
+  ]
+}

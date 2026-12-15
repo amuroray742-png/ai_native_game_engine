@@ -64,6 +64,41 @@ class ManifestReadTests(unittest.TestCase):
             local_run.load(path)
 
 
+class LocalizationFeatureTests(unittest.TestCase):
+    def test_localization_opt_in_and_incremental_install(self):
+        with tempfile.TemporaryDirectory(prefix="text-") as folder:
+            parent = Path(folder).resolve()
+            for enabled in (False, True):
+                game = parent / ("Texts" if enabled else "Plain")
+                run(parent, sys.executable, str(ROOT / "scripts/game.py"), "create", str(game),
+                    "--non-interactive", "--framework-url", ORIGIN,
+                    *(["--mode", "multiplayer", "--localization"] if enabled else []))
+                book = game / "Localization/Strings.xlsx"
+                resources = game / "Unity/Assets/Resources/AiNativeLocalization.json"
+                dll = game / "Unity/Assets/Plugins/Framework/AiNative.Localization.dll"
+                keys = game / "Unity/Assets/Game/TextKeys.g.cs"
+                self.assertEqual([enabled] * 4, [p.exists() for p in (book, resources, dll, keys)])
+                if not enabled:
+                    run(game, sys.executable, GAME, "add", "localization", "--non-interactive")
+                manifest = json.loads((game / "Unity/Packages/manifest.json").read_bytes())["dependencies"]
+                self.assertIn("com.ainative.unity.localization", manifest)
+                self.assertEqual(enabled, "com.ainative.unitycore.network" in manifest)
+                self.assertEqual(["zh-CN", "en"], json.loads(resources.read_bytes())["Languages"])
+                self.assertIn("Score(GameLanguage", keys.read_text(encoding="utf-8"))
+                self.assertTrue(dll.is_file())
+                before = book.read_bytes(), resources.read_bytes()
+                run(game, sys.executable, GAME, "prepare")
+                self.assertEqual(before, (book.read_bytes(), resources.read_bytes()))
+                run(game, "git", "check-ignore", "Localization/.localization.lock")
+                resources.write_bytes(b"{}")
+                error = rejected(game, "build", "--target", "macos", "--output", str(parent / "never"))
+                self.assertIn("stale", error)
+                resources.write_bytes(before[1])
+                keys.write_text("// own version", encoding="utf-8")
+                self.assertIn("Manual TextKeys", rejected(game, "prepare"))
+                self.assertEqual("// own version", keys.read_text(encoding="utf-8"))
+
+
 class FeatureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

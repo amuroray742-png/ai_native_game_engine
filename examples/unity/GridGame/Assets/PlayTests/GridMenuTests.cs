@@ -28,13 +28,20 @@ namespace AiNative.Examples.GridGame.PlayTests
             var app = Object.FindFirstObjectByType<GridUiApplication>();
             try
             {
+                Assert.IsTrue(app.Language.BusinessReady);
+                Assert.AreEqual(TextKeys.Single, menu.single.GetComponentInChildren<LocalizedLabel>().Key);
                 app.Language.Select("zh-CN");
                 var button = menu.single.transform.parent.Find("Language").GetComponent<Button>();
                 Assert.AreEqual("English", button.GetComponentInChildren<Text>().text);
                 await GridSmokeInput.PressAsync(button);
                 Assert.AreEqual("Single player", menu.single.GetComponentInChildren<Text>().text);
                 Assert.AreEqual("简体中文", button.GetComponentInChildren<Text>().text);
-                using (var restored = new GameLanguage("GridGame")) { Assert.AreEqual("en", restored.Current); }
+                using (var restored = new GameLanguage("GridGame"))
+                {
+                    Assert.AreEqual("en", restored.Current);
+                    Assert.AreEqual("Retry", restored[TextKeys.StartupRetry]);
+                    Assert.IsFalse(restored.Contains(TextKeys.Single));
+                }
                 string folder = Environment.GetEnvironmentVariable("AINATIVE_GRID_EVIDENCE");
                 if (!string.IsNullOrEmpty(folder))
                 { await GridSmokeInput.Screenshot(System.IO.Path.Combine(folder, "menu-en.png")); }

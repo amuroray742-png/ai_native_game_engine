@@ -3,6 +3,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.UnityCore.Assets;
+using AiNative.UnityCore.Localization;
 using AiNative.Unity.Input.UI;
 using AiNative.Unity.Localization;
 using AiNative.UnityCore.UI;
@@ -105,6 +106,10 @@ namespace AiNative.Examples.PhysicsPlay
                 else if (!_core.IsRunning) { await _core.RunAsync(token); }
                 token.ThrowIfCancellationRequested();
                 State = SandboxLoadState.LoadingAssets;
+                var loader = LanguageAssets.From(_assets, "Assets/Localization/AiNativeBusiness",
+                    releaseCatalogAfterRead: true);
+                if (!await Language.LoadAsync(Language.Current, loader, cancellation: token))
+                { throw new OperationCanceledException(token); }
                 _bodyScope = _assets.CreateScope("Sandbox scene");
                 var box = await _bodyScope.LoadAsync<GameObject>("Assets/Presentation/Box", token);
                 var sphere = await _bodyScope.LoadAsync<GameObject>("Assets/Presentation/Sphere", token);
@@ -186,6 +191,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             finally
             {
+                if (this != null) { Language.ReturnToStartup(); }
                 if (_bodyScope != null) { await _bodyScope.CloseAsync(); }
                 _bodyScope = null;
             }

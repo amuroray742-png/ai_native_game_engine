@@ -1,6 +1,6 @@
 # 工程路线图
 
-第四阶段的[客户端本地化](localization.md)复用 Excel 配置工具，已接入 GridGame 和 PhysicsSandbox。新增语言时随目标平台复验字体与排版。
+第四阶段的[客户端本地化](localization.md)复用 Excel 配置工具，已接入 GridGame 和 PhysicsSandbox。开发工具支持同局试调及[翻译审核](localization-agent.md)，新项目可选装。新增语言时随目标平台复验字体与排版，见[验收记录](localization-acceptance.md)。
 
 第四阶段在[配置管理](configuration.md)之后交付 Input 输入系统。[七个 PR](input-review.md#q53-交付顺序)覆盖纯 C# 输入库、Excel、Unity 适配、两款示例、Agent、回放与编辑工具。[使用和验收](input-tools.md)列出复现入口及证据边界。Windows 图形执行机、实体手柄与移动设备仍待验收。
 

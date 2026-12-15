@@ -47,6 +47,15 @@ class LocalizationTests(unittest.TestCase):
             values = {row['Key']: row['Values'] for row in doc['Rows']}
             self.assertEqual(['简体中文', 'English'], values['LanguageName'])
             self.assertEqual(['单机游戏', 'Single player'], values['Single'])
+            from localization_boot import bootstrap
+            config = json.loads((source / 'bootstrap.json').read_bytes())
+            raw = run('localize-inspect', '--root', source)
+            boot, reasons = bootstrap(doc, config, raw['rows'])
+            required = ({'StartupProgress', 'StartupFailure', 'StartupRetry', 'LanguageName'} if game == 'GridGame'
+                        else {'StartupFailure', 'Retry', 'LanguageName'})
+            self.assertTrue(required <= reasons.keys())
+            self.assertNotIn('Single', reasons)
+            self.assertEqual(doc['Languages'], boot['Languages'])
 
     def test_missing_translation_warns_or_blocks_strict_publication(self):
         self.edit('en', None)

@@ -1,0 +1,2266 @@
+{
+  "catalog10000": {
+    "stats": {
+      "size": {
+        "first": 10000,
+        "max": 10000,
+        "p95": 10000
+      },
+      "bytes": {
+        "first": 596710,
+        "max": 596710,
+        "p95": 596710
+      },
+      "visible": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "trialFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "before": {
+        "first": 1203478528,
+        "max": 1202962432,
+        "p95": 1202962432
+      },
+      "peak": {
+        "first": 1204789248,
+        "max": 1204273152,
+        "p95": 1204273152
+      },
+      "released": {
+        "first": 1202958336,
+        "max": 1202962432,
+        "p95": 1202962432
+      },
+      "lookupAllocations": {
+        "first": 1,
+        "max": 0,
+        "p95": 0
+      },
+      "unchangedAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "updateAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "idleWrites": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchanged": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "update": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "switches": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "parse": {
+        "first": 13.07,
+        "max": 11.808300000000001,
+        "p95": 11.808300000000001
+      },
+      "prepare": {
+        "first": 5.4270000000000005,
+        "max": 4.675800000000001,
+        "p95": 4.675800000000001
+      },
+      "lookup": {
+        "first": 3.1581,
+        "max": 3.0963000000000003,
+        "p95": 3.0963000000000003
+      },
+      "first": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "screen": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "trial": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "change": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      }
+    },
+    "samples": [
+      {
+        "size": 10000,
+        "sample": 0,
+        "bytes": 596710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1203478528,
+        "peak": 1204789248,
+        "released": 1202958336,
+        "lookupAllocations": 1,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 13.07,
+        "prepare": 5.4270000000000005,
+        "lookup": 3.1581,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 10000,
+        "sample": 1,
+        "bytes": 596710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1202958336,
+        "peak": 1204269056,
+        "released": 1202958336,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 11.808300000000001,
+        "prepare": 4.6264,
+        "lookup": 3.0885000000000002,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 10000,
+        "sample": 2,
+        "bytes": 596710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1202958336,
+        "peak": 1204269056,
+        "released": 1202958336,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 11.5747,
+        "prepare": 4.6147,
+        "lookup": 2.9970000000000003,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 10000,
+        "sample": 3,
+        "bytes": 596710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1202958336,
+        "peak": 1204269056,
+        "released": 1202958336,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 11.706000000000001,
+        "prepare": 4.675800000000001,
+        "lookup": 3.0877000000000003,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 10000,
+        "sample": 4,
+        "bytes": 596710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1202962432,
+        "peak": 1204273152,
+        "released": 1202962432,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 11.7981,
+        "prepare": 4.6653,
+        "lookup": 3.0262000000000002,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 10000,
+        "sample": 5,
+        "bytes": 596710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1202962432,
+        "peak": 1204273152,
+        "released": 1202962432,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 11.3801,
+        "prepare": 4.5711,
+        "lookup": 3.0963000000000003,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      }
+    ]
+  },
+  "catalog50000": {
+    "stats": {
+      "size": {
+        "first": 50000,
+        "max": 50000,
+        "p95": 50000
+      },
+      "bytes": {
+        "first": 3116710,
+        "max": 3116710,
+        "p95": 3116710
+      },
+      "visible": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "trialFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "before": {
+        "first": 1207685120,
+        "max": 1207693312,
+        "p95": 1207693312
+      },
+      "peak": {
+        "first": 1213349888,
+        "max": 1213358080,
+        "p95": 1213358080
+      },
+      "released": {
+        "first": 1207685120,
+        "max": 1207685120,
+        "p95": 1207685120
+      },
+      "lookupAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchangedAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "updateAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "idleWrites": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchanged": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "update": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "switches": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "parse": {
+        "first": 63.163000000000004,
+        "max": 58.4831,
+        "p95": 58.4831
+      },
+      "prepare": {
+        "first": 26.3012,
+        "max": 24.3242,
+        "p95": 24.3242
+      },
+      "lookup": {
+        "first": 16.2243,
+        "max": 16.5819,
+        "p95": 16.5819
+      },
+      "first": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "screen": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "trial": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "change": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      }
+    },
+    "samples": [
+      {
+        "size": 50000,
+        "sample": 0,
+        "bytes": 3116710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1207685120,
+        "peak": 1213349888,
+        "released": 1207685120,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 63.163000000000004,
+        "prepare": 26.3012,
+        "lookup": 16.2243,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 50000,
+        "sample": 1,
+        "bytes": 3116710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1207685120,
+        "peak": 1213349888,
+        "released": 1207685120,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 58.4831,
+        "prepare": 24.1525,
+        "lookup": 16.2148,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 50000,
+        "sample": 2,
+        "bytes": 3116710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1207693312,
+        "peak": 1213358080,
+        "released": 1207631872,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 57.2909,
+        "prepare": 24.1689,
+        "lookup": 16.5819,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 50000,
+        "sample": 3,
+        "bytes": 3116710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1207631872,
+        "peak": 1213296640,
+        "released": 1207631872,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 57.9692,
+        "prepare": 24.3242,
+        "lookup": 16.329800000000002,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 50000,
+        "sample": 4,
+        "bytes": 3116710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1207631872,
+        "peak": 1213304832,
+        "released": 1207631872,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 57.5623,
+        "prepare": 23.8073,
+        "lookup": 16.2174,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 50000,
+        "sample": 5,
+        "bytes": 3116710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1207631872,
+        "peak": 1213296640,
+        "released": 1207631872,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 57.7537,
+        "prepare": 24.0961,
+        "lookup": 16.0252,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      }
+    ]
+  },
+  "catalog100000": {
+    "stats": {
+      "size": {
+        "first": 100000,
+        "max": 100000,
+        "p95": 100000
+      },
+      "bytes": {
+        "first": 6266710,
+        "max": 6266710,
+        "p95": 6266710
+      },
+      "visible": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "trialFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "before": {
+        "first": 1213530112,
+        "max": 1213530112,
+        "p95": 1213530112
+      },
+      "peak": {
+        "first": 1227972608,
+        "max": 1227972608,
+        "p95": 1227972608
+      },
+      "released": {
+        "first": 1213530112,
+        "max": 1213530112,
+        "p95": 1213530112
+      },
+      "lookupAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchangedAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "updateAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "idleWrites": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchanged": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "update": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "switches": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "parse": {
+        "first": 123.56330000000001,
+        "max": 116.87020000000001,
+        "p95": 116.87020000000001
+      },
+      "prepare": {
+        "first": 53.4364,
+        "max": 49.8311,
+        "p95": 49.8311
+      },
+      "lookup": {
+        "first": 33.1167,
+        "max": 33.3786,
+        "p95": 33.3786
+      },
+      "first": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "screen": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "trial": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "change": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      }
+    },
+    "samples": [
+      {
+        "size": 100000,
+        "sample": 0,
+        "bytes": 6266710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1213530112,
+        "peak": 1227972608,
+        "released": 1213530112,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 123.56330000000001,
+        "prepare": 53.4364,
+        "lookup": 33.1167,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 100000,
+        "sample": 1,
+        "bytes": 6266710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1213530112,
+        "peak": 1227972608,
+        "released": 1213530112,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 116.0871,
+        "prepare": 48.7563,
+        "lookup": 32.830600000000004,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 100000,
+        "sample": 2,
+        "bytes": 6266710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1213530112,
+        "peak": 1227972608,
+        "released": 1213493248,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 116.87020000000001,
+        "prepare": 49.8311,
+        "lookup": 33.3786,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 100000,
+        "sample": 3,
+        "bytes": 6266710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1213493248,
+        "peak": 1227935744,
+        "released": 1213485056,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 116.2536,
+        "prepare": 48.5814,
+        "lookup": 32.7859,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 100000,
+        "sample": 4,
+        "bytes": 6266710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1213501440,
+        "peak": 1227943936,
+        "released": 1213501440,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 116.17110000000001,
+        "prepare": 48.4656,
+        "lookup": 33.207100000000004,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      },
+      {
+        "size": 100000,
+        "sample": 5,
+        "bytes": 6266710,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 1213501440,
+        "peak": 1227943936,
+        "released": 1213485056,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 115.10180000000001,
+        "prepare": 48.552600000000005,
+        "lookup": 33.217600000000004,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "catalog"
+      }
+    ]
+  },
+  "updates1000": {
+    "stats": {
+      "size": {
+        "first": 1000,
+        "max": 1000,
+        "p95": 1000
+      },
+      "bytes": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "visible": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "trialFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "before": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "peak": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "released": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "lookupAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchangedAllocations": {
+        "first": 1,
+        "max": 0,
+        "p95": 0
+      },
+      "updateAllocations": {
+        "first": 4000,
+        "max": 4002,
+        "p95": 4002
+      },
+      "switchAllocations": {
+        "first": 3001,
+        "max": 3000,
+        "p95": 3000
+      },
+      "idleWrites": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchanged": {
+        "first": 0.3282,
+        "max": 0.316,
+        "p95": 0.316
+      },
+      "update": {
+        "first": 0.8923000000000001,
+        "max": 0.8801,
+        "p95": 0.8801
+      },
+      "switches": {
+        "first": 1.6709,
+        "max": 1.2902,
+        "p95": 1.2902
+      },
+      "parse": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "prepare": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "lookup": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "first": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "screen": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "trial": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "change": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      }
+    },
+    "samples": [
+      {
+        "size": 1000,
+        "sample": 0,
+        "bytes": 0,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 1,
+        "updateAllocations": 4000,
+        "switchAllocations": 3001,
+        "idleWrites": 0,
+        "unchanged": 0.3282,
+        "update": 0.8923000000000001,
+        "switches": 1.6709,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "updates"
+      },
+      {
+        "size": 1000,
+        "sample": 1,
+        "bytes": 0,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 4002,
+        "switchAllocations": 3000,
+        "idleWrites": 0,
+        "unchanged": 0.27840000000000004,
+        "update": 0.8323,
+        "switches": 1.2187000000000001,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "updates"
+      },
+      {
+        "size": 1000,
+        "sample": 2,
+        "bytes": 0,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 4002,
+        "switchAllocations": 3000,
+        "idleWrites": 0,
+        "unchanged": 0.2848,
+        "update": 0.8801,
+        "switches": 1.2398,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "updates"
+      },
+      {
+        "size": 1000,
+        "sample": 3,
+        "bytes": 0,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 4002,
+        "switchAllocations": 3000,
+        "idleWrites": 0,
+        "unchanged": 0.2878,
+        "update": 0.8499,
+        "switches": 1.2856,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "updates"
+      },
+      {
+        "size": 1000,
+        "sample": 4,
+        "bytes": 0,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 4002,
+        "switchAllocations": 3000,
+        "idleWrites": 0,
+        "unchanged": 0.2849,
+        "update": 0.8537,
+        "switches": 1.2902,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "updates"
+      },
+      {
+        "size": 1000,
+        "sample": 5,
+        "bytes": 0,
+        "visible": 0,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 4002,
+        "switchAllocations": 3000,
+        "idleWrites": 0,
+        "unchanged": 0.316,
+        "update": 0.8721,
+        "switches": 1.2282,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "updates"
+      }
+    ]
+  },
+  "interaction0": {
+    "stats": {
+      "size": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "bytes": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "visible": {
+        "first": 10,
+        "max": 10,
+        "p95": 10
+      },
+      "trialFrames": {
+        "first": 1,
+        "max": 1,
+        "p95": 1
+      },
+      "switchFrames": {
+        "first": 1,
+        "max": 1,
+        "p95": 1
+      },
+      "before": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "peak": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "released": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "lookupAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchangedAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "updateAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "idleWrites": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchanged": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "update": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "switches": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "parse": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "prepare": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "lookup": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "first": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "screen": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "trial": {
+        "first": 1.0959,
+        "max": 1.1355,
+        "p95": 1.1355
+      },
+      "change": {
+        "first": 0.5991000000000001,
+        "max": 0.4046,
+        "p95": 0.4046
+      }
+    },
+    "samples": [
+      {
+        "size": 0,
+        "sample": 0,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 1,
+        "switchFrames": 1,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 1.0959,
+        "change": 0.5991000000000001,
+        "kind": "interaction"
+      },
+      {
+        "size": 0,
+        "sample": 1,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 1,
+        "switchFrames": 1,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 1.1066,
+        "change": 0.4046,
+        "kind": "interaction"
+      },
+      {
+        "size": 0,
+        "sample": 2,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 1,
+        "switchFrames": 1,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 1.0858,
+        "change": 0.3355,
+        "kind": "interaction"
+      },
+      {
+        "size": 0,
+        "sample": 3,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 1,
+        "switchFrames": 1,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 1.1355,
+        "change": 0.3514,
+        "kind": "interaction"
+      },
+      {
+        "size": 0,
+        "sample": 4,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 1,
+        "switchFrames": 1,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 1.0885,
+        "change": 0.3106,
+        "kind": "interaction"
+      },
+      {
+        "size": 0,
+        "sample": 5,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 1,
+        "switchFrames": 1,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 0.0,
+        "screen": 0.0,
+        "trial": 1.0616,
+        "change": 0.24130000000000001,
+        "kind": "interaction"
+      }
+    ]
+  },
+  "excel1": {
+    "stats": {
+      "size": {
+        "first": 1,
+        "max": 1,
+        "p95": 1
+      },
+      "bytes": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "visible": {
+        "first": 10,
+        "max": 10,
+        "p95": 10
+      },
+      "trialFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "before": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "peak": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "released": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "lookupAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchangedAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "updateAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "idleWrites": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchanged": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "update": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "switches": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "parse": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "prepare": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "lookup": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "first": {
+        "first": 691.4881,
+        "max": 672.3093,
+        "p95": 672.3093
+      },
+      "screen": {
+        "first": 691.5752,
+        "max": 672.3741,
+        "p95": 672.3741
+      },
+      "trial": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "change": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      }
+    },
+    "samples": [
+      {
+        "size": 1,
+        "sample": 0,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 691.4881,
+        "screen": 691.5752,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1,
+        "sample": 1,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 646.6156000000001,
+        "screen": 646.6651,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1,
+        "sample": 2,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 649.8076,
+        "screen": 649.9042000000001,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1,
+        "sample": 3,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 658.6828,
+        "screen": 658.7435,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1,
+        "sample": 4,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 644.8539000000001,
+        "screen": 644.9116,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1,
+        "sample": 5,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 672.3093,
+        "screen": 672.3741,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      }
+    ]
+  },
+  "excel10": {
+    "stats": {
+      "size": {
+        "first": 10,
+        "max": 10,
+        "p95": 10
+      },
+      "bytes": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "visible": {
+        "first": 10,
+        "max": 10,
+        "p95": 10
+      },
+      "trialFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "before": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "peak": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "released": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "lookupAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchangedAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "updateAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "idleWrites": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchanged": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "update": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "switches": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "parse": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "prepare": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "lookup": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "first": {
+        "first": 649.7702,
+        "max": 654.2005,
+        "p95": 654.2005
+      },
+      "screen": {
+        "first": 649.8269,
+        "max": 654.2511000000001,
+        "p95": 654.2511000000001
+      },
+      "trial": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "change": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      }
+    },
+    "samples": [
+      {
+        "size": 10,
+        "sample": 0,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 649.7702,
+        "screen": 649.8269,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 10,
+        "sample": 1,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 654.2005,
+        "screen": 654.2511000000001,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 10,
+        "sample": 2,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 649.1358,
+        "screen": 649.2092,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 10,
+        "sample": 3,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 649.4773,
+        "screen": 649.5465,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 10,
+        "sample": 4,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 644.6102000000001,
+        "screen": 644.6578000000001,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 10,
+        "sample": 5,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 644.9762000000001,
+        "screen": 645.0327,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      }
+    ]
+  },
+  "excel1000": {
+    "stats": {
+      "size": {
+        "first": 1000,
+        "max": 1000,
+        "p95": 1000
+      },
+      "bytes": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "visible": {
+        "first": 10,
+        "max": 10,
+        "p95": 10
+      },
+      "trialFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchFrames": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "before": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "peak": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "released": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "lookupAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchangedAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "updateAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "switchAllocations": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "idleWrites": {
+        "first": 0,
+        "max": 0,
+        "p95": 0
+      },
+      "unchanged": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "update": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "switches": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "parse": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "prepare": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "lookup": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "first": {
+        "first": 641.7034,
+        "max": 653.3686,
+        "p95": 653.3686
+      },
+      "screen": {
+        "first": 641.768,
+        "max": 653.4369,
+        "p95": 653.4369
+      },
+      "trial": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "change": {
+        "first": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      }
+    },
+    "samples": [
+      {
+        "size": 1000,
+        "sample": 0,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 641.7034,
+        "screen": 641.768,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1000,
+        "sample": 1,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 653.3686,
+        "screen": 653.4369,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1000,
+        "sample": 2,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 644.1168,
+        "screen": 644.1795000000001,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1000,
+        "sample": 3,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 642.1307,
+        "screen": 642.1842,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1000,
+        "sample": 4,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 648.4909,
+        "screen": 648.5481,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      },
+      {
+        "size": 1000,
+        "sample": 5,
+        "bytes": 0,
+        "visible": 10,
+        "trialFrames": 0,
+        "switchFrames": 0,
+        "before": 0,
+        "peak": 0,
+        "released": 0,
+        "lookupAllocations": 0,
+        "unchangedAllocations": 0,
+        "updateAllocations": 0,
+        "switchAllocations": 0,
+        "idleWrites": 0,
+        "unchanged": 0.0,
+        "update": 0.0,
+        "switches": 0.0,
+        "parse": 0.0,
+        "prepare": 0.0,
+        "lookup": 0.0,
+        "first": 652.3028,
+        "screen": 652.347,
+        "trial": 0.0,
+        "change": 0.0,
+        "kind": "excel"
+      }
+    ]
+  }
+}

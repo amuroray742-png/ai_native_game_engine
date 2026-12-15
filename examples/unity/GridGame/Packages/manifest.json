@@ -20,7 +20,8 @@
     "com.unity.modules.jsonserialize": "1.0.0",
     "com.ainative.unity.input": "file:../../../../packages/com.ainative.unity.input",
     "com.ainative.unity.input.ui": "file:../../../../packages/com.ainative.unity.input.ui",
-    "com.ainative.unity.localization": "file:../../../../packages/com.ainative.unity.localization"
+    "com.ainative.unity.localization": "file:../../../../packages/com.ainative.unity.localization",
+    "com.ainative.unitycore.localization": "file:../../../../packages/com.ainative.unitycore.localization"
   },
   "scopedRegistries": [
     {

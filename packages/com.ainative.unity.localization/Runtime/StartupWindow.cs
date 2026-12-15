@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace AiNative.Unity.Localization
 {
-    // 直接使用 Unity 内置 GUI。启动时没有 EventSystem、Canvas 或业务资源也能操作。
+    // 创建独立内置界面，启动时无需业务资源或 EventSystem。
     public sealed class StartupWindow : MonoBehaviour
     {
         [SerializeField] private Texture2D? background;
@@ -13,6 +13,7 @@ namespace AiNative.Unity.Localization
         [SerializeField] private string retryKey = "StartupRetry";
         private GameLanguage? _language;
         private Action? _retry;
+        private StartupPanel? _panel;
         private bool _failed;
         private string _code = "";
         private int _percent;
@@ -40,6 +41,7 @@ namespace AiNative.Unity.Localization
             _language = language;
             if (language != null) { language.Changed += Refresh; }
             _retry = retry;
+            _panel = new StartupPanel(transform, background);
             enabled = true;
             Progress(0);
         }
@@ -65,6 +67,7 @@ namespace AiNative.Unity.Localization
                 ? _language?.Format(failureKey, Application.version, _code) ?? "Startup failed " + _code
                 : _language?.Format(progressKey, Application.version, _percent) ?? "Loading...";
             RetryText = _language?[retryKey] ?? "Retry";
+            _panel?.Show(_language?.CurrentFont, Message, _failed ? RetryText : null);
         }
 
         public void Retry()
@@ -79,6 +82,8 @@ namespace AiNative.Unity.Localization
         {
             enabled = false;
             _retry = null;
+            _panel?.Dispose();
+            _panel = null;
             if (_language != null) { _language.Changed -= Refresh; }
             _language = null;
         }
@@ -87,18 +92,7 @@ namespace AiNative.Unity.Localization
 
         private void OnGUI()
         {
-            if (_retry == null) { return; }
-            var style = new GUIStyle(GUI.skin.box)
-            {
-                alignment = TextAnchor.MiddleCenter, fontSize = 22, wordWrap = true, richText = false,
-                font = _language?.CurrentFont
-            };
-            var panel = new Rect(0, 0, Screen.width, Screen.height);
-            if (background != null) { GUI.DrawTexture(panel, background, ScaleMode.ScaleAndCrop); }
-            GUI.Box(panel, Message, style);
-            if (!_failed) { return; }
-            var button = new GUIStyle(GUI.skin.button) { font = style.font, fontSize = 20, richText = false };
-            if (GUI.Button(new Rect(panel.center.x - 90, panel.center.y + 65, 180, 48), RetryText, button)) { Retry(); }
+            if (_failed && _panel?.Clicked() == true) { Retry(); }
         }
     }
 }

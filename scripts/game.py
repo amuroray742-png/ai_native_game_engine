@@ -51,6 +51,9 @@ def configure(root, requested):
             upgrade_physics_runner(changes)
         if "multiplayer" in current:
             merge_network_packages(changes)
+        if "localization" in features:
+            from game_localization import stage_localization
+            stage_localization(changes, "localization" in additions)
         stage_dependencies(changes, features, additions)
         if additions or not (root / "game.json").exists():
             state = read_json(root, "game.json") if (root / "game.json").exists() else {"formatVersion": 1}
@@ -86,9 +89,10 @@ def main():
     new.add_argument("--framework-url")
     new.add_argument("--template", choices=PRESETS, default="basic")
     new.add_argument("--mode", choices=("singleplayer", "multiplayer"))
+    new.add_argument("--localization", action="store_true")
     new.add_argument("--physics", action=argparse.BooleanOptionalAction, default=None)
     new.add_argument("--non-interactive", action="store_true")
-    add = commands.add_parser("add", help="install physics and/or multiplayer in this game")
+    add = commands.add_parser("add", help="install optional game features")
     add.add_argument("features", nargs="*", metavar="FEATURE")
     add.add_argument("--non-interactive", action="store_true")
     commands.add_parser("prepare", help="restore installed dependencies after a clone or upgrade")
@@ -144,12 +148,14 @@ def main():
             if interactive and physics is None:
                 physics = choose("Add Jolt physics? [y/N] ", yes_no, "n")
             features = (["multiplayer"] if mode == "multiplayer" else []) + (["physics"] if physics else [])
+            if args.localization:
+                features.append("localization")
             game = create(args.directory, args.framework_url, features, args.template)
             print(f"Open {game / 'Unity'} and play Assets/Scenes/Main.unity.")
             return
         selected = args.features
         if any(item not in FEATURES for item in selected) or (not selected and not interactive):
-            add.error("specify one or more features: multiplayer, physics")
+            add.error("specify one or more features: multiplayer, physics, localization")
         if not selected:
             remaining = sorted(set(FEATURES) - installed_features(root))
             selected = [name for name in remaining if choose(f"Add {name}? [y/N] ", yes_no, "n")]

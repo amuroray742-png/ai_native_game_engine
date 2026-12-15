@@ -6,6 +6,7 @@ using AiNative.Unity.Localization;
 using System.Threading.Tasks;
 using AiNative.UnityCore;
 using AiNative.UnityCore.Assets;
+using AiNative.UnityCore.Localization;
 using AiNative.UnityCore.Network;
 using AiNative.UnityCore.UI;
 using AiNative.Multiplayer.Protocol.Serialization;
@@ -129,7 +130,12 @@ namespace AiNative.Examples.GridGame.Play
             UI = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(900, 650)), Events);
             UI.Register(new UIWindowDefinition<GridHud>(HudAddress, UIRole.Hud,
                 (view, assets) => new GridHudPresenter(view, _presenterModel, this)));
-            Language = new GameLanguage("GridGame");
+            string languageId = "GridGame";
+#if AINATIVE_ACCEPTANCE
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-languageProbe") >= 0)
+            { languageId = "GridGame.Acceptance"; }
+#endif
+            Language = new GameLanguage(languageId);
             UI.Register(new UIWindowDefinition<GridMenu>("Assets/UI/GridMenu", UIRole.Page,
                 (view, assets) => new GridMenuPresenter(view, this), opaqueFullscreen: true));
             UI.Register(new UIWindowDefinition<GridRemoteView>("Assets/UI/GridRemoteView", UIRole.Hud,
@@ -145,8 +151,37 @@ namespace AiNative.Examples.GridGame.Play
 
         private async UniTask StartAsync()
         {
-            try { await Core.RunAsync(); }
-            catch (Exception error) { LastError = error; Debug.LogException(error); }
+            var window = gameObject.AddComponent<StartupWindow>();
+            var token = destroyCancellationToken;
+            bool restart = false;
+            while (!token.IsCancellationRequested)
+            {
+                bool retry = false;
+                try
+                {
+                    window.Open(Language, () => { LastError = null; retry = true; });
+                    if (restart) { await Core.RestartAsync(token); }
+                    else { await Core.RunAsync(token); }
+                    window.Progress(75);
+                    var loader = LanguageAssets.From(Assets, "Assets/Localization/AiNativeBusiness",
+                        releaseCatalogAfterRead: true);
+                    if (!await Language.LoadAsync(Language.Current, loader, cancellation: token))
+                    { throw new OperationCanceledException(token); }
+                    LastError = null;
+                    window.Close();
+                    return;
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+                catch (Exception error)
+                {
+                    if (token.IsCancellationRequested) { return; }
+                    LastError = error;
+                    Debug.LogException(error);
+                    window.Fail(error is AssetException asset ? asset.Code.ToString() : "BOOT");
+                }
+                await UniTask.WaitUntil(() => retry, cancellationToken: token).SuppressCancellationThrow();
+                restart = true;
+            }
         }
 
         internal void Attach(GridHudModel model, string boardAddress, Action<GridBoardArt> startMatch)

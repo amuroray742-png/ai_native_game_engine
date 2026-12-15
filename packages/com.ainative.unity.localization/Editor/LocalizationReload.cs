@@ -154,6 +154,40 @@ namespace AiNative.Unity.Localization.Editor
                 if (catalog.MissingTranslations.Count > 0) { throw new FormatException("Missing translation"); }
                 return new Candidate { Table = table, Catalog = catalog, Changed = Changes(previous, table) };
             });
+            Apply(candidate, trial, id, json);
+        }
+
+        public static void TrialCell(string key, string language, string value)
+        {
+            var source = _lastTable;
+            if (!EditorApplication.isPlaying || source == null)
+            { throw new InvalidOperationException("请进入 Play 并等待首次 Excel 校验完成。"); }
+            int column = Array.IndexOf(source.Languages, language);
+            int index = Array.FindIndex(source.Rows, r => r.Key == key);
+            if (column < 0 || index < 0 || string.IsNullOrWhiteSpace(value))
+            { throw new InvalidOperationException("单格试调需要现有键、已声明的语言和非空文案。"); }
+            var previous = source.Rows[index];
+            var rows = (TranslationRow[])source.Rows.Clone();
+            rows[index] = new TranslationRow
+            {
+                Key = key, Parameters = previous.Parameters,
+                Variants = previous.Variants, Values = (string[])previous.Values.Clone()
+            };
+            rows[index].Values[column] = value;
+            rows[index].Extended = previous.Parameters?.Length > 0 || previous.Variants?.Length > 0 ||
+                rows[index].Values.Any(v => Regex.IsMatch(v, @"(?<!\{)(?:\{\{)*\{@"));
+            var table = new TranslationTable
+            {
+                Languages = source.Languages, FormatVersion = source.FormatVersion,
+                Fallbacks = source.Fallbacks, Rows = rows
+            };
+            var candidate = new Candidate { Catalog = new TextCatalog(table), Table = table };
+            if (candidate.Catalog.MissingTranslations.Count > 0) { throw new FormatException("Missing translation"); }
+            Apply(candidate, true, BeginTrial(), null);
+        }
+
+        private static void Apply(Candidate candidate, bool trial, long id, string json)
+        {
             if (!Current(id, trial)) { return; }
             long version = ++_published;
             var players = GameLanguage.ForEditor(Game);

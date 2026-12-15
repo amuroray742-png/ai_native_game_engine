@@ -21,6 +21,21 @@ namespace AiNative.Unity.Localization.Editor
             }
         }
 
+        public static void ValidateEmbedded(string path, params (string Key, int Arguments)[] required)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<TextAsset>(path);
+            if (asset == null || !path.Contains("/Resources/"))
+            { throw new BuildFailedException("Missing built-in catalog " + path); }
+            var catalog = new TextCatalog(JsonUtility.FromJson<TranslationTable>(asset.text));
+            if (catalog.MissingTranslations.Count != 0)
+            { throw new BuildFailedException("Incomplete startup text in " + path); }
+            foreach (var item in required)
+            {
+                if (!catalog.Contains(item.Key) || catalog.ArgumentCount(item.Key) != item.Arguments)
+                { throw new BuildFailedException($"{path} -> {item.Key} needs {item.Arguments} arguments"); }
+            }
+        }
+
         public static void Validate(StartupResources root)
         {
             string path = AssetDatabase.GetAssetPath(root);

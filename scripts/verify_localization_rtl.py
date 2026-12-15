@@ -41,7 +41,7 @@ def install(archive, destination):
     return total
 
 
-def verify(output, archive):
+def verify(output, archive, baseline=None):
     output.mkdir(parents=True, exist_ok=False)
     workspace = verification_workspace(output)
     project = copy_verification_project(ROOT / 'examples/unity/AssetsDemo', workspace)
@@ -98,12 +98,27 @@ public static class LocSetup
     check_log(log)
     read_unity_version(log, version)
     result = read_test_report(xml, fixture, minimum=3)
-    write_json(output / 'summary.json', dict(version=version, tests=result, rtlRevision=REVISION, rtlSourceBytes=size))
+    rows = [json.loads(line[7:]) for line in log.read_text(encoding='utf-8', errors='replace').splitlines()
+            if line.startswith('LOC_UI ')]
+    if len(rows) != 30:
+        raise ValueError('Incomplete screen report')
+    images = []
+    for prefix in ('', '1280x720'):
+        for language in ('zh-CN', 'en', 'ar', 'pseudo', 'restored'):
+            name = Path(prefix) / (language + '.png')
+            proof = hashlib.sha256((output / name).read_bytes()).hexdigest()
+            reference = baseline / name if baseline else None
+            previous = hashlib.sha256(reference.read_bytes()).hexdigest() if reference and reference.exists() else None
+            images.append(dict(file=name.as_posix(), sha256=proof, comparison='new' if not previous else
+                               'same' if proof == previous else 'human review'))
+    write_json(output / 'summary.json', dict(version=version, tests=result, rtlRevision=REVISION, rtlSourceBytes=size,
+                                            controls=rows, screenshots=images))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--archive', type=Path, required=True)
+    parser.add_argument('--baseline', type=Path)
     args = parser.parse_args()
-    verify(args.output.resolve(), args.archive.resolve())
+    verify(args.output.resolve(), args.archive.resolve(), args.baseline)

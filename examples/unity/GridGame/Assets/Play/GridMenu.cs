@@ -14,6 +14,7 @@ namespace AiNative.Examples.GridGame.Play
 
     internal sealed class GridMenuPresenter : UIPresenter
     {
+        private readonly StaticLabels _labels = new();
         private readonly GridMenu _view;
         private Button _language;
         private readonly GridUiApplication _app;
@@ -34,15 +35,19 @@ namespace AiNative.Examples.GridGame.Play
             _view.single.onClick.AddListener(Single);
             _view.online.onClick.AddListener(Online);
         }
-        public override void Resume() { _app.Language.Changed += Translate; Translate(); }
-        public override void Suspend() { _app.Language.Changed -= Translate; }
+        public override void Resume() { BindLabels(); _app.Language.Changed += Translate; Translate(); }
+        public override void Suspend() { _labels.Clear(); _app.Language.Changed -= Translate; }
+        private void BindLabels()
+        {
+            _labels.Bind(_app.Language, _view.single.transform.parent.Find("Title").GetComponent<Text>(), TextKeys.Title);
+            _labels.Bind(_app.Language, _view.single, TextKeys.Single);
+            _labels.Bind(_app.Language, _view.online, TextKeys.Online);
+        }
+
         private void Translate()
         {
             GameLanguage language = _app.Language;
             language.ApplyFont(_view);
-            _view.single.transform.parent.Find("Title").GetComponent<Text>().text = language[TextKeys.Title];
-            _view.single.GetComponentInChildren<Text>(true).text = language[TextKeys.Single];
-            _view.online.GetComponentInChildren<Text>(true).text = language[TextKeys.Online];
             language.ShowNext(_language, TextKeys.LanguageName);
         }
         public override void Unbind()

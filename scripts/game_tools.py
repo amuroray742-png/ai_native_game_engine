@@ -185,6 +185,9 @@ def build(root, features, args):
         rid, _ = host_library()
         if {"osx-arm64": "macos", "win-x64": "windows", "linux-x64": "linux"}[rid] != args.target:
             raise ValueError("Build physics players on the matching platform")
+    if 'localization' in features:
+        from game_localization import validate_prepared
+        validate_prepared(root)
     doctor(root, features, False)
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
