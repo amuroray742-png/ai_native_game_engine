@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.Unity.Localization.Tests",
+  "references": ["AiNative.Unity.Localization", "UnityEngine.UI"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Localization.dll", "nunit.framework.dll"]
+}

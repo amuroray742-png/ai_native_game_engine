@@ -88,3 +88,29 @@ python3 scripts/server/verify_physics_clients.py --arena --run-id localization-a
 - 修复清理异常后，`TestResults/localization/arena-d` 中两种 Domain Reload 模式各通过 62 项 PlayMode 与 28 项 EditMode，零跳过。切换语言时生命计数和退出弹窗同步刷新，场次保持不变。匀速、追帧、从 Tick 90 和 91 恢复的共 8 次 CLI 对照全部一致。
 
 图形验收使用隔离工程。已核对两款示例的英文菜单和 Mac 独立包中文对局截图。未验 Windows、移动真机、额外字体文件或第三种语言的实际排版。本次为本机结果，未运行远端 CI。
+
+## 内置启动窗口与业务词表
+
+没有 bootstrap.json 的旧项目仍用整表。需要离线启动时，在 schema.json 旁增加 bootstrap.json。keys、books 和 modules 取并集，modules 匹配 Strings.category。工具自动加入静态嵌套引用，输出各键入选原因。可选的 roots 和 assets 声明文件级依赖，间接依赖也必须随包提供。
+
+```json
+{
+  "keys": ["StartupProgress", "StartupFailure", "StartupRetry"],
+  "books": [],
+  "modules": [],
+  "roots": ["Window"],
+  "assets": {
+    "Window": {"builtIn": true, "requires": ["Image"]},
+    "Image": {"builtIn": true}
+  }
+}
+```
+
+严格准备后，Resources/AiNativeLocalization.json 仅含启动文案。把 Assets/Localization/AiNativeBusiness.json 登记到业务资源组。业务包是完整快照，保留启动键用于统一替换。进度键接收版本串和 int 百分比，错误键接收版本串和错误码，重试键无参数。
+
+1. 创建带 StartupWindow 的预制体。在 Resources 中用 Create → Localization → Startup Resources 登记预制体、内置词表、语言顺序和可选字体、图片。字体按语言顺序配置。BusinessFolders 声明只能由业务资源提供的目录。构建检查会沿 Unity 资源依赖阻止从内置窗口引用这些目录。
+2. 应用先以 `settings.CreateLanguage(game, policy)` 创建唯一实例，再以 `settings.Show(language, retry)` 打开窗口。StartupLanguage 依次检查指定值、保存值、宿主提供的系统语言及其地区映射、可用父语言和默认语言。加载中调用 Progress，失败调用 Fail。配置自身损坏时用 `StartupResources.Emergency(code, retry)` 显示独立提示。
+3. 可选包 [UnityCore 本地化](../packages/com.ainative.unitycore.localization/package.json) 通过 `await language.LoadAsync(language.Current, LanguageAssets.From(scope, "Assets/Localization/AiNativeBusiness"))` 加载。可另传字体、布局地址，地址中的 `{language}` 表示目标语言。独立宿主也可自行返回 LanguagePack。候选必须覆盖内置键及参数签名。业务键变更另由代码生成和引用检查约束。
+4. 加载成功才关闭窗口。缓存容量 CacheCapacity 默认 0。取消、过期或验证失败会释放候选。旧包在 Changed 通知后归还。先解绑业务界面，再调用 ReturnToStartup 并关闭 Assets 作用域。应用退出时 Dispose。没有更新服务器或独立客户端热更新。
+
+可用 `python3 scripts/verify_unity_localization.py --output TestResults/localization-boot` 在新目录运行隔离验收。包含真实预制体构建检查、Assets 编辑器模式下失败后重试，以及两种 Domain Reload 设置下的启动、乱序完成和资源释放测试。
