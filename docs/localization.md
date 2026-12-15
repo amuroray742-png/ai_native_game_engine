@@ -2,6 +2,8 @@
 
 GridGame 和 PhysicsSandbox 的主菜单右上角显示下一种语言的名称。首次启动使用简体中文，点击 English 后立即切换，再点「简体中文」切回。选择按游戏分别保存在本机。单机、联机界面使用同一份文案，房间号、端口、玩家输入、协议错误码和控件标识保持原值。
 
+本文说明当前用法。Unity 可视化绑定、Editor 文案热更新和 AI 翻译的扩展方案见[本地化工具设计](localization-proposal.md)与[交付计划](localization-review.md#交付顺序)。
+
 ## 策划改文案
 
 | 游戏 | 编辑源 | 结构 | 刷新命令 |
@@ -27,7 +29,15 @@ dotnet run --project src/AiNative.Config.Tool -- template \
 
 核对副本后替换原工作簿，填好译文。LanguageName 使用各语言自称，例如日本語。切换按钮按 schema 的语言顺序循环。启动时依次尝试保存值、其父语言和默认语言。显式切换只接受已声明的语言。
 
-默认沿用两款示例的动态系统字体。可在 Unity 工程的 `Assets/Resources/Localization/Fonts/` 下放入有使用授权的独立字体，如 `ja-JP.ttf`。切换按钮使用目标语言的字体。自带字体缺少静态文案或回退文案中的字形时，日志给出字符和文案键，并改用系统字体。动态参数、玩家输入和设备实际字体覆盖仍需在目标平台检查。示例使用 uGUI Text，首版未提供复数规则、从右向左排版或字体资源下载。
+默认沿用两款示例的动态系统字体。可在 Unity 工程的 `Assets/Resources/Localization/Fonts/` 下放入有使用授权的独立字体，如 `ja-JP.ttf`。切换按钮使用目标语言的字体。自带字体缺少静态文案或回退文案中的字形时，日志给出字符和文案键，并改用系统字体。动态参数、玩家输入和设备实际字体覆盖仍需在目标平台检查。示例使用 uGUI Text，当前示例仍使用旧表，未启用数量分支、从右向左排版或字体资源下载。
+
+## 扩展词表
+
+在内存中构造 TranslationTable。每条 TranslationRow 可设置 Extended、Parameters 和 Variants。参数按声明顺序传值，在翻译中通过名称引用，例如 `{count:N0}`。条件只负责选句，明确的数量值优先于数量类别。需要省略显示参数时在分支的 Omit 中列出名称，精确数量分支可以省略对应的数量。使用 TextOptions 在构造时注册游戏自定义格式及数量规则。
+
+- 静态嵌套写作 `{@StartGame}`，引用无参数文案。动态嵌套传入 TextReference，保留原键和实参。构造时检查静态引用，运行时限制嵌套深度为 64、单次展开为 4096 次。
+- 在 Fallbacks 中按语言指定有序回退目标，最后使用首列。SourceLanguage 可查询默认句的实际语言。扩展句按实际译文选择数量规则和格式。旧编号参数仍按请求语言格式化。
+- [数量规则生成器](../scripts/generate_cardinals.py)固定使用 [CLDR 48.2.0](https://github.com/unicode-org/cldr-json/blob/48.2.0/cldr-json/cldr-core/supplemental/plurals.json)，校验输入摘要后运行 `python3 scripts/generate_cardinals.py plurals.json src/AiNative.Localization/CardinalRules.g.cs`。生成文件随源码提交，见 [Unicode 许可](../src/AiNative.Localization/Unicode-LICENSE.txt)。运行时无需下载。
 
 ## 开发接入
 

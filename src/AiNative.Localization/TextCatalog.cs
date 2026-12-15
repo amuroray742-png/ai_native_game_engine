@@ -9,6 +9,7 @@ namespace AiNative.Localization
     public sealed class TranslationTable
     {
         public string[] Languages = Array.Empty<string>();
+        public LanguageFallback[] Fallbacks = Array.Empty<LanguageFallback>();
         public TranslationRow[] Rows = Array.Empty<TranslationRow>();
     }
 
@@ -16,6 +17,9 @@ namespace AiNative.Localization
     public sealed class TranslationRow
     {
         public string Key = "";
+        public TextParameter[] Parameters = Array.Empty<TextParameter>();
+        public TextVariant[] Variants = Array.Empty<TextVariant>();
+        public bool Extended;
         public string[] Values = Array.Empty<string>();
     }
 
@@ -32,7 +36,7 @@ namespace AiNative.Localization
     }
 
     /// <summary>第一列为默认语言。校验所有译文后建立独立只读词表，不改变进程区域设置。</summary>
-    public sealed class TextCatalog
+    public sealed partial class TextCatalog
     {
         private readonly Dictionary<string, (string[] Values, int Count)> _texts = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _columns = new(StringComparer.OrdinalIgnoreCase);
@@ -40,8 +44,17 @@ namespace AiNative.Localization
         public IReadOnlyList<string> Languages { get; }
         public IReadOnlyList<string> MissingTranslations { get; }
 
-        public TextCatalog(TranslationTable table)
+        public TextCatalog(TranslationTable table) : this(table, null) { }
+
+        public TextCatalog(TranslationTable table, TextOptions? options)
         {
+            if (options != null)
+            {
+                foreach (var pair in options.Cardinals)
+                { _options.Cardinals.Add(pair.Key, pair.Value); }
+                foreach (var pair in options.Formats)
+                { _options.Formats.Add(pair.Key, pair.Value); }
+            }
             if (table.Languages == null || table.Languages.Length == 0 || table.Rows == null || table.Rows.Length == 0)
             { throw new FormatException("Expected languages and translations."); }
             Languages = Array.AsReadOnly((string[])table.Languages.Clone());
@@ -54,15 +67,23 @@ namespace AiNative.Localization
                 _cultures[i] = CultureInfo.GetCultureInfo(language);
             }
 
+            BuildFallbacks(table.Fallbacks ?? Array.Empty<LanguageFallback>());
             var missing = new List<string>();
             foreach (TranslationRow row in table.Rows)
             {
                 if (row == null || string.IsNullOrWhiteSpace(row.Key) || row.Key.Trim() != row.Key ||
                     row.Values == null || row.Values.Length != Languages.Count)
                 { throw new FormatException("Invalid translation row."); }
-                if (!_texts.TryAdd(row.Key, Compile(row, missing)))
+                if (_texts.ContainsKey(row.Key))
                 { throw new FormatException("Duplicate translation: " + row.Key); }
+                if (row.Extended || row.Parameters?.Length > 0 || row.Variants?.Length > 0)
+                {
+                    CompileMessage(row, missing);
+                    continue;
+                }
+                _texts.Add(row.Key, Compile(row, missing));
             }
+            CheckReferences();
             MissingTranslations = missing.AsReadOnly();
         }
 
@@ -78,7 +99,7 @@ namespace AiNative.Localization
                     if (i == 0)
                     { throw new TranslationError(row.Key, i, "Missing default translation."); }
                     missing.Add(row.Key + "/" + Languages[i]);
-                    texts[i] = texts[0];
+                    texts[i] = "";
                     continue;
                 }
                 int parameters = Parameters(row.Key, i, value);
@@ -89,6 +110,7 @@ namespace AiNative.Localization
                 // 无参数文本也支持转义花括号。
                 texts[i] = parameters == 0 ? value.Replace("{{", "{").Replace("}}", "}") : value;
             }
+            ApplyFallbacks(row, texts);
             return (texts, expected);
         }
 
@@ -138,12 +160,21 @@ namespace AiNative.Localization
         /// <summary>未知键保留可见标记。显式传入未声明的语言或错误的格式参数会失败。</summary>
         public string Get(string language, string key, params object?[] arguments)
         {
-            int column = _columns[language];
+            return Read(_columns[language], key, arguments, null);
+        }
+
+        private string Read(int column, string key, object?[] arguments, Expansion? path)
+        {
             if (!_texts.TryGetValue(key, out var row))
             { return "[[" + key + "]]"; }
             if (arguments.Length != row.Count)
             { throw new FormatException($"{key}: expected {row.Count} arguments, received {arguments.Length}."); }
+            if (_messages.TryGetValue(key, out var message))
+            {
+                return Render(column, key, message, arguments, path);
+            }
             string text = row.Values[column];
+
             return arguments.Length == 0 ? text : string.Format(_cultures[column], text, arguments);
         }
     }
