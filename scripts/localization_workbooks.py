@@ -75,7 +75,7 @@ def rollback(root):
     return restored
 
 
-def commit(root, before, updates):
+def commit(root, before, updates, guard=None):
     journal = root / '.localization-recovery'
     changes = {name: (before[name], hashlib.sha256(data).hexdigest()) for name, data in updates.items()}
     if not updates:
@@ -90,6 +90,8 @@ def commit(root, before, updates):
         (stage / 'transaction.json').write_text(json.dumps(changes), encoding='utf-8')
         for name, expected in before.items():
             check_source(root / name, expected)
+        if guard:
+            guard()
         stage.rename(journal)
         replaced = []
         try:
@@ -99,6 +101,8 @@ def commit(root, before, updates):
                 replaced.append(name)
             for name, expected in before.items():
                 check_source(root / name, changes[name][1] if name in changes else expected)
+            if guard:
+                guard()
             journal.rename(stage)
             return replaced
         except BaseException as error:
@@ -106,7 +110,8 @@ def commit(root, before, updates):
             raise ValueError(f'Replaced {replaced}, restored {restored}: {error}') from error
 
 
-def transact(root, edits, *, expected=None, reviews=None, strict=True, configuration='Release', preview=None):
+def transact(root, edits, *, expected=None, reviews=None, strict=True, configuration='Release', preview=None,
+             guard=None):
     root = root.resolve()
     with exclusive(root / '.localization.lock'), tempfile.TemporaryDirectory() as temp:
         if (root / '.localization-recovery').exists():
@@ -129,7 +134,9 @@ def transact(root, edits, *, expected=None, reviews=None, strict=True, configura
             updates['reviews.json'] = (json.dumps(reviews, ensure_ascii=False, indent=2) + '\n').encode()
         if preview:
             preview(output)
-        written = commit(root, before, updates) if expected is not None else []
+        if guard:
+            guard()
+        written = commit(root, before, updates, guard) if expected is not None else []
         return dict(report, before=before, changes=edits, written=written)
 
 
