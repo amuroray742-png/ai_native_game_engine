@@ -139,6 +139,35 @@ class LocalizationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Retry -> Icon'):
             bootstrap(table, config, sources)
 
+    def test_manager_preview_apply_and_inverse_with_reference_check(self):
+        from localization_editor import handle
+
+        def use(**request):
+            return handle(self.source, request, self.root, 'Debug')
+
+        (self.root / 'Assets').mkdir()
+        (self.root / 'Assets/Caller.cs').write_text('var caption = TextKeys.Turn(language, team, n);')
+        report = use()
+        row = next(r for r in report['rows'] if r['id'] == 'Turn')
+        self.assertEqual(['Assets/Caller.cs#1'], row['refs'])
+        with self.assertRaisesRegex(ValueError, 'Still referenced'):
+            use(op='preview', revision=report['revision'], rows=[dict(row, delete=True)])
+        insert = dict(id='Created', words=['启动', 'Launch'], table='Strings')
+        preview = use(op='preview', revision=report['revision'], rows=[insert])
+        self.assertNotIn('Created', [r['id'] for r in use()['rows']])
+        written = use(op='apply', revision=report['revision'], plan=preview['plan'])
+        self.assertIn('Created', [r['id'] for r in use()['rows']])
+        inverse = use(op='preview', revision=written['revision'], rows=written['undo'])
+        late = self.root / 'Assets/Late.cs'
+        late.write_text('label.Set("Created");')
+        with self.assertRaisesRegex(ValueError, 'Still referenced'):
+            use(op='apply', revision=written['revision'], plan=inverse['plan'])
+        late.unlink()
+        use(op='apply', revision=written['revision'], plan=inverse['plan'])
+        self.assertNotIn('Created', [r['id'] for r in use()['rows']])
+        with self.assertRaisesRegex(ValueError, 'Source changed'):
+            use(op='apply', revision=report['revision'], plan=preview['plan'])
+
     def test_three_roles_upgrade_move_and_duplicate(self):
         edits = self.extend()
         before = transact(self.source, edits, configuration='Debug')['before']

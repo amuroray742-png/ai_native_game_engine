@@ -79,7 +79,7 @@ def verify(output):
         precompiledReferences=['AiNative.Localization.dll', 'nunit.framework.dll'], includePlatforms=['Editor'], optionalUnityReferences=['TestAssemblies'],
         references=['AiNative.Unity.Localization', 'AiNative.Unity.Localization.Editor', 'AiNative.UnityCore',
                     'AiNative.UnityCore.Assets', 'AiNative.UnityCore.Assets.Editor', 'AiNative.UnityCore.Localization',
-                    'UniTask']))
+                    'UnityEngine.UI', 'UniTask']))
     write_json(project / 'Assets/LocProbe.json', dict(FormatVersion=2, Languages=['zh-CN', 'en'], Rows=[
         dict(Key='StartupRetry', Values=['重试', 'Retry']),
         dict(Key='StartupFailure', Values=['{0} 错误 {1}', '{0} Error {1}']),
@@ -90,7 +90,7 @@ def verify(output):
                     '-testFilter', fixture, '-testResults', xml, '-logFile', log], check=True, timeout=600)
     check_log(log)
     read_unity_version(log, version)
-    editor_result = read_test_report(xml, fixture, minimum=2)
+    editor_result = read_test_report(xml, fixture, minimum=3)
     tmp_essentials(project)
     settings = project / 'ProjectSettings/EditorSettings.asset'
     original = settings.read_text()
