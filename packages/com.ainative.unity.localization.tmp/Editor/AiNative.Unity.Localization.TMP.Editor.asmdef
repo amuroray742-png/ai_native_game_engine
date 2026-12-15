@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.Unity.Localization.TMP.Editor",
+  "includePlatforms": ["Editor"],
+  "references": ["AiNative.Unity.Localization", "Unity.TextMeshPro"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Localization.dll"]
+}

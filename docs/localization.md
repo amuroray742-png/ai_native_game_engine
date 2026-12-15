@@ -129,3 +129,9 @@ uGUI Text 添加 LocalizedLabel，填入 Key。由宿主调用 Bind(language)。
 RichText 默认关闭。打开时保留翻译里的标签，并在字符串参数中的尖括号起始符和反斜杠后插入零宽字符，避免昵称被当成标记或 Unicode 转义。普通 Format 仍返回原始文字。
 
 LocalizedLayout 只按显式配置镜像锚点、枢轴和位置，图片本身不翻转。按需打开尺寸、偏移覆盖或指定图片。独立布局通过 TryReplace 替换应用自己持有的内容子树。transfer 在停用候选上恢复原输入、选区和滚动等状态，无法恢复时返回 false 保留旧布局。UnityCore.UI 持有的窗口根、资源实例和 Presenter 生命周期仍归窗口系统管理。
+
+## 阿语和字体覆盖
+
+在工具包中用 TextDirection.Apply 为指定标签设置文字方向、对齐和动态字体。三语对照和 TMP 可选依赖见[独立排版样例](../examples/unity/LocalizationDemo/README.md)。有授权源字体时，可在 AI Native → Localization → Font coverage 中选择词表和语言，检查 TMP 字体及其回退，或生成新的静态 TMP 字体资源。动态输入另配回退字体。不会覆盖原文件。
+
+FontCoverage.Characters 收集静态文案、分支、嵌套引用和回退文字，按 Unicode 码点去重。用户名、日期、按键提示和动态引用请补充代表样本。字形存在不能保证连写、混排和断行正确，需在目标设备查看实际渲染。
