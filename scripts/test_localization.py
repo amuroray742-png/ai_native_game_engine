@@ -118,6 +118,27 @@ class LocalizationTests(unittest.TestCase):
                                                         match='数量类别', value='one', text='{count} message')),
             dict(table='Strings', key=['Turn'], values={'en': 'Turn {1}, {0}'})]
 
+    def test_bootstrap_dependencies_and_offline_languages(self):
+        from localization_boot import bootstrap
+        config = dict(keys=['Retry'], modules=['Launch'], roots=['Window'],
+                      assets={'Window': dict(builtIn=True, requires=['Image']),
+                              'Image': dict(builtIn=True, requires=['Material'])})
+        table = dict(Languages=['zh-CN', 'en'], Rows=[
+            dict(Key='Retry', Values=['重试', 'Retry {@Icon}'], Variants=[]),
+            dict(Key='Icon', Values=['图', 'Icon'], Variants=[]),
+            dict(Key='Error', Values=['错误', 'Error'], Variants=[]),
+            dict(Key='Game', Values=['游戏', 'Game'], Variants=[])])
+        sources = [dict(role='Strings', Data=dict(id='Error', category='Launch'), cells={'id': 'UI.xlsx/Main!A7'})]
+        with self.assertRaisesRegex(ValueError, 'Window -> Image -> Material'):
+            bootstrap(table, config, sources)
+        config['assets']['Material'] = dict(builtIn=True)
+        boot, reasons = bootstrap(table, config, sources)
+        self.assertEqual({'Icon', 'Retry', 'Error'}, set(reasons))
+        self.assertEqual(3, len(boot['Rows']))
+        table['Rows'][1]['Values'][1] = ''
+        with self.assertRaisesRegex(ValueError, 'Retry -> Icon'):
+            bootstrap(table, config, sources)
+
     def test_three_roles_upgrade_move_and_duplicate(self):
         edits = self.extend()
         before = transact(self.source, edits, configuration='Debug')['before']

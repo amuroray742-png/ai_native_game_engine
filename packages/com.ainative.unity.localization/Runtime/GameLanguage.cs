@@ -8,26 +8,33 @@ using UnityEngine.UI;
 namespace AiNative.Unity.Localization
 {
     /// <summary>应用拥有一个实例。切换只刷新表现，只有显式确认才写入本机偏好。</summary>
-    public sealed class GameLanguage : IDisposable
+    public sealed partial class GameLanguage : IDisposable
     {
-        private readonly TextCatalog _catalog;
+        private TextCatalog _catalog;
         private readonly string _preference;
         private readonly Font _systemFont;
         private readonly Font[] _fonts;
-        public Font CurrentFont => _fonts[_index];
+        public Font CurrentFont => _business?.Font ?? _fonts[_index];
         private int _index;
         public string Current => Languages[_index];
         public IReadOnlyList<string> Languages => _catalog.Languages;
         public event Action? Changed;
 
         public GameLanguage(string game, string resource = "AiNativeLocalization")
+            : this(game, ReadResource(resource)) { }
+
+        private static TranslationTable ReadResource(string resource)
         {
-            _preference = "AiNative.Language." + game;
             var source = Resources.Load<TextAsset>(resource);
             if (source == null) { throw new InvalidOperationException("Missing language resource: " + resource); }
-            var table = JsonUtility.FromJson<TranslationTable>(source.text);
-            _catalog = new TextCatalog(table);
-            string initial = _catalog.Resolve(PlayerPrefs.GetString(_preference, Languages[0]));
+            return JsonUtility.FromJson<TranslationTable>(source.text);
+        }
+
+        public GameLanguage(string game, TranslationTable table, StartupLanguage? policy = null, TextOptions? options = null)
+        {
+            _preference = "AiNative.Language." + game;
+            _builtIn = _catalog = new TextCatalog(table, options);
+            string initial = (policy ?? new StartupLanguage()).Choose(_catalog, PlayerPrefs.GetString(_preference, ""));
             _index = IndexOf(initial);
             _systemFont = Font.CreateDynamicFontFromOSFont(new[]
             {
@@ -49,6 +56,8 @@ namespace AiNative.Unity.Localization
             return -1;
         }
 
+        internal void SetStartupFont(int index, Font font) => _fonts[index] = font;
+
         private Font FontFor(TranslationTable table, int column)
         {
             string language = Languages[column];
@@ -67,22 +76,6 @@ namespace AiNative.Unity.Localization
                 }
             }
             return font;
-        }
-
-        /// <summary>未声明的语言返回 false 且不改动偏好。切换成功后同步通知已绑定的界面。</summary>
-        public bool Select(string language, bool remember = false)
-        {
-            int index = IndexOf(language);
-            if (index == -1) { return false; }
-            if (remember)
-            {
-                PlayerPrefs.SetString(_preference, Languages[index]);
-                PlayerPrefs.Save();
-            }
-            if (index == _index) { return true; }
-            _index = index;
-            Changed?.Invoke();
-            return true;
         }
 
         private int NextIndex => (_index + 1) % Languages.Count;
@@ -111,7 +104,10 @@ namespace AiNative.Unity.Localization
 
         public void Dispose()
         {
+            if (_disposed) { return; }
+            _disposed = true;
             Changed = null;
+            ReturnToStartup();
             if (_systemFont != null) { UnityEngine.Object.Destroy(_systemFont); }
         }
     }

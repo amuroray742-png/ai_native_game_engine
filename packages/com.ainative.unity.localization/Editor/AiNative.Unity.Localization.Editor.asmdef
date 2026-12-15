@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.Unity.Localization.Editor",
+  "includePlatforms": ["Editor"],
+  "references": ["AiNative.Unity.Localization", "UnityEngine.UI"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Localization.dll"]
+}

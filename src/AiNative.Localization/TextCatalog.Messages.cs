@@ -150,6 +150,33 @@ namespace AiNative.Localization
             }
         }
 
+        public bool Contains(string key) => _texts.ContainsKey(key);
+
+        public bool Includes(TextCatalog required)
+        {
+            foreach (var pair in required._texts)
+            {
+                if (!_texts.TryGetValue(pair.Key, out var row) || row.Count != pair.Value.Count)
+                { return false; }
+                if (row.Count == 0)
+                { continue; }
+                _messages.TryGetValue(pair.Key, out var candidate);
+                required._messages.TryGetValue(pair.Key, out var original);
+                if (candidate == null && original == null)
+                { continue; }
+                if (candidate == null || original == null)
+                { return false; }
+                for (int i = 0; i < row.Count; i++)
+                {
+                    var a = candidate.Parameters[i];
+                    var b = original.Parameters[i];
+                    if (a.Name != b.Name || a.Type != b.Type || a.Role != b.Role)
+                    { return false; }
+                }
+            }
+            return true;
+        }
+
         private const int MaxDepth = 64;
         private sealed class Expansion
         {
