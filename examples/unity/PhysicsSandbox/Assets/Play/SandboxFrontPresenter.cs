@@ -21,7 +21,7 @@ namespace AiNative.Examples.PhysicsPlay
         private bool _writing, _bound;
         private GameLanguage Language => _app.Language;
         private Button _languageButton = null!;
-        private string _shownLanguage = "";
+        private long _shownRevision = -1;
         private Text _jumpLabel = null!, _autoLabel = null!;
         private Text _arenaPredictionLabel = null!;
         private long? _shownClientFrame, _shownServerFrame, _shownInputTarget;
@@ -158,8 +158,8 @@ namespace AiNative.Examples.PhysicsPlay
             var roundTrip = Session.RoundTripMilliseconds;
             bool timedOut = Session.LatencyProbeTimedOut;
             if (client == _shownClientFrame && server == _shownServerFrame && input == _shownInputTarget &&
-                roundTrip == _shownRoundTrip && timedOut == _shownTimeout && Language.Current == _shownLanguage) { return; }
-            _shownLanguage = Language.Current;
+                roundTrip == _shownRoundTrip && timedOut == _shownTimeout && Language.Revision == _shownRevision) { return; }
+            _shownRevision = Language.Revision;
             _shownClientFrame = client;
             _shownServerFrame = server;
             _shownInputTarget = input;

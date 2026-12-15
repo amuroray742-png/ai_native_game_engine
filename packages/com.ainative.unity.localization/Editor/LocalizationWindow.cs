@@ -24,7 +24,20 @@ namespace AiNative.Unity.Localization.Editor
         [MenuItem("AI Native/Localization/Manage")]
         public static void Open() => GetWindow<LocalizationWindow>("本地化");
 
-        private void OnEnable() => _source ??= LocalizationTools.DefaultSource;
+        private void OnEnable()
+        {
+            _source ??= LocalizationTools.DefaultSource;
+            LocalizationReload.Reloaded += OnReloaded;
+        }
+
+        private void OnReloaded()
+        {
+            if (_snapshot != null && !_busy && _pending.Count == 0 && _source == LocalizationTools.DefaultSource)
+            { Execute(Read); }
+            Repaint();
+        }
+
+        private void OnDisable() => LocalizationReload.Reloaded -= OnReloaded;
 
         private async void Execute(Func<Task> work)
         {
@@ -106,6 +119,7 @@ namespace AiNative.Unity.Localization.Editor
             {
                 _scroll = list.scrollPosition;
                 DrawChanges();
+                DrawTrials();
                 if (_selected != null) { DrawRow(_selected); }
                 DrawMigration();
                 foreach (var row in _snapshot.rows.Concat(_pending).Distinct())

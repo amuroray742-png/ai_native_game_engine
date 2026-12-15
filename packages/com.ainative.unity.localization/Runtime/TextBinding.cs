@@ -33,6 +33,14 @@ namespace AiNative.Unity.Localization
             else { Refresh(); }
         }
 
+        private void OnChanged()
+        {
+#if UNITY_EDITOR
+            if (_key != null && _revision >= 0 && !_language.Affected(_key, _arguments)) { return; }
+#endif
+            Refresh();
+        }
+
         public void Refresh()
         {
             if (!_active || _key == null) { return; }
@@ -47,7 +55,7 @@ namespace AiNative.Unity.Localization
         {
             _paused = true;
             if (!_active) { return; }
-            _language.Changed -= Refresh;
+            _language.Changed -= OnChanged;
             _active = false;
         }
 
@@ -57,7 +65,7 @@ namespace AiNative.Unity.Localization
             _paused = false;
             _active = true;
             _revision = -1;
-            _language.Changed += Refresh;
+            _language.Changed += OnChanged;
             try { Refresh(); }
             catch { Pause(); _paused = false; throw; }
         }
