@@ -27,7 +27,8 @@ namespace AiNative.UnityCore.Localization
             }
         }
 
-        public static LoadLanguage From(IAssets assets, string catalog, string? font = null, string? layout = null)
+        public static LoadLanguage From(IAssets assets, string catalog, string? font = null, string? layout = null,
+            bool releaseCatalogAfterRead = false)
         {
             return async (language, progress, token) =>
             {
@@ -35,8 +36,11 @@ namespace AiNative.UnityCore.Localization
                 var leases = new Leases();
                 try
                 {
-                    var source = leases.Keep(await assets.LoadAsync<TextAsset>(Address(catalog), token));
-                    var table = JsonUtility.FromJson<TranslationTable>(source.text);
+                    var source = await assets.LoadAsync<TextAsset>(Address(catalog), token);
+                    if (!releaseCatalogAfterRead) { leases.Keep(source); }
+                    TranslationTable table;
+                    try { table = JsonUtility.FromJson<TranslationTable>(source.Value.text); }
+                    finally { if (releaseCatalogAfterRead) { source.Dispose(); } }
                     var texts = await Task.Run(() => new TextCatalog(table), token);
                     progress?.Report(0.5f);
                     var face = font == null ? null : leases.Keep(await assets.LoadAsync<Font>(Address(font), token));

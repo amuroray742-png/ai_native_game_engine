@@ -58,6 +58,13 @@ namespace AiNative.Examples.PhysicsPlay
             await TwoClientRun.WaitUntilAsync(() => FindFirstObjectByType<SandboxFrontView>() != null, "offline menu", 45);
             var view = FindFirstObjectByType<SandboxFrontView>();
             var front = FindFirstObjectByType<SandboxFrontend>();
+            var language = FindFirstObjectByType<SandboxApplication>().Language;
+            string previous = language.Current;
+            Check(language.BusinessReady && language.Select("en") &&
+                view.single.GetComponentInChildren<UnityEngine.UI.Text>().text == "Single player", "English menu missing");
+            Check(language.Select("zh-CN") && view.single.GetComponentInChildren<UnityEngine.UI.Text>().text == "单机游戏",
+                "Chinese menu missing");
+            language.Select(previous);
             await ArenaSmokeUi.Click(view.single);
             var local = front.Local!;
             result.players = local.Seats.Count;

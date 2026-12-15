@@ -1,6 +1,6 @@
 # 本地化工具设计
 
-七轮共 70 项设计决定已确认，按[十个 PR 的交付顺序](localization-review.md#交付顺序)实施。目标是让策划在 Unity 中绑定和预览文案，在对局中看到 Excel 修改的效果，并能审核 AI 给出的批量翻译。已交付功能与实测结果见[客户端本地化](localization.md)。
+七轮共 70 项设计决定已确认，按[十个 PR 的交付顺序](localization-review.md#交付顺序)实施。目标是让策划在 Unity 中绑定和预览文案，在对局中看到 Excel 修改的效果，并能审核 AI 给出的批量翻译。各批验证范围和实际结果见[综合验收](localization-acceptance.md)。
 
 | 相关文档 | 重点 |
 | --- | --- |

@@ -1,0 +1,403 @@
+{
+  "version": "6000.3.23f1",
+  "tests": {
+    "name": "screen",
+    "result": "Passed",
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "xmlSha256": "52c52a023aeda9b0b2aa03ae0ee229f0ecddfaee23bd29a0e343880431de3428",
+    "tests": [
+      "LocalizationDemo.Languages.CompareOptionalShaping",
+      "LocalizationDemo.Languages.CompareRoomScreens",
+      "LocalizationDemo.Languages.CoverageIncludesSupplementaryAndFallbackGlyphs"
+    ]
+  },
+  "rtlRevision": "f480419bbbffed1be3c129d68cc0182afcfbcac3",
+  "rtlSourceBytes": 65329,
+  "controls": [
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "en",
+      "actual": "en",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "en",
+      "actual": "en",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "en",
+      "actual": "en",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "ar",
+      "actual": "ar",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": true
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "ar",
+      "actual": "ar",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": true
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "ar",
+      "actual": "ar",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": true
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "pseudo",
+      "actual": "en",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "pseudo",
+      "actual": "en",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "pseudo",
+      "actual": "en",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 960,
+      "height": 540,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "en",
+      "actual": "en",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "en",
+      "actual": "en",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "en",
+      "actual": "en",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "ar",
+      "actual": "ar",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": true
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "ar",
+      "actual": "ar",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": true
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "ar",
+      "actual": "ar",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": true
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "pseudo",
+      "actual": "en",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "pseudo",
+      "actual": "en",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "pseudo",
+      "actual": "en",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Room",
+      "control": "Lobby/Room",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Players",
+      "control": "Lobby/Players",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    },
+    {
+      "key": "Ready",
+      "control": "Lobby/Ready",
+      "locale": "zh-CN",
+      "actual": "zh-CN",
+      "width": 1280,
+      "height": 720,
+      "clipped": false,
+      "overlap": false,
+      "rtl": false
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "zh-CN.png",
+      "sha256": "6b57e2538091d867fb89ac2daca350750ce358b72aeb6cd057a7ffb33cee42f4",
+      "comparison": "same"
+    },
+    {
+      "file": "en.png",
+      "sha256": "f31c5c07ab9d2666d3c3eca66d0964ea5f64487f237d8a9d53ab326ce82b81b1",
+      "comparison": "same"
+    },
+    {
+      "file": "ar.png",
+      "sha256": "3be00db994c939e1681325939ea8883ccbc33ac85e14403a5d03dc379eec7b09",
+      "comparison": "same"
+    },
+    {
+      "file": "pseudo.png",
+      "sha256": "17e2fab49d8753d18a0ba02adcdef88299ffb47c49e12f095e131a2b8cc9239d",
+      "comparison": "new"
+    },
+    {
+      "file": "restored.png",
+      "sha256": "6b57e2538091d867fb89ac2daca350750ce358b72aeb6cd057a7ffb33cee42f4",
+      "comparison": "same"
+    },
+    {
+      "file": "1280x720/zh-CN.png",
+      "sha256": "5be1007d226ec30d767656dd49e40e0d887cda1516d0b420fb9a67042a1713f3",
+      "comparison": "new"
+    },
+    {
+      "file": "1280x720/en.png",
+      "sha256": "c7ba2020224e72c45f0df0246331c479ad460c6350ecef33d4c2cc569fac44db",
+      "comparison": "new"
+    },
+    {
+      "file": "1280x720/ar.png",
+      "sha256": "32f9ff434d79c89342bb9381eaf1235a75ca0455befe7c7a46c73690fed8cd21",
+      "comparison": "new"
+    },
+    {
+      "file": "1280x720/pseudo.png",
+      "sha256": "0d786066e180fe809db4ac488045a003a49bd204bbdbecc3e10224ff48e91fbd",
+      "comparison": "new"
+    },
+    {
+      "file": "1280x720/restored.png",
+      "sha256": "5be1007d226ec30d767656dd49e40e0d887cda1516d0b420fb9a67042a1713f3",
+      "comparison": "new"
+    }
+  ]
+}

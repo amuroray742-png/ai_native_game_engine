@@ -175,6 +175,12 @@ namespace AiNative.Unity.Localization.Editor
                 if (GUILayout.Button(_snapshot.languages[i] + " " + cell, GUILayout.Width(235)) && cell.Length > 0)
                 { EditorUtility.RevealInFinder(Path.Combine(_source, cell.Split('/')[0])); }
                 row.words[i] = EditorGUILayout.TextArea(row.words[i] ?? "", GUILayout.MinHeight(30));
+                if (EditorApplication.isPlaying && _source == LocalizationTools.DefaultSource && cell.Length > 0 &&
+                    GUILayout.Button("试调此格", GUILayout.Width(80)))
+                {
+                    try { LocalizationReload.TrialCell(row.id, _snapshot.languages[i], row.words[i]); }
+                    catch (Exception error) { _message = error.Message; }
+                }
             }
             if (_snapshot.rows.Contains(row)) { row.delete = EditorGUILayout.Toggle("删除该键", row.delete); }
             if (EditorGUI.EndChangeCheck() && !_pending.Contains(row)) { _pending.Add(row); }

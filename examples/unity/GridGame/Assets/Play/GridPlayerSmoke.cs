@@ -6,6 +6,7 @@ using System.Linq;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
+using AiNative.Unity.Localization;
 
 namespace AiNative.Examples.GridGame.Play
 {
@@ -36,6 +37,14 @@ namespace AiNative.Examples.GridGame.Play
             string? resultPath = Argument("-playerSmokeResult");
             if (resultPath == null) { return; }
             var result = new Result();
+            if (Argument("-languageProbe") is string step)
+            {
+                try { await CheckLanguage(step, resultPath); result.success = true; }
+                catch (Exception error) { result.message = error.ToString(); Debug.LogException(error); }
+                File.WriteAllText(resultPath, JsonUtility.ToJson(result));
+                Application.Quit(result.success ? 0 : 1);
+                return;
+            }
             GridGameBootstrap? game = null;
             try
             {
@@ -127,6 +136,57 @@ namespace AiNative.Examples.GridGame.Play
             }
             File.WriteAllText(resultPath, JsonUtility.ToJson(result));
             Application.Quit(result.success ? 0 : 1);
+        }
+
+        private static async UniTask CheckLanguage(string step, string output)
+        {
+            const string preference = "AiNative.Language.GridGame.Acceptance";
+            await UniTask.WaitUntil(() => FindFirstObjectByType<GridUiApplication>() != null)
+                .Timeout(TimeSpan.FromSeconds(20));
+            var app = FindFirstObjectByType<GridUiApplication>();
+            var language = app.Language;
+            if (step == "offline")
+            {
+                await UniTask.WaitUntil(() => app.LastError != null).Timeout(TimeSpan.FromSeconds(30));
+                var window = app.GetComponent<StartupWindow>();
+                Check(!language.BusinessReady && !language.Contains(TextKeys.Single), "Business content available offline");
+                language.Select("zh-CN");
+                Check(window.RetryText == "重试", "Missing built-in Chinese");
+                await CheckStartupImage(Path.ChangeExtension(output, "zh.png"));
+                language.Select("en", remember: true);
+                Check(window.RetryText == "Retry", "Missing built-in English");
+                await CheckStartupImage(Path.ChangeExtension(output, "png"));
+                File.WriteAllText(output + ".waiting", window.Message);
+                await UniTask.WaitUntil(() => File.Exists(output + ".resume")).Timeout(TimeSpan.FromSeconds(30));
+                window.Retry();
+            }
+            var menu = await GridSmokeInput.Window<GridMenu>();
+            Check(language.BusinessReady && language.Current == "en", "Language did not survive retry or restart");
+            var label = menu.single.GetComponentInChildren<UnityEngine.UI.Text>();
+            Check(label.text == "Single player", "Business text missing");
+            language.Select("zh-CN");
+            Check(label.text == "单机游戏", "Visible button did not change");
+            if (step == "restart")
+            {
+                await GridSmokeInput.Screenshot(Path.ChangeExtension(output, "png"));
+                PlayerPrefs.DeleteKey(preference);
+                PlayerPrefs.Save();
+            }
+        }
+
+        private static async UniTask CheckStartupImage(string path)
+        {
+            await GridSmokeInput.Screenshot(path);
+            var image = new Texture2D(2, 2);
+            try
+            {
+                Check(image.LoadImage(File.ReadAllBytes(path)), "Cannot decode startup screenshot");
+                bool HasText(int y) => image.GetPixels(0, y, image.width, 40)
+                    .Count(p => p.r > .75f && p.g > .75f && p.b > .75f) > 35;
+                Check(HasText(image.height / 2 + 10), "No startup message pixels");
+                Check(HasText(image.height / 2 - 109), "No retry pixels");
+            }
+            finally { Destroy(image); }
         }
 
         private static async UniTask Presented(GridGameBootstrap game, long tick)

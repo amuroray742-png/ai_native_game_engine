@@ -67,6 +67,11 @@ internal static class TextKeys
     internal const string SimulationFaulted = "SimulationFaulted";
     internal const string Single = "Single";
     internal const string StaleTick = "StaleTick";
+    internal static string StartupFailure(GameLanguage language, object? arg0, object? arg1) =>
+        language.Format("StartupFailure", arg0, arg1);
+    internal static string StartupProgress(GameLanguage language, object? arg0, object? arg1) =>
+        language.Format("StartupProgress", arg0, arg1);
+    internal const string StartupRetry = "StartupRetry";
     internal const string Syncing = "Syncing";
     internal const string Timeout = "Timeout";
     internal const string Title = "Title";

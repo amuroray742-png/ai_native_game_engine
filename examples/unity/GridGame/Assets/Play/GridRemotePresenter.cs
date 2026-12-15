@@ -4,6 +4,7 @@ using System.Collections;
 using AiNative.Unity.Multiplayer;
 using AiNative.Unity.Input.UI;
 using AiNative.UnityCore.UI;
+using AiNative.Unity.Localization;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,6 +13,7 @@ namespace AiNative.Examples.GridGame.Play
 {
     internal sealed class GridRemotePresenter : UIPresenter
     {
+        private readonly StaticLabels _labels = new();
         private readonly GridRemoteView _view;
         private readonly GridRemoteController _game;
         private readonly GridUiApplication _app;
@@ -47,26 +49,29 @@ namespace AiNative.Examples.GridGame.Play
             _view.confirm.onClick.AddListener(Confirm);
             _view.cancel.onClick.AddListener(Cancel);
         }
-        public override void Resume() { _game.Changed += Refresh; _app.Language.Changed += Translate; Translate(); }
+        public override void Resume() { _game.Changed += Refresh; BindLabels(); _app.Language.Changed += Translate; Translate(); }
+
+        private void BindLabels()
+        {
+            _labels.Bind(_app.Language, _view.details, TextKeys.Settings);
+            _labels.Bind(_app.Language, _view.back, TextKeys.Back);
+            _labels.Bind(_app.Language, _view.endTurn, TextKeys.EndTurn);
+            _labels.Bind(_app.Language, _view.connect, TextKeys.Connect);
+            _labels.Bind(_app.Language, _view.disconnect, TextKeys.Disconnect);
+            _labels.Bind(_app.Language, _view.create, TextKeys.Create);
+            _labels.Bind(_app.Language, _view.join, TextKeys.Join);
+            _labels.Bind(_app.Language, _view.copy, TextKeys.Copy);
+            _labels.Bind(_app.Language, _view.leave, TextKeys.Leave);
+            _labels.Bind(_app.Language, _view.confirm, TextKeys.Confirm);
+            _labels.Bind(_app.Language, _view.cancel, TextKeys.Cancel);
+            _labels.Bind(_app.Language, _view.form.transform.Find("Gateway label").GetComponent<Text>(), TextKeys.Server);
+            _labels.Bind(_app.Language, _view.form.transform.Find("Port label").GetComponent<Text>(), TextKeys.Port);
+        }
 
         private void Translate()
         {
             var language = _app.Language;
             language.ApplyFont(_view);
-            void Caption(Button button, string key) => button.GetComponentInChildren<Text>(true).text = language[key];
-            Caption(_view.details, TextKeys.Settings);
-            Caption(_view.back, TextKeys.Back);
-            Caption(_view.endTurn, TextKeys.EndTurn);
-            Caption(_view.connect, TextKeys.Connect);
-            Caption(_view.disconnect, TextKeys.Disconnect);
-            Caption(_view.create, TextKeys.Create);
-            Caption(_view.join, TextKeys.Join);
-            Caption(_view.copy, TextKeys.Copy);
-            Caption(_view.leave, TextKeys.Leave);
-            Caption(_view.confirm, TextKeys.Confirm);
-            Caption(_view.cancel, TextKeys.Cancel);
-            _view.form.transform.Find("Gateway label").GetComponent<Text>().text = language[TextKeys.Server];
-            _view.form.transform.Find("Port label").GetComponent<Text>().text = language[TextKeys.Port];
             ((Text)_view.host.placeholder).text = language[TextKeys.Server];
             ((Text)_view.port.placeholder).text = language[TextKeys.Port];
             ((Text)_view.code.placeholder).text = language[TextKeys.RoomPrompt];
@@ -75,6 +80,7 @@ namespace AiNative.Examples.GridGame.Play
         public override void Suspend()
         {
             _game.Changed -= Refresh;
+            _labels.Clear();
             _app.Language.Changed -= Translate;
             _boardBlock?.Dispose();
             _boardBlock = null;

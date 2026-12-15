@@ -32,7 +32,7 @@ def tmp_essentials(project):
                     Path(str(target) + extension).write_bytes(source.extractfile(part).read())
 
 
-def verify(output):
+def verify(output, benchmark=False):
     output.mkdir(parents=True, exist_ok=False)
     workspace = verification_workspace(output)
     project = copy_verification_project(ROOT / 'examples/unity/AssetsDemo', workspace)
@@ -101,6 +101,10 @@ def verify(output):
     edit = output / 'edit.json'
     write_json(edit, [dict(table='Strings', key=['Single'], values={'en': 'Reloaded'})])
     compiler(source, 'localize-copy', '--strict', '--changes', edit, '--out', workspace / 'Edited')
+    if benchmark:
+        import localization_benchmark
+        localization_benchmark.prepare(workspace, source)
+        shutil.copyfile(ROOT / 'scripts/unity/LocalizationPerformance.cs', probe / 'LocalizationPerformance.cs')
     log, xml = output / 'editor.log', output / 'editor.xml'
     fixture = 'LocalizationAcceptance.IntegrationTests'
     subprocess.run([editor, '-batchmode', '-projectPath', project, '-runTests', '-testPlatform', 'EditMode',
@@ -108,6 +112,8 @@ def verify(output):
     check_log(log)
     read_unity_version(log, version)
     editor_result = read_test_report(xml, fixture, minimum=5)
+    if benchmark:
+        write_json(output / 'performance.json', localization_benchmark.summary(log))
     tmp_essentials(project)
     settings = project / 'ProjectSettings/EditorSettings.asset'
     original = settings.read_text()
@@ -131,4 +137,6 @@ def verify(output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
-    verify(parser.parse_args().output.resolve())
+    parser.add_argument('--benchmark', action='store_true')
+    args = parser.parse_args()
+    verify(args.output.resolve(), args.benchmark)

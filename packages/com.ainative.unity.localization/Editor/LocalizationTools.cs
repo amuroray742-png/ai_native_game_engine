@@ -33,9 +33,13 @@ namespace AiNative.Unity.Localization.Editor
 
     public static class LocalizationTools
     {
-        public static string Repository => Path.GetFullPath(Path.Combine(Application.dataPath, "../../../.."));
+        private static string GameRoot => Path.GetDirectoryName(Project);
+        private static bool Standalone => File.Exists(Path.Combine(GameRoot, "game.json"));
+        public static string Repository => Standalone ? Path.Combine(GameRoot, "Framework") :
+            Path.GetFullPath(Path.Combine(Application.dataPath, "../../../.."));
         public static string Project => Path.GetDirectoryName(Application.dataPath);
-        public static string DefaultSource => Path.Combine(Repository, "examples/config", Path.GetFileName(Project), "Localization");
+        public static string DefaultSource => Standalone ? Path.Combine(GameRoot, "Localization") :
+            Path.Combine(Repository, "examples/config", Path.GetFileName(Project), "Localization");
 
         public static async Task<string> Run(string repository, string script, string arguments, string input)
         {

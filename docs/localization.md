@@ -2,7 +2,7 @@
 
 GridGame 和 PhysicsSandbox 的主菜单右上角显示下一种语言的名称。首次启动使用简体中文，点击 English 后立即切换，再点「简体中文」切回。选择按游戏分别保存在本机。单机、联机界面使用同一份文案，房间号、端口、玩家输入、协议错误码和控件标识保持原值。
 
-本文说明当前用法。Unity 可视化绑定、Editor 文案热更新和 AI 翻译的扩展方案见[本地化工具设计](localization-proposal.md)与[交付计划](localization-review.md#交付顺序)。
+在 [Unity 管理窗口](localization-editor.md)编辑和试调，用[翻译工具](localization-agent.md)检查术语、生成候选并审核。设计取舍见[本地化工具设计](localization-proposal.md)与[交付计划](localization-review.md#交付顺序)。
 
 ## 策划改文案
 
@@ -13,7 +13,7 @@ GridGame 和 PhysicsSandbox 的主菜单右上角显示下一种语言的名称�
 
 1. 在 Excel 的 Strings 工作表第 7 行起修改。保留前 6 行的中文列名、字段、类型、约束、目标端和说明。第一列 id 是代码使用的键，修改文字时保持原键。新增键用大写英文字母开头，后面允许英文、数字和下划线。不要用 TextKeys。
 2. 参数从 `{0}` 连续编号到最多 `{9}`，允许调换顺序、重复使用和在单元格内换行。字面量花括号用 `{{` 和 `}}`。例如棋盘的 Turn 以阵营和回合数为参数，英文可以写成 `Turn {1} · {0} to play`。
-3. 保存工作簿，在仓库根目录运行对应刷新命令，返回 Unity 等待资源导入，重新进入 Play。修改 Excel 后需要重新编译词表。切换已装入的语言时无需重载场景。
+3. 本机 Editor 已开启 Watch Excel 时，保存现有文案即可在同一局查看。改参数、加键或调整语言列表后先退出 Play，执行表中命令。准备正式包时重新生成词表，等 Unity 导入后用相应游戏菜单的 Build and deploy 项重新构建业务资源。切换已装入的语言时无需重载场景。
 4. 项目原有的 `python3 scripts/unity_grid.py prepare` 和 `python3 scripts/unity_physics.py prepare` 都会准备本地化数据。提交工作簿、结构、生成的 `Assets/Play/TextKeys.g.cs` 以及 Unity 的 meta 文件。生成的资源和 DLL 由准备脚本安装。
 
 默认语言由 schema 中 id 之后的第一个语言字段决定。默认翻译不能为空。其余语言的字段声明为可空，留空时开发构建会提示具体单元格并回退到默认语言。`--strict` 拒绝漏译。重复主键、公式、错误表头、无效参数和参数集合不匹配都阻止安装。所有语言同时改变参数数量时，重新生成的方法签名会改变，必须同步修改 C# 调用并编译 Unity 工程。
@@ -39,6 +39,18 @@ dotnet run --project src/AiNative.Config.Tool -- template \
 - 在 Fallbacks 中按语言指定有序回退目标，最后使用首列。SourceLanguage 可查询默认句的实际语言。扩展句按实际译文选择数量规则和格式。旧编号参数仍按请求语言格式化。
 - [数量规则生成器](../scripts/generate_cardinals.py)固定使用 [CLDR 48.2.0](https://github.com/unicode-org/cldr-json/blob/48.2.0/cldr-json/cldr-core/supplemental/plurals.json)，校验输入摘要后运行 `python3 scripts/generate_cardinals.py plurals.json src/AiNative.Localization/CardinalRules.g.cs`。生成文件随源码提交，见 [Unicode 许可](../src/AiNative.Localization/Unicode-LICENSE.txt)。运行时无需下载。
 
+## 新项目
+
+在仓库外创建带本地化的单机模板，或在已有游戏目录追加。未启用该功能时保持原模板依赖。
+
+```sh
+python3 scripts/game.py create ../MyGame --mode singleplayer --localization --non-interactive
+cd ../MyGame
+python3 Framework/scripts/game.py prepare
+```
+
+旧游戏在自己的目录运行 `python3 Framework/scripts/game.py add localization --non-interactive`。将 [GameTexts](../templates/features/localization/Unity/Assets/Game/GameTexts.cs) 挂到 Canvas，指定问候与得分两行文字和语言按钮。编辑 Localization/Strings.xlsx 后运行 prepare。提交项目自己的 translation.json、工作簿、生成的键和 Unity 元数据。模板默认把小词表全部内置。
+
 ## 开发接入
 
 [词表](../src/AiNative.Localization/TextCatalog.cs)使用 .NET Standard 2.1 和标准库，复制内存中的数据并校验。读取时使用指定语言的数字格式，不修改进程区域。未知键显示 `[[键名]]`。格式错误或参数数量不对时报告错误。[配置工具](../src/AiNative.Config.Tool/LocalizationBuild.cs)复用现有的工作簿读取与校验，输出供 JsonUtility 读取的语言数组和文案行，以及生成 C# 所需的参数个数。Excel 依赖保留在工具侧，服务器和 v2 的场景、快照与回放不增加语言字段。
@@ -46,17 +58,19 @@ dotnet run --project src/AiNative.Config.Tool -- template \
 独立项目按需引入 [Unity 本地化包](../packages/com.ainative.unity.localization/package.json)，在自己的表现程序集引用 `AiNative.Unity.Localization`。可调用 [prepare_localization](../scripts/localization.py) 并传入 Unity 工程和自有配表的绝对路径。安装目录沿用示例的 Assets/Play、Assets/Plugins/AiNative 和 Assets/Resources。该脚本在完整生成后统一写入，拒绝覆盖同名手写 C# 文件。每个应用拥有一个 [GameLanguage](../packages/com.ainative.unity.localization/Runtime/GameLanguage.cs)，销毁时调用 Dispose。两款示例可以通过 GridUiApplication.Language 和 SandboxApplication.Language 取得。
 
 ```csharp
-// GridGame 在初始化时创建，应用持有至退出。
-var language = new GameLanguage("GridGame");
+// GridGame 的启动窗口关闭后，使用应用持有的实例。
+var language = app.Language;
 string label = language[TextKeys.EndTurn];
 string turn = TextKeys.Turn(language, "A", 3);
 language.Select("en");                  // 仅当前实例
 language.Select("en", remember: true);  // 记住本机选择
 ```
 
-Presenter 恢复时订阅 Changed 并主动绘制一次，暂停或解绑时取消订阅。静态标签在切换时重新赋值，动态文案保留业务状态和原始错误码后重新格式化。参考[棋盘菜单](../examples/unity/GridGame/Assets/Play/GridMenu.cs)、[联机界面](../examples/unity/GridGame/Assets/Play/GridRemotePresenter.cs)和[球赛界面](../examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs)。自动化可以按稳定标识 `GridMenu.Language`、`MainMenu.Language` 操作语言按钮。调试日志和未映射的底层异常保留原始信息。
+Presenter 恢复时订阅 Changed 并主动绘制一次，暂停或解绑时取消订阅。静态按钮由 StaticLabels 绑定，挂起时 Clear，激活后恢复。输入框只修改提示文字。动态文案保留业务状态和原始错误码后重新格式化。参考[棋盘菜单](../examples/unity/GridGame/Assets/Play/GridMenu.cs)、[联机界面](../examples/unity/GridGame/Assets/Play/GridRemotePresenter.cs)和[球赛界面](../examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs)。自动化可以按稳定标识 `GridMenu.Language`、`MainMenu.Language` 操作语言按钮。调试日志和未映射的底层异常保留原始信息。
 
 ## 验收
+
+当前覆盖与实测结果见[扩展验收记录](localization-acceptance.md)。下方 2026-12-14 数据保留为扩展前的基线。
 
 只检查翻译时可以直接调用工具，输出 JSON 含语言、键数、缺失项和警告，失败返回非零退出码。指定 `--out` 只发布到新目录。
 
@@ -110,7 +124,7 @@ python3 scripts/server/verify_physics_clients.py --arena --run-id localization-a
 
 1. 创建带 StartupWindow 的预制体。在 Resources 中用 Create → Localization → Startup Resources 登记预制体、内置词表、语言顺序和可选字体、图片。字体按语言顺序配置。BusinessFolders 声明只能由业务资源提供的目录。构建检查会沿 Unity 资源依赖阻止从内置窗口引用这些目录。
 2. 应用先以 `settings.CreateLanguage(game, policy)` 创建唯一实例，再以 `settings.Show(language, retry)` 打开窗口。StartupLanguage 依次检查指定值、保存值、宿主提供的系统语言及其地区映射、可用父语言和默认语言。加载中调用 Progress，失败调用 Fail。配置自身损坏时用 `StartupResources.Emergency(code, retry)` 显示独立提示。
-3. 可选包 [UnityCore 本地化](../packages/com.ainative.unitycore.localization/package.json) 通过 `await language.LoadAsync(language.Current, LanguageAssets.From(scope, "Assets/Localization/AiNativeBusiness"))` 加载。可另传字体、布局地址，地址中的 `{language}` 表示目标语言。独立宿主也可自行返回 LanguagePack。候选必须覆盖内置键及参数签名。业务键变更另由代码生成和引用检查约束。
+3. 可选包 [UnityCore 本地化](../packages/com.ainative.unitycore.localization/package.json) 使用 IAssets 实例加载，例如 `await language.LoadAsync(language.Current, LanguageAssets.From(assets, "Assets/Localization/AiNativeBusiness"))`。棋盘与球赛的业务词表是完整快照。它们传入 releaseCatalogAfterRead，复制数据后立即归还 TextAsset，字体与布局的租约仍随语言包释放。可另传字体、布局地址，地址中的 `{language}` 表示目标语言。独立宿主也可自行返回 LanguagePack。候选必须覆盖内置键及参数签名。业务键变更另由代码生成和引用检查约束。
 4. 加载成功才关闭窗口。缓存容量 CacheCapacity 默认 0。取消、过期或验证失败会释放候选。旧包在 Changed 通知后归还。先解绑业务界面，再调用 ReturnToStartup 并关闭 Assets 作用域。应用退出时 Dispose。没有更新服务器或独立客户端热更新。
 
 可用 `python3 scripts/verify_unity_localization.py --output TestResults/localization-boot` 在新目录运行隔离验收。包含真实预制体构建检查、Assets 编辑器模式下失败后重试，以及两种 Domain Reload 设置下的启动、乱序完成和资源释放测试。

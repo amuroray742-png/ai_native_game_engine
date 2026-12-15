@@ -6,7 +6,7 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 
-FEATURES = ("multiplayer", "physics")
+FEATURES = ("multiplayer", "physics", "localization")
 CORE = "com.ainative.unitycore"
 NETWORK = CORE + ".network"
 UNITASK = "com.cysharp.unitask"

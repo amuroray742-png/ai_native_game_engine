@@ -69,6 +69,8 @@ namespace AiNative.Examples.PhysicsPlayTests
             string original = PlayerPrefs.GetString(preference);
             try
             {
+                Assert.IsTrue(language.BusinessReady);
+                Assert.AreEqual(TextKeys.Online, view.online.GetComponentInChildren<AiNative.Unity.Localization.LocalizedLabel>().Key);
                 language.Select("zh-CN");
                 var button = view.menu.transform.Find("Language").GetComponent<Button>();
                 yield return ArenaSmokeUi.Click(button).ToCoroutine();
@@ -521,6 +523,27 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(AiNative.UnityCore.CoreState.Faulted, core.State);
             Assert.AreEqual(SandboxLoadState.Failed, app.State);
             Assert.IsNotNull(app.GetComponent<SandboxStartupError>());
+            Assert.IsFalse(app.Language.BusinessReady);
+            Assert.IsTrue(app.Language.Contains(TextKeys.Retry));
+            string original = app.Language.Current;
+            foreach (string code in new[] { "zh-CN", "en" })
+            {
+                app.Language.Select(code);
+                yield return new WaitForEndOfFrame();
+                var image = ScreenCapture.CaptureScreenshotAsTexture();
+                try
+                {
+                    string output = System.Environment.GetEnvironmentVariable("AINATIVE_PHYSICS_EVIDENCE");
+                    if (!string.IsNullOrEmpty(output))
+                    { File.WriteAllBytes(Path.Combine(output, "startup-" + code + ".png"), image.EncodeToPNG()); }
+                    int Bright(int y, int height) => image.GetPixels(0, y, image.width, height)
+                        .Count(p => p.r > .75f && p.g > .75f && p.b > .75f);
+                    Assert.Greater(Bright(image.height / 2 - 35, 130), 35, "No message pixels");
+                    Assert.Greater(Bright(image.height / 2 - 109, 40), 35, "No retry pixels");
+                }
+                finally { Object.Destroy(image); }
+            }
+            app.Language.Select(original);
             app.Retry();
             yield return WaitForIdle(app);
             yield return null;

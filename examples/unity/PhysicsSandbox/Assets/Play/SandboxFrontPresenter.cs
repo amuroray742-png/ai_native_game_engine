@@ -13,6 +13,7 @@ namespace AiNative.Examples.PhysicsPlay
 {
     internal sealed class SandboxFrontPresenter : UIPresenter
     {
+        private readonly StaticLabels _labels = new();
         private readonly SandboxFrontView _view;
         private readonly SandboxFrontend _game;
         private readonly SandboxApplication _app;
@@ -102,44 +103,49 @@ namespace AiNative.Examples.PhysicsPlay
         {
             _game.Changed += Refresh;
             _game.MatchUpdated += UpdateMatch;
+            BindLabels();
             Language.Changed += Translate;
             Translate();
         }
 
         public override void Suspend()
         {
+            _labels.Clear();
             Language.Changed -= Translate;
             _game.Changed -= Refresh;
             _game.MatchUpdated -= UpdateMatch;
             if (_view != null) { _game.SetAutomaticInput(false); }
         }
 
+        private void BindLabels()
+        {
+            var title = _view.menu.transform.Find(_view.menu.name + " Title").GetComponent<Text>();
+            title.rectTransform.sizeDelta = new Vector2(182, 48);
+            _labels.Bind(Language, title, TextKeys.Title);
+            _labels.Bind(Language, _view.single, TextKeys.Single);
+            _labels.Bind(Language, _view.online, TextKeys.Online);
+            _labels.Bind(Language, _view.back, TextKeys.Back);
+            _labels.Bind(Language, _view.connect, TextKeys.Connect);
+            _labels.Bind(Language, _view.disconnect, TextKeys.Disconnect);
+            _labels.Bind(Language, _view.create, TextKeys.Create);
+            _labels.Bind(Language, _view.join, TextKeys.Join);
+            _labels.Bind(Language, _view.copy, TextKeys.Copy);
+            _labels.Bind(Language, _view.startMatch, TextKeys.StartMatch);
+            _labels.Bind(Language, _view.leaveLobby, TextKeys.Leave);
+            _labels.Bind(Language, _view.arenaLeave, TextKeys.LeaveMatch);
+            _labels.Bind(Language, _view.arenaNetwork, TextKeys.Network);
+            _labels.Bind(Language, _view.confirm, TextKeys.Confirm);
+            _labels.Bind(Language, _view.cancel, TextKeys.Cancel);
+            var lobby = _view.lobby;
+            _labels.Bind(Language, lobby.transform.Find(lobby.name + " Title").GetComponent<Text>(), TextKeys.Lobby);
+            _labels.Bind(Language, lobby.transform.Find(lobby.name + " Server").GetComponent<Text>(), TextKeys.Server);
+            _labels.Bind(Language, lobby.transform.Find(lobby.name + " CodeLabel").GetComponent<Text>(), TextKeys.RoomPrompt);
+        }
+
         private void Translate()
         {
             Language.ApplyFont(_view);
-            void Caption(Button button, string key) => button.GetComponentInChildren<Text>(true).text = Language[key];
-            var title = _view.menu.transform.Find(_view.menu.name + " Title").GetComponent<Text>();
-            title.rectTransform.sizeDelta = new Vector2(182, 48);
-            title.text = Language[TextKeys.Title];
             Language.ShowNext(_languageButton, TextKeys.LanguageName);
-            Caption(_view.single, TextKeys.Single);
-            Caption(_view.online, TextKeys.Online);
-            Caption(_view.back, TextKeys.Back);
-            Caption(_view.connect, TextKeys.Connect);
-            Caption(_view.disconnect, TextKeys.Disconnect);
-            Caption(_view.create, TextKeys.Create);
-            Caption(_view.join, TextKeys.Join);
-            Caption(_view.copy, TextKeys.Copy);
-            Caption(_view.startMatch, TextKeys.StartMatch);
-            Caption(_view.leaveLobby, TextKeys.Leave);
-            Caption(_view.arenaLeave, TextKeys.LeaveMatch);
-            Caption(_view.arenaNetwork, TextKeys.Network);
-            Caption(_view.confirm, TextKeys.Confirm);
-            Caption(_view.cancel, TextKeys.Cancel);
-            var lobby = _view.lobby;
-            lobby.transform.Find(lobby.name + " Title").GetComponent<Text>().text = Language[TextKeys.Lobby];
-            lobby.transform.Find(lobby.name + " Server").GetComponent<Text>().text = Language[TextKeys.Server];
-            lobby.transform.Find(lobby.name + " CodeLabel").GetComponent<Text>().text = Language[TextKeys.RoomPrompt];
             Refresh();
         }
 

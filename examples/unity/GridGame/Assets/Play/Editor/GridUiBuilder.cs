@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using AiNative.UnityCore.Assets.Editor;
+using AiNative.Unity.Localization.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -86,6 +87,14 @@ namespace AiNative.Examples.GridGame.Play.Editor
             var settings = UnityEngine.Object.Instantiate(original);
             try
             {
+                StartupBuildCheck.ValidateEmbedded("Assets/Resources/AiNativeLocalization.json",
+                    ("StartupProgress", 2), ("StartupFailure", 2), ("StartupRetry", 0));
+                var text = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Localization/AiNativeBusiness.json");
+                if (text == null) { throw new InvalidOperationException("Prepare localization before building content."); }
+                settings.Groups = settings.Groups.Append(new ResourceGroup
+                {
+                    Id = "BusinessText", Assets = new[] { new ResourceAddress { Asset = text } }
+                }).ToArray();
                 string output = Path.GetFullPath("BuildArtifacts/GridUI/" + Guid.NewGuid().ToString("N"));
                 AssetBuilder.Build(settings, output, new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget });
                 AssetDeployment.CopyLatestToStreamingAssets(settings);

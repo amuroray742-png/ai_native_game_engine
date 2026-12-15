@@ -32,7 +32,21 @@ namespace LocalizationDemo
         [UnityTest]
         public IEnumerator CompareRoomScreens()
         {
-            var target = new RenderTexture(960, 540, 24);
+            yield return Capture(960, 540);
+            yield return Capture(1280, 720);
+        }
+
+        [Serializable]
+        private sealed class Result
+        {
+            public string key, control, locale, actual;
+            public int width, height;
+            public bool clipped, overlap, rtl;
+        }
+
+        private IEnumerator Capture(int width, int height)
+        {
+            var target = new RenderTexture(width, height, 24);
             var panel = ScriptableObject.CreateInstance<PanelSettings>();
             panel.scaleMode = PanelScaleMode.ConstantPixelSize;
             panel.scale = 1;
@@ -62,6 +76,9 @@ namespace LocalizationDemo
             var title = Line(48, 100, Color.white);
             var room = Line(34, 100, new Color32(147, 235, 211, 255));
             var status = Line(28, 160, Color.white);
+            title.name = "Room";
+            room.name = "Players";
+            status.name = "Ready";
             using var first = new ToolkitLabel(language, title);
             using var second = new ToolkitLabel(language, room);
             using var third = new ToolkitLabel(language, status, true);
@@ -74,14 +91,19 @@ namespace LocalizationDemo
             Assert.IsTrue(zh != null && en != null && ar != null, "Missing system font");
             var output = Environment.GetCommandLineArgs();
             string folder = output[Array.IndexOf(output, "-localizationOutput") + 1];
+            if (width != 960) { folder = Path.Combine(folder, $"{width}x{height}"); }
+            Directory.CreateDirectory(folder);
             byte[] original = null;
-            foreach (string locale in new[] { "zh-CN", "en", "ar", "zh-CN" })
+            foreach (string locale in new[] { "zh-CN", "en", "ar", "pseudo", "zh-CN" })
             {
-                Assert.IsTrue(language.Select(locale));
-                var font = locale == "ar" ? ar : locale == "en" ? en : zh;
+                Assert.IsTrue(language.Select(locale == "pseudo" ? "en" : locale));
+                var font = locale == "ar" ? ar : locale == "zh-CN" ? zh : en;
                 font.fallbackFontAssetTable = font == en ? null : new System.Collections.Generic.List<FontAsset> { en };
                 foreach (var line in new[] { title, room, status })
-                { TextDirection.Apply(line, font, locale == "ar"); }
+                {
+                    if (locale == "pseudo") { line.text = "[" + line.text + new string('~', line.text.Length / 3) + "]"; }
+                    TextDirection.Apply(line, font, locale == "ar");
+                }
                 yield return null;
                 yield return null;
                 yield return null;
@@ -92,7 +114,17 @@ namespace LocalizationDemo
                     Assert.AreEqual(TextGeneratorType.Advanced, line.style.unityTextGenerator.value);
                     Debug.Log($"ATG {locale} {line.layout.width}x{line.layout.height} {line.text}");
                     var size = line.MeasureTextSize(line.text, line.layout.width, VisualElement.MeasureMode.AtMost, 0, VisualElement.MeasureMode.Undefined);
-                    Assert.LessOrEqual(size.y, line.layout.height + 1, line.text);
+                    var result = new Result
+                    {
+                        key = line.name, control = "Lobby/" + line.name, width = width, height = height,
+                        locale = locale, actual = language.ActualLanguage(line.name), rtl = locale == "ar",
+                        clipped = size.y > line.layout.height + 1 || line.worldBound.xMin < 0 ||
+                            line.worldBound.xMax > width || line.worldBound.yMax > height,
+                        overlap = new[] { title, room, status }.Any(other =>
+                            other != line && other.worldBound.Overlaps(line.worldBound))
+                    };
+                    Debug.Log("LOC_UI " + JsonUtility.ToJson(result));
+                    Assert.IsFalse(result.clipped, line.text);
                 }
                 // 首次创建动态字体时，布局可先于 GPU 图集就绪。只记录稳定的可读帧。
                 var screen = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
@@ -137,7 +169,7 @@ namespace LocalizationDemo
             // HasCharacter(..., tryAddCharacter: true) 会写动态字形图集。检查放在所有渲染之后。
             foreach (string locale in Table.Languages)
             {
-                var font = locale == "ar" ? ar : locale == "en" ? en : zh;
+                var font = locale == "ar" ? ar : locale == "zh-CN" ? zh : en;
                 var required = FontCoverage.Characters(Table, locale, "A-2043");
                 var absent = FontCoverage.Missing(required, c => font.HasCharacter((char)c, true, true));
                 Debug.Log($"FontCoverage {locale} {required.Length} missing {string.Join(",", absent)}");

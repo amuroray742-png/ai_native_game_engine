@@ -28,6 +28,8 @@ def stage_dependencies(changes, features, additions):
         projects["AiNative.Multiplayer.Protocol"] = ("AiNative.Multiplayer.Protocol", "Google.Protobuf")
     if "physics" in features:
         projects["AiNative.Physics.Jolt"] = ("AiNative.Physics", "AiNative.Physics.Jolt")
+    if "localization" in features:
+        projects["AiNative.Localization"] = ("AiNative.Localization",)
     managed = {name.casefold() + ".dll" for names in projects.values() for name in names}
     native = {"ainative_jolt.dll": "x86_64", "libainative_jolt.so": "x86_64", "libainative_jolt.dylib": "macOS"}
     for asset in (unity / "Assets").rglob("*"):
@@ -58,7 +60,8 @@ def stage_dependencies(changes, features, additions):
                            cwd=FRAMEWORK, check=True)
             for name in names:
                 dll = name + ".dll"
-                first_install = ((project == "AiNative.Physics.Jolt" and "physics" in additions) or
+                first_install = ((project == "AiNative.Localization" and "localization" in additions) or
+                                 (project == "AiNative.Physics.Jolt" and "physics" in additions) or
                                  (project == "AiNative.Multiplayer.Protocol" and "multiplayer" in additions))
                 changes.write(plugins / dll, (output / dll).read_bytes(), adopt_existing=first_install)
 
