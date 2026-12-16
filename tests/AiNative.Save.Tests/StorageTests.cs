@@ -26,6 +26,11 @@ public sealed partial class StorageTests : IDisposable
     // The child pauses while it still owns the file lease. Only the parent kills it.
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length == 2 && args[1] == "check-receipt")
+        {
+            await CheckReceiptInChild(args[0]);
+            return 0;
+        }
         if (args.Length != 2 || !Enum.TryParse(args[1], out PublishStage stop))
         {
             return 2;
@@ -72,6 +77,20 @@ public sealed partial class StorageTests : IDisposable
             await child.WaitForExitAsync();
         }
         // Windows may signal process exit before releasing the final file handle.
+        Guid? interruptedId = null;
+        for (int i = 0; i < 100; i++)
+        {
+            try
+            {
+                interruptedId = store.PendingCommit("p");
+                break;
+            }
+            catch (IOException) when (i < 99)
+            {
+                await Task.Delay(20);
+            }
+        }
+        Assert.NotNull(interruptedId);
         ProfileOpen reopened = await ProfileSession.OpenProfileAsync(store, Registry, "p");
         for (int i = 0; i < 100 && reopened.Status == SaveStatus.Unavailable; ++i)
         {
@@ -81,7 +100,11 @@ public sealed partial class StorageTests : IDisposable
         Assert.Equal(SaveStatus.Success, reopened.Status);
         ProfileSession after = reopened.Session!;
         Assert.Equal(expected, after.Read(Point, Score));
+        Assert.Null(store.PendingCommit("p"));
         Assert.True((await after.CommitAsync(after.Begin(Point).Set(Score, 10))).Succeeded);
+        SaveResult verified = await after.ResolveCommitAsync(interruptedId.Value);
+        Assert.Equal(stop == PublishStage.Published ? SaveStatus.Success : SaveStatus.NotFound, verified.Status);
+        Assert.Equal(10, after.Read(Point, Score));
     }
 
     [Theory]
