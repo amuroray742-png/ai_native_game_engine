@@ -58,6 +58,20 @@ namespace AiNative.Save.Storage
             return new ProfileImage(ProfileId, CommitId, ParentId, Revision, blocks);
         }
 
+        internal ProfileSummary Summary(string directory)
+        {
+            var metadata = new Dictionary<string, SaveBlock>();
+            foreach (var pair in _blocks)
+            {
+                if (pair.Key == "@display" || (pair.Key.StartsWith("points/", StringComparison.Ordinal) &&
+                    pair.Key.IndexOf("/@", StringComparison.Ordinal) >= 0))
+                {
+                    metadata.Add(pair.Key, new SaveBlock(pair.Value.Version, VerifiedBytes(directory, pair.Value.Hash)));
+                }
+            }
+            return new ProfileSummary(ProfileId, SaveStatus.Success, CommitId, metadata);
+        }
+
         internal static string Digest(byte[] bytes)
         {
             using SHA256 sha = SHA256.Create();
