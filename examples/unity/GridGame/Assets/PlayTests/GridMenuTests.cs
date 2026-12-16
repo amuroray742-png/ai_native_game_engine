@@ -86,6 +86,56 @@ namespace AiNative.Examples.GridGame.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator MenuSavesContinuesAndSwitchesRealProfiles() => SaveAndContinue().ToCoroutine();
+
+        private static async UniTask SaveAndContinue()
+        {
+            await SceneManager.LoadSceneAsync("GridGame");
+            var menu = await GridSmokeInput.Window<GridMenu>();
+            var app = Object.FindFirstObjectByType<GridUiApplication>();
+            var first = app.Player;
+            string language = app.Language.Current;
+            string bindings = JsonUtility.ToJson(app.Controls.Profiles.Save());
+            Assert.AreNotEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("bad@id"));
+            Assert.AreSame(first, app.Player);
+            Assert.AreEqual(language, app.Language.Current);
+            Assert.AreEqual(bindings, JsonUtility.ToJson(app.Controls.Profiles.Save()));
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("default"));
+            await GridSmokeInput.PressAsync(menu.Profiles);
+            await UniTask.WaitUntil(() => !app.Switching).Timeout(TimeSpan.FromSeconds(15));
+            Assert.AreEqual("guest", app.Player.Image.ProfileId);
+            await GridSmokeInput.PressAsync(menu.single);
+            var hud = await GridSmokeInput.Window<GridHud>();
+            var board = Object.FindFirstObjectByType<GridGameBootstrap>();
+            board.SecondsPerEvent = 0;
+            await GridSmokeInput.PressAsync(hud.EndTurn);
+            await UniTask.WaitUntil(() => board.Frames.Presented.Tick == 1).Timeout(TimeSpan.FromSeconds(5));
+            await GridSmokeInput.PressAsync(hud.Save);
+            await UniTask.WaitUntil(() => !board.SaveBusy).Timeout(TimeSpan.FromSeconds(15));
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, board.TurnStatus);
+            Assert.AreEqual("manual", app.Player.ContinuePoint.Id);
+            await GridSmokeInput.PressAsync(hud.EndTurn);
+            await UniTask.WaitUntil(() => board.Frames.Presented.Tick == 2).Timeout(TimeSpan.FromSeconds(5));
+            await GridSmokeInput.PressAsync(hud.back);
+            menu = await GridSmokeInput.Window<GridMenu>();
+            StringAssert.StartsWith("auto", app.Player.ContinuePoint.Id);
+            await GridSmokeInput.PressAsync(menu.Continue);
+            hud = await GridSmokeInput.Window<GridHud>();
+            board = Object.FindFirstObjectByType<GridGameBootstrap>();
+            Assert.AreEqual(2, board.Session.Tick);
+            await GridSmokeInput.PressAsync(hud.Load);
+            await UniTask.WaitUntil(() => !board.SaveBusy).Timeout(TimeSpan.FromSeconds(15));
+            Assert.AreEqual(1, board.Session.Tick);
+            await GridSmokeInput.PressAsync(hud.EndTurn);
+            await UniTask.WaitUntil(() => board.Frames.Presented.Tick == 2).Timeout(TimeSpan.FromSeconds(5));
+            await GridSmokeInput.PressAsync(hud.back);
+            menu = await GridSmokeInput.Window<GridMenu>();
+            await GridSmokeInput.PressAsync(menu.Profiles);
+            await UniTask.WaitUntil(() => !app.Switching).Timeout(TimeSpan.FromSeconds(15));
+            Assert.AreEqual("default", app.Player.Image.ProfileId);
+        }
+
+        [UnityTest]
         public IEnumerator BothModesStartFromMenuAndReleaseTheirWindows() => Run().ToCoroutine();
 
         private static async UniTask Run()
@@ -103,6 +153,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             await GridSmokeInput.PressAsync(hud.EndTurn);
             await UniTask.WaitUntil(() => game.Frames.Presented.Tick == 2).Timeout(TimeSpan.FromSeconds(10));
             await GridSmokeInput.PressAsync(hud.Restart);
+            await UniTask.WaitUntil(() => !game.SaveBusy).Timeout(TimeSpan.FromSeconds(10));
             Assert.AreEqual(0, game.Session.Tick);
             await GridSmokeInput.PressAsync(hud.back);
             menu = await GridSmokeInput.Window<GridMenu>();

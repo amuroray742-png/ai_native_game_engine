@@ -48,6 +48,40 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.AreEqual(0, _game.Session.Tick);
         }
 
+        [UnityTest]
+        public IEnumerator PendingInputBlocksLoadAndPositionRetriesDoNotReinstall()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var opening = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "retry");
+            yield return new WaitUntil(() => opening.IsCompleted);
+            var session = opening.GetAwaiter().GetResult().Session;
+            var save = _game.SaveTurnAsync(session, "play", "one");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.GetAwaiter().GetResult());
+            _game.Submit(new EndTurn(_game.Frames.Presented.State.ActiveSide));
+            Assert.AreEqual(AiNative.Save.SaveStatus.Busy, _game.LoadTurnAsync(session, "play", "one").GetAwaiter().GetResult());
+            _game.SecondsPerEvent = 0;
+            _game.Advance();
+            yield return new WaitUntil(() => _game.Frames.Presented.Tick == 1);
+            store.BeforePublish = _ => AiNative.Save.SaveStatus.InsufficientSpace;
+            var load = _game.LoadTurnAsync(session, "play", "one");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, load.GetAwaiter().GetResult());
+            Assert.IsTrue(_game.PositionPending);
+            var installed = _game.Session;
+            var retry = _game.RetryPositionAsync();
+            yield return new WaitUntil(() => retry.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.InsufficientSpace, retry.GetAwaiter().GetResult());
+            Assert.IsTrue(_game.PositionPending);
+            store.BeforePublish = null;
+            retry = _game.RetryPositionAsync();
+            yield return new WaitUntil(() => retry.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, retry.GetAwaiter().GetResult());
+            Assert.IsFalse(_game.PositionPending);
+            Assert.AreSame(installed, _game.Session);
+        }
+
         [UnitySetUp]
         public IEnumerator LoadScene()
         {

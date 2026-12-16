@@ -22,8 +22,10 @@ namespace AiNative.Examples.GridGame.Play
         internal Exception? Error { get; set; }
         internal event Action? Changed;
 
-        internal GridHudModel(Action endTurn, Action restart)
+        internal GridGameBootstrap? Board { get; }
+        internal GridHudModel(Action endTurn, Action restart, GridGameBootstrap? board = null)
         {
+            Board = board;
             _endTurn = endTurn;
             _restart = restart;
             Token = _lifetime.Token;
