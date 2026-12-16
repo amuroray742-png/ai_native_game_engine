@@ -48,6 +48,8 @@ python scripts/verify_save_player.py C:/temp/SaveCheckUnique --archive TestResul
 python scripts/verify_saves.py Release --player-project TestResults/save-player --target windows-x64 --durability normal --device-evidence TestResults/save-devices --output TestResults/save-release
 ```
 
+Release 要求重新构建当前提交，拒绝 `--no-build`，并在完成时复核框架提交。Quick 和 Full 仍可使用该参数进行本地复查。
+
 普通 IL2CPP 包以独立产品名启动，检查实际生成的首次档案、清单和头部摘要，进程随后由脚本结束。普通包不装测试控制代码。验收包验证菜单、重启和约 1 MiB 串行基线。两种构建都核对程序集清单、生成 C++ 中探针的有无并记录 GameAssembly 与程序的 SHA-256。测试开始前把 Framework 提交写入 framework.txt，构建后复核并把该提交写进两份 build.json。归档沿用实测提交，archive.json 固定档案内每份证据的摘要。使用完整项目时还会核对当前 Framework 检出提交和可执行文件。跨提交证据不能使当前版本获得发布通过。
 
 报告只判断显式目标。可重复传入 `--target`，支持 windows-x64、macos-arm64、linux-x64、android 和 ios，省略时仅检查 windows-x64。所有目标仍需 Windows Editor 双 Domain Reload 和 Windows IL2CPP 基线。默认 normal 只声明普通存档，另列未要求的强保障项目。strong 增加受控断电检查，当前实现拒绝 Strong，因此不能批准该等级。

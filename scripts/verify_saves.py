@@ -39,7 +39,10 @@ def run(args):
         check("architecture", [sys.executable, "scripts/check_architecture.py"])
         check("references", [sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_check_architecture.py"])
         if not args.no_build:
-            if not check("restore", ["dotnet", "restore", "--locked-mode"]) or not check("build", ["dotnet", "build", "--no-restore"]):
+            build = ["dotnet", "build", "--no-restore"]
+            if args.level == "Release":
+                build.append("--no-incremental")
+            if not check("restore", ["dotnet", "restore", "--locked-mode"]) or not check("build", build):
                 return 1
         command = ["dotnet", "test", "tests/AiNative.Save.Tests", "--no-build", "--no-restore",
                    "--logger", "trx", "--results-directory", str(output / "unit")]
@@ -88,6 +91,8 @@ def run(args):
             report["tests"]["history"] = verify_history(output / "history", RUNNER)
         if args.level == "Release":
             assess(report, args.player_project, args.target, args.durability, args.device_evidence)
+            if revision(ROOT) != report["commit"]:
+                report["failures"].append("Framework revision changed during verification")
         else:
             report["skipped"].append("Release platform evidence")
         if report["failures"]:
@@ -119,6 +124,8 @@ if __name__ == "__main__":
     parser.add_argument("--durability", default="normal", choices=("normal", "strong"))
     parser.add_argument("--device-evidence", type=Path)
     args = parser.parse_args()
+    if args.level == "Release" and args.no_build:
+        parser.error("Release must rebuild the current commit. Remove --no-build or use Full for local checks.")
     if args.level != "Release" and (args.target or args.device_evidence or args.player_project or args.durability != "normal"):
         parser.error("Platform and durability evidence is only evaluated for Release")
     if args.level != "Quick" and (args.replay or args.cases.resolve() != ROOT / "examples/data/save-cases.jsonl"):

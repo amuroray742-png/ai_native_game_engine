@@ -2,6 +2,8 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -65,6 +67,15 @@ class ReleaseTests(unittest.TestCase):
         (root / (name + ".json")).write_text(json.dumps(dict(
             target="windows-x64", check=name, revision=self.commit, assembly=assembly or self.assembly,
             device="test", observed=observed, logSha256=digest(log))))
+
+    def test_release_must_not_reuse_previous_build_outputs(self):
+        output = self.root / "verification"
+        script = Path(__file__).resolve().with_name("verify_saves.py")
+        result = subprocess.run([sys.executable, str(script), "Release", "--no-build", "--output", str(output)],
+                                capture_output=True, text=True, timeout=15)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Release must rebuild", result.stderr)
+        self.assertFalse(output.exists())
 
     def test_normal_is_scoped_to_requested_platform_and_measured_build(self):
         self.fixture()
