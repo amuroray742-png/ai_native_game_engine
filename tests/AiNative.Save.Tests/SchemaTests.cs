@@ -25,6 +25,8 @@ public class SchemaTests
         Assert.Contains("Missing structure migration from 1",
             schema.Compare(Snapshot(1), recipe.Registry, new MigrationPlan(2)).Errors);
         Assert.Empty(schema.Compare(Snapshot(2), recipe.Registry, recipe.Migration).Changes);
+        Assert.Contains("Migration target 1 does not match structure 2",
+            schema.Compare(Snapshot(2), recipe.Registry, new MigrationPlan(1)).Errors);
     }
 
     [Fact]

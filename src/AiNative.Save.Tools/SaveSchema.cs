@@ -93,6 +93,10 @@ namespace AiNative.Save.Tools
             var old = previous.Index();
             var current = Index();
             var report = new Report();
+            if (plan.TargetVersion != StructureVersion)
+            {
+                report.Errors.Add($"Migration target {plan.TargetVersion} does not match structure {StructureVersion}");
+            }
             bool structureChanged = false;
             foreach (string id in old.Keys.Union(current.Keys).OrderBy(v => v, StringComparer.Ordinal))
             {
