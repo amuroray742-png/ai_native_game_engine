@@ -21,6 +21,7 @@ namespace AiNative.Examples.PhysicsPlay
 
     public sealed class SandboxApplication : MonoBehaviour
     {
+        internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService("physics-sandbox");
         private readonly AssetsModule _assets = new AssetsModule();
         private UIModule _ui = null!;
         private AppCore _core = null!;
@@ -69,7 +70,7 @@ namespace AiNative.Examples.PhysicsPlay
             var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
             Messages = network;
             var core = AppCore.Inst;
-            core.RegisterModule(_assets).RegisterModule(_ui).RegisterModule(network);
+            core.RegisterModule(Saves).RegisterModule(_assets).RegisterModule(_ui).RegisterModule(network);
             _core = core;
         }
 
@@ -105,6 +106,9 @@ namespace AiNative.Examples.PhysicsPlay
                 { await _core.RestartAsync(token); }
                 else if (!_core.IsRunning) { await _core.RunAsync(token); }
                 token.ThrowIfCancellationRequested();
+                var status = await Saves.OpenAsync("default", SandboxFrontend.SaveModules);
+                token.ThrowIfCancellationRequested();
+                if (status != AiNative.Save.SaveStatus.Success) { Debug.LogWarning("Local saves unavailable: " + status); }
                 State = SandboxLoadState.LoadingAssets;
                 var loader = LanguageAssets.From(_assets, "Assets/Localization/AiNativeBusiness",
                     releaseCatalogAfterRead: true);

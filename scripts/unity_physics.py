@@ -25,6 +25,7 @@ MANAGED = (
 )
 
 
+SAVE = ("AiNative.Save", "AiNative.Save.Storage")
 NETWORK = ("AiNative.Multiplayer.Protocol", "AiNative.PhysicsSandbox.Multiplayer.Protocol", "Google.Protobuf")
 
 
@@ -58,18 +59,18 @@ def prepare(*, desktop=True):
         validate_desktop_bridge(native, library.name)
 
     plugins = PROJECT / "Assets/Plugins"
-    allowed = {name + ".dll" for name in (*MANAGED, *NETWORK)} | {"ainative_jolt.dll", "AiNative.Input.dll", "AiNative.Localization.dll"}
+    allowed = {name + ".dll" for name in (*MANAGED, *NETWORK, *SAVE)} | {"ainative_jolt.dll", "AiNative.Input.dll", "AiNative.Localization.dll"}
     extra = {p.name for p in plugins.rglob("*.dll")} - allowed
     if extra:
         raise ValueError(f"Unexpected PhysicsSandbox plugins: {sorted(extra)}")
     with tempfile.TemporaryDirectory() as staging:
         published = Path(staging)
         for project in ("examples/AiNative.PhysicsSandbox.Hosting", "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol",
-                        "src/AiNative.Physics.Jolt"):
+                        "src/AiNative.Physics.Jolt", "src/AiNative.Save.Storage"):
             subprocess.run(["dotnet", "restore", project, "--locked-mode"], cwd=ROOT, check=True)
             subprocess.run(["dotnet", "publish", project, "-c", "Release", "--no-restore", "-o", published],
                            cwd=ROOT, check=True)
-        for name in (*MANAGED, *NETWORK):
+        for name in (*MANAGED, *NETWORK, *SAVE):
             copy(published / (name + ".dll"), plugins / "AiNative" / (name + ".dll"))
     prepare_input(PROJECT)
     prepare_localization(PROJECT, strict=True)

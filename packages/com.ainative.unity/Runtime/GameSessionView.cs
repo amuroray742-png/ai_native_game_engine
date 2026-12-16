@@ -50,6 +50,30 @@ namespace AiNative.Unity
             return true;
         }
 
+        private bool loading;
+        public bool TryPauseForLoad()
+        {
+            if (local == null || loading || local.Pending != 0 || pendingSteps >= 1) { return false; }
+            loading = true;
+            SetInputEnabled(false);
+            return true;
+        }
+
+        public void EndLoad(long generation)
+        {
+            if (local == null || generation != LocalGeneration || !loading) { return; }
+            loading = false;
+            SetInputEnabled(!LocalFinished);
+        }
+
+        public bool TryCaptureSnapshot(HostEnvironment environment, out JsonElement snapshot)
+        {
+            snapshot = default;
+            if (local == null || loading || local.Pending != 0 || pendingSteps >= 1) { return false; }
+            snapshot = StateCodec.Encode(Module, LocalConfiguration, local, environment);
+            return true;
+        }
+
         public bool ReplaceLocal(IHostedGame candidate)
         {
             if (local == null || candidate == local || candidate == null) { return false; }
@@ -70,6 +94,8 @@ namespace AiNative.Unity
 
         private void InstallLocal(IHostedGame game)
         {
+            loading = false;
+            ConfigureLocal(game);
             LocalGeneration++;
             LocalRevision = 0;
             local = game;
@@ -79,13 +105,17 @@ namespace AiNative.Unity
             CheckCompletion();
         }
 
+        protected virtual void ConfigureLocal(IHostedGame game) { }
+        public JsonElement LocalConfiguration { get; private set; }
+
         protected virtual IHostedGame CreateLocalGame()
         {
             var module = Module;
             string path = Path.Combine(Application.streamingAssetsPath, "Config", "game.scenario.json");
             if (!File.Exists(path)) { path = Path.Combine(Application.streamingAssetsPath, "game.scenario.json"); }
             var scenario = new GameRegistry(module).ReadScenario(JsonData.Parse(File.ReadAllBytes(path)));
-            return module.Create(scenario.Configuration, 0);
+            LocalConfiguration = scenario.Configuration;
+            return module.Create(LocalConfiguration, 0);
         }
 
         public void StartRemote(Action<JsonElement> input)
@@ -103,7 +133,7 @@ namespace AiNative.Unity
         {
             if (local != null)
             {
-                if (LocalFinished) { return; }
+                if (LocalFinished || loading) { return; }
                 if (local is IPlayerGameInput input) { input.SubmitFor(0, command); }
                 else { local.Submit(command); }
                 if (local.Timing.TicksPerSecond == 0) { Step(); }
@@ -115,7 +145,7 @@ namespace AiNative.Unity
 
         protected void AdvanceLocal(double deltaSeconds)
         {
-            if (local == null || LocalFinished || local.Timing.TicksPerSecond == 0) { return; }
+            if (local == null || loading || LocalFinished || local.Timing.TicksPerSecond == 0) { return; }
             pendingSteps += deltaSeconds * local.Timing.TicksPerSecond;
             for (int i = 0; i < 4 && pendingSteps >= 1 && local != null && !LocalFinished; i++)
             {

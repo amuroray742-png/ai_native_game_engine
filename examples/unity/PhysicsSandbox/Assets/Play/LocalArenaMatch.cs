@@ -29,19 +29,43 @@ namespace AiNative.Examples.PhysicsPlay
         internal TrialControls Trials { get; }
 #endif
 
-        internal LocalArenaMatch(ulong seed)
+        private ArenaHost _game;
+        private readonly ArenaModule _module;
+        private readonly System.Text.Json.JsonElement _config;
+        internal ulong Seed { get; }
+        internal bool CanCapture => !_jump && !_host.IsFaulted && _game.Pending == 0 && _host.Interpolation < 1;
+
+        internal byte[] Capture()
+        {
+            if (!CanCapture) { throw new InvalidOperationException("Pending input or simulation step."); }
+            return JsonData.CanonicalBytes(StateCodec.Encode(_module, _config, _game, SandboxIdentity.Read(_module)));
+        }
+
+        internal LocalArenaMatch(ulong seed, byte[]? snapshot = null)
         {
             var module = new ArenaModule(new JoltWorldFactory(), "ainative_jolt");
             var scenario = JsonData.Parse(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath, "physics.scenario.json")));
             var config = new GameRegistry(module).ReadScenario(scenario).Configuration;
             var local = ArenaModule.Configuration(new[] { 0, 1, 2, 3 }, ArenaModule.ReadRules(config),
                 ArenaModule.ReadWorkerThreads(config));
-            var game = module.CreatePlay(local, seed);
+            Seed = seed;
+            _module = module;
+            _config = local;
+            ArenaHost game;
+            if (snapshot == null) { game = module.CreatePlay(local, seed); }
+            else
+            {
+                SnapshotData saved = StateCodec.Read(JsonData.Parse(snapshot), new GameRegistry(module));
+                JsonData.Require(JsonData.Hash(local) == JsonData.Hash(saved.Configuration), "ConfigurationMismatch", "$.configuration");
+                game = (ArenaHost)StateCodec.Restore(saved, SandboxIdentity.Read(module));
+            }
+            _game = game;
             _host.Replace(() => game);
 #if UNITY_EDITOR
             Trials = new TrialControls(module, game, local, () => SandboxIdentity.Read(module), (next, _) =>
             {
                 _host.Replace(() => (ArenaHost)next);
+                _game = (ArenaHost)next;
                 _submitted.Clear();
                 SyncSeats();
                 var player = State.Players[0];
@@ -51,6 +75,10 @@ namespace AiNative.Examples.PhysicsPlay
             _host.InputRecorded = command => Trials.Active?.Submitted(module.EncodePlayCommand(command));
 #endif
             SyncSeats();
+            if (snapshot != null)
+            {
+                _lastStick = new Vector2Int(State.Players[0].StickX, State.Players[0].StickZ);
+            }
         }
 
         internal ArenaView State => _host.Realtime!.Current.State;

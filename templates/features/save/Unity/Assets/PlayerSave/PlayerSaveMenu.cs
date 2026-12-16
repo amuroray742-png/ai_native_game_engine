@@ -1,5 +1,7 @@
 using System;
 using System.Globalization;
+using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 using AiNative.Hosting;
 using AiNative.Save;
@@ -33,7 +35,7 @@ namespace GameClient
             GameApplication.Configure += core => core.RegisterModule(saves);
             GameApplication.ViewReady += view =>
             {
-                if (view.Module.Id == "click-game")
+                if (view.Module.Id is "click-game" or "relay-run" or "last-stone" or "puck-rush")
                 {
                     view.gameObject.AddComponent<PlayerSaveMenu>().Bind(view, saves);
                 }
@@ -53,10 +55,10 @@ namespace GameClient
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1000, 600);
             AddButton("Save A", 0, () => Save(A));
-            AddButton("Load A", 1, () => Load(A));
+            AddButton(Checkpoint ? "Restart A" : "Load A", 1, () => Load(A));
             AddButton("Save B", 2, () => Save(B));
-            AddButton("Load B", 3, () => Load(B));
-            AddButton("Continue", 4, () => Load(service.Current?.ContinuePoint));
+            AddButton(Checkpoint ? "Restart B" : "Load B", 3, () => Load(B));
+            AddButton(Checkpoint ? "Restart" : "Continue", 4, () => Load(service.Current?.ContinuePoint));
             AddButton("Retry", 5, Retry);
             message = Label(root.transform, "Save status", 6, 370);
             service.SaveRequested += AutoSave;
@@ -98,8 +100,37 @@ namespace GameClient
             finally { busy = false; }
         }
 
+        private bool Basic => game.Module.Id == "click-game";
+        private bool Checkpoint => game.Module.NativeLibraries.Count != 0;
+        private SaveModule<byte[]> progress;
+        private MigrationPlan roundMigration;
+
+        private HostEnvironment Identity()
+        {
+            return new HostEnvironment(Application.unityVersion, Application.platform.ToString(),
+                System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(), JsonData.Write(w =>
+                {
+                    w.WriteStartObject();
+#if UNITY_EDITOR
+                    foreach (Type type in game.Module.CodeTypes)
+                    {
+                        w.WriteString(type.FullName, JsonData.Hash(File.ReadAllBytes(type.Assembly.Location)));
+                    }
+#else
+                    w.WriteString("player", JsonData.Hash(Encoding.UTF8.GetBytes(Application.buildGUID)));
+#endif
+                    w.WriteEndObject();
+                }));
+        }
+
         private async Task<string> Open()
         {
+            if (!Basic)
+            {
+                progress ??= new SaveModule<byte[]>(game.Module.Id, 1, SaveScope.Point, b => b, b => b, b => b.Length > 0);
+                roundMigration = new MigrationPlan(validate: draft => draft.Has(progress));
+                return (await service.OpenAsync("player", new SaveRegistry(progress))).ToString();
+            }
             SaveStatus status = await service.OpenAsync("player", ScoreProgress.Registry);
             return status == SaveStatus.Success && service.Current != null
                 ? "Best " + ScoreProgress.Highest(service.Current, A) : status.ToString();
@@ -123,11 +154,25 @@ namespace GameClient
         private async Task<string> Save(SavePoint point)
         {
             ProfileSession session = service.Current;
-            if (session == null || !game.TryCaptureLocal(out var state)) { return "Not ready"; }
+            if (session == null || !game.IsLocal) { return "Not ready"; }
             long sessionGeneration = game.LocalGeneration;
             long revision = game.LocalRevision;
-            int value = state.GetInt32();
-            SaveChange change = ScoreProgress.Capture(session, point, value);
+            SaveChange change;
+            string label;
+            if (Basic)
+            {
+                if (!game.TryCaptureLocal(out var state)) { return "Not ready"; }
+                int value = state.GetInt32();
+                change = ScoreProgress.Capture(session, point, value);
+                label = value.ToString(CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                var data = game.LocalConfiguration;
+                if (!Checkpoint && !game.TryCaptureSnapshot(Identity(), out data)) { return "Pending input"; }
+                label = Checkpoint ? "level start" : "round";
+                change = session.Begin(point).Set(progress, JsonData.CanonicalBytes(data)).Describe(label).ContinueHere();
+            }
             SaveResult result = point == Auto ? await session.RequestAutoSave(change).Completion : await session.CommitAsync(change);
             result = await Resolve(session, result);
             if (this == null || game.LocalGeneration != sessionGeneration) { return "Session changed"; }
@@ -136,7 +181,8 @@ namespace GameClient
                 savedRevision = revision;
                 pendingPosition = null;
             }
-            return result.Succeeded ? "Saved " + value + "    Best " + ScoreProgress.Highest(session, point) : result.Status.ToString();
+            if (!result.Succeeded) { return result.Status.ToString(); }
+            return "Saved " + label + (Basic ? "    Best " + ScoreProgress.Highest(session, point) : "");
         }
 
         private async Task<string> Load(SavePoint point)
@@ -144,20 +190,50 @@ namespace GameClient
             ProfileSession session = service.Current;
             if (session == null || point == null || !game.IsLocal) { return "No save"; }
             long sessionGeneration = game.LocalGeneration;
+            if (!game.TryPauseForLoad()) { return "Pending input"; }
+            try { return await Prepare(session, point, sessionGeneration); }
+            catch (ProtocolException) { return "Incompatible save"; }
+            finally { if (this != null) { game.EndLoad(sessionGeneration); } }
+        }
+
+        private async Task<string> Prepare(ProfileSession session, SavePoint point, long sessionGeneration)
+        {
             long revision = game.LocalRevision;
-            PreparedLoad result = await ScoreProgress.Migration.PrepareLoadAsync(session, point);
+            PreparedLoad result = await (Basic ? ScoreProgress.Migration : roundMigration).PrepareLoadAsync(session, point);
             LoadCandidate candidate = result.Candidate;
             if (candidate == null) { return result.Status.ToString(); }
             if (this == null || service.Current != session || !game.IsLocal || !candidate.IsCurrent ||
                 sessionGeneration != game.LocalGeneration || revision != game.LocalRevision) { return "Session changed"; }
-            int score = candidate.Get(ScoreProgress.Score);
-            var config = JsonData.Write(w =>
+            string label;
+            IHostedGame local;
+            if (Basic)
             {
-                w.WriteStartObject();
-                w.WriteNumber("initialScore", score);
-                w.WriteEndObject();
-            });
-            IHostedGame local = game.Module.Create(config, 0);
+                int score = candidate.Get(ScoreProgress.Score);
+                label = score.ToString(CultureInfo.InvariantCulture);
+                var config = JsonData.Write(w =>
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("initialScore", score);
+                    w.WriteEndObject();
+                });
+                local = game.Module.Create(config, 0);
+            }
+            else
+            {
+                var data = JsonData.Parse(candidate.Get(progress));
+                label = Checkpoint ? "level start" : "round";
+                if (Checkpoint)
+                {
+                    if (JsonData.Hash(data) != JsonData.Hash(game.LocalConfiguration)) { return "Level changed"; }
+                    local = game.Module.Create(game.LocalConfiguration, 0);
+                }
+                else
+                {
+                    SnapshotData snapshot = StateCodec.Read(data, new GameRegistry(game.Module));
+                    if (JsonData.Hash(snapshot.Configuration) != JsonData.Hash(game.LocalConfiguration)) { return "Level changed"; }
+                    local = StateCodec.Restore(snapshot, Identity());
+                }
+            }
             if (!game.ReplaceLocal(local))
             {
                 local.Dispose();
@@ -165,14 +241,14 @@ namespace GameClient
             }
             generation = game.LocalGeneration;
             savedRevision = 0;
-            pendingPosition = candidate.Accept().Describe(score.ToString(CultureInfo.InvariantCulture)).ContinueHere();
+            pendingPosition = candidate.Accept().Describe(label).ContinueHere();
             SaveResult receipt = await Resolve(session, await session.CommitAsync(pendingPosition));
             if (!receipt.Succeeded && candidate.IsCurrent)
             {
-                pendingPosition = candidate.Accept().Describe(score.ToString(CultureInfo.InvariantCulture)).ContinueHere();
+                pendingPosition = candidate.Accept().Describe(label).ContinueHere();
             }
             else { pendingPosition = null; }
-            return receipt.Succeeded ? "Loaded " + score + "    Best " + candidate.Get(ScoreProgress.Best)
+            return receipt.Succeeded ? "Loaded " + label + (Basic ? "    Best " + candidate.Get(ScoreProgress.Best) : "")
                 : "Loaded, continue position pending: " + receipt.Status;
         }
 
