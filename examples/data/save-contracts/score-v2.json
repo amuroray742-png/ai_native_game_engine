@@ -1,0 +1,39 @@
+{
+  "StructureVersion": 2,
+  "Modules": [
+    {
+      "Id": "best",
+      "Version": 1,
+      "Scope": "Shared",
+      "Fields": [
+        {
+          "Name": "best",
+          "Type": "Int32",
+          "Access": "Derived",
+          "Min": 0,
+          "Max": 2147483647,
+          "Description": "",
+          "Reference": "",
+          "FormerName": ""
+        }
+      ]
+    },
+    {
+      "Id": "score",
+      "Version": 1,
+      "Scope": "Point",
+      "Fields": [
+        {
+          "Name": "score",
+          "Type": "Int32",
+          "Access": "Editable",
+          "Min": 0,
+          "Max": 2147483647,
+          "Description": "",
+          "Reference": "",
+          "FormerName": ""
+        }
+      ]
+    }
+  ]
+}
