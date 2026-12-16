@@ -4,6 +4,7 @@
     "AiNative.Unity",
     "UnityEngine.UI",
     "AiNative.UnityCore",
+    "AiNative.UnityCore.Save",
     "AiNative.UnityCore.Assets",
     "AiNative.UnityCore.Network",
     "AiNative.UnityCore.UI",

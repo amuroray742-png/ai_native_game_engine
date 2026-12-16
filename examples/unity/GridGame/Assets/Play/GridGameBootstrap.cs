@@ -13,7 +13,7 @@ using UnityEngine;
 namespace AiNative.Examples.GridGame.Play
 {
     [DefaultExecutionOrder(100)]
-    public sealed class GridGameBootstrap : PlaySceneHost<GridCommand, GridGameView>, AiNative.UnityCore.Config.IConfigPreview
+    public sealed partial class GridGameBootstrap : PlaySceneHost<GridCommand, GridGameView>, AiNative.UnityCore.Config.IConfigPreview
 #if UNITY_EDITOR
         , ITrialTarget
 #endif
@@ -119,16 +119,21 @@ namespace AiNative.Examples.GridGame.Play
         {
             Install(config, () => Module.CreatePlay(config, 42));
 #if UNITY_EDITOR
-            TrialControls = new TrialControls(Module, Session, config, TrialEnvironment,
-                (game, next) => Install(next, () => (GridHost)game))
-            {
-                NextConfiguration = () => ReadGrid(UiApplication.Configs.Current)
-            };
+            BindTrialControls(config);
 #endif
         }
 
 #if UNITY_EDITOR
         public TrialControls? TrialControls { get; private set; }
+
+        private void BindTrialControls(JsonElement config)
+        {
+            TrialControls = new TrialControls(Module, Session, config, TrialEnvironment,
+                (game, next) => Install(next, () => (GridHost)game))
+            {
+                NextConfiguration = () => ReadGrid(UiApplication.Configs.Current)
+            };
+        }
 
         private HostEnvironment TrialEnvironment()
         {

@@ -61,3 +61,9 @@ if (opened.Session is ProfileSession session)
 Windows 运行 `python scripts/verify_save_player.py C:/temp/UniqueSaveTest`，目录及项目名必须全新。脚本只在独立验收工程中加入测试驱动，构建 Windows x64 IL2CPP，首次启动构造旧版 7、12 分存档，调用真实菜单加载 A 并加分保存。再次启动从 8 分继续，读 B 仍为 12 分。两个进程分别输出 SAVE_OK upgrade 和 SAVE_OK restart。仅调用按钮与断言文字，布局与实体点击需另验。
 
 本地验收记录为 2026-12-16，Windows x64，Unity 6000.3.23f1，提交 `bbaac85`。上述 IL2CPP 专用 Player 两个进程的标记均通过。早期 `874c74f` 模板另跑了两个原有 PlayMode 用例，未据此宣称双 Domain Reload 或移动端通过。
+
+## 08 GridGame 回合与偏好
+
+在主菜单调用 GridUiApplication.SwitchPlayerAsync 切换档案。默认档首次导入启动时读取的旧语言和改键，导入标记、语言、绑定一起提交。其他档案从游戏默认值开始。原模块负责验证设置并可在未接入存档的游戏中继续使用 PlayerPrefs。
+
+GridGameBootstrap.SaveTurnAsync 在本地回合、输入队列及表现队列允许时保存，LoadTurnAsync 核对档案、会话、配置和构建环境，通过 StateCodec.Restore 二次验证，再由原有棋盘预装流程接管。此处保存 v2 精确快照，不能跨不兼容的玩法版本恢复。运行 `python scripts/unity_grid.py verify --output TestResults/grid-save`，使用新输出目录。

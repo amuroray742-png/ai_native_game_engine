@@ -55,9 +55,12 @@ namespace AiNative.Unity.Localization
             }
         }
 
+        public Action<string>? RememberLanguage { get; set; }
+
         private void Commit(LanguagePack? pack, int index, bool remember)
         {
-            if (remember)
+            if (remember && RememberLanguage != null) { RememberLanguage(Languages[index]); }
+            else if (remember)
             {
                 PlayerPrefs.SetString(_preference, Languages[index]);
                 PlayerPrefs.Save();

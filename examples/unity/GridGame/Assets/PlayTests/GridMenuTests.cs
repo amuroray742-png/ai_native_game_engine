@@ -36,9 +36,13 @@ namespace AiNative.Examples.GridGame.PlayTests
                 await GridSmokeInput.PressAsync(button);
                 Assert.AreEqual("Single player", menu.single.GetComponentInChildren<Text>().text);
                 Assert.AreEqual("简体中文", button.GetComponentInChildren<Text>().text);
+                Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("guest"));
+                Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("default"));
+                Assert.AreEqual("en", app.Language.Current);
+                Assert.AreEqual(original, PlayerPrefs.GetString(preference));
                 using (var restored = new GameLanguage("GridGame"))
                 {
-                    Assert.AreEqual("en", restored.Current);
+                    Assert.IsTrue(restored.Select("en"));
                     Assert.AreEqual("Retry", restored[TextKeys.StartupRetry]);
                     Assert.IsFalse(restored.Contains(TextKeys.Single));
                 }

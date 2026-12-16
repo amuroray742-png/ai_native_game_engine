@@ -116,8 +116,15 @@ namespace AiNative.UnityCore.Input.UI
             Devices.UpdatePaths(effective);
         }
 
+        public Action<InputPreferences>? RememberBindings { get; set; }
+
         public void SavePreferences()
         {
+            if (RememberBindings != null)
+            {
+                RememberBindings(_profiles.Save());
+                return;
+            }
             PlayerPrefs.SetString(_preferenceKey, JsonUtility.ToJson(_profiles.Save()));
             PlayerPrefs.Save();
         }
