@@ -43,6 +43,9 @@ namespace AiNative.Examples.PhysicsPlayTests
                 _background = _settings.backgroundBehavior;
                 _settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
                 _settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                // DeviceInput also tracks Application.focusChanged. Focus the isolated Game view
+                // before the scene creates the input routes or tests add virtual devices.
+                UnityEditor.EditorWindow.FocusWindowIfItsOpen(typeof(UnityEditor.EditorWindow).Assembly.GetType("UnityEditor.GameView"));
             }
 #endif
 
