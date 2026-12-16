@@ -2,7 +2,7 @@
 using System;
 using System.Collections;
 using AiNative.Unity.Multiplayer;
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using AiNative.UnityCore.UI;
 using AiNative.Unity.Localization;
 using Cysharp.Threading.Tasks;

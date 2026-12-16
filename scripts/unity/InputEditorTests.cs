@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 
-namespace AiNative.Unity.Input.UI.Editor
+namespace AiNative.UnityCore.Input.UI.Editor
 {
     public sealed class InputEditorTests
     {

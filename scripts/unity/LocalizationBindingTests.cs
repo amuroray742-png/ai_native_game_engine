@@ -1,7 +1,7 @@
 using System;
 using AiNative.Input;
 using AiNative.Localization;
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using AiNative.Unity.Localization.Input;
 using AiNative.Unity.Localization.TMP;
 using AiNative.Unity.Localization.Toolkit;

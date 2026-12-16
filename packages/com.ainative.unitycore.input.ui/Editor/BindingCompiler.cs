@@ -4,7 +4,7 @@ using System.IO;
 using AiNative.Input;
 using UnityEngine;
 
-namespace AiNative.Unity.Input.UI.Editor
+namespace AiNative.UnityCore.Input.UI.Editor
 {
     [Serializable]
     internal sealed class BindingChange

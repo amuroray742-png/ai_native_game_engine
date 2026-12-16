@@ -39,7 +39,7 @@ def verify(output, benchmark=False):
     manifest = project / 'Packages/manifest.json'
     data = json.loads(manifest.read_bytes())
     packages = ['com.ainative.unity.localization', 'com.ainative.unitycore.localization.assets',
-                'com.ainative.unity.input', 'com.ainative.unity.input.ui', 'com.ainative.unity.localization.tmp',
+                'com.ainative.unitycore.input', 'com.ainative.unitycore.input.ui', 'com.ainative.unity.localization.tmp',
                 'com.ainative.unity.localization.toolkit', 'com.ainative.unity.localization.input']
     for name in packages:
         shutil.copytree(ROOT / 'packages' / name, workspace / 'packages' / name)
@@ -64,7 +64,7 @@ def verify(output, benchmark=False):
         precompiledReferences=['AiNative.Localization.dll', 'AiNative.Input.dll', 'nunit.framework.dll'],
         optionalUnityReferences=['TestAssemblies'], references=['AiNative.Unity.Localization',
         'AiNative.Unity.Localization.TMP', 'AiNative.Unity.Localization.Input', 'AiNative.Unity.Localization.Toolkit',
-        'AiNative.Unity.Input.UI', 'AiNative.Unity.Input', 'UnityEngine.UI', 'Unity.TextMeshPro', 'Unity.InputSystem']))
+        'AiNative.UnityCore.Input.UI', 'AiNative.Unity.Input', 'UnityEngine.UI', 'Unity.TextMeshPro', 'Unity.InputSystem']))
     version = (project / 'ProjectSettings/ProjectVersion.txt').read_text().splitlines()[0].split()[1]
     inventory = json.loads(subprocess.check_output(['unity', 'editors', '--installed', '--format', 'json']))
     editor = Path(next(item['location'] for item in inventory['data']['items'] if item['version'] == version))

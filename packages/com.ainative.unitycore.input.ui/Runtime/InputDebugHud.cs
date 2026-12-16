@@ -5,7 +5,7 @@ using AiNative.Input;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-namespace AiNative.Unity.Input.UI
+namespace AiNative.UnityCore.Input.UI
 {
     public sealed partial class GameInput
     {

@@ -9,7 +9,7 @@ import subprocess
 from unity_packages import copy_verification_project, verification_workspace
 from unity_verification import ROOT, check_log, read_test_report, read_unity_version, write_json
 
-PACKAGES = ('com.ainative.unity.input', 'com.ainative.unity.input.ui')
+PACKAGES = ('com.ainative.unitycore.input', 'com.ainative.unitycore.input.ui')
 
 
 def verify_standalone(output, project, editor, version):
@@ -20,7 +20,7 @@ def verify_standalone(output, project, editor, version):
     for name in ('ProjectVersion.txt', 'ProjectSettings.asset'):
         shutil.copyfile(project / 'ProjectSettings' / name, standalone / 'ProjectSettings' / name)
     write_json(standalone / 'Packages/manifest.json', {
-        'dependencies': {'com.ainative.unity.input': 'file:../../../../packages/com.ainative.unity.input',
+        'dependencies': {'com.ainative.unitycore.input': 'file:../../../../packages/com.ainative.unitycore.input',
                          'com.unity.test-framework': '1.6.0'},
         'testables': ['com.unity.inputsystem']
     })
@@ -38,7 +38,7 @@ def verify_standalone(output, project, editor, version):
     check_log(log)
     read_unity_version(log, version)
     locked = json.loads((standalone / 'Packages/packages-lock.json').read_bytes())['dependencies']
-    if {'com.ainative.unitycore', 'com.cysharp.unitask', 'com.ainative.unity.input.ui'} & locked.keys():
+    if {'com.ainative.unitycore', 'com.cysharp.unitask', 'com.ainative.unitycore.input.ui'} & locked.keys():
         raise RuntimeError('Standalone input pulled in optional dependencies')
     if (standalone / 'Library/ScriptAssemblies/AiNative.UnityCore.Input.dll').exists():
         raise RuntimeError('UnityCore input adapter compiled without UnityCore')
@@ -55,9 +55,9 @@ def verify(output):
         shutil.copytree(ROOT / 'packages' / name, workspace / 'packages' / name)
         data['dependencies'][name] = 'file:../../../../packages/' + name
     shutil.copyfile(ROOT / 'tests/AiNative.Input.Tests/InputStress.cs',
-                    workspace / 'packages/com.ainative.unity.input.ui/Tests/InputStress.cs')
+                    workspace / 'packages/com.ainative.unitycore.input.ui/Tests/InputStress.cs')
     # 测试入口只注入验证副本，正式 Editor 包不引用 NUnit，也不接触示例源工作簿。
-    tools = workspace / 'packages/com.ainative.unity.input.ui/Editor'
+    tools = workspace / 'packages/com.ainative.unitycore.input.ui/Editor'
     shutil.copyfile(ROOT / 'scripts/unity/InputEditorTests.cs', tools / 'InputEditorTests.cs')
     assembly, = tools.glob('*.asmdef')
     probe = json.loads(assembly.read_bytes())
@@ -83,7 +83,7 @@ def verify(output):
     resources.mkdir(exist_ok=True)
     shutil.copyfile(output / 'input/Input.json', resources / 'AiNativeInput.json')
     log, xml = output / 'editor.log', output / 'editor.xml'
-    fixture = 'AiNative.Unity.Input.UI.Editor.InputEditorTests'
+    fixture = 'AiNative.UnityCore.Input.UI.Editor.InputEditorTests'
     subprocess.run([editor, '-batchmode', '-projectPath', project, '-runTests', '-testPlatform', 'EditMode',
                     '-testFilter', fixture, '-inputToolRoot', ROOT, '-testResults', xml, '-logFile', log],
                    check=True, timeout=600)

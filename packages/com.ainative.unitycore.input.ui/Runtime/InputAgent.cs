@@ -3,12 +3,13 @@
 using System;
 using System.Collections.Generic;
 using AiNative.Input;
+using AiNative.Unity.Input;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
-namespace AiNative.Unity.Input.UI
+namespace AiNative.UnityCore.Input.UI
 {
     [Serializable]
     public sealed class InputRequest

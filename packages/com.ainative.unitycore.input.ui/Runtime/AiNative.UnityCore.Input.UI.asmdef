@@ -1,5 +1,5 @@
 {
-  "name": "AiNative.Unity.Input.UI",
+  "name": "AiNative.UnityCore.Input.UI",
   "references": [
     "AiNative.Unity.Input",
     "UnityEngine.UI",

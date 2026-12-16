@@ -28,8 +28,8 @@
     "com.ainative.unity.multiplayer": "file:../../../../packages/com.ainative.unity.multiplayer",
     "com.unity.inputsystem": "1.20.0",
     "com.unity.modules.jsonserialize": "1.0.0",
-    "com.ainative.unity.input": "file:../../../../packages/com.ainative.unity.input",
-    "com.ainative.unity.input.ui": "file:../../../../packages/com.ainative.unity.input.ui",
+    "com.ainative.unitycore.input": "file:../../../../packages/com.ainative.unitycore.input",
+    "com.ainative.unitycore.input.ui": "file:../../../../packages/com.ainative.unitycore.input.ui",
     "com.ainative.unity.localization": "file:../../../../packages/com.ainative.unity.localization",
     "com.ainative.unitycore.localization.assets": "file:../../../../packages/com.ainative.unitycore.localization.assets"
   },

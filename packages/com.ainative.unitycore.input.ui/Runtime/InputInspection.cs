@@ -3,10 +3,11 @@
 using System;
 using System.Collections.Generic;
 using AiNative.Input;
+using AiNative.Unity.Input;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-namespace AiNative.Unity.Input.UI
+namespace AiNative.UnityCore.Input.UI
 {
     public sealed partial class GameInput
     {

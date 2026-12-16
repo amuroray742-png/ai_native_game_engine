@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using AiNative.Input;
+using AiNative.Unity.Input;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -9,7 +10,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
-namespace AiNative.Unity.Input.UI
+namespace AiNative.UnityCore.Input.UI
 {
     /// <summary>游戏持有一个 EventSystem。归属以按下时的 uGUI 命中为准，关闭界面不会把事件交回场景。</summary>
     public sealed class InputUiBridge : IDisposable

@@ -12,7 +12,7 @@
     "AiNative.Unity.Multiplayer",
     "AiNative.UnityCore.Config",
     "AiNative.Unity.Input",
-    "AiNative.Unity.Input.UI",
+    "AiNative.UnityCore.Input.UI",
     "Unity.InputSystem",
     "AiNative.Unity.Localization",
     "AiNative.UnityCore.Localization.Assets"

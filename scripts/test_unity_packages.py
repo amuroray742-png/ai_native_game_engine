@@ -8,9 +8,21 @@ from unity_packages import copy_verification_project, local_packages
 
 
 class InputPackageTests(unittest.TestCase):
+    def test_input_ui_uses_the_device_assembly_without_requiring_unitycore(self):
+        package = Path(__file__).resolve().parents[1] / "packages/com.ainative.unitycore.input.ui"
+        manifest = json.loads((package / "package.json").read_bytes())
+        self.assertEqual(manifest["name"], package.name)
+        self.assertEqual(set(manifest["dependencies"]), {"com.ainative.unitycore.input", "com.unity.ugui"})
+        path = package / "Runtime/AiNative.UnityCore.Input.UI.asmdef"
+        assembly = json.loads(path.read_bytes())
+        self.assertEqual(assembly["name"], path.stem)
+        self.assertIn("AiNative.Unity.Input", assembly["references"])
+
     def test_input_package_keeps_unitycore_optional(self):
-        package = Path(__file__).resolve().parents[1] / "packages/com.ainative.unity.input"
-        dependencies = json.loads((package / "package.json").read_bytes())["dependencies"]
+        package = Path(__file__).resolve().parents[1] / "packages/com.ainative.unitycore.input"
+        manifest = json.loads((package / "package.json").read_bytes())
+        self.assertEqual(manifest["name"], package.name)
+        dependencies = manifest["dependencies"]
         self.assertEqual(set(dependencies), {"com.unity.inputsystem", "com.unity.modules.jsonserialize"})
         assemblies = [json.loads(path.read_bytes()) for path in (package / "Runtime").rglob("*.asmdef")]
         self.assertCountEqual([asm["name"] for asm in assemblies], ["AiNative.Unity.Input", "AiNative.UnityCore.Input"])

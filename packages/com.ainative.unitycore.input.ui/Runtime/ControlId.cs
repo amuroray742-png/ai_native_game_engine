@@ -1,7 +1,7 @@
 #nullable enable
 using UnityEngine;
 
-namespace AiNative.Unity.Input.UI
+namespace AiNative.UnityCore.Input.UI
 {
     [DisallowMultipleComponent]
     public sealed class ControlId : MonoBehaviour

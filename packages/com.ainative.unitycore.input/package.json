@@ -1,7 +1,7 @@
 {
-  "name": "com.ainative.unity.input",
+  "name": "com.ainative.unitycore.input",
   "version": "0.1.0",
-  "displayName": "AI Native Unity.Input",
+  "displayName": "AI Native UnityCore.Input",
   "description": "Unity Input System adapter with optional UnityCore lifecycle support.",
   "unity": "6000.3",
   "dependencies": {

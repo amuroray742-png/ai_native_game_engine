@@ -1,6 +1,6 @@
 # Unity 输入适配
 
-一个包提供两个运行时程序集。游戏决定何时采样，何时把动作转成命令。
+`com.ainative.unitycore.input` 提供两个运行时程序集。游戏决定何时采样，何时把动作转成命令。
 
 ## 独立 Unity 项目
 
@@ -12,4 +12,4 @@
 
 框架创建的游戏已安装 UnityCore。Unity 检测到 `com.ainative.unitycore` 0.1.0 或更高版本时，还会编译 `AiNative.UnityCore.Input`。需要托管时引用该程序集，显式注册 [InputModule](Runtime/UnityCore/InputModule.cs)，通过 `IPlayerInput.Current` 取得设备。每次启动由工厂创建新实例，模块关闭时自动释放。游戏仍负责采样。
 
-uGUI、虚拟按钮和摇杆由可选的 `com.ainative.unity.input.ui` 提供。配置生成与接入示例见框架仓库的 `docs/input.md`。
+uGUI、虚拟按钮和摇杆由可选的 `com.ainative.unitycore.input.ui` 提供。接入时引用 `AiNative.UnityCore.Input.UI` 程序集和同名命名空间。这个包也可独立于 UnityCore 使用。配置生成、接入示例和旧项目迁移步骤见框架仓库的 `docs/input.md`。

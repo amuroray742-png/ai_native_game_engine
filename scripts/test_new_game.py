@@ -36,44 +36,58 @@ def check_unitycore(test, game):
 
 
 class StarterTests(unittest.TestCase):
-    def test_prepare_migrates_only_framework_input_and_preserves_assembly_references(self):
+    def test_prepare_merges_legacy_input_packages_and_renames_ui(self):
         with tempfile.TemporaryDirectory(prefix="input-upgrade-") as temp:
             game = create(Path(temp) / "Game", "https://framework.invalid/sdk.git")
             packages = game / "Unity/Packages"
             manifest, lock = packages / "manifest.json", packages / "packages-lock.json"
             data = json.loads(manifest.read_bytes())
             locked = json.loads(lock.read_bytes())
-            old, current = "com.ainative.unitycore.input", "com.ainative.unity.input"
+            old, current = "com.ainative.unity.input", "com.ainative.unitycore.input"
+            old_ui, current_ui = old + ".ui", current + ".ui"
             data["dependencies"][old] = "file:../../CustomInput"
-            data["testables"] = [old, "com.unity.inputsystem"]
+            data["testables"] = [old, current, old_ui, "com.unity.inputsystem"]
             manifest.write_text(json.dumps(data))
             command = (sys.executable, "Framework/scripts/game.py", "prepare")
             before = manifest.read_bytes(), lock.read_bytes()
             rejected = subprocess.run(command, cwd=game, capture_output=True)
             self.assertNotEqual(rejected.returncode, 0)
-            self.assertIn(b"Custom com.ainative.unitycore.input", rejected.stderr)
+            self.assertIn(b"Custom com.ainative.unity.input", rejected.stderr)
             self.assertEqual(before, (manifest.read_bytes(), lock.read_bytes()))
 
-            data["dependencies"][old] = "file:../../Framework/packages/" + old
-            locked["dependencies"][old] = {"version": data["dependencies"][old], "source": "local"}
+            prompts = "com.ainative.unity.localization.input"
+            for name in (old, old_ui, current, prompts):
+                data["dependencies"][name] = "file:../../Framework/packages/" + name
+                locked["dependencies"][name] = {"version": data["dependencies"][name], "source": "local"}
+            locked["dependencies"][current]["dependencies"] = {old: "0.1.0"}
+            locked["dependencies"][prompts]["dependencies"] = {old_ui: "0.1.0"}
             manifest.write_text(json.dumps(data))
             lock.write_text(json.dumps(locked))
             assembly = game / "Unity/Assets/Game/Game.Play.asmdef"
             play = json.loads(assembly.read_bytes())
-            play["references"].append("AiNative.UnityCore.Input")
+            play["references"].extend(["AiNative.Unity.Input", "AiNative.UnityCore.Input", "AiNative.Unity.Input.UI"])
             assembly.write_text(json.dumps(play))
             run(game, *command)
             migrated = json.loads(manifest.read_bytes())
             self.assertNotIn(old, migrated["dependencies"])
-            self.assertEqual(migrated["testables"], ["com.unity.inputsystem"])
+            self.assertNotIn(old_ui, migrated["dependencies"])
+            self.assertCountEqual(migrated["testables"], [current, current_ui, "com.unity.inputsystem"])
             self.assertEqual(migrated["dependencies"][current], "file:../../Framework/packages/" + current)
+            self.assertEqual(migrated["dependencies"][current_ui], "file:../../Framework/packages/" + current_ui)
             entries = json.loads(lock.read_bytes())["dependencies"]
             self.assertNotIn(old, entries)
-            self.assertEqual(entries[current]["version"], migrated["dependencies"][current])
+            self.assertNotIn(old_ui, entries)
+            for name in (current, current_ui, prompts):
+                self.assertEqual(entries[name]["version"], migrated["dependencies"][name])
+                package = json.loads((game / "Framework/packages" / name / "package.json").read_bytes())
+                self.assertEqual(entries[name]["dependencies"], package["dependencies"])
+            self.assertIn(current_ui, entries[prompts]["dependencies"])
+            self.assertNotIn(old, lock.read_text())
+            play["references"][-1] = "AiNative.UnityCore.Input.UI"
             self.assertEqual(json.loads(assembly.read_bytes()), play)
-            before = manifest.read_bytes(), lock.read_bytes()
+            before = manifest.read_bytes(), lock.read_bytes(), assembly.read_bytes()
             run(game, *command)
-            self.assertEqual(before, (manifest.read_bytes(), lock.read_bytes()))
+            self.assertEqual(before, (manifest.read_bytes(), lock.read_bytes(), assembly.read_bytes()))
 
     def test_existing_content_is_preserved(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -105,6 +119,8 @@ class StarterTests(unittest.TestCase):
             self.assertNotIn("com.ainative.unitycore.network", dependencies)
             self.assertNotIn("com.ainative.unity.input", dependencies)
             self.assertNotIn("com.ainative.unity.input.ui", dependencies)
+            self.assertNotIn("com.ainative.unitycore.input", dependencies)
+            self.assertNotIn("com.ainative.unitycore.input.ui", dependencies)
             self.assertFalse(any((game / "Unity/Assets").rglob("AiNative.Input.dll")))
             run(game, "dotnet", "build", "Runner")
             scene = "Unity/Assets/StreamingAssets/game.scenario.json"

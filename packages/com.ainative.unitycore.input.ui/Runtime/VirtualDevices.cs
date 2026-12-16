@@ -8,7 +8,7 @@ using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
-namespace AiNative.Unity.Input.UI
+namespace AiNative.UnityCore.Input.UI
 {
     // 只操作本会话拥有的设备。使用正常的 Input System 更新，不直接调用 UI 回调。
     public sealed class VirtualDevices : IDisposable

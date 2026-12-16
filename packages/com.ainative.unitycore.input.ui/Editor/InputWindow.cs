@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-namespace AiNative.Unity.Input.UI.Editor
+namespace AiNative.UnityCore.Input.UI.Editor
 {
     public sealed partial class InputWindow : EditorWindow
     {

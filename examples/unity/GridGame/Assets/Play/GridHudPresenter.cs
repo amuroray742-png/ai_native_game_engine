@@ -1,5 +1,5 @@
 #nullable enable
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using AiNative.UnityCore.UI;
 using AiNative.Unity.Localization;
 using UnityEngine.UI;

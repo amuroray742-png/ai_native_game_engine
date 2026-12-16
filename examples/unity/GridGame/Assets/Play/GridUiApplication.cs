@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 using AiNative.Input;
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using AiNative.Unity.Localization;
 using System.Threading.Tasks;
 using AiNative.UnityCore;

@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AiNative.UnityCore.Assets;
 using AiNative.UnityCore.Localization.Assets;
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using AiNative.Unity.Localization;
 using AiNative.UnityCore.UI;
 using AiNative.UnityCore.Network;

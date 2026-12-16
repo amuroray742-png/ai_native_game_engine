@@ -9,7 +9,8 @@ import xml.etree.ElementTree as ET
 FEATURES = ("multiplayer", "physics", "localization")
 CORE = "com.ainative.unitycore"
 NETWORK = CORE + ".network"
-LEGACY_INPUT = "com.ainative.unitycore.input"
+INPUT = CORE + ".input"
+INPUT_UI = INPUT + ".ui"
 UNITASK = "com.cysharp.unitask"
 REGISTRY = "https://package.openupm.com"
 MANIFEST = "Unity/Packages/manifest.json"
@@ -29,18 +30,24 @@ def staged(changes, name):
     return json.loads(entry[1]) if entry else read_json(changes.root, name)
 
 
-def migrate_input_package(root, manifest, locked):
-    old = LEGACY_INPUT
+def migrate_input_packages(root, manifest, locked):
     dependencies = manifest["dependencies"]
-    # 只替换指向旧框架目录的本地引用，保留游戏自定义包的来源。
-    path = f"file:../../Framework/packages/{old}"
-    if (dependencies[old] != path or (root / "Unity/Packages" / old).exists() or
-            locked.get(old, {}).get("version", path) != path):
-        raise ValueError(f"Custom {old} reference. Migrate it to com.ainative.unity.input manually. See docs/input.md.")
-    del dependencies[old]
-    locked.pop(old, None)
-    if old in manifest.get("testables", []):
-        manifest["testables"].remove(old)
+    testables = manifest.get("testables", [])
+    for old, new in (("com.ainative.unity.input", INPUT), ("com.ainative.unity.input.ui", INPUT_UI)):
+        if old not in dependencies:
+            continue
+        # 只替换指向旧框架目录的本地引用，保留游戏自定义包的来源。
+        path = f"file:../../Framework/packages/{old}"
+        if (dependencies[old] != path or (root / "Unity/Packages" / old).exists() or
+                locked.get(old, {}).get("version", path) != path):
+            raise ValueError(f"Custom {old} reference. Migrate it to {new} manually. See docs/input.md.")
+        del dependencies[old]
+        locked.pop(old, None)
+        dependencies.setdefault(new, f"file:../../Framework/packages/{new}")
+        if old in testables:
+            testables.remove(old)
+            if new not in testables:
+                testables.append(new)
 
 
 def merge_unity_packages(changes, *, multiplayer):
@@ -69,9 +76,16 @@ def merge_unity_packages(changes, *, multiplayer):
     locked = lock["dependencies"]
     required = {}
     local = [CORE]
-    if LEGACY_INPUT in dependencies:
-        migrate_input_package(root, manifest, locked)
-        local.append("com.ainative.unity.input")
+    migrate_input_packages(root, manifest, locked)
+    # 早期的生命周期包与合并包同名，保留路径并按新的 package.json 刷新锁文件。
+    if INPUT in dependencies or INPUT_UI in dependencies:
+        local.append(INPUT)
+    if INPUT_UI in dependencies:
+        local.append(INPUT_UI)
+    # 本地化输入提示也在锁文件中记录 UI 包名。只刷新框架自带的适配包。
+    prompts = "com.ainative.unity.localization.input"
+    if dependencies.get(prompts) == f"file:../../Framework/packages/{prompts}":
+        local.append(prompts)
     if multiplayer:
         local.extend((NETWORK, CORE + ".assets", CORE + ".ui", "com.ainative.unity.multiplayer"))
     for name in local:
@@ -190,6 +204,10 @@ def update_play_assembly(changes, additions):
     root = changes.root
     asm = read_json(root, ASSEMBLY)
     refs = asm.setdefault("references", [])
+    if "AiNative.Unity.Input.UI" in refs:
+        refs.remove("AiNative.Unity.Input.UI")
+        if "AiNative.UnityCore.Input.UI" not in refs:
+            refs.append("AiNative.UnityCore.Input.UI")
     assemblies = {"AiNative.UnityCore": CORE}
     if "multiplayer" in additions:
         assemblies["AiNative.UnityCore.Network"] = NETWORK
