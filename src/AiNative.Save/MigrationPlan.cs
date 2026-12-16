@@ -47,7 +47,7 @@ namespace AiNative.Save
         }
 
         // Commit checks the exact baseline again after the host prepares its world.
-        public SaveChange Accept() => new SaveChange(_owner, _source, Point, _blocks);
+        public SaveChange Accept() => new SaveChange(_owner, _source, Point, Migrated ? _blocks : null);
     }
 
     public sealed class MigrationPlan

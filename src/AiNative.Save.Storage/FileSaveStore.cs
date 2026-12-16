@@ -50,19 +50,21 @@ namespace AiNative.Save.Storage
         private static SaveManifest? Current(string dir, string profileId)
         {
             SaveManifest? current = null;
-            foreach (string path in Directory.EnumerateFiles(dir, "head-*"))
+            string[] heads = Heads(dir).ToArray();
+            foreach (string path in heads)
             {
-                if (Path.GetFileName(path) != "head-0" && Path.GetFileName(path) != "head-1")
-                {
-                    continue;
-                }
                 SaveManifest manifest = ReadHead(path, dir, profileId);
                 if (current == null || manifest.Image.Revision > current.Image.Revision)
                 {
                     current = manifest;
                 }
             }
-            if (current == null && Directory.EnumerateFiles(dir).Any(path => Path.GetFileName(path).Length == 64))
+            if (heads.Length < 2 && (current?.Image.Revision > 1 || File.Exists(Path.Combine(dir, "paired"))))
+            {
+                throw new InvalidDataException("Missing head requires explicit recovery.");
+            }
+            if (current == null && (Directory.EnumerateFiles(dir).Any(path => Path.GetFileName(path).Length == 64) ||
+                Directory.EnumerateDirectories(dir, "backup-*").Any()))
             {
                 throw new InvalidDataException("Profile objects without a committed head.");
             }
@@ -98,6 +100,10 @@ namespace AiNative.Save.Storage
                     return new SaveResult(SaveStatus.Conflict);
                 }
                 cancellation.ThrowIfCancellationRequested();
+                if (candidate.RequiresBackup && parent != null)
+                {
+                    Backup(dir, parent);
+                }
                 byte[] manifest = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty, (key, bytes) =>
                 {
                     cancellation.ThrowIfCancellationRequested();
@@ -107,9 +113,8 @@ namespace AiNative.Save.Storage
                 string hash = SaveManifest.Digest(manifest);
                 WriteObject(dir, hash, manifest);
                 SaveManifest.Load(dir, candidate.ProfileId, hash);
-                string record = hash + SaveManifest.Digest(Encoding.ASCII.GetBytes(hash));
                 string head = Path.Combine(dir, "head-" + (candidate.Revision % 2));
-                string temp = WriteTemp(dir, Encoding.ASCII.GetBytes(record));
+                string temp = WriteTemp(dir, Record(hash));
                 _checkpoint?.Invoke(PublishStage.BeforePublish);
                 cancellation.ThrowIfCancellationRequested();
                 publishing = true;
@@ -120,6 +125,10 @@ namespace AiNative.Save.Storage
                 else
                 {
                     File.Move(temp, head);
+                }
+                if (candidate.Revision == 2)
+                {
+                    File.WriteAllText(Path.Combine(dir, "paired"), "2");
                 }
                 _checkpoint?.Invoke(PublishStage.Published);
                 return new SaveResult(candidate);

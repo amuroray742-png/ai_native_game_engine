@@ -122,6 +122,76 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public async Task ProtectsThreeGenerationsAndRejectsStaleRollback()
+    {
+        var store = new FileSaveStore(_root);
+        ProfileSession p = (await ProfileSession.CreateProfileAsync(store, Registry, "p")).Session!;
+        for (int i = 1; i <= 5; i++)
+        {
+            Assert.True((await p.CommitAsync(p.Begin(Point).Set(Score, i))).Succeeded);
+        }
+        Assert.True(store.Collect("p") > 0);
+        var options = store.InspectRecovery("p");
+        Assert.Equal(new long[] { 6, 5, 4 }, options.Select(o => o.Image.Revision));
+        await p.CommitAsync(p.Begin(Point).Set(Score, 6));
+        Assert.Equal(SaveStatus.Conflict, store.RestoreConfirmed(options[1]).Status);
+        File.Delete(Path.Combine(_root, "profile-p", "head-1"));
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        Assert.True(store.RestoreConfirmed(store.InspectRecovery("p")[0]).Succeeded);
+        Assert.Equal(5, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
+    }
+
+    [Fact]
+    public async Task IndependentBackupSurvivesBothBrokenHeads()
+    {
+        var store = new FileSaveStore(_root);
+        ProfileSession p = (await ProfileSession.CreateProfileAsync(store, Registry, "p")).Session!;
+        await p.CommitAsync(p.Begin(Point).Set(Score, 7));
+        var v2 = SaveModule<int>.Json("score", 2, SaveScope.Point, i => true);
+        ProfileSession upgraded = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(v2), "p")).Session!;
+        var plan = new MigrationPlan().Upgrade(v2, 1, x => x);
+        var load = await plan.PrepareLoadAsync(upgraded, Point);
+        Assert.True((await upgraded.CommitAsync(load.Candidate!.Accept())).Succeeded);
+        string dir = Path.Combine(_root, "profile-p");
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Score.Encode(7).CopyBytes()));
+        File.WriteAllText(Path.Combine(dir, hash), "bad");
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        RecoveryOption option = Assert.Single(store.InspectRecovery("p"));
+        Assert.True(option.Independent);
+        Assert.True(store.RestoreConfirmed(option).Succeeded);
+        Assert.Equal(7, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
+    }
+
+    [Fact]
+    public async Task RecycledPointCanBeRestoredUntilPurge()
+    {
+        var store = new FileSaveStore(_root);
+        ProfileSession p = (await ProfileSession.CreateProfileAsync(store, Registry, "p")).Session!;
+        await p.CommitAsync(p.Begin(Point).Set(Score, 7).ContinueHere());
+        DateTimeOffset now = DateTimeOffset.UnixEpoch;
+        Assert.True((await p.CommitAsync(p.Begin(Point).Recycle(now))).Succeeded);
+        Assert.Empty(p.ListPoints());
+        Assert.Null(p.ContinuePoint);
+        long expires = now.AddDays(7).ToUnixTimeSeconds();
+        Assert.True((await p.CommitAsync(p.Begin(Point).RestoreRecycled(expires))).Succeeded);
+        Assert.Equal(7, p.Read(Point, Score));
+        await p.CommitAsync(p.Begin(Point).Recycle(now).PurgeExpired(now.AddDays(7)));
+        Assert.Equal(SaveStatus.Conflict, (await p.CommitAsync(p.Begin(Point).RestoreRecycled(expires))).Status);
+    }
+
+    [Fact]
+    public async Task RecycledDataKeepsItsOriginalStructure()
+    {
+        var store = new FileSaveStore(_root);
+        ProfileSession p = (await ProfileSession.CreateProfileAsync(store, Registry, "p")).Session!;
+        await p.CommitAsync(p.Begin(Point).Set(Score, 7));
+        await p.CommitAsync(p.Begin(Point).Recycle(DateTimeOffset.UnixEpoch));
+        ProfileSession next = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Score), "p")).Session!;
+        Assert.True((await next.CommitAsync(next.Begin(Point).RestoreRecycled(604800))).Succeeded);
+        Assert.Equal(SaveStatus.Incompatible, (await new MigrationPlan(2).PrepareLoadAsync(next, Point)).Status);
+    }
+
+    [Fact]
     public async Task NeverRecreatesDamagedProfile()
     {
         var store = new FileSaveStore(_root);

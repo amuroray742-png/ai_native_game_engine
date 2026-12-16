@@ -5,7 +5,7 @@ using System.Text;
 
 namespace AiNative.Save
 {
-    public sealed class SaveChange
+    public sealed partial class SaveChange
     {
         private readonly Dictionary<string, SaveBlock> _blocks;
         internal readonly Dictionary<string, long> Captured = new Dictionary<string, long>();
@@ -23,6 +23,7 @@ namespace AiNative.Save
             Owner = owner;
             Baseline = baseline;
             Point = point;
+            _backup = migrated != null;
             _blocks = new Dictionary<string, SaveBlock>(migrated ?? baseline.Blocks);
         }
 
@@ -74,12 +75,12 @@ namespace AiNative.Save
             string structure = Point.Prefix + "@structure";
             if (_blocks.ContainsKey(Point.Prefix + "@summary"))
             {
-                if (!Baseline.Blocks.ContainsKey(Point.Prefix + "@summary"))
+                if (!_restored && !Baseline.Blocks.ContainsKey(Point.Prefix + "@summary"))
                 {
                     _blocks[structure] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
                 }
                 int version = _blocks.TryGetValue(structure, out SaveBlock metadata) ? metadata.Version : 1;
-                if (version != Owner.Registry.StructureVersion)
+                if (version > Owner.Registry.StructureVersion || (!_restored && version != Owner.Registry.StructureVersion))
                 {
                     Status = SaveStatus.Incompatible;
                 }
@@ -89,7 +90,7 @@ namespace AiNative.Save
             {
                 Status = SaveStatus.Invalid;
             }
-            return Baseline.Next(_blocks);
+            return Baseline.Next(_blocks, _backup);
         }
 
         private void EnsureMutable()
