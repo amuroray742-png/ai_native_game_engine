@@ -1,0 +1,172 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+
+namespace AiNative.Save.Storage
+{
+    public enum PublishStage { BlocksWritten, BeforePublish, Published }
+
+    public sealed partial class FileSaveStore : ISaveStore
+    {
+        private readonly string _root;
+        private readonly Action<PublishStage>? _checkpoint;
+
+        public FileSaveStore(string root, Action<PublishStage>? checkpoint = null)
+        {
+            _root = Path.GetFullPath(root);
+            _checkpoint = checkpoint;
+        }
+
+        private string Folder(string id) => Path.Combine(_root, "profile-" + SaveId.Check(id));
+
+        public SaveResult Read(string profileId)
+        {
+            string dir = Folder(profileId);
+            try
+            {
+                using var lease = Acquire(dir, false);
+                SaveManifest? latest = Current(dir, profileId);
+                return latest == null ? new SaveResult(SaveStatus.NotFound) : new SaveResult(latest.Image);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return new SaveResult(SaveStatus.NotFound);
+            }
+            catch (Exception error) when (IsStorageError(error))
+            {
+                return new SaveResult(Classify(error));
+            }
+        }
+
+        private static FileStream Acquire(string dir, bool write)
+        {
+            // Readers keep a shared lease until all referenced blocks have been copied.
+            return new FileStream(Path.Combine(dir, "lease"), FileMode.OpenOrCreate,
+                write ? FileAccess.ReadWrite : FileAccess.Read, write ? FileShare.None : FileShare.Read);
+        }
+
+        private static SaveManifest? Current(string dir, string profileId)
+        {
+            SaveManifest? current = null;
+            foreach (string path in Directory.EnumerateFiles(dir, "head-*"))
+            {
+                if (Path.GetFileName(path) != "head-0" && Path.GetFileName(path) != "head-1")
+                {
+                    continue;
+                }
+                SaveManifest manifest = ReadHead(path, dir, profileId);
+                if (current == null || manifest.Image.Revision > current.Image.Revision)
+                {
+                    current = manifest;
+                }
+            }
+            if (current == null && Directory.EnumerateFiles(dir).Any(path => Path.GetFileName(path).Length == 64))
+            {
+                throw new InvalidDataException("Profile objects without a committed head.");
+            }
+            return current;
+        }
+
+        private static SaveManifest ReadHead(string path, string dir, string profileId)
+        {
+            string record = File.ReadAllText(path);
+            if (record.Length != 128 || SaveManifest.Digest(Encoding.ASCII.GetBytes(record.Substring(0, 64))) != record.Substring(64))
+            {
+                throw new InvalidDataException();
+            }
+            return SaveManifest.Load(dir, profileId, record.Substring(0, 64));
+        }
+
+        public SaveResult Publish(ProfileImage candidate, Durability durability, CancellationToken cancellation)
+        {
+            if (durability != Durability.Normal)
+            {
+                return new SaveResult(SaveStatus.UnsupportedDurability);
+            }
+            bool publishing = false;
+            string dir = Folder(candidate.ProfileId);
+            try
+            {
+                Directory.CreateDirectory(dir);
+                using var lease = Acquire(dir, true);
+                SaveManifest? parent = Current(dir, candidate.ProfileId);
+                if ((parent?.Image.CommitId ?? Guid.Empty) != candidate.ParentId ||
+                    (parent?.Image.Revision ?? 0) != candidate.Revision - 1)
+                {
+                    return new SaveResult(SaveStatus.Conflict);
+                }
+                cancellation.ThrowIfCancellationRequested();
+                byte[] manifest = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty, (key, bytes) =>
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    WriteObject(dir, key, bytes);
+                });
+                _checkpoint?.Invoke(PublishStage.BlocksWritten);
+                string hash = SaveManifest.Digest(manifest);
+                WriteObject(dir, hash, manifest);
+                SaveManifest.Load(dir, candidate.ProfileId, hash);
+                string record = hash + SaveManifest.Digest(Encoding.ASCII.GetBytes(hash));
+                string head = Path.Combine(dir, "head-" + (candidate.Revision % 2));
+                string temp = WriteTemp(dir, Encoding.ASCII.GetBytes(record));
+                _checkpoint?.Invoke(PublishStage.BeforePublish);
+                cancellation.ThrowIfCancellationRequested();
+                publishing = true;
+                if (File.Exists(head))
+                {
+                    File.Replace(temp, head, null);
+                }
+                else
+                {
+                    File.Move(temp, head);
+                }
+                _checkpoint?.Invoke(PublishStage.Published);
+                return new SaveResult(candidate);
+            }
+            catch (OperationCanceledException) when (!publishing && cancellation.IsCancellationRequested)
+            {
+                return new SaveResult(SaveStatus.Cancelled, candidate.CommitId);
+            }
+            catch (Exception error) when (IsStorageError(error) || (publishing && error is OperationCanceledException))
+            {
+                return new SaveResult(publishing ? SaveStatus.OutcomeUnknown : Classify(error), candidate.CommitId);
+            }
+        }
+
+        private static void WriteObject(string dir, string key, byte[] bytes)
+        {
+            string path = Path.Combine(dir, key);
+            if (File.Exists(path))
+            {
+                if (SaveManifest.Digest(File.ReadAllBytes(path)) != key)
+                {
+                    throw new InvalidDataException();
+                }
+                return;
+            }
+            File.Move(WriteTemp(dir, bytes), path);
+        }
+
+        private static string WriteTemp(string dir, byte[] bytes)
+        {
+            string path = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".tmp");
+            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            stream.Write(bytes, 0, bytes.Length);
+            stream.Flush(true);
+            return path;
+        }
+
+        private static bool IsStorageError(Exception error) =>
+            error is IOException || error is InvalidDataException || error is UnauthorizedAccessException ||
+            error is System.Text.Json.JsonException || error is NotSupportedException;
+
+        private static SaveStatus Classify(Exception error) => error switch
+        {
+            NotSupportedException => SaveStatus.Incompatible,
+            FileNotFoundException or InvalidDataException or System.Text.Json.JsonException => SaveStatus.Corrupt,
+            IOException io when (io.HResult & 0xffff) is 112 or 39 or 28 => SaveStatus.InsufficientSpace,
+            _ => SaveStatus.Unavailable
+        };
+    }
+}

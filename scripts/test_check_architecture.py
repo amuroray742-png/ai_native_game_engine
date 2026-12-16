@@ -42,7 +42,7 @@ class ReferenceTests(unittest.TestCase):
                 path = Path(folder) / f"examples/AiNative.{game}/AiNative.{game}.csproj"
                 path.parent.mkdir(parents=True)
                 path.write_text("<Project/>")
-            for service in ("Input", "Localization", "Save"):
+            for service in ("Input", "Localization", "Save", "Save.Storage"):
                 for project, dependency in ((service, "Hosting"), ("Core", service)):
                     path = Path(folder) / f"src/AiNative.{project}/AiNative.{project}.csproj"
                     path.parent.mkdir(parents=True, exist_ok=True)

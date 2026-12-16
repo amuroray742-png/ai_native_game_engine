@@ -25,3 +25,9 @@ if (opened.Session is ProfileSession session)
 在玩法所有者允许的时机调用 Set，编码结果独立于原对象。修改进度时重新提供摘要，省略则清空旧摘要。关联的共享模块在同一 change 上 Set。不同结构版本必须先迁移。内存存储在实例释放后丢失，不提供强持久化。
 
 运行 `dotnet test tests/AiNative.Save.Tests` 验证核心行为。运行 `python scripts/check_architecture.py` 验证声明依赖。
+
+## 02 文件存储
+
+将内存实例换为 `new FileSaveStore(root)`，每个游戏显式选择自己的根目录。每次提交独占该档案的文件租约，核对父提交和序号，按 SHA-256 复用内容，校验清单后交替替换 head-0 与 head-1。读取时持共享租约并复制数据。只读本机文件系统，依赖同一目录内原子替换与文件共享锁，未验证网络盘。强持久化请求在写入前被拒绝。
+
+`StorageTests.KillWriterAndReopen` 在发布前后分别阻塞子进程，验证竞争写入失败，再由父进程强制结束子进程并重新打开。该用例不模拟设备断电。
