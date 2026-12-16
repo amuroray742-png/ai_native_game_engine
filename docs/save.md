@@ -52,4 +52,4 @@ if (opened.Session is ProfileSession session)
 
 ## 06 模板应用入口
 
-生成的单机和联机项目都由 GameApplication 在首个 GameSessionView 打开时收集模块并启动一次 UnityCore。扩展在 BeforeSceneLoad 注册 Configure 和 ViewReady，游戏场景重载复用启动结果。联机模式另行接管 OpenMenu。常规 prepare 只恢复声明依赖。使用 game.py upgrade 先查看预演，只有明确应用时才迁移可识别的旧入口，遇到定制入口保留源文件并提示差异。
+生成的单机和联机项目都由 GameApplication 在首个 GameSessionView 打开时收集模块并启动一次 UnityCore。扩展在 BeforeSceneLoad 注册 Configure 和 ViewReady，游戏场景重载复用启动结果。联机模式另行接管 OpenMenu。常规 prepare 只恢复声明依赖。从游戏根目录使用目标版本框架的 scripts/game.py upgrade 先查看预演（旧版脚本无法识别新入口），只有明确应用时才迁移可识别的旧入口，遇到定制入口保留源文件并提示差异。
