@@ -64,6 +64,28 @@ class ManifestReadTests(unittest.TestCase):
             local_run.load(path)
 
 
+class SaveFeatureTests(unittest.TestCase):
+    def test_add_and_prepare_save(self):
+        with tempfile.TemporaryDirectory(prefix="save-") as folder:
+            parent = Path(folder).resolve()
+            game = parent / "Story"
+            run(parent, sys.executable, str(ROOT / "scripts/game.py"), "create", str(game),
+                "--non-interactive", "--framework-url", ORIGIN)
+            package = "com.ainative.unitycore.save"
+            manifest = game / "Unity/Packages/manifest.json"
+            self.assertNotIn(package, json.loads(manifest.read_bytes())["dependencies"])
+            run(game, sys.executable, GAME, "add", "save")
+            installed = manifest.read_bytes()
+            self.assertIn(package, json.loads(installed)["dependencies"])
+            self.assertTrue((game / "Unity/Assets/PlayerSave/ScoreProgress.cs").is_file())
+            plugin = game / "Unity/Assets/Plugins/Framework/AiNative.Save.Storage.dll"
+            self.assertTrue(plugin.is_file())
+            plugin.unlink()
+            run(game, sys.executable, GAME, "prepare")
+            self.assertTrue(plugin.is_file())
+            self.assertEqual(installed, manifest.read_bytes())
+
+
 class LocalizationFeatureTests(unittest.TestCase):
     def test_localization_opt_in_and_incremental_install(self):
         with tempfile.TemporaryDirectory(prefix="text-") as folder:
