@@ -127,6 +127,52 @@ namespace AiNative.Save.Tools
         public static ImportPreview Preview(byte[] package, string game, ISaveStore store, string target,
             SaveRegistry registry, Predicate<ProfileImage> validate)
         {
+            string prefix;
+            Dictionary<string, SaveBlock> imported;
+            try
+            {
+                (prefix, imported) = ReadPackage(package, game, registry);
+            }
+            catch (Exception error) when (error is JsonException or FormatException or KeyNotFoundException or
+                InvalidOperationException or ArgumentException or OverflowException)
+            {
+                throw new InvalidDataException("Malformed save package.", error);
+            }
+            SaveResult existing = store.Read(SaveId.Check(target));
+            if (!existing.Succeeded && existing.Status != SaveStatus.NotFound)
+            { throw new IOException(existing.Status.ToString()); }
+            var previous = existing.Image;
+            if (previous != null && !registry.CanOpen(previous))
+            { throw new InvalidDataException("Newer target profile"); }
+            var blocks = new Dictionary<string, SaveBlock>(imported);
+            if (prefix.Length > 0 && previous != null)
+            {
+                foreach (var pair in previous.Blocks)
+                {
+                    if (!pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                    { blocks.Add(pair.Key, pair.Value); }
+                }
+            }
+            if (blocks.TryGetValue("@schema", out var version) && version.Version != registry.StructureVersion)
+            { throw new InvalidDataException("Structure"); }
+            blocks["@schema"] = new SaveBlock(registry.StructureVersion, Array.Empty<byte>());
+            if (blocks.TryGetValue("@continue", out var cursor))
+            {
+                string position = Encoding.UTF8.GetString(cursor.CopyBytes());
+                if (prefix.Length > 0 && position.StartsWith(prefix, StringComparison.Ordinal) && !blocks.ContainsKey(position + "@summary"))
+                { blocks.Remove("@continue"); }
+                else if (!position.StartsWith("points/", StringComparison.Ordinal) || !blocks.ContainsKey(position + "@summary"))
+                { throw new InvalidDataException("Invalid continue point"); }
+            }
+            var candidate = previous?.Next(blocks, true) ?? new ProfileImage(target, Guid.NewGuid(), Guid.Empty, 1, blocks);
+            if (!validate(candidate))
+            { throw new InvalidDataException("Game validation failed"); }
+            return new ImportPreview(store, candidate);
+        }
+
+        private static (string Prefix, Dictionary<string, SaveBlock> Blocks) ReadPackage(
+            byte[] package, string game, SaveRegistry registry)
+        {
             if (package.Length > MaxBytes)
             { throw new InvalidDataException("Package size"); }
             using var envelope = JsonDocument.Parse(package);
@@ -167,36 +213,7 @@ namespace AiNative.Save.Tools
             if (points.Any(p => !imported.ContainsKey(p + "@summary") ||
                 !imported.ContainsKey(p + "@structure") || !modules.Values.Any(m => m.Scope == SaveScope.Point && imported.ContainsKey(p + m.Id))))
             { throw new InvalidDataException("Incomplete point"); }
-            SaveResult existing = store.Read(SaveId.Check(target));
-            if (!existing.Succeeded && existing.Status != SaveStatus.NotFound)
-            { throw new IOException(existing.Status.ToString()); }
-            var previous = existing.Image;
-            if (previous != null && !registry.CanOpen(previous))
-            { throw new InvalidDataException("Newer target profile"); }
-            var blocks = new Dictionary<string, SaveBlock>(imported);
-            if (prefix.Length > 0 && previous != null)
-            {
-                foreach (var pair in previous.Blocks)
-                {
-                    if (!pair.Key.StartsWith(prefix, StringComparison.Ordinal))
-                    { blocks.Add(pair.Key, pair.Value); }
-                }
-            }
-            if (blocks.TryGetValue("@schema", out var version) && version.Version != registry.StructureVersion)
-            { throw new InvalidDataException("Structure"); }
-            blocks["@schema"] = new SaveBlock(registry.StructureVersion, Array.Empty<byte>());
-            if (blocks.TryGetValue("@continue", out var cursor))
-            {
-                string position = Encoding.UTF8.GetString(cursor.CopyBytes());
-                if (prefix.Length > 0 && position.StartsWith(prefix, StringComparison.Ordinal) && !blocks.ContainsKey(position + "@summary"))
-                { blocks.Remove("@continue"); }
-                else if (!position.StartsWith("points/", StringComparison.Ordinal) || !blocks.ContainsKey(position + "@summary"))
-                { throw new InvalidDataException("Invalid continue point"); }
-            }
-            var candidate = previous?.Next(blocks, true) ?? new ProfileImage(target, Guid.NewGuid(), Guid.Empty, 1, blocks);
-            if (!validate(candidate))
-            { throw new InvalidDataException("Game validation failed"); }
-            return new ImportPreview(store, candidate);
+            return (prefix, imported);
         }
 
         private static void Validate(string key, SaveBlock value, int version, Dictionary<string, SaveModule> modules, HashSet<string> points)
