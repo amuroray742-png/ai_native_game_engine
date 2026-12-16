@@ -1,5 +1,7 @@
 """Build an isolated Windows IL2CPP player, migrate V1 via the menu and restart it."""
 from pathlib import Path
+import json
+from verify_save_history import prepare_fixture
 import os
 import shutil
 import subprocess
@@ -59,15 +61,22 @@ def run_checks(folder, output):
                        check=True, env=dict(os.environ, AINATIVE_SAVE_BUILD=kind))
         audit_player(player, kind)
     player = output / "acceptance/Game.exe"
+    fixture = output / "frozen-v1"
+    expected = prepare_fixture(fixture)
     for phase in ("upgrade", "restart", "timing"):
         log = output / f"{phase}.log"
         subprocess.run([str(player), "-batchmode", "-logFile", str(log)], timeout=660 if phase == "timing" else 100, check=True,
-                       env=dict(os.environ, AINATIVE_SAVE_PHASE=phase))
+                       env=dict(os.environ, AINATIVE_SAVE_PHASE=phase, AINATIVE_SAVE_FIXTURE=str(fixture.resolve()),
+                                AINATIVE_SAVE_ARCHIVE=expected["sha256"], AINATIVE_SAVE_EXPECTED=json.dumps(expected)))
         text = log.read_text(errors="replace")
         if "SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text:
             raise RuntimeError(f"Missing success marker in {log}")
+        hits = {"upgrade": ["Load A", "Add point", "Save A"], "restart": ["Continue", "Load B"], "timing": []}
+        if [line[9:] for line in text.splitlines() if line.startswith("SAVE_HIT ")] != hits[phase]:
+            raise RuntimeError(f"Missing UI input evidence for {phase}")
+        if phase == "upgrade" and "SAVE_FROZEN_V1 " + expected["sha256"] not in text:
+            raise RuntimeError("Missing historical file evidence")
         if phase == "timing":
-            import json
             measurements = [json.loads(line.removeprefix("SAVE_PERF ")) for line in text.splitlines()
                             if line.startswith("SAVE_PERF ")]
             if [r["mode"] for r in measurements] != ["full", "incremental"] or any(r["samples"] != 200 for r in measurements):
