@@ -21,7 +21,11 @@ public sealed partial class StorageTests
         {
             Assert.True(File.Exists(Block(value)));
         }
-        Assert.InRange(Directory.EnumerateFiles(Folder).Count(f => Path.GetFileName(f).Length == 64), 6, 10);
+        // Three manifests plus exactly their distinct payloads, including shared timestamps.
+        int referenced = store.InspectRecovery("p").SelectMany(option => option.Image.Blocks.Values)
+            .Select(block => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(block.CopyBytes())))
+            .Distinct().Count();
+        Assert.Equal(3 + referenced, Directory.EnumerateFiles(Folder).Count(f => Path.GetFileName(f).Length == 64));
         Assert.True(store.WrittenBytes > Directory.EnumerateFiles(Folder).Sum(path => new FileInfo(path).Length));
         Assert.Equal(0, store.Collect("p"));
     }
