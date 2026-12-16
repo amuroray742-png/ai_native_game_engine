@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import uuid
 
 from save_release import FIXTURES, REQUIRED, assess, digest, player_report
@@ -30,7 +31,7 @@ class ReleaseTests(unittest.TestCase):
             folder.mkdir()
             inventory = folder / "assemblies.txt"
             inventory.write_text("AiNative.Save.dll\n")
-            identity = {"kind": build, "target": "windows-x64", "probe": build == "acceptance",
+            identity = {"revision": self.commit, "kind": build, "target": "windows-x64", "probe": build == "acceptance",
                         "assembly": self.assembly if build == "ordinary" else "b" * 64,
                         "executable": "c" * 64, "inventory": digest(inventory)}
             (folder / "build.json").write_text(json.dumps(identity))
@@ -99,6 +100,18 @@ class ReleaseTests(unittest.TestCase):
         self.reindex()
         with self.assertRaisesRegex(ValueError, "Missing Player evidence"):
             player_report(self.player)
+
+    def test_relabelling_previous_builds_cannot_change_the_tested_revision(self):
+        self.fixture()
+        (self.player / "framework.txt").write_text("c" * 40)
+        self.reindex()
+        with self.assertRaisesRegex(ValueError, "Wrong build identity"):
+            player_report(self.player)
+        (self.player / "framework.txt").write_text(self.commit)
+        self.player.rename(self.root / "TestResults")
+        with patch("save_release.revision", return_value="c" * 40):
+            with self.assertRaisesRegex(ValueError, "Framework revision"):
+                player_report(self.root)
 
     def test_wrong_revision_and_injected_space_are_not_release_evidence(self):
         self.fixture()

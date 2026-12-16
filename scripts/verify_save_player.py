@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from save_release import REQUIRED, digest
+from save_release import REQUIRED, digest, revision
 from verify_save_history import prepare_fixture
 
 
@@ -53,7 +53,7 @@ def smoke_ordinary(player):
     print("SAVE_ORDINARY_LAUNCHED", body["id"])
 
 
-def audit_player(player, kind):
+def audit_player(player, kind, framework_revision):
     backup = player.parent / "Game_BackUpThisFolder_ButDontShipItWithYourGame"
     managed = {p.name for p in (backup / "Managed").glob("*.dll")}
     if "AiNative.Save.dll" not in managed or managed.intersection({
@@ -66,7 +66,8 @@ def audit_player(player, kind):
     if probe != (kind == "acceptance"):
         raise RuntimeError(f"Unexpected {kind} test controls")
     (player.parent / "assemblies.txt").write_text("\n".join(sorted(managed)) + "\n", encoding="utf-8")
-    build = {"kind": kind, "target": "windows-x64", "probe": probe, "assembly": digest(player.parent / "GameAssembly.dll"),
+    build = {"kind": kind, "target": "windows-x64", "probe": probe, "revision": framework_revision,
+             "assembly": digest(player.parent / "GameAssembly.dll"),
              "executable": digest(player), "inventory": digest(player.parent / "assemblies.txt")}
     (player.parent / "build.json").write_text(json.dumps(build, indent=2) + "\n", encoding="utf-8")
     print(f"SAVE_ISOLATION_OK {kind}")
@@ -94,6 +95,8 @@ def verify(folder):
 
 
 def run_checks(folder, output):
+    sha = revision(folder / "Framework")
+    (output / "framework.txt").write_text(sha + "\n", encoding="ascii")
     subprocess.run(["unity", "test", str(folder / "Unity"), "--mode", "EditMode", "--timeout", "600",
                     "--output", str(output / "editor.xml"), "--format", "json"], check=True)
     import xml.etree.ElementTree as ET
@@ -107,7 +110,9 @@ def run_checks(folder, output):
                         "--execute-method", "SaveAcceptanceBuild.Build", "--timeout", "1800",
                         "--output", str(player), "--format", "json", "--log-file", str(output / f"{kind}.log")],
                        check=True, env=dict(os.environ, AINATIVE_SAVE_BUILD=kind))
-        audit_player(player, kind)
+        if revision(folder / "Framework") != sha:
+            raise RuntimeError("Framework revision changed during the Player build")
+        audit_player(player, kind, sha)
     smoke_ordinary(output / "ordinary/Game.exe")
     player = output / "acceptance/Game.exe"
     fixture = output / "frozen-v1"
@@ -136,9 +141,6 @@ def run_checks(folder, output):
 
 def archive(project, destination):
     destination.mkdir(parents=True, exist_ok=False)
-    if (project / "Framework/.git").exists():
-        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project / "Framework")
-        (destination / "framework.txt").write_bytes(sha)
     folder = project / "TestResults"
     for name in REQUIRED:
         if (folder / name).is_file():

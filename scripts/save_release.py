@@ -59,6 +59,9 @@ def player_report(project):
         for name in REQUIRED:
             if index.get(name) != digest(folder / name):
                 raise ValueError("Missing or changed Player evidence " + name)
+    sha = (folder / "framework.txt").read_text(encoding="ascii").strip()
+    if not re.fullmatch("[a-f0-9]{40}", sha) or (not archived and revision(project / "Framework") != sha):
+        raise ValueError("Framework revision does not match the tested source")
     cases = ET.parse(folder / "editor.xml").findall(".//test-case")
     if not {"LaunchWithReload", "LaunchWithoutReload"} <= {c.get("name") for c in cases if c.get("result") == "Passed"}:
         raise ValueError("Missing Editor launch evidence")
@@ -69,7 +72,8 @@ def player_report(project):
         if "AiNative.Save.dll" not in names or any(n.endswith((".Tools.dll", ".Editor.dll")) for n in names if "Save" in n):
             raise ValueError("Player assembly isolation")
         result = json.loads((folder / build / "build.json").read_bytes())
-        if (result["kind"] != build or result["target"] != "windows-x64" or result["probe"] is not (build == "acceptance")
+        if (result["revision"] != sha or result["kind"] != build or result["target"] != "windows-x64"
+                or result["probe"] is not (build == "acceptance")
                 or result["inventory"] != digest(inventory) or not re.fullmatch("[0-9a-f]{64}", result["assembly"])
                 or not re.fullmatch("[0-9a-f]{64}", result["executable"])):
             raise ValueError("Wrong build identity for " + build)
@@ -96,7 +100,6 @@ def player_report(project):
             raise ValueError("Missing Player evidence for " + phase)
         if phase == "upgrade" and "SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json") not in text:
             raise ValueError("Player used a different historical sample")
-    sha = (project / "framework.txt").read_text().strip() if archived else revision(project / "Framework")
     return {"revision": sha, "modes": ["reload-on", "reload-off"], "builds": list(identities),
             "assemblies": identities, "ordinaryCommit": commit["id"], "timing": timing_report(folder)}
 
