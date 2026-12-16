@@ -48,6 +48,11 @@ def prepare():
                         "-o", publish], cwd=ROOT, check=True)
         subprocess.run(["dotnet", "publish", "src/AiNative.Save.Storage", "-p:RestoreLockedMode=true", "-c", "Release",
                         "-o", publish], cwd=ROOT, check=True)
+        subprocess.run(["dotnet", "publish", "src/AiNative.Save.Tools", "-p:RestoreLockedMode=true", "-c", "Release",
+                        "-o", publish], cwd=ROOT, check=True)
+        editor = target / "Editor"
+        editor.mkdir(exist_ok=True)
+        shutil.copyfile(Path(publish) / "AiNative.Save.Tools.dll", editor / "AiNative.Save.Tools.dll")
         for name in PLUGINS:
             filename = name + ".dll"
             source, dest = Path(publish) / filename, target / filename

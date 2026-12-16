@@ -19,6 +19,7 @@ namespace AiNative.Examples.Runner
 
     internal static class Program
     {
-        private static int Main(string[] args) => new CliRunner(ExampleGames.CreateRegistry()).Run(args, Console.Out, Console.Error);
+        private static int Main(string[] args) =>
+            args.Length > 0 && args[0] == "save" ? SaveCommand.Run(args) : new CliRunner(ExampleGames.CreateRegistry()).Run(args, Console.Out, Console.Error);
     }
 }

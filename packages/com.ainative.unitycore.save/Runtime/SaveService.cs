@@ -36,13 +36,20 @@ namespace AiNative.UnityCore.Save
             _interval = intervalSeconds;
         }
 
+#if UNITY_EDITOR
+        public bool UseTestStore { get; set; }
+#endif
         public string GetModuleName() => "AiNative.UnityCore.Save";
         public void OnRegister(ICore core) => core.RegisterInterface<ISaveService, SaveService>(this);
 
         public UniTask<UniCoreException?> Initialize(ICore core, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            _store = new FileSaveStore(Path.Combine(Application.persistentDataPath, Application.isEditor ? "saves-dev" : "saves", _game));
+            string folder = "saves";
+#if UNITY_EDITOR
+            folder = UseTestStore ? "saves-test" : "saves-dev";
+#endif
+            _store = new FileSaveStore(Path.Combine(Application.persistentDataPath, folder, _game));
             return UniTask.FromResult<UniCoreException?>(null);
         }
 

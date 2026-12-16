@@ -33,12 +33,16 @@ def stage_dependencies(changes, features, additions):
     if "localization" in features:
         projects["AiNative.Localization"] = ("AiNative.Localization",)
     if "save" in features:
+        projects["AiNative.Save.Tools"] = ("AiNative.Save.Tools",)
         projects["AiNative.Save.Storage"] = ("AiNative.Save", "AiNative.Save.Storage")
     managed = {name.casefold() + ".dll" for names in projects.values() for name in names}
     native = {"ainative_jolt.dll": "x86_64", "libainative_jolt.so": "x86_64", "libainative_jolt.dylib": "macOS"}
     for asset in (unity / "Assets").rglob("*"):
         filename = asset.name.casefold()
-        if filename in managed and asset.parent != root / plugins:
+        expected = root / plugins
+        if filename == "ainative.save.tools.dll":
+            expected = expected / "Editor"
+        if filename in managed and asset.parent != expected:
             raise ValueError(f"Duplicate managed Unity plugin: {asset}")
         if "physics" in features and filename in native and asset.parent != root / plugins / native[filename]:
             raise ValueError(f"Duplicate native Unity plugin: {asset}")
@@ -64,11 +68,12 @@ def stage_dependencies(changes, features, additions):
                            cwd=FRAMEWORK, check=True)
             for name in names:
                 dll = name + ".dll"
-                first_install = ((project == "AiNative.Save.Storage" and "save" in additions) or
+                first_install = ((project in ("AiNative.Save.Storage", "AiNative.Save.Tools") and "save" in additions) or
                                  (project == "AiNative.Localization" and "localization" in additions) or
                                  (project == "AiNative.Physics.Jolt" and "physics" in additions) or
                                  (project == "AiNative.Multiplayer.Protocol" and "multiplayer" in additions))
-                changes.write(plugins / dll, (output / dll).read_bytes(), adopt_existing=first_install)
+                folder = plugins / "Editor" if name == "AiNative.Save.Tools" else plugins
+                changes.write(folder / dll, (output / dll).read_bytes(), adopt_existing=first_install)
 
 
 def prepare(unity):
