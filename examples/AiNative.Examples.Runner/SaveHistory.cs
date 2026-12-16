@@ -56,8 +56,9 @@ namespace AiNative.Examples.Runner
             {
                 Guid interrupted = Guid.Parse(args[3]);
                 var files = (FileSaveStore)store;
-                if (files.PendingCommit("player") != interrupted)
-                { throw new InvalidDataException("Expected the interrupted commit receipt."); }
+                // Opening the save for inspection can already have reconciled the receipt.
+                if (files.PendingCommit("player") is Guid pending && pending != interrupted)
+                { throw new InvalidDataException("Unexpected pending commit."); }
                 SaveResult resolved = files.ResolveCommit("player", interrupted);
                 if (resolved.CommitId != interrupted || resolved.Status is not (SaveStatus.Success or SaveStatus.NotFound))
                 { throw new InvalidDataException("Unresolved commit: " + resolved.Status); }
