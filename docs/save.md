@@ -1,0 +1,27 @@
+# 玩家存档使用与验证
+
+[功能设计](save-proposal.md)和[交付计划](save-review.md)描述目标。本文按批次记录代码入口与复验方式，未实测的平台不作发布承诺。
+
+## 01 档案与内存存储
+
+游戏显式声明模块的稳定标识、数据版本和归属。普通 JSON 支持公开字段与属性。裁剪环境优先使用显式编解码器。标识使用小写 ASCII 字母、数字、短横线和下划线，最长 80 字符。下列示例从空内存创建档案，已有档案用 `OpenProfileAsync`，只在明确返回 `NotFound` 时创建。
+
+```csharp
+var score = SaveModule<int>.Json("score", 1, SaveScope.Point, value => value >= 0);
+var registry = new SaveRegistry(score);
+var store = new MemorySaveStore();
+var opened = await ProfileSession.CreateProfileAsync(store, registry, "player");
+if (opened.Session is ProfileSession session)
+{
+    var point = new SavePoint("adventure", "manual");
+    session.MarkChanged(point, score);
+    SaveChange change = session.Begin(point).Set(score, 7).Describe("7").ContinueHere();
+    SaveResult result = await session.CommitAsync(change);
+    // 仅在 result.Succeeded 时确认这次保存。冲突时从最新档案重新采集。
+    await session.CloseAsync();
+}
+```
+
+在玩法所有者允许的时机调用 Set，编码结果独立于原对象。修改进度时重新提供摘要，省略则清空旧摘要。关联的共享模块在同一 change 上 Set。不同结构版本必须先迁移。内存存储在实例释放后丢失，不提供强持久化。
+
+运行 `dotnet test tests/AiNative.Save.Tests` 验证核心行为。运行 `python scripts/check_architecture.py` 验证声明依赖。
