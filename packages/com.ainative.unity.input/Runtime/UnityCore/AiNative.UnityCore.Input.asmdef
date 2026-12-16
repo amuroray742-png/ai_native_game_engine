@@ -1,5 +1,13 @@
 {
   "name": "AiNative.UnityCore.Input",
+  "versionDefines": [
+    {
+      "name": "com.ainative.unitycore",
+      "expression": "0.1.0",
+      "define": "AINATIVE_HAS_UNITYCORE"
+    }
+  ],
+  "defineConstraints": ["AINATIVE_HAS_UNITYCORE"],
   "references": [
     "AiNative.Unity.Input",
     "AiNative.UnityCore",

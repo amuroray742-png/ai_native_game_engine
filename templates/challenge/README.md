@@ -2,6 +2,8 @@
 
 打开 Unity/Assets/Scenes/Main.unity 后按 Play。单机可直接开始，装有联机功能时从菜单选择。两人使用相同玩法，联机端只提交方向，服务器填入真实席位。每个项目只包含所选的那一种规则。
 
+Unity 工程已引用 UnityCore，首次打开时通过 OpenUPM 获取 UniTask。输入包可按 Framework/docs/input.md 接入。
+
 - last-stone 轮流拿一颗或两颗，拿走最后一颗的人获胜。单机共用同一设备，联机按席位行动。
 - relay-run 每半秒经过一面旗。按屏幕提示向右或向左，在 20 秒内通过所有旗子。联机两人共同控制。
 - puck-rush 通过 Push 施加冲量，Brake 施加反向冲量。在 20 秒内将球送至右侧目标，数字为厘米。联机两人共同施力。

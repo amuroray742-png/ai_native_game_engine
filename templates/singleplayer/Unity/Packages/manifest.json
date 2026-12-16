@@ -1,7 +1,15 @@
 {
   "dependencies": {
     "com.ainative.unity": "file:../../Framework/packages/com.ainative.unity",
+    "com.ainative.unitycore": "file:../../Framework/packages/com.ainative.unitycore",
     "com.unity.ugui": "2.0.0",
     "com.unity.test-framework": "1.6.0"
-  }
+  },
+  "scopedRegistries": [
+    {
+      "name": "OpenUPM",
+      "url": "https://package.openupm.com",
+      "scopes": ["com.cysharp.unitask"]
+    }
+  ]
 }

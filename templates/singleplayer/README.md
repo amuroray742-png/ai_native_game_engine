@@ -2,7 +2,7 @@
 
 用 Unity **6000.3.23f1** 打开本仓库的 `Unity/`，双击 `Assets/Scenes/Main.unity`，按 **Play**。安装了联机功能时先在主菜单选择单机。点击 **Add point**，中央的数字从 0 变成 1。创建工具已经准备好了 DLL。
 
-生成项目后可运行 `python Framework/scripts/game.py verify --output TestResults/first`。完整命令和升级预演见 Framework/docs/game-tools.md。
+Unity 工程已引用 UnityCore，首次打开时通过 OpenUPM 获取 UniTask。输入包可按 Framework/docs/input.md 接入。生成项目后可运行 `python Framework/scripts/game.py verify --output TestResults/first`。完整命令和升级预演见 Framework/docs/game-tools.md。
 
 ## 改第一条规则
 

@@ -11,7 +11,7 @@ import game_tools
 import game_upgrade
 
 from new_game import ROOT, create
-from test_new_game import run
+from test_new_game import check_unitycore, run
 
 TOOL = (sys.executable, "Framework/scripts/game.py")
 URL = "https://framework.invalid/game-tools.git"
@@ -43,6 +43,7 @@ class GameToolsTests(unittest.TestCase):
                     game = parent / preset
                     run(parent, sys.executable, str(ROOT / "scripts/game.py"), "create", str(game),
                         "--template", preset, "--mode", "multiplayer", "--non-interactive", "--framework-url", URL)
+                    check_unitycore(self, game)
                     run(game, *TOOL, "doctor", "--headless")
                     linux = subprocess.run([*TOOL, "build", "--target", "linux", "--output", "TestResults/linux"],
                                            capture_output=True, cwd=game)
@@ -105,6 +106,7 @@ class GameToolsTests(unittest.TestCase):
             self.assertEqual(sdk.read_bytes(), custom_sdk)
             self.assertEqual(report["before"]["observation"], 2)
             self.assertEqual(run(game / "Framework", "git", "rev-parse", "HEAD"), target)
+            check_unitycore(self, game)
             self.assertEqual(rules.read_bytes(), custom)
             self.assertTrue(probe.is_file())
 

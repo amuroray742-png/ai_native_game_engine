@@ -1,19 +1,13 @@
 """Stage the optional standalone Unity localization package and its game-owned workbook."""
-import json
 from pathlib import Path
 import re
 import subprocess
 import tempfile
 import uuid
 
-from game_features import ASSEMBLY, MANIFEST, PACKAGE_LOCK, read_json
+from game_features import ASSEMBLY, MANIFEST, PACKAGE_LOCK, read_json, staged
 from localization import TOOL, generate_keys
 from localization_workbooks import compiler
-
-
-def staged(changes, name):
-    entry = changes.edits.get(changes.root / name)
-    return json.loads(entry[1]) if entry else read_json(changes.root, name)
 
 
 def wire(changes):

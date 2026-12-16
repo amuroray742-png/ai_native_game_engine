@@ -21,9 +21,10 @@ def verification_workspace(output):
     return workspace
 
 
-def local_packages(project):
+def local_packages(project, *, dependencies=None):
     packages = project / "Packages"
-    dependencies = json.loads((packages / "manifest.json").read_bytes())["dependencies"]
+    if dependencies is None:
+        dependencies = json.loads((packages / "manifest.json").read_bytes())["dependencies"]
     result = {}
     for name, reference in dependencies.items():
         if not name.startswith("com.ainative."):

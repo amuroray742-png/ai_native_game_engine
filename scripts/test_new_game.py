@@ -20,7 +20,61 @@ def cli(game, *args):
     return json.loads(run(game, "dotnet", "Runner/bin/Debug/net10.0/Runner.dll", *args))
 
 
+def check_unitycore(test, game):
+    packages = game / "Unity/Packages"
+    manifest = json.loads((packages / "manifest.json").read_bytes())
+    locked = json.loads((packages / "packages-lock.json").read_bytes())["dependencies"]
+    core, unitask = "com.ainative.unitycore", "com.cysharp.unitask"
+    path = "file:../../Framework/packages/" + core
+    test.assertEqual(manifest["dependencies"][core], path)
+    test.assertEqual(locked[core]["version"], path)
+    test.assertEqual(locked[core]["dependencies"][unitask], locked[unitask]["version"])
+    test.assertTrue(any(unitask in r["scopes"] and r["url"] == locked[unitask]["url"]
+                        for r in manifest["scopedRegistries"]))
+    assembly = json.loads((game / "Unity/Assets/Game/Game.Play.asmdef").read_bytes())
+    test.assertEqual(assembly["references"].count("AiNative.UnityCore"), 1)
+
+
 class StarterTests(unittest.TestCase):
+    def test_prepare_migrates_only_framework_input_and_preserves_assembly_references(self):
+        with tempfile.TemporaryDirectory(prefix="input-upgrade-") as temp:
+            game = create(Path(temp) / "Game", "https://framework.invalid/sdk.git")
+            packages = game / "Unity/Packages"
+            manifest, lock = packages / "manifest.json", packages / "packages-lock.json"
+            data = json.loads(manifest.read_bytes())
+            locked = json.loads(lock.read_bytes())
+            old, current = "com.ainative.unitycore.input", "com.ainative.unity.input"
+            data["dependencies"][old] = "file:../../CustomInput"
+            data["testables"] = [old, "com.unity.inputsystem"]
+            manifest.write_text(json.dumps(data))
+            command = (sys.executable, "Framework/scripts/game.py", "prepare")
+            before = manifest.read_bytes(), lock.read_bytes()
+            rejected = subprocess.run(command, cwd=game, capture_output=True)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn(b"Custom com.ainative.unitycore.input", rejected.stderr)
+            self.assertEqual(before, (manifest.read_bytes(), lock.read_bytes()))
+
+            data["dependencies"][old] = "file:../../Framework/packages/" + old
+            locked["dependencies"][old] = {"version": data["dependencies"][old], "source": "local"}
+            manifest.write_text(json.dumps(data))
+            lock.write_text(json.dumps(locked))
+            assembly = game / "Unity/Assets/Game/Game.Play.asmdef"
+            play = json.loads(assembly.read_bytes())
+            play["references"].append("AiNative.UnityCore.Input")
+            assembly.write_text(json.dumps(play))
+            run(game, *command)
+            migrated = json.loads(manifest.read_bytes())
+            self.assertNotIn(old, migrated["dependencies"])
+            self.assertEqual(migrated["testables"], ["com.unity.inputsystem"])
+            self.assertEqual(migrated["dependencies"][current], "file:../../Framework/packages/" + current)
+            entries = json.loads(lock.read_bytes())["dependencies"]
+            self.assertNotIn(old, entries)
+            self.assertEqual(entries[current]["version"], migrated["dependencies"][current])
+            self.assertEqual(json.loads(assembly.read_bytes()), play)
+            before = manifest.read_bytes(), lock.read_bytes()
+            run(game, *command)
+            self.assertEqual(before, (manifest.read_bytes(), lock.read_bytes()))
+
     def test_existing_content_is_preserved(self):
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp)
@@ -46,7 +100,9 @@ class StarterTests(unittest.TestCase):
             self.assertEqual(run(game, "git", "rev-parse", ":Framework"), revision)
             self.assertEqual(run(game, "git", "config", "-f", ".gitmodules", "submodule.Framework.url"), upstream)
             self.assertTrue((game / "Unity/Assets/Plugins/Framework/AiNative.Hosting.dll").is_file())
+            check_unitycore(self, game)
             dependencies = json.loads((game / "Unity/Packages/manifest.json").read_bytes())["dependencies"]
+            self.assertNotIn("com.ainative.unitycore.network", dependencies)
             self.assertNotIn("com.ainative.unity.input", dependencies)
             self.assertNotIn("com.ainative.unity.input.ui", dependencies)
             self.assertFalse(any((game / "Unity/Assets").rglob("AiNative.Input.dll")))
@@ -74,6 +130,7 @@ class StarterTests(unittest.TestCase):
                 "clone", "--recurse-submodules", "--", str(game), str(clone))
             self.assertFalse((clone / "Unity/Assets/Plugins/Framework/AiNative.Hosting.dll").exists())
             run(clone, sys.executable, "Framework/scripts/prepare_game.py", "Unity")
+            check_unitycore(self, clone)
             run(clone, "dotnet", "build", "Runner")
             self.assertEqual(cli(clone, "run", "--scenario", scene, "--seed", "0", *command)["observation"], 2)
             self.assertEqual(run(clone, "git", "status", "--porcelain"), "")

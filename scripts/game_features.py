@@ -1,4 +1,4 @@
-"""Add the project-owned integration files for optional game dependencies."""
+"""Prepare UnityCore for every game and install optional game dependencies."""
 import hashlib
 from game_template import adapt_entry
 import json
@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 FEATURES = ("multiplayer", "physics", "localization")
 CORE = "com.ainative.unitycore"
 NETWORK = CORE + ".network"
+LEGACY_INPUT = "com.ainative.unitycore.input"
 UNITASK = "com.cysharp.unitask"
 REGISTRY = "https://package.openupm.com"
 MANIFEST = "Unity/Packages/manifest.json"
@@ -23,7 +24,26 @@ def read_json(root, path):
         raise ValueError(f"Invalid JSON in {path}: {error}") from error
 
 
-def merge_network_packages(changes):
+def staged(changes, name):
+    entry = changes.edits.get(changes.root / name)
+    return json.loads(entry[1]) if entry else read_json(changes.root, name)
+
+
+def migrate_input_package(root, manifest, locked):
+    old = LEGACY_INPUT
+    dependencies = manifest["dependencies"]
+    # 只替换指向旧框架目录的本地引用，保留游戏自定义包的来源。
+    path = f"file:../../Framework/packages/{old}"
+    if (dependencies[old] != path or (root / "Unity/Packages" / old).exists() or
+            locked.get(old, {}).get("version", path) != path):
+        raise ValueError(f"Custom {old} reference. Migrate it to com.ainative.unity.input manually. See docs/input.md.")
+    del dependencies[old]
+    locked.pop(old, None)
+    if old in manifest.get("testables", []):
+        manifest["testables"].remove(old)
+
+
+def merge_unity_packages(changes, *, multiplayer):
     root = changes.root
     packages = root / "Framework/packages"
     manifest = read_json(root, MANIFEST)
@@ -48,7 +68,13 @@ def merge_network_packages(changes):
     lock = read_json(root, PACKAGE_LOCK) if lock_path.exists() else {"dependencies": {}}
     locked = lock["dependencies"]
     required = {}
-    for name in (CORE, NETWORK, CORE + ".assets", CORE + ".ui", "com.ainative.unity.multiplayer"):
+    local = [CORE]
+    if LEGACY_INPUT in dependencies:
+        migrate_input_package(root, manifest, locked)
+        local.append("com.ainative.unity.input")
+    if multiplayer:
+        local.extend((NETWORK, CORE + ".assets", CORE + ".ui", "com.ainative.unity.multiplayer"))
+    for name in local:
         path = f"file:../../Framework/packages/{name}"
         current = dependencies.get(name, path)
         if (not isinstance(current, str) or not current.startswith("file:") or
@@ -58,24 +84,27 @@ def merge_network_packages(changes):
         deps = read_json(packages / name, "package.json")["dependencies"]
         dependencies[name] = current
         required[name] = dict(version=current, depth=0, source="local", dependencies=deps)
-    # 集中记录框架包，使恢复被移除的条目后能重现已提交的清单。
-    for name in required:
-        dependencies[name] = dependencies.pop(name)
-    assets = required[CORE + ".assets"]["dependencies"]
-    network = required[NETWORK]["dependencies"]
-    for name, source, deps in ((UNITASK, "registry", network),
-                               ("com.unity.modules.unitywebrequest", "builtin", network),
-                               ("com.unity.modules.assetbundle", "builtin", assets),
-                               ("com.unity.scriptablebuildpipeline", "registry", assets)):
+    external = [(UNITASK, "registry", required[CORE]["dependencies"])]
+    if multiplayer:
+        # 集中记录联机包，使恢复被移除的条目后能重现已提交的清单。
+        for name in local:
+            dependencies[name] = dependencies.pop(name)
+        assets = required[CORE + ".assets"]["dependencies"]
+        network = required[NETWORK]["dependencies"]
+        external.extend([("com.unity.modules.unitywebrequest", "builtin", network),
+                         ("com.unity.modules.assetbundle", "builtin", assets),
+                         ("com.unity.scriptablebuildpipeline", "registry", assets)])
+    for name, source, deps in external:
         version = deps[name]
         if name in dependencies and dependencies[name] != version:
             raise ValueError(f"{MANIFEST}: {name} requires {version}, found {dependencies[name]}")
         required[name] = dict(version=version, depth=0 if name in dependencies else 1,
                               source=source, dependencies={})
     required[UNITASK]["url"] = REGISTRY
-    pipeline = required["com.unity.scriptablebuildpipeline"]
-    pipeline.update(url="https://packages.unity.com",
-                    dependencies={"com.unity.test-framework": "1.4.5", "com.unity.modules.assetbundle": "1.0.0"})
+    if multiplayer:
+        pipeline = required["com.unity.scriptablebuildpipeline"]
+        pipeline.update(url="https://packages.unity.com",
+                        dependencies={"com.unity.test-framework": "1.4.5", "com.unity.modules.assetbundle": "1.0.0"})
     for name, entry in required.items():
         previous = locked.get(name, {})
         for key in ("version", "source", "url"):
@@ -155,25 +184,31 @@ def install_features(changes, features):
                 original = (root / path).read_bytes().replace(b"\r\n", b"\n")
                 if hashlib.sha256(original).hexdigest() == original_hash:
                     changes.write(path, (root / "Framework/templates/singleplayer" / path).read_bytes())
-        merge_network_packages(changes)
 
+
+def update_play_assembly(changes, additions):
+    root = changes.root
     asm = read_json(root, ASSEMBLY)
-    if "multiplayer" in features:
-        refs = asm["references"]
-        names = ("AiNative.UnityCore", "AiNative.UnityCore.Network", "UniTask")
-        if any(ref.startswith("GUID:") for ref in refs):
-            # UniTask 的运行时 .asmdef GUID 由包版本锁定。
-            guids = []
-            for package in (CORE, NETWORK):
-                meta, = (root / "Framework/packages" / package / "Runtime").glob("*.asmdef.meta")
-                guids.append(re.search(r"^guid: (\w+)", meta.read_text(), re.MULTILINE)[1])
-            names = [f"GUID:{guid}" for guid in (*guids, "f51ebe6a0ceec4240a699833d6309b23")]
-        refs.extend(name for name in names if name not in refs)
-    if asm.get("overrideReferences"):
+    refs = asm.setdefault("references", [])
+    assemblies = {"AiNative.UnityCore": CORE}
+    if "multiplayer" in additions:
+        assemblies["AiNative.UnityCore.Network"] = NETWORK
+    use_guids = any(ref.startswith("GUID:") for ref in refs)
+    names = []
+    for name, package in assemblies.items():
+        if use_guids:
+            meta = root / "Framework/packages" / package / "Runtime" / (name + ".asmdef.meta")
+            name = "GUID:" + re.search(r"^guid: (\w+)", meta.read_text(), re.MULTILINE)[1]
+        names.append(name)
+    if "multiplayer" in additions:
+        # UniTask 的运行时 .asmdef GUID 由包版本锁定。
+        names.append("GUID:f51ebe6a0ceec4240a699833d6309b23" if use_guids else "UniTask")
+    refs.extend(name for name in names if name not in refs)
+    if asm.get("overrideReferences") and additions:
         dlls = asm.setdefault("precompiledReferences", [])
-        if "physics" in features:
+        if "physics" in additions:
             dlls.extend(n for n in ("AiNative.Physics.dll", "AiNative.Physics.Jolt.dll") if n not in dlls)
-        if "multiplayer" in features:
+        if "multiplayer" in additions:
             dlls.extend(n for n in ("AiNative.Multiplayer.Protocol.dll", "Google.Protobuf.dll") if n not in dlls)
     if asm != read_json(root, ASSEMBLY):
         changes.json(ASSEMBLY, asm)

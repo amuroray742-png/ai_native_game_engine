@@ -7,6 +7,20 @@ import unittest
 from unity_packages import copy_verification_project, local_packages
 
 
+class InputPackageTests(unittest.TestCase):
+    def test_input_package_keeps_unitycore_optional(self):
+        package = Path(__file__).resolve().parents[1] / "packages/com.ainative.unity.input"
+        dependencies = json.loads((package / "package.json").read_bytes())["dependencies"]
+        self.assertEqual(set(dependencies), {"com.unity.inputsystem", "com.unity.modules.jsonserialize"})
+        assemblies = [json.loads(path.read_bytes()) for path in (package / "Runtime").rglob("*.asmdef")]
+        self.assertCountEqual([asm["name"] for asm in assemblies], ["AiNative.Unity.Input", "AiNative.UnityCore.Input"])
+        adapter = next(asm for asm in assemblies if asm["name"] == "AiNative.UnityCore.Input")
+        self.assertIn("AiNative.Unity.Input", adapter["references"])
+        self.assertIn("AiNative.UnityCore", adapter["references"])
+        symbols = {item["define"] for item in adapter["versionDefines"] if item["name"] == "com.ainative.unitycore"}
+        self.assertTrue(symbols.intersection(adapter["defineConstraints"]))
+
+
 class LocalPackageTests(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.TemporaryDirectory(prefix="ainative-package-test-")
