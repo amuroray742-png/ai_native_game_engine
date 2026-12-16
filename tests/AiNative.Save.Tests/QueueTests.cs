@@ -80,6 +80,23 @@ public sealed class QueueTests
     }
 
     [Fact]
+    public async Task ExplicitDiscardLeavesOtherFailedTargetsVisible()
+    {
+        var store = new MemorySaveStore();
+        var shared = SaveModule<int>.Json("best", 1, SaveScope.Shared, i => i >= 0);
+        var session = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(Score, shared), "p")).Session!;
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        var other = new SavePoint("run", "other");
+        await session.CommitAsync(session.Begin(other).Set(Score, 9));
+        await session.CommitAsync(session.Begin(Point).Set(Score, 7).Set(shared, 9).ContinueHere());
+        await session.FlushAsync();
+        Assert.True(session.DiscardFailed(Point));
+        Assert.Equal(Score.Key(other), Assert.Single(session.DirtyKeys));
+        Assert.True(session.DiscardFailed(other));
+        Assert.Equal(SaveStatus.Success, await session.FlushAsync());
+    }
+
+    [Fact]
     public async Task CheckStoreBeforeInstallingAndKeepOldSessionIfInstallationFails()
     {
         var store = new MemorySaveStore();

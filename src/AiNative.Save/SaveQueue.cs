@@ -44,7 +44,7 @@ namespace AiNative.Save
         private Task _drain = Task.CompletedTask;
         private bool _draining;
         private volatile bool _closing;
-        private readonly Dictionary<string, SaveStatus> _failed = new Dictionary<string, SaveStatus>();
+        private readonly Dictionary<string, (string Target, SaveStatus Status)> _failed = new();
         private const int Capacity = 16;
         public int ConsecutiveFailures { get; private set; }
         public DateTimeOffset? LastSavedUtc { get; private set; }
@@ -60,6 +60,26 @@ namespace AiNative.Save
                     return _versions.Where(p => !_saved.TryGetValue(p.Key, out long v) || v != p.Value)
                         .Select(p => p.Key).Union(_failed.Keys).ToArray();
                 }
+            }
+        }
+
+        /// <summary>Only the owner may explicitly abandon an unsuccessful point write.</summary>
+        public bool DiscardFailed(SavePoint point)
+        {
+            lock (_queue)
+            {
+                if (_draining || _unknown != null || IsClosed)
+                { return false; }
+                lock (_versions)
+                {
+                    foreach (string key in _failed.Where(p => p.Value.Target == point.Prefix).Select(p => p.Key).ToArray())
+                    {
+                        _failed.Remove(key);
+                    }
+                    if (_failed.Count == 0 && LastStatus != SaveStatus.Success)
+                    { LastStatus = null; }
+                }
+                return true;
             }
         }
 
@@ -185,7 +205,7 @@ namespace AiNative.Save
             {
                 foreach (string key in pending.Change.PendingKeys())
                 {
-                    _failed[key] = status;
+                    _failed[key] = (pending.Change.Point.Prefix, status);
                 }
             }
         }
@@ -312,7 +332,7 @@ namespace AiNative.Save
             {
                 if (_failed.Count != 0)
                 {
-                    return _failed.Values.First();
+                    return _failed.Values.First().Status;
                 }
                 return DirtyKeys.Count > 0 ? SaveStatus.Busy : SaveStatus.Success;
             }
