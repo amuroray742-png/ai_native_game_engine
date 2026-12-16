@@ -37,6 +37,9 @@ namespace AiNative.Save
                 (!(_store is MemorySaveStore) || _store.Read(baseline.ProfileId).CommitId == baseline.CommitId);
         }
 
+        public Task<bool> IsCurrentAsync(CancellationToken cancellation = default) =>
+            CheckBaselineAsync(_image, cancellation);
+
         internal async Task<bool> CheckBaselineAsync(ProfileImage baseline, CancellationToken cancellation)
         {
             if (!Matches(baseline))

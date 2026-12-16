@@ -73,7 +73,10 @@ namespace AiNative.UnityCore.Save
             var root = new GameObject("Player saves");
             UnityEngine.Object.DontDestroyOnLoad(root);
             _events = root.AddComponent<SaveLifecycle>();
-            _events.Bind(_interval, () => SaveRequested?.Invoke());
+            _events.Bind(_interval, () =>
+            {
+                if (!_opening && !_quitting && !_quitApproved) { SaveRequested?.Invoke(); }
+            });
             _quitting = _quitApproved = false;
 #if !UNITY_EDITOR
             Application.wantsToQuit += WantsToQuit;
@@ -88,7 +91,7 @@ namespace AiNative.UnityCore.Save
             Func<ProfileSession, Task<SaveStatus>>? prepare = null, Action<ProfileSession>? install = null)
         {
             if (_store == null) { return SaveStatus.Closed; }
-            if (_opening) { return SaveStatus.Busy; }
+            if (_opening || _quitting || _quitApproved) { return SaveStatus.Busy; }
             _opening = true;
             int generation = _generation;
             FileSaveStore store = _store;
@@ -125,8 +128,9 @@ namespace AiNative.UnityCore.Save
                 }
                 if (Current != null && Current != next)
                 {
-                    return await Current.CloseAsync(beforeClose: Install);
+                    return await Current.CloseAsync(beforeClose: Install, validateReplacement: () => next.IsCurrentAsync());
                 }
+                if (!await next.IsCurrentAsync()) { return SaveStatus.Conflict; }
                 Install();
                 return SaveStatus.Success;
             }
