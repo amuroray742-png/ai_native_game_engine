@@ -31,3 +31,9 @@ if (opened.Session is ProfileSession session)
 将内存实例换为 `new FileSaveStore(root)`，每个游戏显式选择自己的根目录。每次提交独占该档案的文件租约，核对父提交和序号，按 SHA-256 复用内容，校验清单后交替替换 head-0 与 head-1。读取时持共享租约并复制数据。只读本机文件系统，依赖同一目录内原子替换与文件共享锁，未验证网络盘。强持久化请求在写入前被拒绝。
 
 `StorageTests.KillWriterAndReopen` 在发布前后分别阻塞子进程，验证竞争写入失败，再由父进程强制结束子进程并重新打开。该用例不模拟设备断电。
+
+## 03 迁移与配置校验
+
+以 `new SaveRegistry(2, score, wallet)` 声明结构版本，使用相同目标版本的 `MigrationPlan`。每个 Restructure 步骤负责一次结构升级，声明要读取、移除和写入的模块。Upgrade 每次只提高一个模块版本。转换后统一校验当前点、共享模块和游戏提供的引用约束。旧摘要在迁移后清空，由游戏重新提供。
+
+`PrepareLoadAsync` 只在副本上执行。游戏准备资源后再核对候选的 IsCurrent，成功安装后通过 Accept 生成待提交变化。旧版不能写入曾被更高结构版本更新的档案。补偿使用稳定的业务标识和 CompensateOnce。批量处理不同点时，每次从最新提交重新准备。参见[跨点补偿及跳版本测试](../tests/AiNative.Save.Tests/MigrationTests.cs)。
