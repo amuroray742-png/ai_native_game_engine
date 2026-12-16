@@ -51,8 +51,10 @@ namespace AiNative.Save.Tools
                 }
                 else if (p.PropertyType == typeof(int) || p.PropertyType == typeof(long))
                 {
-                    if (field.Min != long.MinValue) { bounds.Append(FormattableString.Invariant($"value.@{p.Name} >= {field.Min}L && ")); }
-                    if (field.Max != long.MaxValue) { bounds.Append(FormattableString.Invariant($"value.@{p.Name} <= {field.Max}L && ")); }
+                    if (field.Min != long.MinValue)
+                    { bounds.Append(FormattableString.Invariant($"value.@{p.Name} >= {field.Min}L && ")); }
+                    if (field.Max != long.MaxValue)
+                    { bounds.Append(FormattableString.Invariant($"value.@{p.Name} <= {field.Max}L && ")); }
                 }
                 encode.Append($"                writer.{write}(\"{field.Name}\", data.@{p.Name});\n");
                 decode.Append($"                @{p.Name} = root.GetProperty(\"{field.Name}\").{read},\n");
