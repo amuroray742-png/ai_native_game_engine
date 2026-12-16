@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using AiNative.Save.Storage;
 using AiNative.Save.Tools;
@@ -83,8 +84,18 @@ namespace AiNative.Save.Tests
                 {
                     Assert.True(SavePackage.Preview(pack, "basic", store, "new", modules, _ => true).Apply().Succeeded);
                 }
-                pack[12] = pack[12] == 'a' ? (byte)'b' : (byte)'a';
-                Assert.Throws<InvalidDataException>(() => Preview());
+                using var envelope = JsonDocument.Parse(pack);
+                Guid baseline = store.Read("target").CommitId;
+                byte[] body = envelope.RootElement.GetProperty("body").GetBytesFromBase64();
+                pack = JsonSerializer.SerializeToUtf8Bytes(new { digest = "changed", body });
+                Assert.Equal("Checksum", Assert.Throws<InvalidDataException>(() => Preview()).Message);
+                Assert.Equal(baseline, store.Read("target").CommitId);
+                foreach (string invalid in new[] { "{", "{\"digest\":\"\\a\"}", "{}", "{\"body\":\"!\"}", "[]" })
+                {
+                    pack = Encoding.UTF8.GetBytes(invalid);
+                    Assert.Throws<InvalidDataException>(() => Preview());
+                    Assert.Equal(baseline, store.Read("target").CommitId);
+                }
             }
             finally { if (Directory.Exists(directory)) { Directory.Delete(directory, true); } }
         }
