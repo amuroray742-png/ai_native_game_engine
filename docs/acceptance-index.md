@@ -2,7 +2,7 @@ Warning: truncated output (original token count: 12361)
 Total output lines: 264
 [配置构建与运行时验收](configuration.md#验收)
 
-[玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告)
+[玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告) · [按目标平台检查发布证据](save-tools.md#分平台发布判定)
 
 
 # 当前验收总索引
