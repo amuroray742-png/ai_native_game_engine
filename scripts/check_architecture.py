@@ -12,6 +12,7 @@ PROJECTS = {
     "Input.Tool": ("Input", "Config.Tool"),
     "Config": (),
     "Save": (),
+    "Save.Tools": ("Save",),
     "Save.Storage": ("Save",),
     "Config.Tool": ("Config", "Localization"),
     "Localization": (),

@@ -16,6 +16,8 @@ def verify(folder):
     (assets / "Editor").mkdir(exist_ok=True)
     shutil.copy(root / "tests/scaffold/SavePlayerProbe.cs", assets / "PlayerSave")
     shutil.copy(root / "tests/scaffold/SaveAcceptanceBuild.cs", assets / "Editor")
+    for name in ("SaveSample.cs", "SaveSampleCodec.cs"):
+        shutil.copy(root / "tests/scaffold" / name, assets / "PlayerSave")
     output = folder / "TestResults"
     output.mkdir(exist_ok=True)
     player = output / "Player/Game.exe"
@@ -26,7 +28,8 @@ def verify(folder):
         log = output / f"{phase}.log"
         subprocess.run([str(player), "-batchmode", "-logFile", str(log)], timeout=100, check=True,
                        env=dict(os.environ, AINATIVE_SAVE_PHASE=phase))
-        if "SAVE_OK " + phase not in log.read_text(errors="replace"):
+        text = log.read_text(errors="replace")
+        if "SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text:
             raise RuntimeError(f"Missing success marker in {log}")
         print("SAVE_OK", phase)
 

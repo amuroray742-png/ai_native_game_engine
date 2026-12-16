@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+
+namespace AiNative.Save.Tools
+{
+    public sealed class ImportPreview
+    {
+        private readonly ISaveStore _store;
+        public ProfileImage Candidate { get; }
+        public bool ReplacesExisting => Candidate.RequiresBackup;
+
+        internal ImportPreview(ISaveStore store, ProfileImage image)
+        {
+            _store = store;
+            Candidate = image;
+        }
+
+        // The store must protect a replacement under the same write lease as publication.
+        public SaveResult Apply(bool confirmReplacement = false) =>
+            ReplacesExisting && !confirmReplacement ? new SaveResult(SaveStatus.Conflict) :
+            _store.Publish(Candidate, Durability.Normal, CancellationToken.None);
+    }
+
+    public static class SavePackage
+    {
+        private const int MaxBytes = 32 * 1024 * 1024;
+
+        public static string Diagnostics(ProfileImage image) =>
+            JsonSerializer.Serialize(new { image.Revision, Blocks = image.Blocks.Count, Bytes = image.Blocks.Values.Sum(x => (long)x.Size) });
+
+        private static string Hash(byte[] data)
+        {
+            using var sha = SHA256.Create();
+            return Convert.ToBase64String(sha.ComputeHash(data));
+        }
+
+        public static byte[] Export(ProfileImage image, string game, string? slot = null, string? point = null)
+        {
+            if (slot == null && point != null)
+            { throw new ArgumentException(nameof(slot)); }
+            string prefix = slot == null ? "" : "points/" + SaveId.Check(slot) + "/" + (point == null ? "" : SaveId.Check(point) + "/");
+            using var stream = new MemoryStream();
+            using (var w = new Utf8JsonWriter(stream))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("format", 1);
+                w.WriteString("game", SaveId.Check(game));
+                w.WriteString("prefix", prefix);
+                w.WriteStartObject("blocks");
+                foreach (var pair in image.Blocks.OrderBy(x => x.Key, StringComparer.Ordinal))
+                {
+                    if (!pair.Key.StartsWith(prefix, StringComparison.Ordinal) || pair.Key.StartsWith("trash/", StringComparison.Ordinal))
+                    { continue; }
+                    w.WriteStartObject(pair.Key);
+                    w.WriteNumber("version", pair.Value.Version);
+                    w.WriteBase64String("data", pair.Value.CopyBytes());
+                    w.WriteEndObject();
+                }
+                w.WriteEndObject();
+                w.WriteEndObject();
+            }
+            byte[] body = stream.ToArray();
+            byte[] package = JsonSerializer.SerializeToUtf8Bytes(new { digest = Hash(body), body });
+            if (package.Length > MaxBytes)
+            { throw new InvalidDataException("Package size"); }
+            return package;
+        }
+
+        // Accept only registered, current-version data. The game checks references and cross-module rules.
+        public static ImportPreview Preview(byte[] package, string game, ISaveStore store, string target,
+            SaveRegistry registry, Predicate<ProfileImage> validate)
+        {
+            if (package.Length > MaxBytes)
+            { throw new InvalidDataException("Package size"); }
+            using var envelope = JsonDocument.Parse(package);
+            var root = envelope.RootElement;
+            byte[] bytes = root.GetProperty("body").GetBytesFromBase64();
+            if (Hash(bytes) != root.GetProperty("digest").GetString())
+            { throw new InvalidDataException("Checksum"); }
+            using var data = JsonDocument.Parse(bytes);
+            var content = data.RootElement;
+            if (content.GetProperty("format").GetInt32() != 1 || content.GetProperty("game").GetString() != SaveId.Check(game))
+            { throw new InvalidDataException("Wrong game or version"); }
+            string prefix = content.GetProperty("prefix").GetString() ?? throw new InvalidDataException();
+            if (prefix.Length != 0)
+            {
+                string[] parts = prefix.Split('/');
+                if (parts.Length is < 3 or > 4 || parts[0] != "points" || parts[parts.Length - 1] != "")
+                { throw new InvalidDataException("Scope"); }
+                SaveId.Check(parts[1]);
+                if (parts.Length == 4)
+                { SaveId.Check(parts[2]); }
+            }
+            var imported = new Dictionary<string, SaveBlock>(StringComparer.Ordinal);
+            var points = new HashSet<string>(StringComparer.Ordinal);
+            var modules = registry.Modules.ToDictionary(m => m.Id);
+            foreach (var property in content.GetProperty("blocks").EnumerateObject())
+            {
+                string key = property.Name;
+                if (!key.StartsWith(prefix, StringComparison.Ordinal))
+                { throw new InvalidDataException("Outside scope"); }
+                var block = new SaveBlock(property.Value.GetProperty("version").GetInt32(),
+                    property.Value.GetProperty("data").GetBytesFromBase64());
+                Validate(key, block, registry.StructureVersion, modules, points);
+                imported.Add(key, block);
+            }
+            if (points.Count == 0 || points.Any(p => !imported.ContainsKey(p + "@summary") ||
+                !imported.ContainsKey(p + "@structure") || !modules.Values.Any(m => m.Scope == SaveScope.Point && imported.ContainsKey(p + m.Id))))
+            { throw new InvalidDataException("Incomplete point"); }
+            SaveResult existing = store.Read(SaveId.Check(target));
+            if (!existing.Succeeded && existing.Status != SaveStatus.NotFound)
+            { throw new IOException(existing.Status.ToString()); }
+            var previous = existing.Image;
+            var blocks = new Dictionary<string, SaveBlock>(imported);
+            if (prefix.Length > 0 && previous != null)
+            {
+                foreach (var pair in previous.Blocks)
+                {
+                    if (!pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                    { blocks.Add(pair.Key, pair.Value); }
+                }
+            }
+            if (blocks.TryGetValue("@schema", out var version) && version.Version != registry.StructureVersion)
+            { throw new InvalidDataException("Structure"); }
+            blocks["@schema"] = new SaveBlock(registry.StructureVersion, Array.Empty<byte>());
+            if (blocks.TryGetValue("@continue", out var cursor))
+            {
+                string position = Encoding.UTF8.GetString(cursor.CopyBytes());
+                if (prefix.Length > 0 && position.StartsWith(prefix, StringComparison.Ordinal) && !blocks.ContainsKey(position + "@summary"))
+                { blocks.Remove("@continue"); }
+                else if (!position.StartsWith("points/", StringComparison.Ordinal) || !blocks.ContainsKey(position + "@summary"))
+                { throw new InvalidDataException("Invalid continue point"); }
+            }
+            var candidate = previous?.Next(blocks, true) ?? new ProfileImage(target, Guid.NewGuid(), Guid.Empty, 1, blocks);
+            if (!validate(candidate))
+            { throw new InvalidDataException("Game validation failed"); }
+            return new ImportPreview(store, candidate);
+        }
+
+        private static void Validate(string key, SaveBlock value, int version, Dictionary<string, SaveModule> modules, HashSet<string> points)
+        {
+            string[] parts = key.Split('/');
+            if (key == "@schema" && value.Version == version && value.Size == 0)
+            { return; }
+            if (key == "@continue" && value.Version == 1)
+            { return; }
+            if (parts.Length == 2 && parts[0] == "@awards" && value.Version == 1 && value.Size == 0)
+            { SaveId.Check(parts[1]); return; }
+            if (parts.Length == 4 && parts[0] == "points")
+            {
+                var point = new SavePoint(parts[1], parts[2]);
+                points.Add(point.Prefix);
+                if (parts[3] == "@summary" && value.Version == 1 && value.Size <= 4096)
+                { return; }
+                if (parts[3] == "@structure" && value.Version == version && value.Size == 0)
+                { return; }
+                if (modules.TryGetValue(parts[3], out var data) && data.Scope == SaveScope.Point)
+                { data.Validate(value); return; }
+            }
+            if (parts.Length == 2 && modules.TryGetValue(parts[1], out var shared) &&
+                shared.Scope != SaveScope.Point && shared.Key(new SavePoint("unused", "unused")) == key)
+            { shared.Validate(value); return; }
+            throw new InvalidDataException("Unexpected block");
+        }
+    }
+}
