@@ -342,7 +342,8 @@ namespace AiNative.Save
             }
             finally
             {
-                lock (_queue) { _closing = false; }
+                lock (_queue)
+                { _closing = false; }
             }
         }
     }
