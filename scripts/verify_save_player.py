@@ -40,6 +40,10 @@ def verify(folder):
     probe.mkdir()
     for suffix in (".asmdef", ".cs"):
         shutil.copy(root / "tests/scaffold" / ("SaveEditorProbe" + suffix), probe)
+    run_checks(folder, output)
+
+
+def run_checks(folder, output):
     subprocess.run(["unity", "test", str(folder / "Unity"), "--mode", "EditMode", "--timeout", "600",
                     "--output", str(output / "editor.xml"), "--format", "json"], check=True)
     import xml.etree.ElementTree as ET

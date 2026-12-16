@@ -85,3 +85,19 @@ Windows Editor 6000.3.23f1 在 `9fa988d` 所含球赛代码上运行 `python scr
 SavePackage.Export 可按档案、槽、点导出，排除回收站。整档包包含游戏数据，应按原档保护。Diagnostics 仅含修订号、块数与总字节数。Preview 仅接受当前结构和注册模块，检查游戏、摘要、键范围及游戏传入的整体校验。摘要用于检查传输损坏，无法证明来源。包上限 32 MiB，含编码开销。
 
 默认对新档案 Apply。已有目标需要明确确认，文件存储在发布前备份，再次核对基线。按点或槽替换只覆盖对应范围，保留共享进度，移除已失效的续玩位置。若新档缺少所需共享数据，游戏校验应拒绝导入。AI 和自动化使用宿主指定的隔离目录，工具库不自行查找玩家文件。
+
+## 11 Editor 和命令行工具
+
+Basic 模板的 `Tools > AI Native > Player Saves` 使用 saves-test/game，独立于 saves-dev 和正式 saves。先执行预填的 construct，再用 Fields、List player 查看。Play from requested test point 从请求中提取 profile、slot 和 point，先验证，下一次进场时只加载一次。若安装联机菜单，先在菜单点击 Single。恢复按钮只对测试 player 的最近独立备份生效。
+
+在仓库根目录执行 `dotnet run --project examples/AiNative.Examples.Runner -- save demo`，每次输入一行 JSON。demo 是测试标识，落盘到 TestResults/save-tools/demo。Runner 启动命令创建真实计分模拟并返回初始观察值。命令失败查看每行的 ok 和 code。第一个存档用以下请求构造。
+
+```jsonl
+{"op":"construct","profile":"player","slot":"story","point":"a","field":"score","value":7}
+{"op":"preview","profile":"player","slot":"story","point":"a","field":"score","value":9}
+{"op":"start","profile":"player","slot":"story","point":"a"}
+```
+
+将 preview 改成 apply 并加入返回的 baseline 字符串才会提交。仅迁移时省略 field 和 value。undo 需要 profile 与最近一次提交后的 baseline，同一操作实例支持撤销一次。copy 使用 profile、target，目标必须不存在。inspect 和 validate 使用 profile、slot、point，diff 另给 otherSlot、otherPoint。迁移在候选副本执行，不确认推测的变化原因。敏感和未知字段不输出，派生的 best 只随游戏规则变化。当前内置配方仅演示 Basic 的整数字段，其他游戏自行实现 ISaveRecipe。
+
+`python scripts/verify_save_player.py <新目录>` 会在隔离工程中验证开关 Domain Reload、构建普通与验收 Windows IL2CPP，并核对托管程序集和生成的 C++。测试脚本和启动参数不随普通发行工程安装。编解码器生成源码的验证在模板脚本中显式接入。

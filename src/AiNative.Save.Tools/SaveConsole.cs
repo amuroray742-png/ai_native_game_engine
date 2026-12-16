@@ -36,12 +36,14 @@ namespace AiNative.Save.Tools
         {
             try
             {
-                if (line.Length > 65536) { return Error("TooLarge"); }
+                if (line.Length > 65536)
+                { return Error("TooLarge"); }
                 using var document = JsonDocument.Parse(line);
                 var names = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var item in document.RootElement.EnumerateObject())
                 {
-                    if (!names.Add(item.Name)) { return Error("InvalidRequest"); }
+                    if (!names.Add(item.Name))
+                    { return Error("InvalidRequest"); }
                 }
                 return await Execute(document.RootElement).ConfigureAwait(false);
             }
@@ -69,8 +71,10 @@ namespace AiNative.Save.Tools
             string profile = SaveId.Check(Text(input, "profile"));
             var result = _sandbox.Read(profile);
             bool creating = op == "construct" && result.Status == SaveStatus.NotFound;
-            if (op == "construct" && !creating) { return Error(result.Succeeded ? "AlreadyExists" : result.Status.ToString()); }
-            if (!creating && !result.Succeeded) { return Error(result.Status.ToString()); }
+            if (op == "construct" && !creating)
+            { return Error(result.Succeeded ? "AlreadyExists" : result.Status.ToString()); }
+            if (!creating && !result.Succeeded)
+            { return Error(result.Status.ToString()); }
             var source = result.Image ?? new ProfileImage(profile, Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>());
             var staging = new StagingStore(source);
             var session = (await ProfileSession.OpenProfileAsync(staging, _game.Registry, profile).ConfigureAwait(false)).Session!;
@@ -84,7 +88,8 @@ namespace AiNative.Save.Tools
                 if (_before?.ProfileId != profile || baseline != _after || input.GetProperty("baseline").GetGuid() != baseline)
                 { return Error("Conflict"); }
                 var undo = _sandbox.Publish(source.Next(_before.Blocks, true), Durability.Normal, CancellationToken.None);
-                if (undo.Succeeded) { _before = null; }
+                if (undo.Succeeded)
+                { _before = null; }
                 return undo.Succeeded ? Reply(new { baseline = undo.CommitId }) : Error(undo.Status.ToString());
             }
             if (op == "copy")
@@ -98,7 +103,8 @@ namespace AiNative.Save.Tools
             if (!creating)
             {
                 PreparedLoad loaded = await _game.Migration.PrepareLoadAsync(session, point).ConfigureAwait(false);
-                if (loaded.Candidate == null) { return Error(loaded.Status.ToString()); }
+                if (loaded.Candidate == null)
+                { return Error(loaded.Status.ToString()); }
                 current = loaded.Candidate;
                 if (op == "start")
                 {
@@ -112,38 +118,49 @@ namespace AiNative.Save.Tools
                 {
                     var other = new SavePoint(Text(input, "otherSlot"), Text(input, "otherPoint"));
                     var compared = await _game.Migration.PrepareLoadAsync(session, other).ConfigureAwait(false);
-                    if (compared.Candidate == null) { return Error(compared.Status.ToString()); }
+                    if (compared.Candidate == null)
+                    { return Error(compared.Status.ToString()); }
                     return Reply(new { baseline, before = Visible(current), after = Visible(compared.Candidate), cause = "unknown" });
                 }
             }
-            if (op is not ("construct" or "preview" or "apply")) { return Error("UnknownOperation"); }
-            if (op == "apply" && input.GetProperty("baseline").GetGuid() != baseline) { return Error("Conflict"); }
+            if (op is not ("construct" or "preview" or "apply"))
+            { return Error("UnknownOperation"); }
+            if (op == "apply" && input.GetProperty("baseline").GetGuid() != baseline)
+            { return Error("Conflict"); }
             var change = current?.Accept() ?? session.Begin(point);
             if (input.TryGetProperty("field", out var requested))
             {
                 string name = requested.GetString() ?? throw new JsonException();
-                if (!_game.Fields.TryGetValue(name, out var field) || field.Access != FieldAccess.Editable) { return Error("Forbidden"); }
+                if (!_game.Fields.TryGetValue(name, out var field) || field.Access != FieldAccess.Editable)
+                { return Error("Forbidden"); }
                 int value = input.GetProperty("value").GetInt32();
-                if (value < field.Min || value > field.Max) { return Error("Range"); }
+                if (value < field.Min || value > field.Max)
+                { return Error("Range"); }
                 _game.Set(change, session, name, value);
             }
-            else if (current?.Migrated != true) { return Error("NoChange"); }
+            else if (current?.Migrated != true)
+            { return Error("NoChange"); }
             var prepared = await session.CommitAsync(change.ContinueHere()).ConfigureAwait(false);
-            if (!prepared.Succeeded) { return Error(prepared.Status.ToString()); }
+            if (!prepared.Succeeded)
+            { return Error(prepared.Status.ToString()); }
             var verified = await _game.Migration.PrepareLoadAsync(session, point).ConfigureAwait(false);
-            if (verified.Candidate == null) { return Error(verified.Status.ToString()); }
+            if (verified.Candidate == null)
+            { return Error(verified.Status.ToString()); }
             var after = Visible(verified.Candidate);
             var before = current == null ? new Dictionary<string, int>() : Visible(current);
             foreach (var other in session.ListPoints())
             {
                 var check = await _game.Migration.PrepareLoadAsync(session, other.Point).ConfigureAwait(false);
-                if (check.Candidate == null) { return Error(check.Status.ToString()); }
+                if (check.Candidate == null)
+                { return Error(check.Status.ToString()); }
             }
-            if (op == "preview") { return Reply(new { baseline, before, after, migrated = current!.Migrated }); }
+            if (op == "preview")
+            { return Reply(new { baseline, before, after, migrated = current!.Migrated }); }
             var image = creating ? new ProfileImage(profile, Guid.NewGuid(), Guid.Empty, 1, session.Image.Blocks)
                 : source.Next(session.Image.Blocks, true);
             var saved = _sandbox.Publish(image, Durability.Normal, CancellationToken.None);
-            if (!saved.Succeeded) { return Error(saved.Status.ToString()); }
+            if (!saved.Succeeded)
+            { return Error(saved.Status.ToString()); }
             _before = result.Image;
             _after = saved.CommitId;
             return Reply(new { baseline = saved.CommitId, before, after });

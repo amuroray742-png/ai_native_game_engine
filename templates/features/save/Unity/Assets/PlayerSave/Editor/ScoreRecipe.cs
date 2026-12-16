@@ -24,7 +24,8 @@ namespace GameClient
 
         public void Set(SaveChange change, ProfileSession session, string field, int value)
         {
-            if (field != "score") { throw new ArgumentException(nameof(field)); }
+            if (field != "score")
+            { throw new ArgumentException(nameof(field)); }
             change.Set(ScoreProgress.Score, value).Set(ScoreProgress.Best, Math.Max(value, ScoreProgress.Highest(session, change.Point)))
                 .Describe(value.ToString(CultureInfo.InvariantCulture));
         }
