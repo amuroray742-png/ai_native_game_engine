@@ -71,7 +71,8 @@ namespace AiNative.Save
             Blocks.Add(key, new SaveBlock(1, Array.Empty<byte>()));
             bool previous = _compensating;
             _compensating = true;
-            try { apply(this); }
+            try
+            { apply(this); }
             finally { _compensating = previous; }
             Changed = true;
             return true;
