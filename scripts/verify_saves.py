@@ -8,6 +8,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+from verify_save_history import verify as verify_history
+
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "examples/AiNative.Examples.Runner/bin/Debug/net10.0/AiNative.Examples.Runner.dll"
@@ -120,6 +122,8 @@ def run(args):
             report["tests"]["samples"].update({"fixed": len(original), "pairwise": pairs, "mutations": mutations})
             if samples[:len(original)] != original or len(original) != 7 or pairs != 14 or mutations != 32:
                 report["failures"].append("Incomplete batch")
+        if args.level in ("Full", "Release"):
+            report["tests"]["history"] = verify_history(output / "history", RUNNER)
         if args.level == "Release":
             if args.player_project:
                 evidence = player_report(args.player_project.resolve())

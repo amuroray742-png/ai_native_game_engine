@@ -3,9 +3,9 @@
 using System;
 using System.Collections;
 using System.IO;
-using AiNative.Save;
-using AiNative.Save.Storage;
-using GameClient;
+using System.Collections.Generic;
+using System.Text.Json;
+using UnityEngine.EventSystems;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -31,16 +31,15 @@ public sealed class SavePlayerProbe : MonoBehaviour
         }
         Debug.Log("SAVE_CODEC_OK");
         if (mode != "upgrade") { return; }
-        var store = new FileSaveStore(Path.Combine(Application.persistentDataPath, "saves", "game"));
-        var legacy = new SaveRegistry(ScoreProgress.Legacy, ScoreProgress.Best);
-        ProfileSession session = ProfileSession.CreateProfileAsync(store, legacy, "player").GetAwaiter().GetResult().Session;
-        if (session == null) { throw new InvalidOperationException("Use a new isolated project name."); }
-        foreach (string id in new[] { "a", "b" })
+        string fixture = Environment.GetEnvironmentVariable("AINATIVE_SAVE_FIXTURE");
+        string target = Path.Combine(Application.persistentDataPath, "saves", "game", "profile-player");
+        if (Directory.Exists(target)) { throw new IOException("Use a new isolated project name."); }
+        Directory.CreateDirectory(target);
+        foreach (string file in Directory.GetFiles(fixture))
         {
-            var change = session.Begin(new SavePoint("story", id))
-                .Set(ScoreProgress.Legacy, id == "a" ? 7 : 12).Set(ScoreProgress.Best, 12);
-            if (!session.CommitAsync(change).GetAwaiter().GetResult().Succeeded) { throw new IOException(); }
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
         }
+        Debug.Log("SAVE_FROZEN_V1 " + Environment.GetEnvironmentVariable("AINATIVE_SAVE_ARCHIVE"));
     }
 
     private void Update()
@@ -54,7 +53,30 @@ public sealed class SavePlayerProbe : MonoBehaviour
         return label == null ? "" : label.GetComponent<Text>().text;
     }
 
-    private static void Click(string name) => GameObject.Find(name).GetComponent<Button>().onClick.Invoke();
+    // Raycast through the actual canvases. A missing raycaster, overlap or disabled control fails the probe.
+    private static void Click(string name)
+    {
+        Canvas.ForceUpdateCanvases();
+        Button button = GameObject.Find(name).GetComponent<Button>();
+        var rect = (RectTransform)button.transform;
+        var pointer = new PointerEventData(EventSystem.current)
+        {
+            button = PointerEventData.InputButton.Left,
+            position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center))
+        };
+        var hits = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointer, hits);
+        if (hits.Count == 0 || !button.IsInteractable() ||
+            ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) != button.gameObject)
+        { throw new InvalidOperationException("Button not reachable: " + name); }
+        pointer.pointerCurrentRaycast = hits[0];
+        pointer.pointerPressRaycast = hits[0];
+        ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+        ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerUpHandler);
+        if (!ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler))
+        { throw new InvalidOperationException("No click handler: " + name); }
+        Debug.Log("SAVE_HIT " + name);
+    }
 
     private IEnumerator Start()
     {
@@ -66,22 +88,31 @@ public sealed class SavePlayerProbe : MonoBehaviour
             Application.Quit(0);
             yield break;
         }
-        yield return new WaitUntil(() => Status() == "Best 12");
+        using var expectation = JsonDocument.Parse(Environment.GetEnvironmentVariable("AINATIVE_SAVE_EXPECTED"));
+        var values = expectation.RootElement;
+        int best = values.GetProperty("best").GetInt32();
+        int saved = values.GetProperty("after").GetInt32();
+        int other = values.GetProperty("other").GetInt32();
+        yield return new WaitUntil(() => Status() == "Best " + best);
+        yield return null;
         bool upgrade = phase == "upgrade";
         Click(upgrade ? "Load A" : "Continue");
-        int expected = upgrade ? 7 : 8;
-        yield return new WaitUntil(() => Status() == "Loaded " + expected + "    Best 12");
+        int expected = upgrade ? values.GetProperty("before").GetInt32() : saved;
+        yield return new WaitUntil(() => Status() == "Loaded " + expected + "    Best " + best);
         if (GameObject.Find("Score").GetComponent<Text>().text != expected.ToString()) { Application.Quit(3); yield break; }
         if (upgrade)
         {
             Click("Add point");
+            yield return null;
+            if (GameObject.Find("Score").GetComponent<Text>().text != saved.ToString()) { Application.Quit(3); yield break; }
             Click("Save A");
-            yield return new WaitUntil(() => Status() == "Saved 8    Best 12");
+            yield return new WaitUntil(() => Status() == "Saved " + saved + "    Best " + best);
         }
         else
         {
             Click("Load B");
-            yield return new WaitUntil(() => Status() == "Loaded 12    Best 12");
+            yield return new WaitUntil(() => Status() == "Loaded " + other + "    Best " + best);
+            if (GameObject.Find("Score").GetComponent<Text>().text != other.ToString()) { Application.Quit(3); yield break; }
         }
         Debug.Log("SAVE_OK " + phase);
         Application.Quit(0);
