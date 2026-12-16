@@ -97,6 +97,9 @@ namespace AiNative.UnityCore.Save
                 ProfileSession? next = Current;
                 if (next == null || next.Image.ProfileId != id)
                 {
+                    SaveStatus previous = await Task.Run(() => Reconcile(store, id));
+                    if (generation != _generation) { return SaveStatus.Closed; }
+                    if (previous != SaveStatus.Success) { return previous; }
                     ProfileOpen result = await ProfileSession.OpenProfileAsync(store, registry, id);
                     if (generation != _generation) { return SaveStatus.Closed; }
                     if (result.Status == SaveStatus.NotFound && createIfMissing)
@@ -130,6 +133,21 @@ namespace AiNative.UnityCore.Save
             finally
             {
                 if (generation == _generation) { _opening = false; }
+            }
+        }
+
+        private static SaveStatus Reconcile(FileSaveStore store, string id)
+        {
+            try
+            {
+                if (!(store.PendingCommit(id) is Guid receipt)) { return SaveStatus.Success; }
+                SaveResult result = store.ResolveCommit(id, receipt);
+                return result.Status == SaveStatus.NotFound ? SaveStatus.Success : result.Status;
+            }
+            catch (InvalidDataException) { return SaveStatus.Corrupt; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return SaveStatus.Unavailable;
             }
         }
 
