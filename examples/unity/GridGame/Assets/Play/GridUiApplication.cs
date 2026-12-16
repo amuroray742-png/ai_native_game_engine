@@ -50,7 +50,7 @@ namespace AiNative.Examples.GridGame.Play
 
         internal void Navigate(string scene)
         {
-            if (_navigation != null && !_navigation.isDone) { return; }
+            if (Switching || (_navigation != null && !_navigation.isDone)) { return; }
             _navigation = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
         }
 
@@ -165,14 +165,18 @@ namespace AiNative.Examples.GridGame.Play
                     window.Open(Language, () => { LastError = null; retry = true; });
                     if (restart) { await Core.RestartAsync(token); }
                     else { await Core.RunAsync(token); }
+                    _saves.SaveBeforeExit -= BeforeExitAsync;
+                    _saves.SaveRequested -= RequestSave;
+                    _saves.SaveBeforeExit += BeforeExitAsync;
+                    _saves.SaveRequested += RequestSave;
                     window.Progress(75);
                     if (!LanguageProbe)
                     {
-                        var status = await SwitchPlayerAsync("default");
+                        Language.RememberLanguage = value => QueuePreferences(value, Controls.Profiles.Save());
+                        Controls.RememberBindings = prefs => QueuePreferences(Language.Current, prefs);
+                        var status = await SwitchAsync("default", startup: true);
                         if (status != AiNative.Save.SaveStatus.Success)
                         {
-                            Language.RememberLanguage = _ => Debug.LogWarning("Profile unavailable");
-                            Controls.RememberBindings = _ => Debug.LogWarning("Profile unavailable");
                             Debug.LogWarning("Player profile unavailable: " + status);
                         }
                     }
@@ -222,6 +226,12 @@ namespace AiNative.Examples.GridGame.Play
                 board.Value.Validate();
                 startMatch(board.Value);
                 model.MarkReady();
+                var resume = _resume;
+                _resume = null;
+                if (resume != null && model.Board != null)
+                {
+                    await model.Board.LoadTurnAsync(resume.Slot, resume.Id);
+                }
             }
             catch (OperationCanceledException) when (!model.Connected) { }
             catch (Exception error)

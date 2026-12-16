@@ -6,6 +6,14 @@
 
 单机和联机都支持鼠标和触屏。按下与抬起均属于棋盘、且没有拖动或取消时才处理点击。动画期间的操作不会延迟到下一回合。改键、手柄导航和新游戏接入见 [Input 指南](../../../docs/input.md#棋盘接入)。
 
+## 本地档案与续玩
+
+主菜单可以在默认档和访客档之间切换。两者的语言、按键、棋盘和续玩位置相互独立。首次开启默认档时导入旧偏好，保留原来的 PlayerPrefs。切换前先写完当前偏好，再校验目标档并尝试应用。失败时用主菜单的「重试」继续。普通发行包不识别测试专用的档案路径和语言探针参数。
+
+单机棋盘底部的「保存」写入手动点，「读取」恢复这个手动点。输入待执行或回合动画还在播放时，需等待安全边界。有新进度时，先验证要读的棋盘，再把当前棋盘存到另一个自动点，避开读取目标和原续玩点。成功换局后才更新续玩位置。返回菜单和开始下一局前也会先保护当前进度。定时、暂停、失焦请求可等到回合完成再处理。主菜单「继续游戏」使用最近生效的存档点。配置或构建不兼容时保留当前棋盘。若已换棋盘但续玩位置写入失败，点「重试」只更新位置。保存失败后，自动存档和离开操作会先重试原来的存档点。离开仍未成功时，在结果明确后可选择「放弃并离开」。这只放弃本次未写入的棋盘或续玩位置，保留其他待写偏好。联机不会加载本地棋盘。
+
+运行上面的 verify 命令，关注 GridMenuTests.MenuSavesContinuesAndSwitchesRealProfiles 和 GridPlayTests.PendingInputBlocksLoadAndPositionRetriesDoNotReinstall。前者用 UI 射线点击完成切档、保存、退出、续玩、手动读取和下一回合，后者注入多次空间不足，验证重试不会重复换局。BothModesStartFromMenuAndReleaseTheirWindows 在结束回合前主动请求存档，覆盖按钮状态及时更新。隔离验收的 VirtualPointerRespectsHudAndPresentation 用例允许后台接收虚拟设备输入，结束时还原 Input System 焦点设置。
+
 ## 双人联机
 
 在仓库根目录运行 `python scripts/server/start_local.py --run-id grid-duel`，保留输出的 manifest 路径用于停机。执行下文的 prepare 和 UI 内容构建命令，打开 `Assets/Scenes/GridGame.unity`，从主菜单选择「联机游戏」。在 **Window → Play Mode → Scenarios** 创建场景配置，启用主 Editor 并添加 **1 个 Additional Editor**。选中该配置并进入 Play，两个窗口分别操作 A、B。[Unity 插件操作说明](https://docs.unity3d.com/Packages/com.unity.multiplayer.playmode@2.0/manual/instance-types/main-and-additional-editor-instances.html)

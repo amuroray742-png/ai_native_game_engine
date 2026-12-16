@@ -102,6 +102,7 @@ namespace AiNative.Examples.GridGame.Play
                 await GridSmokeInput.PressAsync(hud.EndTurn);
                 await Presented(game, 1);
                 hud.Restart.onClick.Invoke();
+                await UniTask.WaitUntil(() => !game.SaveBusy).Timeout(TimeSpan.FromSeconds(10));
                 Check(game.Session.Tick == 0, "Restart did not create a fresh match.");
                 await GridSmokeInput.PressAsync(hud.back);
                 menu = await GridSmokeInput.Window<GridMenu>();

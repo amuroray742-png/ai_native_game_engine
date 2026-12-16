@@ -1,11 +1,24 @@
 #nullable enable
 using AiNative.GridGame;
+using AiNative.Save;
 using AiNative.Unity.Localization;
 
 namespace AiNative.Examples.GridGame.Play
 {
     internal static class GridText
     {
+        internal static string SaveError(SaveStatus status, bool en) => status switch
+        {
+            SaveStatus.NotFound => en ? "No save yet" : "暂无存档",
+            SaveStatus.Incompatible => en ? "Incompatible save" : "存档不兼容",
+            SaveStatus.InsufficientSpace => en ? "Storage full" : "空间不足",
+            SaveStatus.Busy => en ? "Wait for turn" : "请等待回合结束",
+            SaveStatus.Corrupt or SaveStatus.Invalid => en ? "Invalid save" : "存档损坏",
+            SaveStatus.OutcomeUnknown => en ? "Check save" : "存档待确认",
+            SaveStatus.Conflict => en ? "Save changed" : "存档已变化",
+            _ => en ? "Save unavailable" : "存档暂不可用"
+        };
+
         internal static string Turn(GameLanguage language, GridGameView view) => view.Winner.HasValue ?
             TextKeys.Winner(language, view.Winner) : TextKeys.Turn(language, view.ActiveSide, view.TurnIndex);
 

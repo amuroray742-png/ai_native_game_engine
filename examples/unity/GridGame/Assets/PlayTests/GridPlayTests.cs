@@ -48,6 +48,81 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.AreEqual(0, _game.Session.Tick);
         }
 
+        [UnityTest]
+        public IEnumerator PendingInputBlocksLoadAndPositionRetriesDoNotReinstall()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var opening = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "retry");
+            yield return new WaitUntil(() => opening.IsCompleted);
+            var session = opening.GetAwaiter().GetResult().Session;
+            var save = _game.SaveTurnAsync(session, "play", "one");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.GetAwaiter().GetResult());
+            save = _game.SaveTurnAsync(session, "story", "auto");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.GetAwaiter().GetResult());
+            var before = session!.Image;
+            _game.Submit(new EndTurn(_game.Frames.Presented.State.ActiveSide));
+            Assert.AreEqual(AiNative.Save.SaveStatus.Busy, _game.LoadTurnAsync(session, "play", "one").GetAwaiter().GetResult());
+            _game.SecondsPerEvent = 0;
+            _game.Advance();
+            yield return new WaitUntil(() => _game.Frames.Presented.Tick == 1);
+            var missing = _game.LoadTurnAsync(session, "play", "missing");
+            yield return new WaitUntil(() => missing.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.NotFound, missing.GetAwaiter().GetResult());
+            Assert.AreSame(before, session.Image);
+            store.BeforePublish = image => image.ParentId == before.CommitId ?
+                AiNative.Save.SaveStatus.Success : AiNative.Save.SaveStatus.InsufficientSpace;
+            var load = _game.LoadTurnAsync(session, "play", "one");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, load.GetAwaiter().GetResult());
+            Assert.IsTrue(_game.PositionPending);
+            Assert.AreEqual("auto", session.ContinuePoint!.Id);
+            const string last = "points/story/auto/turn";
+            Assert.IsTrue(before.Blocks[last].SameContent(session.Image.Blocks[last]));
+            Assert.IsTrue(session.Image.Blocks.ContainsKey("points/story/auto-previous/turn"));
+            var installed = _game.Session;
+            var retry = _game.RetryPositionAsync();
+            yield return new WaitUntil(() => retry.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.InsufficientSpace, retry.GetAwaiter().GetResult());
+            Assert.IsTrue(_game.PositionPending);
+            store.BeforePublish = null;
+            retry = _game.RetryPositionAsync();
+            yield return new WaitUntil(() => retry.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, retry.GetAwaiter().GetResult());
+            Assert.IsFalse(_game.PositionPending);
+            Assert.AreEqual("one", session.ContinuePoint!.Id);
+            Assert.AreSame(installed, _game.Session);
+        }
+
+        [UnityTest]
+        public IEnumerator ExitRetriesTheOriginalFailedPointEvenWithoutAnotherTurn()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var opening = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "retry");
+            yield return new WaitUntil(() => opening.IsCompleted);
+            var session = opening.GetAwaiter().GetResult().Session!;
+            store.BeforePublish = _ => AiNative.Save.SaveStatus.InsufficientSpace;
+            var save = _game.SaveTurnAsync(session, "story", "manual");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.InsufficientSpace, save.GetAwaiter().GetResult());
+            Assert.IsTrue(_game.SaveFailed);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Busy,
+                _game.SaveTurnAsync(session, "story", "auto").GetAwaiter().GetResult());
+            store.BeforePublish = null;
+            var exit = _game.SaveBeforeExitAsync();
+            yield return new WaitUntil(() => exit.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, exit.GetAwaiter().GetResult());
+            Assert.IsFalse(_game.SaveFailed);
+            Assert.AreEqual("manual", session.ContinuePoint!.Id);
+            CollectionAssert.IsEmpty(session.DirtyKeys);
+            var close = session.CloseAsync();
+            yield return new WaitUntil(() => close.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, close.GetAwaiter().GetResult());
+        }
+
         [UnitySetUp]
         public IEnumerator LoadScene()
         {
@@ -77,9 +152,17 @@ namespace AiNative.Examples.GridGame.PlayTests
         [UnityTest]
         public IEnumerator VirtualPointerRespectsHudAndPresentation()
         {
-            var mouse = InputSystem.AddDevice<Mouse>();
-            var keyboard = InputSystem.AddDevice<Keyboard>();
-            var touch = InputSystem.AddDevice<Touchscreen>();
+#if UNITY_EDITOR
+            // The isolated verification editor can lose Game view focus. Route only this
+            // test's virtual devices through the same Input System event path in that case.
+            var settings = InputSystem.settings;
+            var routing = settings.editorInputBehaviorInPlayMode;
+            var background = settings.backgroundBehavior;
+            bool isolated = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AINATIVE_GRID_EVIDENCE"));
+#endif
+            Mouse mouse = null!;
+            Keyboard keyboard = null!;
+            Touchscreen touch = null!;
             var hud = Object.FindFirstObjectByType<GridHud>();
             var overlay = (RectTransform)hud.EndTurn.transform;
             Vector3 original = overlay.position;
@@ -96,6 +179,23 @@ namespace AiNative.Examples.GridGame.PlayTests
             }
             try
             {
+#if UNITY_EDITOR
+                if (isolated)
+                {
+                    settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                    settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                    // DeviceInput also listens to Application.focusChanged, independently of Input System routing.
+                    UnityEditor.EditorWindow.FocusWindowIfItsOpen(typeof(UnityEditor.EditorWindow).Assembly.GetType("UnityEditor.GameView"));
+                    yield return null;
+                }
+#endif
+                // Create devices after the focus transition. Devices added while unfocused can be disabled.
+                mouse = InputSystem.AddDevice<Mouse>();
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                touch = InputSystem.AddDevice<Touchscreen>();
+                InputSystem.EnableDevice(mouse);
+                InputSystem.EnableDevice(keyboard);
+                InputSystem.EnableDevice(touch);
                 _game.SecondsPerEvent = .5f;
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 9, position = Cell(0),
                     phase = UnityEngine.InputSystem.TouchPhase.Began });
@@ -110,6 +210,10 @@ namespace AiNative.Examples.GridGame.PlayTests
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, position = Cell(0),
                     phase = UnityEngine.InputSystem.TouchPhase.Began });
                 yield return null;
+                Assert.AreEqual("Scene", _game.UiApplication.Controls.Devices.Pointers.Owner(1),
+                    $"Touch down: focus={Application.isFocused}, ready={_game.UIReady}, busy={_game.SaveBusy}, " +
+                    $"blocked={_game.UiApplication.BlocksPointer(Cell(0))}, touch={touch.primaryTouch.phase.ReadValue()}, " +
+                    $"enabled={touch.enabled}, added={touch.added}, update={InputSystem.settings.updateMode}");
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, position = Cell(0),
                     phase = UnityEngine.InputSystem.TouchPhase.Ended });
                 yield return null;
@@ -143,9 +247,16 @@ namespace AiNative.Examples.GridGame.PlayTests
             finally
             {
                 if (overlay != null) { overlay.position = original; }
-                InputSystem.RemoveDevice(mouse);
-                InputSystem.RemoveDevice(keyboard);
-                InputSystem.RemoveDevice(touch);
+                if (mouse != null) { InputSystem.RemoveDevice(mouse); }
+                if (keyboard != null) { InputSystem.RemoveDevice(keyboard); }
+                if (touch != null) { InputSystem.RemoveDevice(touch); }
+#if UNITY_EDITOR
+                if (isolated)
+                {
+                    settings.backgroundBehavior = background;
+                    settings.editorInputBehaviorInPlayMode = routing;
+                }
+#endif
             }
         }
 

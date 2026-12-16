@@ -48,7 +48,7 @@ namespace AiNative.Examples.GridGame.Play
             {
                 UiApplication = GridUiApplication.Create();
             }
-            _hud = new GridHudModel(EndTurn, Restart);
+            _hud = new GridHudModel(EndTurn, RestartSafely, this);
             UiApplication.Attach(_hud, "Assets/Art/GridBoardArt", art =>
             {
                 _art = art;
@@ -195,6 +195,7 @@ namespace AiNative.Examples.GridGame.Play
             _display = staged!;
             _display.gameObject.SetActive(true);
             Session = candidate!;
+            ResetSaveState();
             UiApplication.ResetBoard();
             Configuration = config;
             _returnToMenuAt = null;
@@ -227,7 +228,7 @@ namespace AiNative.Examples.GridGame.Play
 
         protected override void SampleInput()
         {
-            if (UiApplication.TakeBoardClick(UIReady && Frames.PendingCount == 0, out Vector2 screen)) { HandlePointer(screen); }
+            if (UiApplication.TakeBoardClick(UIReady && !SaveBusy && Frames.PendingCount == 0, out Vector2 screen)) { HandlePointer(screen); }
         }
 
         protected override void PresentFrame()
@@ -254,10 +255,12 @@ namespace AiNative.Examples.GridGame.Play
 #if UNITY_EDITOR
             if (TrialControls?.Active != null) { return; }
 #endif
+            PumpSaveRequests();
             if (Frames.Presented.State.Winner.HasValue)
             {
                 _returnToMenuAt ??= Time.unscaledTimeAsDouble + GridUiApplication.ResultDisplaySeconds;
-                if (Time.unscaledTimeAsDouble >= _returnToMenuAt.Value) { UiApplication.Navigate("GridGame"); }
+                if (Time.unscaledTimeAsDouble >= _returnToMenuAt.Value && !SaveBusy && !ExitBlocked)
+                { ReturnToMenu(); }
             }
         }
 
@@ -270,7 +273,7 @@ namespace AiNative.Examples.GridGame.Play
 
         internal void HandlePointer(Vector2 screen)
         {
-            if (!UIReady || UiApplication.BlocksPointer(screen) || Frames.PendingCount != 0 || Frames.Presented.State.Winner.HasValue)
+            if (SaveBusy || !UIReady || UiApplication.BlocksPointer(screen) || Frames.PendingCount != 0 || Frames.Presented.State.Winner.HasValue)
             {
                 return;
             }
@@ -289,7 +292,7 @@ namespace AiNative.Examples.GridGame.Play
 
         private void EndTurn()
         {
-            if (Session != null && Frames.PendingCount == 0 && !Frames.Presented.State.Winner.HasValue)
+            if (!SaveBusy && Session != null && Frames.PendingCount == 0 && !Frames.Presented.State.Winner.HasValue)
             {
                 Act(new EndTurn(Frames.Presented.State.ActiveSide));
                 _selected = null;
