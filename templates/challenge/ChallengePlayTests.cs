@@ -27,6 +27,36 @@ namespace Challenge.Tests
             while (marker.anchoredPosition.x <= -200 && Time.realtimeSinceStartup < deadline)
             { yield return null; }
             Assert.That(marker.anchoredPosition.x, Is.GreaterThan(-200f));
+            var save = GameObject.Find("Save A");
+            if (save == null) { yield break; }
+            var status = GameObject.Find("Save status").GetComponent<Text>();
+            while (status.text == "Save status" && Time.realtimeSinceStartup < deadline) { yield return null; }
+            Assert.AreEqual("Success", status.text);
+            save.GetComponent<Button>().onClick.Invoke();
+            while (!status.text.StartsWith("Saved ") && Time.realtimeSinceStartup < deadline) { yield return null; }
+            Assert.IsTrue(status.text.StartsWith("Saved "), status.text);
+
+            yield return SceneManager.LoadSceneAsync("Main");
+            do
+            {
+                var button = GameObject.Find("Single");
+                if (button != null) { button.GetComponent<Button>().onClick.Invoke(); }
+                yield return null;
+            } while (GameObject.Find("Save status") == null && Time.realtimeSinceStartup < deadline);
+            status = GameObject.Find("Save status").GetComponent<Text>();
+            while (status.text == "Save status" && Time.realtimeSinceStartup < deadline) { yield return null; }
+            bool checkpoint = Round.Id == "puck-rush";
+            GameObject.Find(checkpoint ? "Restart A" : "Load A").GetComponent<Button>().onClick.Invoke();
+            while (!status.text.StartsWith("Loaded ") && Time.realtimeSinceStartup < deadline) { yield return null; }
+            Assert.IsTrue(status.text.StartsWith("Loaded "), status.text);
+            marker = GameObject.Find("Token").GetComponent<RectTransform>();
+            Assert.AreEqual(checkpoint, marker.anchoredPosition.x == -200f);
+            if (Round.Id == "last-stone")
+            {
+                float restored = marker.anchoredPosition.x;
+                GameObject.Find(Round.Left).GetComponent<Button>().onClick.Invoke();
+                Assert.Greater(marker.anchoredPosition.x, restored);
+            }
         }
     }
 }
