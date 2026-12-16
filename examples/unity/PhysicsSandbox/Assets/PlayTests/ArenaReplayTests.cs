@@ -19,6 +19,24 @@ namespace AiNative.Examples.PhysicsPlayTests
     public sealed class ArenaReplayTests
     {
         [Test]
+        public void StoredMatchRejectsBufferedJumpAndContinuesTheSameTick()
+        {
+            using var match = new LocalArenaMatch(42);
+            match.Jump();
+            Assert.IsFalse(match.CanCapture);
+            Assert.Throws<InvalidOperationException>(() => match.Capture());
+            match.Update(0, Vector2Int.zero);
+            Assert.IsFalse(match.CanCapture);
+            match.Update(1d / 60, Vector2Int.zero);
+            byte[] snapshot = match.Capture();
+            using var restored = new LocalArenaMatch(42, snapshot);
+            Assert.AreEqual(match.State.Tick, restored.State.Tick);
+            match.Update(1d / 60, Vector2Int.zero);
+            restored.Update(1d / 60, Vector2Int.zero);
+            CollectionAssert.AreEqual(match.State.Players, restored.State.Players);
+        }
+
+        [Test]
         public void LocalBotsUseTheSameInputsWhenCatchUpCrossesADecision()
         {
             using var uniform = new LocalArenaMatch(42);

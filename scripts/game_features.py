@@ -227,6 +227,14 @@ def stage_entry(changes):
     """Upgrade the known room bootstrap only on explicit upgrade or feature install."""
     root = changes.root
     templates = root / "Framework/templates"
+    challenge = "Unity/Assets/Game/ChallengeScreen.cs"
+    if (root / challenge).is_file():
+        data = (root / challenge).read_bytes().replace(b"\r\n", b"\n")
+        expected = (templates / "challenge/ChallengeScreen.cs").read_bytes()
+        if hashlib.sha256(data).hexdigest() == "54f90a14f83d5ec86e5ebdd29216d3791c7008bc79625dbc1b69ae9e52c12e39":
+            changes.write(challenge, expected)
+        elif data != expected.replace(b"\r\n", b"\n") and b"ConfigureLocal(" not in data:
+            raise ValueError("Custom ChallengeScreen must configure local games in ConfigureLocal before upgrade.")
     entry = "Unity/Assets/Game/GameApplication.cs"
     room = "Unity/Assets/Multiplayer/RoomApplication.cs"
     if not (templates / "singleplayer" / entry).is_file():

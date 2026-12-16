@@ -67,3 +67,11 @@ Windows 运行 `python scripts/verify_save_player.py C:/temp/UniqueSaveTest`，�
 在主菜单调用 GridUiApplication.SwitchPlayerAsync 切换档案。默认档首次导入启动时读取的旧语言和改键，导入标记、语言、绑定一起提交。其他档案从游戏默认值开始。原模块负责验证设置并可在未接入存档的游戏中继续使用 PlayerPrefs。
 
 GridGameBootstrap.SaveTurnAsync 在本地回合、输入队列及表现队列允许时保存，LoadTurnAsync 核对档案、会话、配置和构建环境，通过 StateCodec.Restore 二次验证，再由原有棋盘预装流程接管。此处保存 v2 精确快照，不能跨不兼容的玩法版本恢复。运行 `python scripts/unity_grid.py verify --output TestResults/grid-save`，使用新输出目录。
+
+GridGame 在 Windows Editor 6000.3.23f1 上按上述命令复验 `9bf3074`。两种 Domain Reload 各通过 23 个 PlayMode 用例，联网网关用例各跳过 1 个。两项编辑器循环通过，四组速度与重载组合均匹配 CLI 的 16 个检查点。图形输入用例依赖窗口焦点，验收时应独占交互桌面。
+
+## 09 球赛与挑战模板
+
+PhysicsSandbox 本地球赛由 SandboxFrontend.SaveMatchAsync 保存。跳跃仍暂存、设备缓冲未清、已提交命令未执行、积压整步或模拟故障时返回 Busy，不在暂停期间补步。返回本地菜单后 ResumeMatchAsync 核对模式、导航代次、配置和物理环境，先准备世界与显示。传入 restartAtKickoff 为 true 表示明确选择用原种子重新开球，之前的对局进度不会保留。联机不可用这条路径读写比赛。
+
+为 turn-based、realtime 和 realtime-physics 创建项目时都可以加 `--save`。前两种仅在兼容构建恢复模拟，后者明确显示 Restart，保存的是关卡起点。模板场景重载时沿用相同模块，候选局也要启用本地轮流操作。旧版自定义 ChallengeScreen 需把本地设置移到 ConfigureLocal。普通 prepare 不覆盖游戏代码。

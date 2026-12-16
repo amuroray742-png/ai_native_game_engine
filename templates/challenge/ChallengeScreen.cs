@@ -46,12 +46,7 @@ namespace Challenge
             ((RectTransform)button.transform).anchoredPosition = new Vector2(x, -57);
         }
 
-        protected override IHostedGame CreateLocalGame()
-        {
-            var game = (ChallengeSession)base.CreateLocalGame();
-            game.LocalHotSeat = true;
-            return game;
-        }
+        protected override void ConfigureLocal(IHostedGame game) => ((ChallengeSession)game).LocalHotSeat = true;
 
         private void Play(bool right)
         {

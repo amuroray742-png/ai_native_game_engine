@@ -11,7 +11,7 @@ using UnityEngine;
 namespace AiNative.Examples.PhysicsPlay
 {
     [DefaultExecutionOrder(100)]
-    public sealed class SandboxFrontend : MonoBehaviour
+    public sealed partial class SandboxFrontend : MonoBehaviour
 #if UNITY_EDITOR
         , AiNative.Unity.ITrialTarget
 #endif
@@ -32,6 +32,8 @@ namespace AiNative.Examples.PhysicsPlay
         private ulong _generation;
         private long _from, _to;
         private bool _running, _arenaStopped;
+        private bool _jumpQueued;
+        private int _navigation;
         private IDisposable? _block;
         private string? _blockReason;
         internal DeviceInput Devices => _app.Controls.Devices;
@@ -100,16 +102,33 @@ namespace AiNative.Examples.PhysicsPlay
         internal void Single()
         {
             if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null) { return; }
-            Local = new LocalArenaMatch((ulong)DateTime.UtcNow.Ticks);
+            InstallLocal(new LocalArenaMatch((ulong)DateTime.UtcNow.Ticks));
+        }
+
+        private void InstallLocal(LocalArenaMatch candidate)
+        {
+            SandboxDisplay? staged = null;
+            try
+            {
+                staged = new SandboxDisplay(transform, _box, _sphere);
+                candidate.Draw(staged);
+                staged.Root.SetActive(true);
+            }
+            catch
+            {
+                try { staged?.Dispose(); }
+                finally { candidate.Dispose(); }
+                throw;
+            }
+            _display = staged;
+            _navigation++;
+            Local = candidate;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             Local.History = () => Devices.Player.History;
 #endif
 #if UNITY_EDITOR
             Local.Trials.Switched += RedrawTrial;
 #endif
-            _display = new SandboxDisplay(transform, _box, _sphere);
-            _display.Root.SetActive(true);
-            Local.Draw(_display);
             Changed?.Invoke();
         }
 
@@ -148,6 +167,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void RequestJump()
         {
+            _jumpQueued = true;
             Devices.Button("JumpButton", true);
             Devices.Button("JumpButton", false);
         }
@@ -215,6 +235,7 @@ namespace AiNative.Examples.PhysicsPlay
             bool jumpRequested = false;
             while (Devices.Player.Buffer.TryConsume(GameActions.Jump)) { jumpRequested = true; }
             if (jumpRequested) { Jump(); }
+            _jumpQueued = false;
         }
 
         internal void ReleaseStick()
@@ -226,6 +247,8 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Menu()
         {
+            _navigation++;
+            _jumpQueued = false;
             if (OnlineMode)
             {
                 Session.Frame -= Frame;
