@@ -1,6 +1,6 @@
 # 工程路线图
 
-[玩家存档与数据持久化](save-proposal.md)已完成设计，计划分[四阶段、十二个 PR](save-review.md#q84-交付顺序)实施。从纯 C# 档案会话和内存提交开始，PR 07 用计分模板验证跨版本读档和重启续玩，后续覆盖两款示例与开发工具。各平台按[发布验收要求](save-review.md#q85-发布证据和性能预算)分别记录实测结果。
+[玩家存档与数据持久化](save-proposal.md)的[十二批交付](save-review.md#q84-交付顺序)已提供存储、迁移、模板与两款示例、工具及回归入口。见[存档复验与首轮基线](save.md#12-回归与发布报告)。下一步优先验证移动端生命周期、真实低空间及持久化能力，并分析增量提交延迟。
 
 第四阶段的[客户端本地化](localization.md)复用 Excel 配置工具，已接入 GridGame 和 PhysicsSandbox。开发工具支持同局试调及[翻译审核](localization-agent.md)，新项目可选装。新增语言时随目标平台复验字体与排版，见[验收记录](localization-acceptance.md)。
 
