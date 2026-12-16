@@ -47,9 +47,33 @@ public sealed class MigrationTests
         Assert.Equal(10, b.Get(Wallet));
         Assert.True((await current.CommitAsync(b.Accept())).Succeeded);
         Assert.False((await plan.PrepareLoadAsync(current, A)).Candidate!.Migrated);
-        ProfileSession legacy = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(Old, Wallet), "p")).Session!;
-        Assert.Equal(SaveStatus.Incompatible, (await legacy.CommitAsync(legacy.Begin(new SavePoint("c", "p")).Set(Wallet, 0))).Status);
-        Assert.Equal(SaveStatus.Incompatible, (await legacy.CommitAsync(legacy.Begin(A).Set(Old, 0))).Status);
+        var legacy = await ProfileSession.OpenProfileAsync(store, new SaveRegistry(Old, Wallet), "p");
+        Assert.Equal(SaveStatus.Incompatible, legacy.Status);
+        Assert.Null(legacy.Session);
+    }
+
+    [Fact]
+    public async Task RejectsNewerPointModuleEvenWhenOnlyWritingSharedProgress()
+    {
+        var store = new MemorySaveStore();
+        var future = SaveModule<int>.Json("score", 2, SaveScope.Point, i => true);
+        var writer = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(future, Wallet), "p")).Session!;
+        Assert.True((await writer.CommitAsync(writer.Begin(B).Set(future, 8).Set(Wallet, 12))).Succeeded);
+        var opened = await ProfileSession.OpenProfileAsync(store, new SaveRegistry(Score, Wallet), "p");
+        Assert.Equal(SaveStatus.Incompatible, opened.Status);
+        Assert.Null(opened.Session);
+        Assert.Equal(writer.Image.CommitId, store.Read("p").CommitId);
+    }
+
+    [Fact]
+    public async Task FirstNewPointCannotSkipTheUpgradeBackup()
+    {
+        var store = await Seed();
+        var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Score), "p")).Session!;
+        var change = session.Begin(new SavePoint("story", "new")).Set(Score, 7);
+        var result = await session.CommitAsync(change);
+        Assert.True(result.Succeeded);
+        Assert.True(result.Image!.RequiresBackup);
     }
 
     [Fact]

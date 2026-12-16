@@ -56,6 +56,10 @@ namespace AiNative.Save
                 var empty = new ProfileImage(id, Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>());
                 result = store.Publish(empty, Durability.Normal, CancellationToken.None);
             }
+            if (result.Image != null && !registry.CanOpen(result.Image))
+            {
+                return new ProfileOpen(SaveStatus.Incompatible, null);
+            }
             return new ProfileOpen(result.Status, result.Image is ProfileImage image
                 ? new ProfileSession(store, registry, image) : null);
         }

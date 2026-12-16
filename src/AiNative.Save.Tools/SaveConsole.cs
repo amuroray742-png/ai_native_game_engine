@@ -77,7 +77,11 @@ namespace AiNative.Save.Tools
             { return Error(result.Status.ToString()); }
             var source = result.Image ?? new ProfileImage(profile, Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>());
             var staging = new StagingStore(source);
-            var session = (await ProfileSession.OpenProfileAsync(staging, _game.Registry, profile).ConfigureAwait(false)).Session!;
+            var opened = await ProfileSession.OpenProfileAsync(staging, _game.Registry, profile).ConfigureAwait(false);
+            if (!(opened.Session is ProfileSession session))
+            {
+                return Error(opened.Status.ToString());
+            }
             Guid baseline = result.CommitId;
             if (op == "list")
             {

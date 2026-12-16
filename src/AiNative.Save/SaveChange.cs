@@ -93,7 +93,9 @@ namespace AiNative.Save
             {
                 Status = SaveStatus.Invalid;
             }
-            return Baseline.Next(_blocks, _backup);
+            bool upgrade = Baseline.Blocks.TryGetValue("@schema", out SaveBlock previous) &&
+                previous.Version < Owner.Registry.StructureVersion;
+            return Baseline.Next(_blocks, _backup || upgrade);
         }
 
         private void EnsureMutable()
