@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AiNative.Save
+{
+    public sealed class SaveRequest
+    {
+        internal readonly TaskCompletionSource<SaveResult> Source =
+            new TaskCompletionSource<SaveResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Guid Id { get; }
+        public Task<SaveResult> Completion => Source.Task;
+        public bool Accepted { get; internal set; }
+
+        internal SaveRequest(Guid id) => Id = id;
+    }
+
+    public sealed partial class ProfileSession
+    {
+        private sealed class Pending
+        {
+            internal readonly SaveChange Change;
+            internal readonly ProfileImage Image;
+            internal readonly CancellationToken Token;
+            internal readonly Durability Durability;
+            internal readonly bool Auto;
+            internal readonly SaveRequest Request;
+
+            internal Pending(SaveChange change, ProfileImage image, bool auto, CancellationToken token, Durability durability)
+            {
+                Change = change;
+                Image = image;
+                Auto = auto;
+                Token = token;
+                Durability = durability;
+                Request = new SaveRequest(image.CommitId);
+            }
+        }
+
+        private readonly List<Pending> _queue = new List<Pending>();
+        private Pending? _unknown;
+        private Task _drain = Task.CompletedTask;
+        private bool _draining;
+        private bool _closing;
+        private const int Capacity = 16;
+        public int ConsecutiveFailures { get; private set; }
+        public DateTimeOffset? LastSavedUtc { get; private set; }
+        public SaveStatus? LastStatus { get; private set; }
+        public Guid? UnresolvedCommit => _unknown?.Image.CommitId;
+        public int QueueDepth { get { lock (_queue) { return _queue.Count; } } }
+        public IReadOnlyList<string> DirtyKeys
+        {
+            get
+            {
+                lock (_versions)
+                {
+                    return _versions.Where(p => !_saved.TryGetValue(p.Key, out long v) || v != p.Value)
+                        .Select(p => p.Key).ToArray();
+                }
+            }
+        }
+
+        private bool Reserve(SaveChange change, out ProfileImage? candidate)
+        {
+            candidate = null;
+            if (change.Owner != this || change.Sealed)
+            {
+                return false;
+            }
+            candidate = change.Seal();
+            return true;
+        }
+
+        public SaveRequest RequestAutoSave(SaveChange change, CancellationToken cancellation = default)
+        {
+            if (!Reserve(change, out ProfileImage? candidate) || candidate == null)
+            {
+                var invalid = new SaveRequest(Guid.Empty);
+                invalid.Source.SetResult(new SaveResult(SaveStatus.Invalid));
+                return invalid;
+            }
+            return Enqueue(change, candidate, true, cancellation, Durability.Normal);
+        }
+
+        private SaveRequest Enqueue(SaveChange change, ProfileImage candidate, bool auto,
+            CancellationToken token, Durability durability)
+        {
+            var pending = new Pending(change, candidate, auto, token, durability);
+            lock (_queue)
+            {
+                SaveStatus status = _closed || _closing ? SaveStatus.Closed : change.Status;
+                if (_unknown != null && status == SaveStatus.Success)
+                {
+                    status = SaveStatus.Busy;
+                }
+                if (status == SaveStatus.Success && token.IsCancellationRequested)
+                {
+                    status = SaveStatus.Cancelled;
+                }
+                if (status == SaveStatus.Success && _queue.Count > 0 && CanMerge(_queue[_queue.Count - 1], pending))
+                {
+                    Pending old = _queue[_queue.Count - 1];
+                    _queue.RemoveAt(_queue.Count - 1);
+                    old.Request.Source.SetResult(new SaveResult(SaveStatus.Merged, pending.Request.Id));
+                }
+                if (status == SaveStatus.Success && _queue.Count >= Capacity)
+                {
+                    status = SaveStatus.Busy;
+                }
+                if (status != SaveStatus.Success)
+                {
+                    pending.Request.Source.SetResult(new SaveResult(status, candidate.CommitId));
+                    return pending.Request;
+                }
+                pending.Request.Accepted = true;
+                _queue.Add(pending);
+                if (!_draining)
+                {
+                    _draining = true;
+                    _drain = Task.Run(DrainAsync);
+                }
+                return pending.Request;
+            }
+        }
+
+        private static bool CanMerge(Pending older, Pending newer)
+        {
+            SaveChange a = older.Change;
+            SaveChange b = newer.Change;
+            return older.Auto && newer.Auto && a.Mergeable && b.Mergeable && a.Baseline == b.Baseline &&
+                a.Point.Prefix == b.Point.Prefix && (!a.HasSummary || b.HasSummary) && a.Captured.All(p =>
+                    b.Captured.TryGetValue(p.Key, out long version) && version >= p.Value);
+        }
+
+        private async Task DrainAsync()
+        {
+            while (true)
+            {
+                Pending next;
+                lock (_queue)
+                {
+                    if (_queue.Count == 0)
+                    {
+                        _draining = false;
+                        return;
+                    }
+                    next = _queue[0];
+                    _queue.RemoveAt(0);
+                }
+                await _writer.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    SaveResult result = Publish(next);
+                    LastStatus = result.Status;
+                    if (!result.Succeeded && result.Status != SaveStatus.Cancelled)
+                    {
+                        ConsecutiveFailures++;
+                    }
+                    next.Request.Source.SetResult(result);
+                }
+                catch (Exception error)
+                {
+                    // A throwing store may already have published this commit.
+                    lock (_queue)
+                    { _unknown = next; }
+                    next.Request.Source.SetException(error);
+                }
+                finally
+                {
+                    _writer.Release();
+                }
+            }
+        }
+
+        private SaveResult Publish(Pending next)
+        {
+            if (_unknown != null)
+            {
+                return new SaveResult(SaveStatus.Busy, next.Image.CommitId);
+            }
+            if (next.Token.IsCancellationRequested)
+            {
+                return new SaveResult(SaveStatus.Cancelled, next.Image.CommitId);
+            }
+            if (next.Change.Baseline != _image)
+            {
+                return new SaveResult(SaveStatus.Conflict, next.Image.CommitId);
+            }
+            SaveResult result = _store.Publish(next.Image, next.Durability, next.Token);
+            if (result.Succeeded)
+            {
+                Confirm(next);
+            }
+            else if (result.Status == SaveStatus.OutcomeUnknown)
+            {
+                lock (_queue)
+                { _unknown = next; }
+            }
+            return result;
+        }
+
+        private void Confirm(Pending next)
+        {
+            lock (_versions)
+            {
+                foreach (var capture in next.Change.Captured)
+                {
+                    _saved[capture.Key] = capture.Value;
+                }
+                _image = next.Image;
+                LastSavedUtc = DateTimeOffset.UtcNow;
+                LastStatus = SaveStatus.Success;
+                ConsecutiveFailures = 0;
+            }
+        }
+
+        public async Task<SaveResult> ResolveCommitAsync(Guid id, CancellationToken cancellation = default)
+        {
+            await _writer.WaitAsync(cancellation).ConfigureAwait(false);
+            try
+            {
+                Pending? pending = _unknown;
+                if (_image.CommitId == id)
+                {
+                    return new SaveResult(_image);
+                }
+                if (pending == null || pending.Image.CommitId != id)
+                {
+                    return new SaveResult(SaveStatus.OutcomeUnknown, id);
+                }
+                SaveResult read = await Task.Run(() => _store.Read(_image.ProfileId), cancellation).ConfigureAwait(false);
+                if (!read.Succeeded || (read.CommitId != id && read.CommitId != pending.Image.ParentId))
+                {
+                    return new SaveResult(SaveStatus.OutcomeUnknown, id);
+                }
+                if (read.CommitId == id)
+                {
+                    Confirm(pending);
+                }
+                lock (_queue)
+                { _unknown = null; }
+                return read.CommitId == id ? read : new SaveResult(SaveStatus.NotFound, id);
+            }
+            finally
+            {
+                _writer.Release();
+            }
+        }
+
+        public async Task<SaveStatus> FlushAsync()
+        {
+            Task drain;
+            lock (_queue)
+            { drain = _drain; }
+            await drain.ConfigureAwait(false);
+            if (_unknown != null)
+            {
+                return SaveStatus.OutcomeUnknown;
+            }
+            if (LastStatus.HasValue && LastStatus != SaveStatus.Success)
+            {
+                return LastStatus.Value;
+            }
+            return DirtyKeys.Count > 0 ? SaveStatus.Busy : SaveStatus.Success;
+        }
+
+        public async Task<SaveStatus> CloseAsync(bool discardUnsaved = false)
+        {
+            lock (_queue)
+            {
+                if (_closing || _closed)
+                {
+                    return _closed ? SaveStatus.Closed : SaveStatus.Busy;
+                }
+                _closing = true;
+            }
+            SaveStatus status = await FlushAsync().ConfigureAwait(false);
+            lock (_queue)
+            {
+                _closed = status == SaveStatus.Success || (discardUnsaved && status != SaveStatus.OutcomeUnknown);
+                _closing = false;
+            }
+            return status;
+        }
+    }
+}

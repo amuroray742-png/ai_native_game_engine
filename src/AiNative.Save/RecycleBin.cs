@@ -13,6 +13,7 @@ namespace AiNative.Save
         public SaveChange Recycle(DateTimeOffset now, int days = 7)
         {
             EnsureMutable();
+            _management = true;
             if (days < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(days));
@@ -39,6 +40,7 @@ namespace AiNative.Save
         public SaveChange RestoreRecycled(long expiryUnixSeconds)
         {
             EnsureMutable();
+            _management = true;
             _restored = true;
             string prefix = "trash/" + expiryUnixSeconds.ToString(CultureInfo.InvariantCulture) + "/";
             string[] keys = _blocks.Keys.Where(k => k.StartsWith(prefix + Point.Prefix, StringComparison.Ordinal)).ToArray();
@@ -58,6 +60,7 @@ namespace AiNative.Save
         public SaveChange PurgeExpired(DateTimeOffset now)
         {
             EnsureMutable();
+            _management = true;
             foreach (string key in _blocks.Keys.Where(k => k.StartsWith("trash/", StringComparison.Ordinal)).ToArray())
             {
                 if (long.TryParse(key.Split('/')[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out long expiry)

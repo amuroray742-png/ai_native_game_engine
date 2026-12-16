@@ -18,7 +18,7 @@ namespace AiNative.Save
         }
     }
 
-    public sealed class ProfileSession
+    public sealed partial class ProfileSession
     {
         private readonly ISaveStore _store;
         private readonly SemaphoreSlim _writer = new SemaphoreSlim(1, 1);
@@ -122,51 +122,11 @@ namespace AiNative.Save
         public async Task<SaveResult> CommitAsync(SaveChange change, CancellationToken cancellation = default,
             Durability durability = Durability.Normal)
         {
-            if (change.Owner != this || change.Sealed)
+            if (!Reserve(change, out ProfileImage? candidate) || candidate == null)
             {
                 return new SaveResult(SaveStatus.Invalid);
             }
-            ProfileImage candidate = change.Seal();
-            if (change.Status != SaveStatus.Success)
-            {
-                return new SaveResult(change.Status);
-            }
-            await _writer.WaitAsync().ConfigureAwait(false);
-            try
-            {
-                if (_closed)
-                {
-                    return new SaveResult(SaveStatus.Closed);
-                }
-                if (change.Baseline != _image)
-                {
-                    return new SaveResult(SaveStatus.Conflict);
-                }
-                SaveResult result = await Task.Run(() => _store.Publish(candidate, durability, cancellation)).ConfigureAwait(false);
-                if (result.Succeeded)
-                {
-                    _image = candidate;
-                    lock (_versions)
-                    {
-                        foreach (var capture in change.Captured)
-                        {
-                            _saved[capture.Key] = capture.Value;
-                        }
-                    }
-                }
-                return result;
-            }
-            finally
-            {
-                _writer.Release();
-            }
-        }
-
-        public async Task CloseAsync()
-        {
-            await _writer.WaitAsync().ConfigureAwait(false);
-            _closed = true;
-            _writer.Release();
+            return await Enqueue(change, candidate, false, cancellation, durability).Completion.ConfigureAwait(false);
         }
     }
 }

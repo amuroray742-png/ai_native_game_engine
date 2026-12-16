@@ -12,9 +12,12 @@ namespace AiNative.Save
         internal ProfileSession Owner { get; }
         internal ProfileImage Baseline { get; }
         public SavePoint Point { get; }
+        internal bool Mergeable => !_continue && !_restored && !_backup && !_management && Captured.Count > 0;
+        private bool _management;
         internal bool Sealed { get; private set; }
         internal SaveStatus Status { get; private set; } = SaveStatus.Success;
         private bool _described;
+        internal bool HasSummary => _described;
         private bool _continue;
 
         internal SaveChange(ProfileSession owner, ProfileImage baseline, SavePoint point,
