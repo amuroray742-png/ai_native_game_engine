@@ -43,7 +43,9 @@ public sealed class CatalogTests
             }
             Assert.Equal(3, second.Points.Count);
             var oldest = second.NextAuto();
-            Assert.NotEqual(oldest.Id, second.NextAuto(protect: oldest).Id);
+            var protectedCopy = second.NextAuto(protect: oldest, preserveContinue: true);
+            Assert.NotEqual(oldest.Id, protectedCopy.Id);
+            Assert.NotEqual(profile.ContinuePoint!.Id, protectedCopy.Id);
             Assert.True((await second.RecycleAsync(DateTimeOffset.UtcNow)).Succeeded);
             Assert.Null(profile.ContinuePoint);
             Assert.Equal(9261, profile.Read(manual, score));

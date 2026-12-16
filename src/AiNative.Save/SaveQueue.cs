@@ -68,14 +68,16 @@ namespace AiNative.Save
         {
             lock (_queue)
             {
-                if (_draining || _unknown != null || IsClosed) { return false; }
+                if (_draining || _unknown != null || IsClosed)
+                { return false; }
                 lock (_versions)
                 {
                     foreach (string key in _failed.Where(p => p.Value.Target == point.Prefix).Select(p => p.Key).ToArray())
                     {
                         _failed.Remove(key);
                     }
-                    if (_failed.Count == 0 && LastStatus != SaveStatus.Success) { LastStatus = null; }
+                    if (_failed.Count == 0 && LastStatus != SaveStatus.Success)
+                    { LastStatus = null; }
                 }
                 return true;
             }

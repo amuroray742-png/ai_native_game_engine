@@ -246,7 +246,7 @@ namespace GameClient
 
         private void AutoSave() => requested = true;
 
-        private async Task<string> Save(SavePoint point, bool automatic = false)
+        private async Task<string> Save(SavePoint point, bool automatic = false, bool updateContinue = true)
         {
             ProfileSession session = service.Current;
             if (point == null || session == null || !game.IsLocal) { return "Not ready"; }
@@ -261,7 +261,7 @@ namespace GameClient
             {
                 if (!game.TryCaptureLocal(out var state)) { requested |= automatic; return "Not ready"; }
                 int value = state.GetInt32();
-                change = ScoreProgress.Capture(session, point, value);
+                change = ScoreProgress.Capture(session, point, value, updateContinue);
                 label = value.ToString(CultureInfo.InvariantCulture);
             }
             else
@@ -269,7 +269,8 @@ namespace GameClient
                 var data = game.LocalConfiguration;
                 if (!Checkpoint && !game.TryCaptureSnapshot(Identity(), out data)) { requested |= automatic; return "Pending input"; }
                 label = Checkpoint ? "level start" : "round";
-                change = session.Begin(point).Set(progress, JsonData.CanonicalBytes(data)).Describe(label).ContinueHere();
+                change = session.Begin(point).Set(progress, JsonData.CanonicalBytes(data)).Describe(label);
+                if (updateContinue) { change.ContinueHere(); }
             }
             Guid changeBaseline = session.Image.CommitId;
             SaveResult result = automatic ? await session.RequestAutoSave(change).Completion : await session.CommitAsync(change);
@@ -300,14 +301,13 @@ namespace GameClient
             if (!game.TryPauseForLoad()) { return "Pending input"; }
             try
             {
-                if (!await AllowLeave(point)) { return null; }
                 return await Prepare(session, point, sessionGeneration);
             }
             catch (ProtocolException) { return "Incompatible save"; }
             finally { if (this != null) { game.EndLoad(sessionGeneration); } }
         }
 
-        private async Task<string> Prepare(ProfileSession session, SavePoint point, long sessionGeneration)
+        private async Task<string> Prepare(ProfileSession session, SavePoint point, long sessionGeneration, bool confirmLeave = true)
         {
             long revision = game.LocalRevision;
             PreparedLoad result = await (Basic ? ScoreProgress.Migration : roundMigration).PrepareLoadAsync(session, point);
@@ -346,11 +346,28 @@ namespace GameClient
                     local = StateCodec.Restore(snapshot, Identity());
                 }
             }
-            if (!game.ReplaceLocal(local))
+            // Never ask the player to discard progress until the target can actually be restored.
+            bool installed = false;
+            try
             {
-                local.Dispose();
-                return "Session changed";
+                if (confirmLeave && (Dirty || retryPoint != null || pendingPosition != null || pendingId.HasValue))
+                {
+                    Guid baseline = session.Image.CommitId;
+                    if (!await AllowLeave(point)) { return null; }
+                    if (this == null || session != service.Current || game.LocalGeneration != sessionGeneration) { return "Session changed"; }
+                    if (session.Image.CommitId != baseline)
+                    {
+                        // The protective save may have raised shared progress. Re-read it exactly once.
+                        return await Prepare(session, point, sessionGeneration, false);
+                    }
+                    if (!await candidate.IsCurrentAsync()) { return "Session changed"; }
+                }
+                if (this == null || service.Current != session || !candidate.IsCurrent ||
+                    sessionGeneration != game.LocalGeneration || revision != game.LocalRevision ||
+                    !game.ReplaceLocal(local)) { return "Session changed"; }
+                installed = true;
             }
+            finally { if (!installed) { local.Dispose(); } }
             generation = game.LocalGeneration;
             savedRevision = 0;
             slot = session.SelectSlot(point.Slot);

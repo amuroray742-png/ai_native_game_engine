@@ -50,11 +50,13 @@ public sealed class SaveEditorProbe
             while (!status.text.StartsWith("Loaded ") && EditorApplication.timeSinceStartup < deadline) { yield return null; }
             GameObject.Find("Add point").GetComponent<Button>().onClick.Invoke();
             GameObject.Find("Load A").GetComponent<Button>().onClick.Invoke();
+            while (status.text != "Unsaved progress" && EditorApplication.timeSinceStartup < deadline) { yield return null; }
             Assert.AreEqual("Unsaved progress", status.text);
             GameObject.Find("Cancel").GetComponent<Button>().onClick.Invoke();
             while (status.text != "Kept current game" && EditorApplication.timeSinceStartup < deadline) { yield return null; }
             Assert.AreEqual("24", GameObject.Find("Score").GetComponent<Text>().text);
             GameObject.Find("Load A").GetComponent<Button>().onClick.Invoke();
+            while (status.text != "Unsaved progress" && EditorApplication.timeSinceStartup < deadline) { yield return null; }
             GameObject.Find("Save changes").GetComponent<Button>().onClick.Invoke();
             while (!status.text.StartsWith("Loaded 23") && EditorApplication.timeSinceStartup < deadline) { yield return null; }
             StringAssert.StartsWith("Loaded 23", status.text);

@@ -90,7 +90,7 @@ namespace AiNative.Save
         public SavePoint Point(string id) => new SavePoint(Id, id);
         public IReadOnlyList<PointSummary> Points => Profile.ListPoints().Where(p => p.Point.Slot == Id).ToArray();
 
-        public SavePoint NextAuto(int count = 3, SavePoint? protect = null)
+        public SavePoint NextAuto(int count = 3, SavePoint? protect = null, bool preserveContinue = false)
         {
             if (count < 1 || count > 100)
             {
@@ -99,7 +99,11 @@ namespace AiNative.Save
             var points = Points.ToDictionary(p => p.Point.Id);
             var ring = Enumerable.Range(0, count).Select(i => "auto-" + i.ToString(CultureInfo.InvariantCulture));
             var available = ring.Where(id => protect == null || protect.Slot != Id || protect.Id != id);
-            if (!available.Any()) { throw new InvalidOperationException("The only point is protected."); }
+            var current = preserveContinue ? Profile.ContinuePoint : null;
+            if (current != null && current.Slot == Id)
+            { available = available.Where(id => id != current.Id); }
+            if (!available.Any())
+            { throw new InvalidOperationException("The only point is protected."); }
             return Point(available.OrderBy(k => points.TryGetValue(k, out var p) ? p.UpdatedUtc ?? DateTimeOffset.MinValue :
                 DateTimeOffset.MinValue).ThenBy(k => points.ContainsKey(k)).First());
         }

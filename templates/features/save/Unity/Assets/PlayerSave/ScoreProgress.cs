@@ -26,8 +26,11 @@ namespace GameClient
         public static int Highest(ProfileSession session, SavePoint point) =>
             session.Image.Blocks.ContainsKey(Best.Key(point)) ? session.Read(point, Best) : 0;
 
-        public static SaveChange Capture(ProfileSession session, SavePoint point, int score) =>
-            session.Begin(point).Set(Score, score).Set(Best, Math.Max(score, Highest(session, point)))
-                .Describe(score.ToString(CultureInfo.InvariantCulture)).ContinueHere();
+        public static SaveChange Capture(ProfileSession session, SavePoint point, int score, bool updateContinue = true)
+        {
+            var change = session.Begin(point).Set(Score, score).Set(Best, Math.Max(score, Highest(session, point)))
+                .Describe(score.ToString(CultureInfo.InvariantCulture));
+            return updateContinue ? change.ContinueHere() : change;
+        }
     }
 }

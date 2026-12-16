@@ -145,7 +145,8 @@ namespace GameClient
                 message.text = "Retry would replace the selected save. Cancelled.";
                 return false;
             }
-            string receipt = await Save(retryPoint ?? slot.NextAuto(protect: target));
+            string receipt = await Save(retryPoint ?? slot.NextAuto(protect: target, preserveContinue: target != null),
+                updateContinue: target == null);
             if (this == null) { return false; }
             message.text = receipt;
             return lastWrite == SaveStatus.Success;
