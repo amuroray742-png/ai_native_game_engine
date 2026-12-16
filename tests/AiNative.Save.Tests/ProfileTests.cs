@@ -59,7 +59,10 @@ public sealed class ProfileTests
         Assert.False((await session.CommitAsync(session.Begin(A).Set(Score, 17))).Succeeded);
         Assert.True(session.IsDirty(A, Score));
         Assert.Equal(16, session.Read(A, Score));
-        await session.CloseAsync();
+        Assert.Equal(SaveStatus.Unavailable, await session.CloseAsync());
+        store.BeforePublish = null;
+        Assert.True((await session.CommitAsync(session.Begin(A).Set(Score, 17))).Succeeded);
+        Assert.Equal(SaveStatus.Success, await session.CloseAsync());
         Assert.Equal(SaveStatus.Closed, (await session.CommitAsync(session.Begin(A))).Status);
     }
 

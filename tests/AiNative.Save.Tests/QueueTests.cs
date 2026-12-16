@@ -1,0 +1,84 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using AiNative.Save.Storage;
+using Xunit;
+
+namespace AiNative.Save.Tests;
+
+public sealed class QueueTests
+{
+    private static readonly SaveModule<int> Score = SaveModule<int>.Json("score", 1, SaveScope.Point, n => n >= 0);
+    private static readonly SavePoint Point = new("run", "a");
+
+    [Fact]
+    public async Task LostReceiptBlocksWritesUntilVerified()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            bool lose = false;
+            var store = new FileSaveStore(dir, stage =>
+            {
+                if (lose && stage == PublishStage.Published)
+                {
+                    throw new IOException();
+                }
+            });
+            ProfileSession p = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(Score), "p")).Session!;
+            lose = true;
+            p.MarkChanged(Point, Score);
+            SaveResult receipt = await p.CommitAsync(p.Begin(Point).Set(Score, 7));
+            Assert.Equal(SaveStatus.OutcomeUnknown, receipt.Status);
+            Assert.Equal(SaveStatus.OutcomeUnknown, await p.FlushAsync());
+            Assert.Equal(SaveStatus.Busy, (await p.CommitAsync(p.Begin(Point).Set(Score, 9))).Status);
+            Assert.True((await p.ResolveCommitAsync(receipt.CommitId)).Succeeded);
+            Assert.Equal(7, p.Read(Point, Score));
+            Assert.Equal(SaveStatus.Success, await p.CloseAsync());
+            Assert.Empty(p.DirtyKeys);
+            Assert.False(p.RequestAutoSave(p.Begin(Point)).Accepted);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public async Task CoalescesWaitingAutosOnlyAndRejectsOverflow()
+    {
+        var store = new MemorySaveStore();
+        ProfileSession p = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(Score), "p")).Session!;
+        using var release = new ManualResetEventSlim();
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.BeforePublish = _ =>
+        {
+            if (started.TrySetResult(true))
+            {
+                release.Wait(TimeSpan.FromSeconds(10));
+                return SaveStatus.InsufficientSpace;
+            }
+            return SaveStatus.Success;
+        };
+        SaveChange Capture(int n) => p.Begin(Point).Set(Score, n);
+        Task<SaveResult> manual = p.CommitAsync(Capture(1));
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        SaveRequest a = p.RequestAutoSave(Capture(2));
+        SaveRequest b = p.RequestAutoSave(Capture(3));
+        Assert.Equal(SaveStatus.Merged, (await a.Completion).Status);
+        Assert.Equal(b.Id, (await a.Completion).CommitId);
+        Assert.Equal(SaveStatus.Cancelled, (await p.CommitAsync(Capture(4), new CancellationToken(true))).Status);
+        for (int i = 0; i < 15; i++)
+        {
+            Assert.True(p.RequestAutoSave(Capture(i).ContinueHere()).Accepted);
+        }
+        Assert.False(p.RequestAutoSave(Capture(4)).Accepted);
+        release.Set();
+        Assert.Equal(SaveStatus.InsufficientSpace, (await manual).Status);
+        Assert.True((await b.Completion).Succeeded);
+        Assert.Equal(SaveStatus.Conflict, await p.FlushAsync());
+        Assert.Equal(3, p.Read(Point, Score));
+        Assert.Equal(15, p.ConsecutiveFailures);
+    }
+}

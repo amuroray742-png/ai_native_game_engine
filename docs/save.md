@@ -43,3 +43,9 @@ if (opened.Session is ProfileSession session)
 文件实现默认沿已发布的清单保留最近三代。损坏或成对的提交入口缺失时阻止写入，调用 InspectRecovery 查看可验证的进度。展示时间、进度和共享成果回退影响，经玩家确认才调用 RestoreConfirmed。确认时再次核对入口，恢复发布新提交并隔离受损原件。恢复后重新打开档案。
 
 迁移提交前保存独立副本，也可显式 CreateBackup。Collect 只回收超出三代、无引用的内容与废弃临时文件，损坏的历史会阻止清理。备份和隔离目录独立保留，需计入磁盘预算。管理操作遇到访问失败可能抛出文件异常，宿主须提示并停止清理。逻辑删除通过 Recycle 暂存，默认七天，RestoreRecycled 按到期时间找回，PurgeExpired 显式清理到期项。
+
+## 05 排队与结果核对
+
+手动 CommitAsync 和 RequestAutoSave 共用每个会话的串行队列，最多等待 16 项。自动请求先检查 Accepted，再等待 Completion。只有相同基线、目标和覆盖范围的等待中自动请求可以合并，Merged 的 CommitId 指向替代请求。前一项写入已改变基线时返回 Conflict，宿主须重新采集。手动保存、永久奖励使用 CommitAsync。
+
+待确认时禁止提交和清理，先 ResolveCommitAsync 核对原标识。通过 DirtyKeys、LastStatus、LastSavedUtc、ConsecutiveFailures 和 QueueDepth 提示玩家。主动离开前导出变化并等待 CloseAsync。失败后可重试，玩家确认放弃后才传 discardUnsaved，结果未明时仍需核对。超时由调用方的取消令牌控制，发布后不报告取消。
