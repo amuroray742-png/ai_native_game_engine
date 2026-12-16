@@ -61,13 +61,7 @@ public sealed class SaveEditorProbe
             GameObject.Find("Save changes").GetComponent<Button>().onClick.Invoke();
             while (!status.text.StartsWith("Loaded 23") && EditorApplication.timeSinceStartup < deadline) { yield return null; }
             StringAssert.StartsWith("Loaded 23", status.text);
-            // Domain reload discards the pre-Play store. Check the persisted bytes through a fresh reader.
-            string profile = SessionState.GetString(key + ".probe", "");
-            var reader = new FileSaveStore(Path.Combine(Application.persistentDataPath, "saves-test", "game"));
-            var points = reader.ListProfilesAsync().GetAwaiter().GetResult().Single(p => p.Id == profile).Points;
-            Assert.AreEqual(2, points.Count);
-            Assert.AreEqual("23", points.Single(p => p.Point.Id == "a").Text);
-            Assert.AreEqual("24", points.Single(p => p.Point.Id.StartsWith("auto-")).Text);
+            VerifyPoints(SessionState.GetString(key + ".probe", ""));
             yield return new ExitPlayMode();
         }
         finally
@@ -77,5 +71,16 @@ public sealed class SaveEditorProbe
             EditorSettings.enterPlayModeOptions = options;
             EditorSettings.enterPlayModeOptionsEnabled = enabled;
         }
+    }
+
+    // Keep the query closure outside the iterator. EnterPlayMode can replace its managed domain.
+    private static void VerifyPoints(string profile)
+    {
+        Assert.IsNotEmpty(profile);
+        var reader = new FileSaveStore(Path.Combine(Application.persistentDataPath, "saves-test", "game"));
+        var points = reader.ListProfilesAsync().GetAwaiter().GetResult().Single(p => p.Id == profile).Points;
+        Assert.AreEqual(2, points.Count);
+        Assert.AreEqual("23", points.Single(p => p.Point.Id == "a").Text);
+        Assert.AreEqual("24", points.Single(p => p.Point.Id.StartsWith("auto-")).Text);
     }
 }
