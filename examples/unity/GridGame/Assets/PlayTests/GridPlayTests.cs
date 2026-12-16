@@ -184,6 +184,9 @@ namespace AiNative.Examples.GridGame.PlayTests
                 {
                     settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
                     settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                    // DeviceInput also listens to Application.focusChanged, independently of Input System routing.
+                    UnityEditor.EditorWindow.FocusWindowIfItsOpen(typeof(UnityEditor.EditorWindow).Assembly.GetType("UnityEditor.GameView"));
+                    yield return null;
                 }
 #endif
                 _game.SecondsPerEvent = .5f;
@@ -200,6 +203,9 @@ namespace AiNative.Examples.GridGame.PlayTests
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, position = Cell(0),
                     phase = UnityEngine.InputSystem.TouchPhase.Began });
                 yield return null;
+                Assert.AreEqual("Scene", _game.UiApplication.Controls.Devices.Pointers.Owner(1),
+                    $"Touch down: focus={Application.isFocused}, ready={_game.UIReady}, busy={_game.SaveBusy}, " +
+                    $"blocked={_game.UiApplication.BlocksPointer(Cell(0))}, touch={touch.primaryTouch.phase.ReadValue()}");
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, position = Cell(0),
                     phase = UnityEngine.InputSystem.TouchPhase.Ended });
                 yield return null;
