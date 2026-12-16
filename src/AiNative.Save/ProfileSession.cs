@@ -28,7 +28,23 @@ namespace AiNative.Save
         private volatile bool _closed;
         internal SaveRegistry Registry { get; }
         public ProfileImage Image => _image;
-        internal bool IsClosed => _closed;
+        internal bool IsClosed => _closed || _closing;
+
+        internal bool Matches(ProfileImage baseline)
+        {
+            return !IsClosed && _image == baseline && UnresolvedCommit == null &&
+                (!(_store is MemorySaveStore) || _store.Read(baseline.ProfileId).CommitId == baseline.CommitId);
+        }
+
+        internal async Task<bool> CheckBaselineAsync(ProfileImage baseline, CancellationToken cancellation)
+        {
+            if (!Matches(baseline))
+            {
+                return false;
+            }
+            SaveResult read = await Task.Run(() => _store.Read(baseline.ProfileId), cancellation).ConfigureAwait(false);
+            return read.Succeeded && read.CommitId == baseline.CommitId && Matches(baseline);
+        }
         public Guid SessionId { get; } = Guid.NewGuid();
 
         private ProfileSession(ISaveStore store, SaveRegistry registry, ProfileImage image)
@@ -108,6 +124,10 @@ namespace AiNative.Save
             string key = module.Key(point);
             lock (_versions)
             {
+                if (IsClosed)
+                {
+                    throw new InvalidOperationException("Session is closing.");
+                }
                 _versions[key] = checked(Version(key) + 1);
             }
         }
@@ -118,7 +138,7 @@ namespace AiNative.Save
             lock (_versions)
             {
                 _saved.TryGetValue(key, out long saved);
-                return Version(key) != saved;
+                return _failed.ContainsKey(key) || Version(key) != saved;
             }
         }
 

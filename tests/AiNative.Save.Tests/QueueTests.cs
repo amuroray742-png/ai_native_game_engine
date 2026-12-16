@@ -46,6 +46,40 @@ public sealed class QueueTests
     }
 
     [Fact]
+    public async Task AnUnrelatedSuccessCannotHideUnmarkedFailures()
+    {
+        var store = new MemorySaveStore();
+        var session = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(Score), "p")).Session!;
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        Assert.Equal(SaveStatus.InsufficientSpace, (await session.CommitAsync(session.Begin(Point).Set(Score, 7))).Status);
+        store.BeforePublish = null;
+        var other = new SavePoint("run", "other");
+        Assert.True((await session.CommitAsync(session.Begin(other).Set(Score, 12))).Succeeded);
+        Assert.Equal(SaveStatus.InsufficientSpace, await session.FlushAsync());
+        Assert.Equal(SaveStatus.InsufficientSpace, await session.CloseAsync());
+        Assert.True(session.IsDirty(Point, Score));
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 8))).Succeeded);
+        Assert.Equal(SaveStatus.Success, await session.CloseAsync());
+    }
+
+    [Fact]
+    public async Task CheckStoreBeforeInstallingAndKeepOldSessionIfInstallationFails()
+    {
+        var store = new MemorySaveStore();
+        var registry = new SaveRegistry(Score);
+        var first = (await ProfileSession.CreateProfileAsync(store, registry, "p")).Session!;
+        await first.CommitAsync(first.Begin(Point).Set(Score, 7));
+        var loaded = (await new MigrationPlan().PrepareLoadAsync(first, Point)).Candidate!;
+        var other = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+        await other.CommitAsync(other.Begin(Point).Set(Score, 8));
+        Assert.False(await loaded.IsCurrentAsync());
+        Assert.False(loaded.IsCurrent);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            other.CloseAsync(beforeClose: () => throw new InvalidOperationException()));
+        Assert.True((await other.CommitAsync(other.Begin(Point).Set(Score, 9))).Succeeded);
+    }
+
+    [Fact]
     public async Task CoalescesWaitingAutosOnlyAndRejectsOverflow()
     {
         var store = new MemorySaveStore();
