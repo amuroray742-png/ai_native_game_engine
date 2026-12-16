@@ -1,0 +1,5 @@
+{
+  "name": "Game.PlayerSave.Editor",
+  "includePlatforms": ["Editor"],
+  "references": ["Game.PlayerSave", "AiNative.UnityCore.Save.Editor"]
+}

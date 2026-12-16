@@ -19,6 +19,10 @@ namespace GameClient
         private GameSessionView game;
         private Text message;
         private Canvas panel;
+        private string profile = "player";
+#if UNITY_EDITOR
+        private SavePoint start;
+#endif
         private bool busy;
         private long savedRevision;
         private long generation;
@@ -32,12 +36,31 @@ namespace GameClient
         private static void Register()
         {
             var saves = new SaveService("game");
+#if UNITY_EDITOR
+            const string key = "AiNative.Save.Start.game";
+            string[] launch = UnityEditor.SessionState.GetString(key, "").Split('/');
+            UnityEditor.SessionState.EraseString(key);
+            saves.UseTestStore = launch.Length == 3;
+            bool pendingLaunch = saves.UseTestStore;
+#endif
             GameApplication.Configure += core => core.RegisterModule(saves);
             GameApplication.ViewReady += view =>
             {
                 if (view.Module.Id is "click-game" or "relay-run" or "last-stone" or "puck-rush")
                 {
-                    view.gameObject.AddComponent<PlayerSaveMenu>().Bind(view, saves);
+                    var menu = view.gameObject.AddComponent<PlayerSaveMenu>();
+#if UNITY_EDITOR
+                    if (saves.UseTestStore)
+                    {
+                        menu.profile = SaveId.Check(launch[0]);
+                        if (pendingLaunch)
+                        {
+                            menu.start = new SavePoint(launch[1], launch[2]);
+                            pendingLaunch = false;
+                        }
+                    }
+#endif
+                    menu.Bind(view, saves);
                 }
             };
         }
@@ -142,7 +165,18 @@ namespace GameClient
                 roundMigration = new MigrationPlan(validate: draft => draft.Has(progress));
                 return (await service.OpenAsync("player", new SaveRegistry(progress))).ToString();
             }
-            SaveStatus status = await service.OpenAsync("player", ScoreProgress.Registry);
+            SaveStatus status = await service.OpenAsync(profile, ScoreProgress.Registry);
+#if UNITY_EDITOR
+            if (start != null && status == SaveStatus.Success)
+            {
+                // A multiplayer host retains its menu until the user chooses Single.
+                while (this != null && !game.IsLocal) { await UniTask.Yield(); }
+                if (this == null) { return "Closed"; }
+                SavePoint point = start;
+                start = null;
+                return await Load(point);
+            }
+#endif
             return status == SaveStatus.Success && service.Current != null
                 ? "Best " + ScoreProgress.Highest(service.Current, A) : status.ToString();
         }

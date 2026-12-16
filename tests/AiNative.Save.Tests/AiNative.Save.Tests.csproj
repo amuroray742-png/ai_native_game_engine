@@ -10,5 +10,6 @@
     <ProjectReference Include="../../src/AiNative.Save.Tools/AiNative.Save.Tools.csproj" />
     <Compile Include="../scaffold/SaveSample*.cs" />
     <None Include="../scaffold/SaveSampleCodec.cs" Link="expected.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../templates/features/save/Unity/Assets/PlayerSave/Editor/ScoreRecipe.cs" Link="ScoreRecipe.cs" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.UnityCore.Save.Editor",
+  "includePlatforms": ["Editor"],
+  "references": ["AiNative.UnityCore.Save"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Save.dll", "AiNative.Save.Storage.dll", "AiNative.Save.Tools.dll", "System.Text.Json.dll"]
+}

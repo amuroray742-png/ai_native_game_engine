@@ -52,6 +52,21 @@
           "AiNative.Hosting": "[1.0.0, )",
           "AiNative.PhysicsSandbox": "[1.0.0, )"
         }
+      },
+      "ainative.save": {
+        "type": "Project"
+      },
+      "ainative.save.storage": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Save": "[1.0.0, )"
+        }
+      },
+      "ainative.save.tools": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Save": "[1.0.0, )"
+        }
       }
     }
   }

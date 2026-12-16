@@ -60,16 +60,18 @@ def prepare(*, desktop=True):
 
     plugins = PROJECT / "Assets/Plugins"
     allowed = {name + ".dll" for name in (*MANAGED, *NETWORK, *SAVE)} | {"ainative_jolt.dll", "AiNative.Input.dll", "AiNative.Localization.dll"}
-    extra = {p.name for p in plugins.rglob("*.dll")} - allowed
+    tool = plugins / "AiNative/Editor/AiNative.Save.Tools.dll"
+    extra = {p.name for p in plugins.rglob("*.dll") if p != tool} - allowed
     if extra:
         raise ValueError(f"Unexpected PhysicsSandbox plugins: {sorted(extra)}")
     with tempfile.TemporaryDirectory() as staging:
         published = Path(staging)
         for project in ("examples/AiNative.PhysicsSandbox.Hosting", "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol",
-                        "src/AiNative.Physics.Jolt", "src/AiNative.Save.Storage"):
+                        "src/AiNative.Physics.Jolt", "src/AiNative.Save.Storage", "src/AiNative.Save.Tools"):
             subprocess.run(["dotnet", "restore", project, "--locked-mode"], cwd=ROOT, check=True)
             subprocess.run(["dotnet", "publish", project, "-c", "Release", "--no-restore", "-o", published],
                            cwd=ROOT, check=True)
+        copy(published / tool.name, tool)
         for name in (*MANAGED, *NETWORK, *SAVE):
             copy(published / (name + ".dll"), plugins / "AiNative" / (name + ".dll"))
     prepare_input(PROJECT)

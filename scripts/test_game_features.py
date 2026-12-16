@@ -79,6 +79,8 @@ class SaveFeatureTests(unittest.TestCase):
             self.assertIn(package, json.loads(installed)["dependencies"])
             self.assertTrue((game / "Unity/Assets/PlayerSave/ScoreProgress.cs").is_file())
             plugin = game / "Unity/Assets/Plugins/Framework/AiNative.Save.Storage.dll"
+            self.assertTrue((plugin.parent / "Editor/AiNative.Save.Tools.dll").is_file())
+            self.assertFalse((plugin.parent / "AiNative.Save.Tools.dll").exists())
             self.assertTrue(plugin.is_file())
             plugin.unlink()
             run(game, sys.executable, GAME, "prepare")

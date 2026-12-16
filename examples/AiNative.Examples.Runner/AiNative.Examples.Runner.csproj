@@ -5,5 +5,10 @@
     <ProjectReference Include="../../src/AiNative.Physics.Jolt/AiNative.Physics.Jolt.csproj" />
     <ProjectReference Include="../AiNative.GridGame.Hosting/AiNative.GridGame.Hosting.csproj" />
     <ProjectReference Include="../AiNative.PhysicsSandbox.Hosting/AiNative.PhysicsSandbox.Hosting.csproj" />
+    <ProjectReference Include="../../src/AiNative.Save.Tools/AiNative.Save.Tools.csproj" />
+    <ProjectReference Include="../../src/AiNative.Save.Storage/AiNative.Save.Storage.csproj" />
+    <Compile Include="../../templates/features/save/Unity/Assets/PlayerSave/ScoreProgress.cs" Link="ScoreProgress.cs" />
+    <Compile Include="../../templates/features/save/Unity/Assets/PlayerSave/Editor/ScoreRecipe.cs" Link="ScoreRecipe.cs" />
+    <Compile Include="../../templates/singleplayer/Unity/Assets/Game/Rules/Score*.cs" />
   </ItemGroup>
 </Project>
