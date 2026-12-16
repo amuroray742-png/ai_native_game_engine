@@ -10,6 +10,24 @@ namespace AiNative.Save.Tests
     public class ConsoleTests
     {
         [Fact]
+        public async Task PreviewAndApplyBothRejectAnotherIncompatiblePoint()
+        {
+            var store = new MemorySaveStore();
+            var tools = new SaveConsole(store, new ScoreRecipe());
+            var session = (await ProfileSession.CreateProfileAsync(store, ScoreProgress.Registry, "player")).Session!;
+            Assert.True((await session.CommitAsync(ScoreProgress.Capture(session, new SavePoint("s", "a"), 7))).Succeeded);
+            Assert.True((await session.CommitAsync(session.Begin(new SavePoint("s", "b")).Set(ScoreProgress.Score, 99))).Succeeded);
+            Guid baseline = session.Image.CommitId;
+            foreach (string op in new[] { "preview", "apply" })
+            {
+                string command = JsonSerializer.Serialize(new { op, profile = "player", slot = "s", point = "a", field = "score", value = 8, baseline });
+                Assert.Contains("Incompatible", await tools.ExecuteAsync(command));
+                Assert.Equal(baseline, store.Read("player").CommitId);
+            }
+            Assert.Contains("InvalidRequest", await tools.ExecuteAsync("{\"op\":\"preview\",\"op\":\"schema\"}"));
+        }
+
+        [Fact]
         public async Task JsonLinesAreStagedGatedAndReversible()
         {
             var store = new MemorySaveStore();

@@ -17,7 +17,8 @@ public static class SaveAcceptanceBuild
             target = BuildTarget.StandaloneWindows64,
             locationPathName = Path.GetFullPath(args[index + 1]),
             scenes = new[] { "Assets/Scenes/Main.unity" },
-            extraScriptingDefines = new[] { "AINATIVE_SAVE_ACCEPTANCE" }
+            extraScriptingDefines = Environment.GetEnvironmentVariable("AINATIVE_SAVE_BUILD") == "acceptance"
+                ? new[] { "AINATIVE_SAVE_ACCEPTANCE" } : Array.Empty<string>()
         };
         BuildReport report = BuildPipeline.BuildPlayer(options);
         if (report.summary.result != BuildResult.Succeeded) { throw new InvalidOperationException("Acceptance build failed."); }

@@ -38,6 +38,11 @@ namespace AiNative.Save.Tools
             {
                 if (line.Length > 65536) { return Error("TooLarge"); }
                 using var document = JsonDocument.Parse(line);
+                var names = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var item in document.RootElement.EnumerateObject())
+                {
+                    if (!names.Add(item.Name)) { return Error("InvalidRequest"); }
+                }
                 return await Execute(document.RootElement).ConfigureAwait(false);
             }
             catch (Exception e) when (e is JsonException or ArgumentException or FormatException or InvalidOperationException
@@ -129,12 +134,12 @@ namespace AiNative.Save.Tools
             if (verified.Candidate == null) { return Error(verified.Status.ToString()); }
             var after = Visible(verified.Candidate);
             var before = current == null ? new Dictionary<string, int>() : Visible(current);
-            if (op == "preview") { return Reply(new { baseline, before, after, migrated = current!.Migrated }); }
             foreach (var other in session.ListPoints())
             {
                 var check = await _game.Migration.PrepareLoadAsync(session, other.Point).ConfigureAwait(false);
                 if (check.Candidate == null) { return Error(check.Status.ToString()); }
             }
+            if (op == "preview") { return Reply(new { baseline, before, after, migrated = current!.Migrated }); }
             var image = creating ? new ProfileImage(profile, Guid.NewGuid(), Guid.Empty, 1, session.Image.Blocks)
                 : source.Next(session.Image.Blocks, true);
             var saved = _sandbox.Publish(image, Durability.Normal, CancellationToken.None);

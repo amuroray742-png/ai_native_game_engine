@@ -41,6 +41,7 @@ namespace GameClient
             string[] launch = UnityEditor.SessionState.GetString(key, "").Split('/');
             UnityEditor.SessionState.EraseString(key);
             saves.UseTestStore = launch.Length == 3;
+            bool pendingLaunch = saves.UseTestStore;
 #endif
             GameApplication.Configure += core => core.RegisterModule(saves);
             GameApplication.ViewReady += view =>
@@ -52,7 +53,11 @@ namespace GameClient
                     if (saves.UseTestStore)
                     {
                         menu.profile = SaveId.Check(launch[0]);
-                        menu.start = new SavePoint(launch[1], launch[2]);
+                        if (pendingLaunch)
+                        {
+                            menu.start = new SavePoint(launch[1], launch[2]);
+                            pendingLaunch = false;
+                        }
                     }
 #endif
                     menu.Bind(view, saves);
@@ -164,11 +169,11 @@ namespace GameClient
 #if UNITY_EDITOR
             if (start != null && status == SaveStatus.Success)
             {
-                await UniTask.Yield();
+                // A multiplayer host retains its menu until the user chooses Single.
+                while (this != null && !game.IsLocal) { await UniTask.Yield(); }
                 if (this == null) { return "Closed"; }
                 SavePoint point = start;
                 start = null;
-                if (!game.IsLocal) { game.StartLocal(); }
                 return await Load(point);
             }
 #endif

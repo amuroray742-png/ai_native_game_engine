@@ -6,6 +6,22 @@ import subprocess
 import sys
 
 
+def audit_player(player, kind):
+    backup = player.parent / "Game_BackUpThisFolder_ButDontShipItWithYourGame"
+    managed = {p.name for p in (backup / "Managed").glob("*.dll")}
+    if "AiNative.Save.dll" not in managed or managed.intersection({
+            "AiNative.Save.Tools.dll", "AiNative.UnityCore.Save.Editor.dll", "Game.PlayerSave.Editor.dll"}):
+        raise RuntimeError(f"Unexpected {kind} assembly inventory")
+    generated = backup / "il2cppOutput"
+    if not (generated / "Game.PlayerSave.cpp").is_file():
+        raise RuntimeError(f"Missing {kind} IL2CPP evidence")
+    probe = any(b"SavePlayerProbe" in p.read_bytes() for p in generated.glob("Game.PlayerSave*.cpp"))
+    if probe != (kind == "acceptance"):
+        raise RuntimeError(f"Unexpected {kind} test controls")
+    (player.parent / "assemblies.txt").write_text("\n".join(sorted(managed)) + "\n", encoding="utf-8")
+    print(f"SAVE_ISOLATION_OK {kind}")
+
+
 def verify(folder):
     root = Path(__file__).resolve().parents[1]
     if folder.exists():
@@ -20,10 +36,25 @@ def verify(folder):
         shutil.copy(root / "tests/scaffold" / name, assets / "PlayerSave")
     output = folder / "TestResults"
     output.mkdir(exist_ok=True)
-    player = output / "Player/Game.exe"
-    subprocess.run(["unity", "build", str(folder / "Unity"), "--target", "StandaloneWindows64",
-                    "--execute-method", "SaveAcceptanceBuild.Build", "--timeout", "1800",
-                    "--output", str(player), "--format", "json", "--log-file", str(output / "build.log")], check=True)
+    probe = assets / "Editor/SaveEditorProbe"
+    probe.mkdir()
+    for suffix in (".asmdef", ".cs"):
+        shutil.copy(root / "tests/scaffold" / ("SaveEditorProbe" + suffix), probe)
+    subprocess.run(["unity", "test", str(folder / "Unity"), "--mode", "EditMode", "--timeout", "600",
+                    "--output", str(output / "editor.xml"), "--format", "json"], check=True)
+    import xml.etree.ElementTree as ET
+    cases = ET.parse(output / "editor.xml").findall(".//test-case")
+    if not {"LaunchWithReload", "LaunchWithoutReload"}.issubset(
+            {c.get("name") for c in cases if c.get("result") == "Passed"}):
+        raise RuntimeError("Missing Domain Reload evidence")
+    for kind in ("ordinary", "acceptance"):
+        player = output / kind / "Game.exe"
+        subprocess.run(["unity", "build", str(folder / "Unity"), "--target", "StandaloneWindows64",
+                        "--execute-method", "SaveAcceptanceBuild.Build", "--timeout", "1800",
+                        "--output", str(player), "--format", "json", "--log-file", str(output / f"{kind}.log")],
+                       check=True, env=dict(os.environ, AINATIVE_SAVE_BUILD=kind))
+        audit_player(player, kind)
+    player = output / "acceptance/Game.exe"
     for phase in ("upgrade", "restart"):
         log = output / f"{phase}.log"
         subprocess.run([str(player), "-batchmode", "-logFile", str(log)], timeout=100, check=True,

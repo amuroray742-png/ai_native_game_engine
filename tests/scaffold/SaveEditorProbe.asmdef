@@ -1,0 +1,6 @@
+{
+  "name": "SaveEditorProbe",
+  "includePlatforms": ["Editor"],
+  "references": ["Game.PlayerSave.Editor", "UnityEngine.UI"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}
