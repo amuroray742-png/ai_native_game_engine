@@ -3,7 +3,7 @@ using System.Linq;
 using System.Threading;
 using AiNative.Input;
 using AiNative.Unity.Input;
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using AiNative.UnityCore.Input;
 using NUnit.Framework;
 using UnityEngine;

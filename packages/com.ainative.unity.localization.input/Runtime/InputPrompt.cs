@@ -2,7 +2,7 @@
 using System;
 using System.Linq;
 using AiNative.Unity.Input;
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Utilities;
 

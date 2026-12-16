@@ -3,10 +3,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AiNative.Input;
+using AiNative.Unity.Input;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-namespace AiNative.Unity.Input.UI
+namespace AiNative.UnityCore.Input.UI
 {
     /// <summary>示例游戏的客户端装配。配置与个人偏好分开加载，游戏显式持有和释放。</summary>
     public sealed partial class GameInput : IDisposable

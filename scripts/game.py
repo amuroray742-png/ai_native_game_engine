@@ -8,7 +8,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from game_features import FEATURES, install_features, merge_network_packages, read_json, upgrade_physics_runner
+from game_features import (FEATURES, install_features, merge_unity_packages, read_json,
+                           update_play_assembly, upgrade_physics_runner)
 from game_files import Changes, exclusive
 from new_game import ROOT, create, git
 from prepare_game import stage_dependencies
@@ -49,8 +50,8 @@ def configure(root, requested):
         features = current | additions
         if "physics" in current:
             upgrade_physics_runner(changes)
-        if "multiplayer" in current:
-            merge_network_packages(changes)
+        merge_unity_packages(changes, multiplayer="multiplayer" in features)
+        update_play_assembly(changes, additions)
         if "localization" in features:
             from game_localization import stage_localization
             stage_localization(changes, "localization" in additions)

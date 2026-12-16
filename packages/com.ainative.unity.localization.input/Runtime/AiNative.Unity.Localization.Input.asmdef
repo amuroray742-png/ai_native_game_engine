@@ -2,7 +2,7 @@
   "name": "AiNative.Unity.Localization.Input",
   "references": [
     "AiNative.Unity.Localization",
-    "AiNative.Unity.Input.UI",
+    "AiNative.UnityCore.Input.UI",
     "AiNative.Unity.Input",
     "Unity.InputSystem"
   ],

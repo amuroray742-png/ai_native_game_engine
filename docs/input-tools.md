@@ -86,7 +86,7 @@ python3 scripts/server/verify_physics_clients.py --arena --run-id input-arena-re
 | [6 Agent 与回放](https://github.com/amuroray742-png/ai_native_game_engine/pull/94) | `4f56e4f` | 50 项 Input 测试，球赛两种模式各 59 项 PlayMode、28 项 EditMode，验收包跑完 29 步，普通包排除控制入口 |
 | 7 编辑与诊断 | 以 `cdeba83` 为基线的本次工作区 | 56 项 Input 测试，6 项输入配置集成，9 项配置工具回归。隔离 Editor 测试 2 项，Domain Reload 开关各 12 项设备与压力测试，无跳过 |
 
-本次独立审查发现并修复了不相关的按键被取消、数字键路径与 Unity 控件不一致、参数试调回中阈值、资源安装失败恢复、指针初始状态、摇杆空帧导致回放误差，以及中止回放后触控占用未释放的问题。球赛验收在进入场地前验证菜单屏蔽，进场后再验证按键。相关测试在 [SandboxMenuTests](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs)、[设备夹具](../packages/com.ainative.unity.input.ui/Tests/DeviceTests.cs)和[历史测试](../tests/AiNative.Input.Tests/HistoryTests.cs)。
+本次独立审查发现并修复了不相关的按键被取消、数字键路径与 Unity 控件不一致、参数试调回中阈值、资源安装失败恢复、指针初始状态、摇杆空帧导致回放误差，以及中止回放后触控占用未释放的问题。球赛验收在进入场地前验证菜单屏蔽，进场后再验证按键。相关测试在 [SandboxMenuTests](../examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs)、[设备夹具](../packages/com.ainative.unitycore.input.ui/Tests/DeviceTests.cs)和[历史测试](../tests/AiNative.Input.Tests/HistoryTests.cs)。
 
 ### Mac 压力基线
 

@@ -52,27 +52,43 @@ python3 scripts/test_input_config.py -v
 
 ## Unity 接入与手势
 
-按 [AssetsDemo 隔离验证脚本](../scripts/verify_unity_input.py) 的方式准备 AiNative.Input.dll。项目显式声明所用本地包，启用 Input System 1.20.0。脚本只改测试副本。
+设备适配和 UnityCore 生命周期托管共用 [com.ainative.unitycore.input](../packages/com.ainative.unitycore.input/README.md)。两种接法都要准备 `AiNative.Input.dll`，并启用 Input System 1.20.0。
+
+- **框架游戏**默认依赖 UnityCore。按需加入输入包后，Unity 编译 `AiNative.Unity.Input` 和 `AiNative.UnityCore.Input`。游戏仍可自己管理设备。要交给 UnityCore 时，额外引用后一个程序集并显式注册模块。同一设备只由一方创建和释放。
+- **其他 Unity 项目**可以只引入输入包和 DLL，引用 `AiNative.Unity.Input`。未安装 UnityCore 时，[程序集定义](../packages/com.ainative.unitycore.input/Runtime/UnityCore/AiNative.UnityCore.Input.asmdef)会跳过托管层，项目无需安装 UniTask 或配置 OpenUPM。
+- **使用 uGUI** 时再加入 `com.ainative.unitycore.input.ui`，引用 `AiNative.UnityCore.Input.UI`。该包也可以在没有 UnityCore 的项目中使用。
 
 | 使用方式 | 入口 |
 | --- | --- |
-| 游戏自行管理 | [DeviceInput](../packages/com.ainative.unity.input/Runtime/DeviceInput.cs) 按有效配置和生成的动作清单创建。每次更新先处理 UI，再调用 Sample，结束时 Dispose。ExportActions 导出当前物理映射用于检查。 |
-| UI 与虚拟控件 | [InputUiBridge](../packages/com.ainative.unity.input.ui/Runtime/InputUiBridge.cs) 接收尚未安装输入模块的 EventSystem，按下时用 uGUI 射线确定归属。虚拟按钮和摇杆分别按逻辑名 Bind。窗口持有 Block 返回的令牌，文本框焦点变化调用 TextFocus。 |
-| UnityCore 生命周期 | 注册 [InputModule](../packages/com.ainative.unitycore.input/Runtime/InputModule.cs)，用工厂为每次启动创建独立的 DeviceInput。业务装配时通过 IPlayerInput 获取设备实例。 |
+| 游戏自行管理 | [DeviceInput](../packages/com.ainative.unitycore.input/Runtime/DeviceInput.cs) 按有效配置和生成的动作清单创建。每次更新先处理 UI，再调用 Sample，结束时 Dispose。ExportActions 导出当前物理映射用于检查。 |
+| UI 与虚拟控件 | [InputUiBridge](../packages/com.ainative.unitycore.input.ui/Runtime/InputUiBridge.cs) 接收尚未安装输入模块的 EventSystem，按下时用 uGUI 射线确定归属。虚拟按钮和摇杆分别按逻辑名 Bind。窗口持有 Block 返回的令牌，文本框焦点变化调用 TextFocus。 |
+| UnityCore 生命周期 | 注册 [InputModule](../packages/com.ainative.unitycore.input/Runtime/UnityCore/InputModule.cs)，用工厂为每次启动创建独立的 DeviceInput。业务装配时通过 IPlayerInput 获取设备实例。 |
 
 [PointerTracker](../src/AiNative.Input/PointerTracker.cs) 独立跟踪每个触点。调用方可传入允许的 GestureKind 组合。只有启用双击才等待第二次点击，长按后不再触发单击，同一归属的两个触点可同时报告缩放、旋转、平移。旋转单位为弧度，缩放给出相邻位置间的比例。单击候选槽位满时丢弃最早候选并增加 DroppedTaps，触点仍正常释放。自定义识别器可订阅 Pointer，并在捕获期间用 EmitCustom 报告结果。
 
 场景指针与已映射手势可按类型从帧读取最后一次变化。多个触点的完整顺序从 EventAt 读取。设备断开、失焦、弹窗和销毁控件时需要取消相应捕获。虚拟设备测试不能证明实体手柄或真机触屏体验。
 
-在已授权的图形 Mac 上运行 `python3 scripts/verify_unity_input.py --output TestResults/input-verify`。使用全新目录，检查运行日志和两种 Domain Reload 下的 PlayMode XML。纯 C# 手势用例和 Unity PlayMode 分别复验。
+在已授权的图形 Mac 上运行 `python3 scripts/verify_unity_input.py --output TestResults/input-verify`，指定全新目录。[验证脚本](../scripts/verify_unity_input.py)先在无 UnityCore 的独立工程里测试键盘按下和松开，核对包依赖与编译结果。再在 AssetsDemo 副本里运行编辑器测试和两种 Domain Reload 下的 PlayMode 测试，包含模块关闭和重启。结果见 `summary.json` 和对应 XML。
 
 2026-12-14 在 macOS ARM64、Unity 6000.3.23f1 的隔离 AssetsDemo 验证了本批改动。带图形的批处理模式下，开启和关闭 Domain Reload 各通过 5 项 PlayMode，均无跳过，日志检查通过。覆盖虚拟键盘组合导航、鼠标点击与 UI 归属、手柄断开、双触点与虚拟摇杆、模块重启。纯 C# Release 测试 37 项通过。实体设备和 Windows 图形验收尚未执行。
+
+## 旧项目迁移
+
+| 原名称 | 新名称 |
+| --- | --- |
+| `com.ainative.unity.input` | `com.ainative.unitycore.input`，与原来的托管包合并，清单中只保留一份 |
+| `com.ainative.unity.input.ui` | `com.ainative.unitycore.input.ui` |
+| `AiNative.Unity.Input.UI` | `AiNative.UnityCore.Input.UI`，编辑器程序集和命名空间也使用新前缀 |
+
+1. 框架游戏运行 `python Framework/scripts/game.py prepare`。工具迁移指向 `file:../../Framework/packages/` 的标准引用、对应的 `testables` 和已有锁文件，更新 `Game.Play.asmdef` 中按名称引用的 UI 程序集。使用自定义来源或独立 Unity 项目时，按表修改项目清单和程序集引用。
+2. 在游戏源码中将 `using AiNative.Unity.Input.UI;` 改成 `using AiNative.UnityCore.Input.UI;`，其他自建程序集也要同步修改按名称填写的引用。工具保留游戏源码。设备程序集 `AiNative.Unity.Input`、托管程序集 `AiNative.UnityCore.Input` 以及所有程序集的 GUID 保持不变。
+3. 重新打开 Unity，让 Package Manager 解析依赖，再运行游戏测试。
 
 ## 球赛接入
 
 运行[球赛准备步骤](../examples/unity/PhysicsSandbox/README.md#运行)。准备脚本从 [Input 源目录](../examples/config/PhysicsSandbox/Input) 生成动作代码、Resources 下的输入表与客户端 DLL。输入版本独立于模拟环境和网络协议。
 
-- [GameInput](../packages/com.ainative.unity.input.ui/Runtime/GameInput.cs) 随应用创建和释放。玩家偏好按游戏隔离。输入表缺失会终止装配，损坏的偏好保留原记录并回到默认绑定。
+- [GameInput](../packages/com.ainative.unitycore.input.ui/Runtime/GameInput.cs) 随应用创建和释放。玩家偏好按游戏隔离。输入表缺失会终止装配，损坏的偏好保留原记录并回到默认绑定。
 - [SandboxFrontend](../examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontend.cs) 在 UI 之后采样。移动由触控、键盘或手柄合并，再按球赛规则量化。一次采样中的多次跳跃合成一个请求。单机按实际步数、联机按同局权威快照的前进量推进缓存，继续沿用原有目标步、补发与重连流程。
 - 退出确认屏蔽玩法。提交给已选 UI 控件的同键操作不能触发跳跃。随机操作期间由助手独占移动和跳跃，停止或返回菜单时撤销控制。失焦时清理捕获和持续输入。
 - [SandboxFrontPresenter](../examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs) 为主菜单、移动摇杆、跳跃、退出和确认按钮分配稳定标识，测试无需依赖界面文字。
@@ -104,12 +120,12 @@ python3 scripts/server/verify_remote_clients.py --clients macos --run-id input-g
 
 1. 把 [GridGame 输入源](../examples/config/GridGame/Input) 复制到游戏的 `Config/Input`，保留 UI 动作。执行 `dotnet run -c Release --project Framework/src/AiNative.Input.Tool -- Config/Input Build/Input`。
 2. 把 `Build/Input/GameActions.g.cs` 放入 `Unity/Assets/Game`，把同目录的 `Input.json` 复制为 `Unity/Assets/Resources/AiNativeInput.json`。将 `Framework/src/AiNative.Input/bin/Release/netstandard2.1/AiNative.Input.dll` 复制到 `Unity/Assets/Plugins/Input`。将这三项加入游戏自己的准备流程。修改 Excel 后重新构建。
-3. 在 `Unity/Packages/manifest.json` 中加入下面四个依赖。在 Game.Play 的 asmdef 引用 `AiNative.Unity.Input` 和 `AiNative.Unity.Input.UI`。Active Input Handling 选择 Input System Package (New)。保留场景的 EventSystem，移除旧的 StandaloneInputModule。
+3. 在 `Unity/Packages/manifest.json` 中加入下面四个依赖。在 Game.Play 的 asmdef 引用 `AiNative.Unity.Input` 和 `AiNative.UnityCore.Input.UI`。Active Input Handling 选择 Input System Package (New)。保留场景的 EventSystem，移除旧的 StandaloneInputModule。
 
 ```json
 {
-  "com.ainative.unity.input": "file:../../Framework/packages/com.ainative.unity.input",
-  "com.ainative.unity.input.ui": "file:../../Framework/packages/com.ainative.unity.input.ui",
+  "com.ainative.unitycore.input": "file:../../Framework/packages/com.ainative.unitycore.input",
+  "com.ainative.unitycore.input.ui": "file:../../Framework/packages/com.ainative.unitycore.input.ui",
   "com.unity.inputsystem": "1.20.0",
   "com.unity.modules.jsonserialize": "1.0.0"
 }
@@ -118,7 +134,7 @@ python3 scripts/server/verify_remote_clients.py --clients macos --run-id input-g
 将以下组件保存为 `Unity/Assets/Game/ClickControls.cs`，挂在 EventSystem 上。把计分按钮指定为 EventSystem 首选对象。鼠标点按或按钮获得焦点后按确认键，都由原来的 onClick 提交一次计分。避免再从采样帧提交相同操作。
 
 ```csharp
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -135,7 +151,7 @@ public sealed class ClickControls : MonoBehaviour
 
 保持 Game.Rules 和 Runner 的引用不变。可运行 `python3 scripts/test_new_game.py` 核对未接入模板的创建、克隆、运行、回放与依赖隔离。手动接入示例还需在游戏工程验证按钮焦点和提交次数。
 
-2026-12-14 在临时游戏中按上述方式接入，Mac Editor 的 Game 视图获得焦点后，通过虚拟键盘按下和松开 Enter，计分从 0 变为 1。未接入的模板另用原点击用例验证。此模板直接排队虚拟键盘事件的测试在无焦点的批处理运行中未观察到按键，不能计为通过。需要批处理时使用[独立设备夹具](../packages/com.ainative.unity.input.ui/Tests/DeviceTests.cs)，并分别保留游戏画面验收。
+2026-12-14 在临时游戏中按上述方式接入，Mac Editor 的 Game 视图获得焦点后，通过虚拟键盘按下和松开 Enter，计分从 0 变为 1。未接入的模板另用原点击用例验证。此模板直接排队虚拟键盘事件的测试在无焦点的批处理运行中未观察到按键，不能计为通过。需要批处理时使用[独立设备夹具](../packages/com.ainative.unitycore.input.ui/Tests/DeviceTests.cs)，并分别保留游戏画面验收。
 
 ## 自动化和回放
 

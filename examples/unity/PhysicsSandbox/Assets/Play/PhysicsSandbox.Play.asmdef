@@ -11,7 +11,7 @@
     "AiNative.Unity.Multiplayer.Acceptance",
     "AiNative.Unity.Multiplayer",
     "AiNative.Unity.Input",
-    "AiNative.Unity.Input.UI",
+    "AiNative.UnityCore.Input.UI",
     "Unity.InputSystem",
     "AiNative.Unity.Localization",
     "AiNative.UnityCore.Localization.Assets"

@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from game_features import MANIFEST, staged
 from game_native import native_files
 from unity_packages import local_packages
 
@@ -15,7 +16,8 @@ ASSEMBLIES = ("AiNative.Core", "AiNative.Hosting", "System.Text.Json", "System.T
 def stage_dependencies(changes, features, additions):
     root = changes.root
     unity = root / "Unity"
-    packages = local_packages(unity)
+    # 升级可能已经替换了旧包路径。提交文件前校验即将生效的清单。
+    packages = local_packages(unity, dependencies=staged(changes, MANIFEST)["dependencies"])
     name = "com.ainative.unity"
     if packages.get(name) != FRAMEWORK / "packages" / name:
         raise ValueError(f"{name} must reference the game's Framework checkout.")

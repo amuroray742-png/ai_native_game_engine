@@ -46,6 +46,6 @@
 | --- | --- | --- |
 | L1 | 使用[原 v2 命令回放](framework-v2.md)，导出输入记录时可把此回放标识传给 Export | 命令结算、状态和观察由原宿主验证。输入记录本身不含完整世界存档。 |
 | L2 | 用相同配置的 `GameInput.VerifyActions` 装配独立玩家，或用 [InputReplay.Actions](../src/AiNative.Input/InputReplay.cs) 并传入游戏的命令转换 | 重做权限、合并、采样、按钮消费与步进。球赛单机按原决策条件核对移动量化、跳跃、序号和目标步。联机预测和棋盘需要匹配的游戏现场，缺少转换条件时停止对照。 |
-| L3 | 在同布局、屏幕和初始场景的隔离实例创建 [DevicePlayback](../packages/com.ainative.unity.input.ui/Runtime/VirtualDevices.cs)，每次主循环调用 Advance，等待最后一批实际采样后用 InputReplay.Devices 比对，结束时 Dispose | 对照控件归属、手势、映射和动作。换绑时需显式打开 experiment。纯动作注入不能作为设备轨迹。 |
+| L3 | 在同布局、屏幕和初始场景的隔离实例创建 [DevicePlayback](../packages/com.ainative.unitycore.input.ui/Runtime/VirtualDevices.cs)，每次主循环调用 Advance，等待最后一批实际采样后用 InputReplay.Devices 比对，结束时 Dispose | 对照控件归属、手势、映射和动作。换绑时需显式打开 experiment。纯动作注入不能作为设备轨迹。 |
 
 对照返回 Layer、Index、Reason、Expected、Actual。定位时先看最早不一致的层级和相邻记录，再检查实际提交与结算。发生截断时保留现场，重新从中性起点录制。L3 回放需相同的游戏初始状态，真实帧率和布局变化均可能引入差异。

@@ -10,9 +10,9 @@
 | --- | --- |
 | `src/AiNative.Input/` | netstandard2.1、C# 9 和标准库。拥有动作、指针、手势、权限、时间、缓冲及可注入的输入实例。只接收内存数据。 |
 | `src/AiNative.Input.Tool/` | 开发工具读取配置工具的构建结果，校验输入专属约束，生成强类型动作与 Agent 描述。Excel 的解析和写回仍归配置工具。 |
-| `packages/com.ainative.unity.input/` | 独立 Unity 适配程序集，依赖 Input 运行库与 Unity Input System。负责设备变化、绑定、坐标和值转换。可由普通场景直接装配。 |
-| `packages/com.ainative.unitycore.input/` | 可选生命周期适配程序集。通过 UnityCore 显式注册，复用设备适配，负责启停和释放。 |
-| `packages/com.ainative.unity.input.ui/` | 用到 uGUI 时才引入。连接 EventSystem、指针归属、虚拟控件和 UI 权限。游戏显式传递页面与窗口的屏蔽范围。 |
+| `packages/com.ainative.unitycore.input/Runtime/` | `AiNative.Unity.Input` 依赖 Input 运行库与 Unity Input System。负责设备变化、绑定、坐标和值转换。可由普通场景直接装配。 |
+| `packages/com.ainative.unitycore.input/Runtime/UnityCore/` | 同包中的 `AiNative.UnityCore.Input` 在项目安装 UnityCore 后编译。通过 UnityCore 显式注册，复用设备适配，负责启停和释放。 |
+| `packages/com.ainative.unitycore.input.ui/` | 用到 uGUI 时才引入。连接 EventSystem、指针归属、虚拟控件和 UI 权限。游戏显式传递页面与窗口的屏蔽范围。 |
 | 各游戏的 Play 程序集 | 读取已验证的客户端配置，装配本地玩家、UI 和命令转换。规则、Hosting、网络与服务端不依赖 Input。 |
 
 Editor 窗口放在适配包的 Editor 程序集。验收驱动单独编译，外部控制代码仅进入 Editor 或显式验收包。普通包保留框架内的 AI 动作来源。现有 UI 包和 3C 包都不需要反向引用 Input。同步更新[依赖检查](../scripts/check_architecture.py)和禁止反向依赖的反例，另验未接入项目。

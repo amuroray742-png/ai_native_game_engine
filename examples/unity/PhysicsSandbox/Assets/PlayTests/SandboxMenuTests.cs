@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
-using AiNative.Unity.Input.UI;
+using AiNative.UnityCore.Input.UI;
 using AiNative.UnityCore.Assets;
 using AiNative.UnityCore.Exceptions;
 using AiNative.UnityCore.Interfaces;

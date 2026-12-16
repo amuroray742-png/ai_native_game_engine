@@ -1,0 +1,7 @@
+{
+  "name": "AiNative.UnityCore.Input.UI.Editor",
+  "references": ["AiNative.Unity.Input", "AiNative.UnityCore.Input.UI", "Unity.InputSystem", "UnityEngine.UI"],
+  "includePlatforms": ["Editor"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Input.dll"]
+}

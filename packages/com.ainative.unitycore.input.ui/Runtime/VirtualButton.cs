@@ -1,8 +1,9 @@
 #nullable enable
+using AiNative.Unity.Input;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-namespace AiNative.Unity.Input.UI
+namespace AiNative.UnityCore.Input.UI
 {
     public sealed class VirtualButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
     {

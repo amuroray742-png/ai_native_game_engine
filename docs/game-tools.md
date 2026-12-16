@@ -18,6 +18,8 @@ python Framework/scripts/game.py run
 | realtime | 每秒 20 步，左右交替过旗，限时 20 秒 | 过 5 面旗 |
 | realtime-physics | 每秒 60 步，Jolt 模拟冲量与运动，20 秒内送球过线 | 到达 3 米目标 |
 
+四种模板的单机和联机项目都直接依赖 `com.ainative.unitycore`，`Game.Play` 引用 `AiNative.UnityCore`。首次打开 Unity 时通过 OpenUPM 解析 UniTask。旧项目升级后执行 `python Framework/scripts/game.py prepare` 可补齐 UnityCore 引用。[输入包](input.md#新项目按需接入)仍按需安装，规则、Runner 和服务器无需引用 UnityCore。
+
 默认选择 basic、单机、无物理。可选 `--mode singleplayer` 或 `multiplayer`。最后一个模板自动选用物理，其他模板可独立添加 `--physics`。打开 Unity/Assets/Scenes/Main.unity 后按 Play。回合游戏单机共用设备，实时游戏在联机时共同控制。开局、输入校验与结算在 Unity、Runner 和可选的 Server 共用的规则里完成。实时模板采用通用权威房间，未开启预测和迟到回算。玩法源码归游戏仓库所有，生成或升级时无需在框架里注册新游戏。
 
 用程序驱动一局或批量验证时，可以运行 `python Framework/scripts/game.py session` 或 [fuzz、balance、reproduce 和 shrink](agent-play.md)。
