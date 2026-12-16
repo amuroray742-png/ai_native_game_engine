@@ -78,7 +78,7 @@ namespace AiNative.Save.Storage
                 }
                 if (candidate.Revision == 2)
                 {
-                    File.WriteAllText(Path.Combine(dir, "paired"), "2");
+                    WritePairMarker(dir);
                 }
                 _checkpoint?.Invoke(PublishStage.Published);
                 File.Delete(intent);
@@ -163,7 +163,13 @@ namespace AiNative.Save.Storage
             return candidate;
         }
 
-        private static SaveResult Reconcile(string dir, string profileId, string path)
+        private void WritePairMarker(string dir)
+        {
+            File.WriteAllText(Path.Combine(dir, "paired"), "2");
+            Interlocked.Increment(ref _writtenBytes);
+        }
+
+        private SaveResult Reconcile(string dir, string profileId, string path)
         {
             var record = ReadIntent(path);
             SaveManifest candidate = VerifiedCandidate(dir, profileId, record.Id, record.Hash);
@@ -190,7 +196,7 @@ namespace AiNative.Save.Storage
             }
             if (candidate.Revision == 2)
             {
-                File.WriteAllText(Path.Combine(dir, "paired"), "2");
+                WritePairMarker(dir);
             }
             InstallFile(path, Path.Combine(dir, "verified"));
             return new SaveResult(image);

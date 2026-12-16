@@ -14,12 +14,21 @@ namespace AiNative.Save.Storage
         private readonly Action<PublishStage>? _checkpoint;
 
         private readonly Func<string, long?> _available;
+        private readonly StoragePolicy _policy;
+        private readonly Func<DateTimeOffset> _utcNow;
+        private long _writtenBytes;
 
-        public FileSaveStore(string root, Action<PublishStage>? checkpoint = null, Func<string, long?>? availableBytes = null)
+        /// <summary>此实例已完成的逻辑文件写入字节，含发布证据与备份，不随回收减少。</summary>
+        public long WrittenBytes => Interlocked.Read(ref _writtenBytes);
+
+        public FileSaveStore(string root, Action<PublishStage>? checkpoint = null, Func<string, long?>? availableBytes = null,
+            StoragePolicy? policy = null, Func<DateTimeOffset>? utcNow = null)
         {
             _root = Path.GetFullPath(root);
             _checkpoint = checkpoint;
             _available = availableBytes ?? FreeSpace;
+            _policy = policy ?? new StoragePolicy();
+            _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
         }
 
         private static long? FreeSpace(string directory)
@@ -33,21 +42,15 @@ namespace AiNative.Save.Storage
             }
         }
 
-        private static long Estimate(string dir, ProfileImage image, SaveManifest? parent)
+        private static long Estimate(ProfileImage image, ProfileImage? baseline)
         {
-            ProfileImage? baseline = parent?.Open(dir);
             long bytes = 4096;
             foreach (var entry in image.Blocks)
             {
-                bytes += 256 + Encoding.UTF8.GetByteCount(entry.Key);
+                bytes += 256L + 6L * entry.Key.Length;
                 if (baseline == null || !baseline.Blocks.TryGetValue(entry.Key, out var old) ||
                     !entry.Value.SameContent(old))
                 { bytes += entry.Value.Size; }
-            }
-            if (image.RequiresBackup && parent != null)
-            {
-                foreach (string key in parent.References.Distinct())
-                { bytes += new FileInfo(Path.Combine(dir, key)).Length; }
             }
             return bytes;
         }
@@ -173,13 +176,15 @@ namespace AiNative.Save.Storage
                     return new SaveResult(SaveStatus.Conflict);
                 }
                 cancellation.ThrowIfCancellationRequested();
-                long required = Estimate(dir, candidate, parent);
-                long? available = _available(dir);
-                if (available.HasValue && available.Value < required)
-                { return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId); }
-                if (candidate.RequiresBackup && parent != null)
+                long required = Estimate(candidate, parent?.Open(dir));
+                SaveManifest? backup = candidate.RequiresBackup ? parent : null;
+                if (!EnsureSpace(dir, required, backup, parent))
                 {
-                    Backup(dir, parent);
+                    return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId);
+                }
+                if (backup != null)
+                {
+                    Backup(dir, backup, protect: true);
                 }
                 // 首个记录先写到 creating。原子改名同时完成发布和清除创建凭据。
                 string creating = Path.Combine(dir, "creating");
@@ -196,8 +201,14 @@ namespace AiNative.Save.Storage
                 _checkpoint?.Invoke(PublishStage.BlocksWritten);
                 string hash = SaveManifest.Digest(manifest);
                 WriteObject(dir, hash, manifest);
-                SaveManifest.Load(dir, candidate.ProfileId, hash).Open(dir);
-                return PublishHeads(dir, candidate, hash, restore: false, cancellation);
+                SaveManifest next = SaveManifest.Load(dir, candidate.ProfileId, hash);
+                next.Open(dir);
+                SaveResult result = PublishHeads(dir, candidate, hash, restore: false, cancellation);
+                if (result.Succeeded && next.Revision > 1 && (next.Revision - 1) % _policy.MaintenanceInterval == 0)
+                {
+                    TryMaintain(dir, next);
+                }
+                return result;
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
@@ -209,7 +220,7 @@ namespace AiNative.Save.Storage
             }
         }
 
-        private static void WriteObject(string dir, string key, byte[] bytes)
+        private void WriteObject(string dir, string key, byte[] bytes)
         {
             string path = Path.Combine(dir, key);
             if (File.Exists(path))
@@ -223,12 +234,13 @@ namespace AiNative.Save.Storage
             File.Move(WriteTemp(dir, bytes), path);
         }
 
-        private static string WriteTemp(string dir, byte[] bytes)
+        private string WriteTemp(string dir, byte[] bytes)
         {
             string path = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".tmp");
             using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             stream.Write(bytes, 0, bytes.Length);
             stream.Flush(true);
+            Interlocked.Add(ref _writtenBytes, bytes.Length);
             return path;
         }
 

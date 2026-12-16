@@ -29,3 +29,26 @@
 写入者已收到未知结果时保留 `pending`，其他实例仍可读已生效的完整数据，必须显式核对才能再发布、恢复、备份或回收。如果连记录改名也失败，保留 `publishing` 并在重开时核对。查询可追溯最近三代，以及最近一次核对为已发布和未发布的提交。最近一次已发布的核对证据单独保护，不改变普通三代恢复列表。更老且无法证明的标识返回 `OutcomeUnknown`。
 
 [核对测试](../tests/AiNative.Save.Tests/StorageTests.Resolution.cs)覆盖未发布重试与明确放弃、跨进程待查保护、核对后写入和回收、损坏正文后保留证据。[强杀测试](../tests/AiNative.Save.Tests/StorageTests.cs)分别在切换前、切换后终止子进程，重开后继续写入并按旧标识回查。
+
+## 空间预算和日常维护
+
+可用 [StoragePolicy](../src/AiNative.Save.Storage/StoragePolicy.cs) 给每个档案设置限额。示例数值用于演示，发布前应按目标设备、存档体积和可接受的保存延迟调整。
+
+```csharp
+var policy = new StoragePolicy(
+    maintenanceInterval: 10,
+    maximumBytes: 256L * 1024 * 1024,
+    backupBytes: 64L * 1024 * 1024,
+    backupRetention: TimeSpan.FromDays(30),
+    reserveBytes: 8L * 1024 * 1024);
+var store = new FileSaveStore(root, policy: policy);
+```
+
+- 默认按提交序号每十次维护一次，首次建档不计。场景关闭、进程重启不会重置计数。常规进度列表最多展示最新三代，未到维护时点的旧数据可能仍占用磁盘。
+- 默认不限制档案或独立备份的字节总量，预留量为零。档案预算包括正文、清单、发布证据、备份、临时文件与隔离材料。备份预算另行约束独立副本新增占用。估算为清单和临时记录留有余量，实际写入仍可能遇到磁盘报满。设备不提供剩余空间时仍检查已配置的本地限额。
+- 空间不足时先尝试一次安全回收并重新估算。仍不足返回 `InsufficientSpace`，手动 `CreateBackup` 则报告文件异常。升级保护所需的备份不能省略。确认恢复前单独估算隔离和备份开销，恢复期间不会自动回收选定的来源。
+- [维护逻辑](../src/AiNative.Save.Storage/Maintenance.cs)在独占租约内先核对最近三代、已核对的提交证据和到期备份，再删除无引用对象及废弃临时文件。手动点和回收站由清单引用，回收站到期使用 `SaveChange.PurgeExpired` 提交业务变化。维护不自行修改游戏数据。读者持有租约时禁止清理，待核对时 `Collect` 返回 0 并记录 `Busy`。
+- [独立备份](../src/AiNative.Save.Storage/Backups.cs)默认永久保留。只有在创建时设置保留期的普通备份才随日常维护到期。升级或恢复前需要同一份备份时，已有副本通过验证后改为永久保护。隔离原件和没有到期记录的历史备份不自动删除。备份删除前先移出恢复列表，若清理时进程中断，残留的 `retired-` 目录计入预算，留给人工核查。
+- `LastMaintenanceStatus` 报告此存储实例最近一次维护的结果。自动回收失败时，已生效的保存仍返回成功。`WrittenBytes` 累计实例已完成的逻辑文件内容写入量，包括新对象、提交记录、核对证据、备份与隔离副本。统计某段操作时用前后读数相减。删除不会减少计数，文件系统元数据和设备写放大不在此列。
+
+[维护测试](../tests/AiNative.Save.Tests/StorageTests.Maintenance.cs)覆盖连续百次写入、空间不足后提前回收、备份限额与到期、升级保护、读租约、损坏历史及待核对阻止清理。
