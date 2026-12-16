@@ -18,6 +18,7 @@
 | 具体玩法 | 内核契约、已校验的配置数据 | Unity、宿主生命周期、CLI 协议 |
 | AiNative.Save | 标准库、显式锁定的 JSON 依赖、宿主提供的内存数据 | Unity、玩法、具体存储、文件与网络实现 |
 | AiNative.Save.Storage | AiNative.Save、本机文件系统 | Unity、具体玩法、开发工具 |
+| AiNative.Save.Tools | AiNative.Save、宿主注入的测试存储 | Unity、具体文件存储、正式 Player |
 | AiNative.Input | 标准库、宿主提供的时间与内存数据 | Unity、Hosting、游戏规则、文件和网络实现 |
 | AiNative.Localization | 标准库、已读取的词表 | Unity、游戏规则、文件与网络实现 |
 | Unity 本地化适配 | AiNative.Localization、Unity 资源与偏好、uGUI | Hosting、玩法、联机协议和模拟推进 |

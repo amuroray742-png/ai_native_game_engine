@@ -75,3 +75,13 @@ GridGame 在 Windows Editor 6000.3.23f1 上按上述命令复验 `9bf3074`。两
 PhysicsSandbox 本地球赛由 SandboxFrontend.SaveMatchAsync 保存。跳跃仍暂存、设备缓冲未清、已提交命令未执行、积压整步或模拟故障时返回 Busy，不在暂停期间补步。返回本地菜单后 ResumeMatchAsync 核对模式、导航代次、配置和物理环境，先准备世界与显示。传入 restartAtKickoff 为 true 表示明确选择用原种子重新开球，之前的对局进度不会保留。联机不可用这条路径读写比赛。
 
 为 turn-based、realtime 和 realtime-physics 创建项目时都可以加 `--save`。前两种仅在兼容构建恢复模拟，后者明确显示 Restart，保存的是关卡起点。模板场景重载时沿用相同模块，候选局也要启用本地轮流操作。旧版自定义 ChallengeScreen 需把本地设置移到 ConfigureLocal。普通 prepare 不覆盖游戏代码。
+
+Windows Editor 6000.3.23f1 在 `9fa988d` 所含球赛代码上运行 `python scripts/unity_physics.py verify`，两种 Domain Reload 分别通过 63 项 PlayMode、28 项退出检查，八组 CLI 比对通过。回合制项目同版本运行两项 PlayMode 通过，包括保存后重载场景并由第二席继续。
+
+## 10 生成代码与存档包
+
+游戏在独立数据类型上声明 SaveContract 和 SaveField，未标记属性忽略。工具调用 `SaveCode.Generate<T>()` 取得 Description 和 Source。生成的 C# 随游戏编译，通过 Create 注册游戏校验。首版支持公开的非泛型类型、公开可读写的 int、long、bool 和非空 string 属性。数值上下限参与校验。FormerName 只提示历史名称，改名仍需显式迁移。对照[声明](../tests/scaffold/SaveSample.cs)、[生成物](../tests/scaffold/SaveSampleCodec.cs)及[编译与导入测试](../tests/AiNative.Save.Tests/PackageTests.cs)。
+
+SavePackage.Export 可按档案、槽、点导出，排除回收站。整档包包含游戏数据，应按原档保护。Diagnostics 仅含修订号、块数与总字节数。Preview 仅接受当前结构和注册模块，检查游戏、摘要、键范围及游戏传入的整体校验。摘要用于检查传输损坏，无法证明来源。包上限 32 MiB，含编码开销。
+
+默认对新档案 Apply。已有目标需要明确确认，文件存储在发布前备份，再次核对基线。按点或槽替换只覆盖对应范围，保留共享进度，移除已失效的续玩位置。若新档缺少所需共享数据，游戏校验应拒绝导入。AI 和自动化使用宿主指定的隔离目录，工具库不自行查找玩家文件。

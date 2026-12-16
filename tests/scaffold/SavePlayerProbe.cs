@@ -22,6 +22,14 @@ public sealed class SavePlayerProbe : MonoBehaviour
         DontDestroyOnLoad(probe.gameObject);
         probe.deadline = Time.realtimeSinceStartup + 45;
         probe.phase = mode;
+        var codec = SaveAcceptance.SaveSampleCodec.Create(v => v.Score >= 0 && v.Score <= 999);
+        var sample = codec.Encode(new SaveAcceptance.SaveSample { Score = 7 });
+        if (codec.Decode(sample).Score != 7 || System.Text.Encoding.UTF8.GetString(sample.CopyBytes()) != "{\"score\":7}")
+        {
+            Application.Quit(5);
+            return;
+        }
+        Debug.Log("SAVE_CODEC_OK");
         if (mode != "upgrade") { return; }
         var store = new FileSaveStore(Path.Combine(Application.persistentDataPath, "saves", "game"));
         var legacy = new SaveRegistry(ScoreProgress.Legacy, ScoreProgress.Best);
