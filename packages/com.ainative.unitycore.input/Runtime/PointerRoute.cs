@@ -53,7 +53,7 @@ namespace AiNative.Unity.Input
             }
             else
             {
-                if (!_active.ContainsKey(id) || owner == null) { return; }
+                if (!_active.TryGetValue(id, out InputDevice origin) || origin != context.control.device || owner == null) { return; }
                 if (phase == ContactPhase.Move) { tracker.Move(id, point, time); }
                 else
                 {
