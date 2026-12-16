@@ -35,11 +35,12 @@ namespace AiNative.Save.Storage
 
         private static long Estimate(string dir, ProfileImage image, SaveManifest? parent)
         {
+            ProfileImage? baseline = parent?.Open(dir);
             long bytes = 4096;
             foreach (var entry in image.Blocks)
             {
                 bytes += 256 + Encoding.UTF8.GetByteCount(entry.Key);
-                if (parent == null || !parent.Image.Blocks.TryGetValue(entry.Key, out var old) ||
+                if (baseline == null || !baseline.Blocks.TryGetValue(entry.Key, out var old) ||
                     !entry.Value.SameContent(old))
                 { bytes += entry.Value.Size; }
             }
@@ -60,7 +61,7 @@ namespace AiNative.Save.Storage
             {
                 using var lease = Acquire(dir, false);
                 SaveManifest? latest = Current(dir, profileId);
-                return latest == null ? new SaveResult(SaveStatus.NotFound) : new SaveResult(latest.Image);
+                return latest == null ? new SaveResult(SaveStatus.NotFound) : new SaveResult(latest.Open(dir));
             }
             catch (DirectoryNotFoundException)
             {
@@ -86,31 +87,40 @@ namespace AiNative.Save.Storage
             foreach (string path in heads)
             {
                 SaveManifest manifest = ReadHead(path, dir, profileId);
-                if (current == null || manifest.Image.Revision > current.Image.Revision)
+                if (current == null || manifest.Revision > current.Revision)
                 {
                     current = manifest;
                 }
             }
-            if (heads.Length < 2 && (current?.Image.Revision > 1 || File.Exists(Path.Combine(dir, "paired"))))
+            if (heads.Length < 2 && (current?.Revision > 1 || File.Exists(Path.Combine(dir, "paired"))))
             {
                 throw new InvalidDataException("Missing head requires explicit recovery.");
             }
-            if (current == null && (Directory.EnumerateFiles(dir).Any(path => Path.GetFileName(path).Length == 64) ||
-                Directory.EnumerateDirectories(dir, "backup-*").Any()))
+            if (current == null && (Directory.EnumerateDirectories(dir, "backup-*").Any() ||
+                Directory.EnumerateDirectories(dir, "damage-*").Any() ||
+                (!File.Exists(Path.Combine(dir, "creating")) &&
+                    Directory.EnumerateFiles(dir).Any(path => Path.GetFileName(path).Length == 64))))
             {
                 throw new InvalidDataException("Profile objects without a committed head.");
+            }
+            if (current == null && File.Exists(Path.Combine(dir, "creating")))
+            {
+                ReadRecord(Path.Combine(dir, "creating"));
             }
             return current;
         }
 
-        private static SaveManifest ReadHead(string path, string dir, string profileId)
+        private static SaveManifest ReadHead(string path, string dir, string profileId) =>
+            SaveManifest.Load(dir, profileId, ReadRecord(path));
+
+        private static string ReadRecord(string path)
         {
             string record = File.ReadAllText(path);
             if (record.Length != 128 || SaveManifest.Digest(Encoding.ASCII.GetBytes(record.Substring(0, 64))) != record.Substring(64))
             {
                 throw new InvalidDataException();
             }
-            return SaveManifest.Load(dir, profileId, record.Substring(0, 64));
+            return SaveManifest.CheckedHash(record.Substring(0, 64));
         }
 
         public SaveResult Publish(ProfileImage candidate, Durability durability, CancellationToken cancellation)
@@ -126,18 +136,26 @@ namespace AiNative.Save.Storage
                 Directory.CreateDirectory(dir);
                 using var lease = Acquire(dir, true);
                 SaveManifest? parent = Current(dir, candidate.ProfileId);
-                if ((parent?.Image.CommitId ?? Guid.Empty) != candidate.ParentId ||
-                    (parent?.Image.Revision ?? 0) != candidate.Revision - 1)
+                if ((parent?.CommitId ?? Guid.Empty) != candidate.ParentId ||
+                    (parent?.Revision ?? 0) != candidate.Revision - 1)
                 {
                     return new SaveResult(SaveStatus.Conflict);
                 }
                 cancellation.ThrowIfCancellationRequested();
+                long required = Estimate(dir, candidate, parent);
                 long? available = _available(dir);
-                if (available.HasValue && available.Value < Estimate(dir, candidate, parent))
+                if (available.HasValue && available.Value < required)
                 { return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId); }
                 if (candidate.RequiresBackup && parent != null)
                 {
                     Backup(dir, parent);
+                }
+                // 首个记录先写到 creating。原子改名同时完成发布和清除创建凭据。
+                string creating = Path.Combine(dir, "creating");
+                if (parent == null)
+                {
+                    byte[] first = SaveManifest.Encode(candidate, string.Empty, null);
+                    InstallRecord(dir, creating, SaveManifest.Digest(first));
                 }
                 byte[] manifest = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty, (key, bytes) =>
                 {
@@ -147,9 +165,9 @@ namespace AiNative.Save.Storage
                 _checkpoint?.Invoke(PublishStage.BlocksWritten);
                 string hash = SaveManifest.Digest(manifest);
                 WriteObject(dir, hash, manifest);
-                SaveManifest.Load(dir, candidate.ProfileId, hash);
+                SaveManifest.Load(dir, candidate.ProfileId, hash).Open(dir);
                 string head = Path.Combine(dir, "head-" + (candidate.Revision % 2));
-                string temp = WriteTemp(dir, Record(hash));
+                string temp = parent == null ? creating : WriteTemp(dir, Record(hash));
                 _checkpoint?.Invoke(PublishStage.BeforePublish);
                 cancellation.ThrowIfCancellationRequested();
                 publishing = true;
