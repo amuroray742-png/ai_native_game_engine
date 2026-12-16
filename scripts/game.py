@@ -53,7 +53,7 @@ def configure(root, requested):
         features = current | additions
         if "physics" in current:
             upgrade_physics_runner(changes)
-        merge_unity_packages(changes, multiplayer="multiplayer" in features)
+        merge_unity_packages(changes, multiplayer="multiplayer" in features, save="save" in features)
         update_play_assembly(changes, additions)
         if "localization" in features:
             from game_localization import stage_localization
@@ -93,6 +93,7 @@ def main():
     new.add_argument("--framework-url")
     new.add_argument("--template", choices=PRESETS, default="basic")
     new.add_argument("--mode", choices=("singleplayer", "multiplayer"))
+    new.add_argument("--save", action="store_true")
     new.add_argument("--localization", action="store_true")
     new.add_argument("--physics", action=argparse.BooleanOptionalAction, default=None)
     new.add_argument("--non-interactive", action="store_true")
@@ -154,12 +155,14 @@ def main():
             features = (["multiplayer"] if mode == "multiplayer" else []) + (["physics"] if physics else [])
             if args.localization:
                 features.append("localization")
+            if args.save:
+                features.append("save")
             game = create(args.directory, args.framework_url, features, args.template)
             print(f"Open {game / 'Unity'} and play Assets/Scenes/Main.unity.")
             return
         selected = args.features
         if any(item not in FEATURES for item in selected) or (not selected and not interactive):
-            add.error("specify one or more features: multiplayer, physics, localization")
+            add.error("specify one or more features: multiplayer, physics, localization, save")
         if not selected:
             remaining = sorted(set(FEATURES) - installed_features(root))
             selected = [name for name in remaining if choose(f"Add {name}? [y/N] ", yes_no, "n")]

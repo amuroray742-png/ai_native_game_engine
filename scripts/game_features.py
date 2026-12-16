@@ -6,7 +6,7 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 
-FEATURES = ("multiplayer", "physics", "localization")
+FEATURES = ("multiplayer", "physics", "localization", "save")
 CORE = "com.ainative.unitycore"
 NETWORK = CORE + ".network"
 INPUT = CORE + ".input"
@@ -50,7 +50,7 @@ def migrate_input_packages(root, manifest, locked):
                 testables.append(new)
 
 
-def merge_unity_packages(changes, *, multiplayer):
+def merge_unity_packages(changes, *, multiplayer, save=False):
     root = changes.root
     packages = root / "Framework/packages"
     manifest = read_json(root, MANIFEST)
@@ -76,6 +76,8 @@ def merge_unity_packages(changes, *, multiplayer):
     locked = lock["dependencies"]
     required = {}
     local = [CORE]
+    if save:
+        local.append(CORE + ".save")
     migrate_input_packages(root, manifest, locked)
     # 早期的生命周期包与合并包同名，保留路径并按新的 package.json 刷新锁文件。
     if INPUT in dependencies or INPUT_UI in dependencies:

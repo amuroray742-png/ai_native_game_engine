@@ -53,3 +53,11 @@ if (opened.Session is ProfileSession session)
 ## 06 模板应用入口
 
 生成的单机和联机项目都由 GameApplication 在首个 GameSessionView 打开时收集模块并启动一次 UnityCore。扩展在 BeforeSceneLoad 注册 Configure 和 ViewReady，游戏场景重载复用启动结果。联机模式另行接管 OpenMenu。常规 prepare 只恢复声明依赖。从游戏根目录使用目标版本框架的 scripts/game.py upgrade 先查看预演（旧版脚本无法识别新入口），只有明确应用时才迁移可识别的旧入口，遇到定制入口保留源文件并提示差异。
+
+## 07 UnityCore.Save 与 Basic
+
+通过 `python scripts/game.py create <空目录> --save --non-interactive` 创建游戏。后装使用游戏根目录下的 `python Framework/scripts/game.py add save`。GameApplication 装配应用级 SaveService，存储位于 persistentDataPath 下的 saves，Editor 使用独立的 saves-dev。服务只提出定时、暂停或失焦请求，由宿主在安全边界导出。GameSessionView 用对局代次及操作版本隔离迟到的加载。计分模板提供两个手动点、独立自动点、继续与重试按钮。启动后未发生变化的初始局不触发自动保存。
+
+Windows 运行 `python scripts/verify_save_player.py C:/temp/UniqueSaveTest`，目录及项目名必须全新。脚本只在独立验收工程中加入测试驱动，构建 Windows x64 IL2CPP，首次启动构造旧版 7、12 分存档，调用真实菜单加载 A 并加分保存。再次启动从 8 分继续，读 B 仍为 12 分。两个进程分别输出 SAVE_OK upgrade 和 SAVE_OK restart。仅调用按钮与断言文字，布局与实体点击需另验。
+
+本地验收记录为 2026-12-16，Windows x64，Unity 6000.3.23f1，提交 `bbaac85`。上述 IL2CPP 专用 Player 两个进程的标记均通过。早期 `874c74f` 模板另跑了两个原有 PlayMode 用例，未据此宣称双 Domain Reload 或移动端通过。
