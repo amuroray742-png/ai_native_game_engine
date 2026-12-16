@@ -31,7 +31,18 @@ namespace AiNative.Unity
             else { SetPlaying(false); Opening(this); }
         }
 
-        public void StartLocal()
+        public Action<Action> BeforeLeavingLocal { get; set; }
+        public bool HasLocalInput { get; private set; }
+
+        public void LeaveLocal(Action leave)
+        {
+            if (local != null && BeforeLeavingLocal != null) { BeforeLeavingLocal(leave); }
+            else { leave(); }
+        }
+
+        public void StartLocal() => LeaveLocal(StartNewLocal);
+
+        private void StartNewLocal()
         {
             StopGame();
             var created = CreateLocalGame();
@@ -70,7 +81,8 @@ namespace AiNative.Unity
         public bool TryCaptureSnapshot(HostEnvironment environment, out JsonElement snapshot)
         {
             snapshot = default;
-            if (local == null || loading || local.Pending != 0 || pendingSteps >= 1) { return false; }
+            // A paused owner may capture the outgoing game before installing a replacement.
+            if (local == null || local.Pending != 0 || pendingSteps >= 1) { return false; }
             snapshot = StateCodec.Encode(Module, LocalConfiguration, local, environment);
             return true;
         }
@@ -112,6 +124,7 @@ namespace AiNative.Unity
         {
             loading = false;
             LocalGeneration++;
+            HasLocalInput = false;
             LocalRevision = 0;
             local = game;
             SetPlaying(true);
@@ -149,6 +162,7 @@ namespace AiNative.Unity
             if (local != null)
             {
                 if (LocalFinished || loading) { return; }
+                HasLocalInput = true;
                 if (local is IPlayerGameInput input) { input.SubmitFor(0, command); }
                 else { local.Submit(command); }
                 if (local.Timing.TicksPerSecond == 0) { Step(); }
@@ -194,6 +208,7 @@ namespace AiNative.Unity
         public void StopGame()
         {
             remoteInput = null;
+            loading = false;
             local?.Dispose();
             local = null;
             LocalFinished = false;

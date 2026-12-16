@@ -42,6 +42,8 @@ public sealed class CatalogTests
                 Assert.True((await profile.CommitAsync(profile.Begin(auto).Set(score, i).ContinueHere())).Succeeded);
             }
             Assert.Equal(3, second.Points.Count);
+            var oldest = second.NextAuto();
+            Assert.NotEqual(oldest.Id, second.NextAuto(protect: oldest).Id);
             Assert.True((await second.RecycleAsync(DateTimeOffset.UtcNow)).Succeeded);
             Assert.Null(profile.ContinuePoint);
             Assert.Equal(9261, profile.Read(manual, score));
