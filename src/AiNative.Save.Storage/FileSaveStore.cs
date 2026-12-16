@@ -13,10 +13,41 @@ namespace AiNative.Save.Storage
         private readonly string _root;
         private readonly Action<PublishStage>? _checkpoint;
 
-        public FileSaveStore(string root, Action<PublishStage>? checkpoint = null)
+        private readonly Func<string, long?> _available;
+
+        public FileSaveStore(string root, Action<PublishStage>? checkpoint = null, Func<string, long?>? availableBytes = null)
         {
             _root = Path.GetFullPath(root);
             _checkpoint = checkpoint;
+            _available = availableBytes ?? FreeSpace;
+        }
+
+        private static long? FreeSpace(string directory)
+        {
+            try { return new DriveInfo(directory).AvailableFreeSpace; }
+            catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // Some Unity platforms cannot report the free space. Actual write errors still take precedence.
+                return null;
+            }
+        }
+
+        private static long Estimate(string dir, ProfileImage image, SaveManifest? parent)
+        {
+            long bytes = 4096;
+            foreach (var entry in image.Blocks)
+            {
+                bytes += 256 + Encoding.UTF8.GetByteCount(entry.Key);
+                if (parent == null || !parent.Image.Blocks.TryGetValue(entry.Key, out var old) ||
+                    !entry.Value.SameContent(old))
+                { bytes += entry.Value.Size; }
+            }
+            if (image.RequiresBackup && parent != null)
+            {
+                foreach (string key in parent.References.Distinct())
+                { bytes += new FileInfo(Path.Combine(dir, key)).Length; }
+            }
+            return bytes;
         }
 
         private string Folder(string id) => Path.Combine(_root, "profile-" + SaveId.Check(id));
@@ -100,6 +131,9 @@ namespace AiNative.Save.Storage
                     return new SaveResult(SaveStatus.Conflict);
                 }
                 cancellation.ThrowIfCancellationRequested();
+                long? available = _available(dir);
+                if (available.HasValue && available.Value < Estimate(dir, candidate, parent))
+                { return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId); }
                 if (candidate.RequiresBackup && parent != null)
                 {
                     Backup(dir, parent);
