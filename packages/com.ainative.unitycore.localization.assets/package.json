@@ -1,7 +1,7 @@
 {
-  "name": "com.ainative.unitycore.localization",
+  "name": "com.ainative.unitycore.localization.assets",
   "version": "0.1.0",
-  "displayName": "AI Native Localization Assets",
+  "displayName": "AI Native Unity Core Localization Assets",
   "unity": "6000.3",
   "dependencies": {
     "com.ainative.unity.localization": "0.1.0",

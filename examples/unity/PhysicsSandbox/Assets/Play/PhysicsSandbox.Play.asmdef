@@ -14,6 +14,6 @@
     "AiNative.Unity.Input.UI",
     "Unity.InputSystem",
     "AiNative.Unity.Localization",
-    "AiNative.UnityCore.Localization"
+    "AiNative.UnityCore.Localization.Assets"
   ]
 }

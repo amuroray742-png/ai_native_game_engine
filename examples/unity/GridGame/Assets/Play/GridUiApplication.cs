@@ -6,7 +6,7 @@ using AiNative.Unity.Localization;
 using System.Threading.Tasks;
 using AiNative.UnityCore;
 using AiNative.UnityCore.Assets;
-using AiNative.UnityCore.Localization;
+using AiNative.UnityCore.Localization.Assets;
 using AiNative.UnityCore.Network;
 using AiNative.UnityCore.UI;
 using AiNative.Multiplayer.Protocol.Serialization;

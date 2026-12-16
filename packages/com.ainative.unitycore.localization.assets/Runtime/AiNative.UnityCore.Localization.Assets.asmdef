@@ -1,5 +1,5 @@
 {
-  "name": "AiNative.UnityCore.Localization",
+  "name": "AiNative.UnityCore.Localization.Assets",
   "references": ["AiNative.Unity.Localization", "AiNative.UnityCore.Assets", "UniTask"],
   "overrideReferences": true,
   "precompiledReferences": ["AiNative.Localization.dll"]

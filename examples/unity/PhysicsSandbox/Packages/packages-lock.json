@@ -336,8 +336,8 @@
       "source": "builtin",
       "dependencies": {}
     },
-    "com.ainative.unitycore.localization": {
-      "version": "file:../../../../packages/com.ainative.unitycore.localization",
+    "com.ainative.unitycore.localization.assets": {
+      "version": "file:../../../../packages/com.ainative.unitycore.localization.assets",
       "depth": 0,
       "source": "local",
       "dependencies": {
