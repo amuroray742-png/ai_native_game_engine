@@ -17,12 +17,13 @@ namespace AiNative.Save
         private bool _described;
         private bool _continue;
 
-        internal SaveChange(ProfileSession owner, ProfileImage baseline, SavePoint point)
+        internal SaveChange(ProfileSession owner, ProfileImage baseline, SavePoint point,
+            IReadOnlyDictionary<string, SaveBlock>? migrated = null)
         {
             Owner = owner;
             Baseline = baseline;
             Point = point;
-            _blocks = new Dictionary<string, SaveBlock>(baseline.Blocks);
+            _blocks = new Dictionary<string, SaveBlock>(migrated ?? baseline.Blocks);
         }
 
         public SaveChange Set<T>(SaveModule<T> module, T value)
@@ -65,8 +66,26 @@ namespace AiNative.Save
         {
             EnsureMutable();
             Sealed = true;
+            if (_blocks.TryGetValue("@schema", out SaveBlock schema) && schema.Version > Owner.Registry.StructureVersion)
+            {
+                Status = SaveStatus.Incompatible;
+            }
+            _blocks["@schema"] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
+            string structure = Point.Prefix + "@structure";
+            if (_blocks.ContainsKey(Point.Prefix + "@summary"))
+            {
+                if (!Baseline.Blocks.ContainsKey(Point.Prefix + "@summary"))
+                {
+                    _blocks[structure] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
+                }
+                int version = _blocks.TryGetValue(structure, out SaveBlock metadata) ? metadata.Version : 1;
+                if (version != Owner.Registry.StructureVersion)
+                {
+                    Status = SaveStatus.Incompatible;
+                }
+            }
             if ((_described || _continue) && !_blocks.Keys.Any(k =>
-                k.StartsWith(Point.Prefix, StringComparison.Ordinal) && k != Point.Prefix + "@summary"))
+                k.StartsWith(Point.Prefix, StringComparison.Ordinal) && !k.StartsWith(Point.Prefix + "@", StringComparison.Ordinal)))
             {
                 Status = SaveStatus.Invalid;
             }

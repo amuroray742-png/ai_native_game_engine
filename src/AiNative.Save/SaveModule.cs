@@ -81,8 +81,13 @@ namespace AiNative.Save
     {
         private readonly Dictionary<string, SaveModule> _modules = new Dictionary<string, SaveModule>();
 
-        public SaveRegistry(params SaveModule[] modules)
+        public int StructureVersion { get; }
+
+        public SaveRegistry(params SaveModule[] modules) : this(1, modules) { }
+
+        public SaveRegistry(int structureVersion, params SaveModule[] modules)
         {
+            StructureVersion = structureVersion > 0 ? structureVersion : throw new ArgumentOutOfRangeException(nameof(structureVersion));
             foreach (SaveModule module in modules)
             {
                 _modules.Add(module.Id, module);

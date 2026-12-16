@@ -28,6 +28,7 @@ namespace AiNative.Save
         private volatile bool _closed;
         internal SaveRegistry Registry { get; }
         public ProfileImage Image => _image;
+        internal bool IsClosed => _closed;
         public Guid SessionId { get; } = Guid.NewGuid();
 
         private ProfileSession(ISaveStore store, SaveRegistry registry, ProfileImage image)
