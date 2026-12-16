@@ -59,6 +59,12 @@ namespace AiNative.Save
         {
             EnsureMutable();
             _management = true;
+            RemoveExpired(now);
+            return this;
+        }
+
+        private void RemoveExpired(DateTimeOffset now)
+        {
             foreach (string key in _blocks.Keys.Where(k => k.StartsWith("trash/", StringComparison.Ordinal)).ToArray())
             {
                 if (long.TryParse(key.Split('/')[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out long expiry)
@@ -67,7 +73,6 @@ namespace AiNative.Save
                     _blocks.Remove(key);
                 }
             }
-            return this;
         }
     }
 }

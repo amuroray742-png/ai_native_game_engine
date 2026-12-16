@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 namespace AiNative.Save.Storage
 {
@@ -152,29 +153,30 @@ namespace AiNative.Save.Storage
                 }
                 List<SaveManifest> heads = ReadableManifests(dir, id);
                 SaveManifest? parent = heads.FirstOrDefault();
-                if (parent != null && options.Any(entry => !entry.Independent && entry.ManifestHash == parent.Hash))
+                var candidate = new ProfileImage(id, commit, parent?.CommitId ?? Guid.Empty,
+                    checked((parent?.Revision ?? 0) + 1), source.Image.Blocks);
+                var intact = new HashSet<string>(options.Where(o => !o.Independent).Select(o => o.ManifestHash));
+                SaveManifest? backup = parent != null && intact.Contains(parent.Hash) ? parent : null;
+                bool quarantineObjects = heads.Count < 2 || heads.Any(h => !intact.Contains(h.Hash));
+                string[] originals = Directory.EnumerateFiles(dir).Where(path =>
+                    Path.GetFileName(path) is "head-0" or "head-1" || (quarantineObjects && IsObject(path))).ToArray();
+                long required = Estimate(candidate, null) + originals.Sum(path => new FileInfo(path).Length);
+                // 恢复来源可能正是已到期的备份，恢复期间不能触发清理。
+                if (!HasSpace(dir, required, backup))
                 {
-                    Backup(dir, parent);
+                    return new SaveResult(SaveStatus.InsufficientSpace, commit);
+                }
+                if (backup != null)
+                {
+                    Backup(dir, backup, protect: true);
                 }
                 string quarantine = Path.Combine(dir, "damage-" + commit.ToString("N"));
                 Directory.CreateDirectory(quarantine);
-                if (heads.Count < 2 || heads.Any(h => !options.Any(o => !o.Independent && o.ManifestHash == h.Hash)))
-                {
-                    foreach (string file in Directory.EnumerateFiles(dir))
-                    {
-                        string name = Path.GetFileName(file);
-                        if (name.Length == 64 && name.All(Uri.IsHexDigit))
-                        {
-                            File.Copy(file, Path.Combine(quarantine, name));
-                        }
-                    }
-                }
-                foreach (string path in Heads(dir))
+                foreach (string path in originals)
                 {
                     File.Copy(path, Path.Combine(quarantine, Path.GetFileName(path)));
+                    Interlocked.Add(ref _writtenBytes, new FileInfo(path).Length);
                 }
-                var candidate = new ProfileImage(id, commit, parent?.CommitId ?? Guid.Empty,
-                    checked((parent?.Revision ?? 0) + 1), source.Image.Blocks);
                 byte[] content = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty, (key, bytes) =>
                 {
                     string path = Path.Combine(dir, key);
@@ -195,10 +197,10 @@ namespace AiNative.Save.Storage
             }
         }
 
-        private static void ReplaceHead(string dir, string hash, long index) =>
+        private void ReplaceHead(string dir, string hash, long index) =>
             InstallRecord(dir, Path.Combine(dir, "head-" + index), hash);
 
-        private static void InstallRecord(string dir, string head, string hash) =>
+        private void InstallRecord(string dir, string head, string hash) =>
             InstallFile(WriteTemp(dir, Record(hash)), head);
 
         private static void InstallFile(string temp, string head)
@@ -215,69 +217,5 @@ namespace AiNative.Save.Storage
 
         private static byte[] Record(string hash) =>
             Encoding.ASCII.GetBytes(hash + SaveManifest.Digest(Encoding.ASCII.GetBytes(hash)));
-
-        private static void Backup(string dir, SaveManifest current)
-        {
-            string path = Path.Combine(dir, "backup-" + current.CommitId.ToString("N"));
-            Directory.CreateDirectory(path);
-            foreach (string key in current.References.Distinct())
-            {
-                WriteObject(path, key, File.ReadAllBytes(Path.Combine(dir, key)));
-            }
-            ReplaceHead(path, current.Hash, 0);
-            ReadHead(Path.Combine(path, "head-0"), path, current.ProfileId).Open(path);
-        }
-
-        public void CreateBackup(string profileId)
-        {
-            string dir = Folder(profileId);
-            using var lease = Acquire(dir, true);
-            if (Unresolved(dir) != null)
-            {
-                throw new InvalidOperationException("Resolve the pending commit before backing up.");
-            }
-            Backup(dir, Current(dir, profileId) ?? throw new FileNotFoundException());
-        }
-
-        /// <summary>Deletes only unreferenced content. Any broken history stops collection before deletion.</summary>
-        public long Collect(string profileId)
-        {
-            string dir = Folder(profileId);
-            using var lease = Acquire(dir, true);
-            if (Unresolved(dir) != null)
-            {
-                return 0;
-            }
-            SaveManifest latest = Current(dir, profileId) ?? throw new FileNotFoundException();
-            var live = new HashSet<string>();
-            foreach (SaveManifest manifest in History(dir, latest))
-            {
-                manifest.Open(dir);
-                live.UnionWith(manifest.References);
-            }
-            foreach (string head in Heads(dir))
-            {
-                live.UnionWith(ReadHead(head, dir, profileId).References);
-            }
-            string proof = Path.Combine(dir, "verified");
-            if (File.Exists(proof))
-            {
-                var record = ReadIntent(proof);
-                live.UnionWith(VerifiedCandidate(dir, profileId, record.Id, record.Hash).References);
-            }
-            long released = 0;
-            foreach (string file in Directory.EnumerateFiles(dir))
-            {
-                string name = Path.GetFileName(file);
-                if (!live.Contains(name) && ((name.Length == 64 && name.All(Uri.IsHexDigit)) ||
-                    (name.EndsWith(".tmp", StringComparison.Ordinal) && Guid.TryParseExact(Path.GetFileNameWithoutExtension(name), "N", out _))))
-                {
-                    long size = new FileInfo(file).Length;
-                    File.Delete(file);
-                    released += size;
-                }
-            }
-            return released;
-        }
     }
 }

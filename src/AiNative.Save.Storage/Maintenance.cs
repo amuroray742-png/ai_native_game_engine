@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+
+namespace AiNative.Save.Storage
+{
+    public sealed partial class FileSaveStore
+    {
+        private int _lastMaintenanceStatus = -1;
+
+        /// <summary>最近一次维护结果。回收失败不改变已经生效的提交回执。</summary>
+        public SaveStatus? LastMaintenanceStatus
+        {
+            get
+            {
+                int status = Volatile.Read(ref _lastMaintenanceStatus);
+                return status < 0 ? null : (SaveStatus)status;
+            }
+        }
+
+        private bool EnsureSpace(string dir, long required, SaveManifest? backup, SaveManifest? parent)
+        {
+            if (HasSpace(dir, required, backup))
+            {
+                return true;
+            }
+            return parent != null && TryMaintain(dir, parent, backup) && HasSpace(dir, required, backup);
+        }
+
+        private bool HasSpace(string dir, long required, SaveManifest? backup)
+        {
+            long extraBackup = backup == null ? 0 : BackupEstimate(dir, backup);
+            if (extraBackup > 0 && _policy.BackupBytes != long.MaxValue)
+            {
+                long occupied = Directory.EnumerateDirectories(dir, "backup-*").Sum(OccupiedBytes);
+                if (extraBackup > _policy.BackupBytes - occupied)
+                {
+                    return false;
+                }
+            }
+            long extra = checked(required + extraBackup);
+            if (_policy.MaximumBytes != long.MaxValue && extra > _policy.MaximumBytes - OccupiedBytes(dir))
+            {
+                return false;
+            }
+            long? available = _available(dir);
+            return !available.HasValue ||
+                (available.Value >= _policy.ReserveBytes && extra <= available.Value - _policy.ReserveBytes);
+        }
+
+        private static long OccupiedBytes(string dir)
+        {
+            long size = 0;
+            foreach (FileSystemInfo entry in new DirectoryInfo(dir).EnumerateFileSystemInfos())
+            {
+                if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new InvalidDataException("Cannot measure storage through a link.");
+                }
+                size = checked(size + (entry is FileInfo file ? file.Length : OccupiedBytes(entry.FullName)));
+            }
+            return size;
+        }
+
+        private bool TryMaintain(string dir, SaveManifest latest, SaveManifest? protect = null)
+        {
+            try
+            {
+                Reclaim(dir, latest, protect);
+                return true;
+            }
+            catch (Exception error) when (IsStorageError(error))
+            {
+                Volatile.Write(ref _lastMaintenanceStatus, (int)Classify(error));
+                return false;
+            }
+        }
+
+        /// <summary>独占租约内验证完整引用集合后回收。待核对时返回 0，访问或验证失败向调用方报告文件异常。</summary>
+        public long Collect(string profileId)
+        {
+            string dir = Folder(profileId);
+            try
+            {
+                using var lease = Acquire(dir, true);
+                if (Unresolved(dir) != null)
+                {
+                    Volatile.Write(ref _lastMaintenanceStatus, (int)SaveStatus.Busy);
+                    return 0;
+                }
+                return Reclaim(dir, Current(dir, profileId) ?? throw new FileNotFoundException());
+            }
+            catch (Exception error) when (IsStorageError(error))
+            {
+                Volatile.Write(ref _lastMaintenanceStatus, (int)Classify(error));
+                throw;
+            }
+        }
+
+        private static bool IsObject(string path)
+        {
+            string name = Path.GetFileName(path);
+            return name.Length == 64 && name.All(Uri.IsHexDigit);
+        }
+
+        private static bool IsTemporary(string path) =>
+            path.EndsWith(".tmp", StringComparison.Ordinal) &&
+            Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out _);
+
+        private static HashSet<string> LiveObjects(string dir, SaveManifest latest)
+        {
+            // 文件系统可能保留文件名大小写，却允许同一散列以不同大小写打开。
+            var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (SaveManifest manifest in History(dir, latest))
+            {
+                manifest.Open(dir);
+                live.UnionWith(manifest.References);
+            }
+            foreach (string head in Heads(dir))
+            {
+                SaveManifest manifest = ReadHead(head, dir, latest.ProfileId);
+                if (manifest.Hash != latest.Hash && manifest.Hash != latest.Previous)
+                {
+                    throw new InvalidDataException("The published heads do not share a lineage.");
+                }
+            }
+            string proof = Path.Combine(dir, "verified");
+            if (File.Exists(proof))
+            {
+                var record = ReadIntent(proof);
+                SaveManifest verified = VerifiedCandidate(dir, latest.ProfileId, record.Id, record.Hash);
+                verified.Open(dir);
+                live.UnionWith(verified.References);
+            }
+            return live;
+        }
+
+        // 调用者持独占租约，写入时在生成候选之前或交付完整回执之后才允许维护。
+        private long Reclaim(string dir, SaveManifest latest, SaveManifest? protect = null)
+        {
+            HashSet<string> live = LiveObjects(dir, latest);
+            string[] expired = ExpiredBackups(dir, latest.ProfileId, protect).ToArray();
+            long released = 0;
+            foreach (string file in Directory.EnumerateFiles(dir))
+            {
+                if (!live.Contains(Path.GetFileName(file)) && (IsObject(file) || IsTemporary(file)))
+                {
+                    long size = new FileInfo(file).Length;
+                    File.Delete(file);
+                    released += size;
+                }
+            }
+            foreach (string backup in expired)
+            {
+                released += RetireBackup(dir, backup);
+            }
+            Volatile.Write(ref _lastMaintenanceStatus, (int)SaveStatus.Success);
+            return released;
+        }
+    }
+}

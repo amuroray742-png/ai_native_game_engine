@@ -22,6 +22,9 @@ public sealed partial class StorageTests
         store.BeforePublish = null;
         Assert.Equal(SaveStatus.Busy, (await other.CommitAsync(other.Begin(Point).Set(Score, 9))).Status);
         Assert.Equal(SaveStatus.NotFound, (await session.ResolveCommitAsync(failed.CommitId)).Status);
+        var stale = new ProfileImage("p", failed.CommitId, session.Image.CommitId, session.Image.Revision + 1, session.Image.Blocks);
+        Assert.Equal(SaveStatus.Conflict, store.Publish(stale, Durability.Normal, default).Status);
+        Assert.Equal(SaveStatus.NotFound, store.ResolveCommit("p", failed.CommitId).Status);
         Assert.True(session.IsDirty(Point, Score));
         Assert.Null(session.UnresolvedCommit);
         Assert.Equal(SaveStatus.NotFound, await session.FlushAsync());

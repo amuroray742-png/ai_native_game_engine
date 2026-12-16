@@ -78,7 +78,7 @@ namespace AiNative.Save.Storage
                 }
                 if (candidate.Revision == 2)
                 {
-                    File.WriteAllText(Path.Combine(dir, "paired"), "2");
+                    WritePairMarker(dir);
                 }
                 _checkpoint?.Invoke(PublishStage.Published);
                 File.Delete(intent);
@@ -107,6 +107,12 @@ namespace AiNative.Save.Storage
             }
         }
 
+        private static bool WasUnpublished(string dir, Guid id)
+        {
+            string failed = Path.Combine(dir, "unpublished");
+            return File.Exists(failed) && ReadIntent(failed).Id == id;
+        }
+
         /// <summary>独占租约中按提交身份核对。未查到历史不会被当成未发布。</summary>
         public SaveResult ResolveCommit(string profileId, Guid commitId)
         {
@@ -128,8 +134,7 @@ namespace AiNative.Save.Storage
                         return new SaveResult(VerifiedCandidate(dir, profileId, saved.Id, saved.Hash).Open(dir));
                     }
                 }
-                string failed = Path.Combine(dir, "unpublished");
-                if (File.Exists(failed) && ReadIntent(failed).Id == commitId)
+                if (WasUnpublished(dir, commitId))
                 {
                     return new SaveResult(SaveStatus.NotFound, commitId);
                 }
@@ -163,7 +168,13 @@ namespace AiNative.Save.Storage
             return candidate;
         }
 
-        private static SaveResult Reconcile(string dir, string profileId, string path)
+        private void WritePairMarker(string dir)
+        {
+            File.WriteAllText(Path.Combine(dir, "paired"), "2");
+            Interlocked.Increment(ref _writtenBytes);
+        }
+
+        private SaveResult Reconcile(string dir, string profileId, string path)
         {
             var record = ReadIntent(path);
             SaveManifest candidate = VerifiedCandidate(dir, profileId, record.Id, record.Hash);
@@ -190,7 +201,7 @@ namespace AiNative.Save.Storage
             }
             if (candidate.Revision == 2)
             {
-                File.WriteAllText(Path.Combine(dir, "paired"), "2");
+                WritePairMarker(dir);
             }
             InstallFile(path, Path.Combine(dir, "verified"));
             return new SaveResult(image);

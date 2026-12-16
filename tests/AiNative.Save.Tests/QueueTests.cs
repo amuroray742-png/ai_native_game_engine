@@ -46,6 +46,23 @@ public sealed class QueueTests
     }
 
     [Fact]
+    public async Task UnpublishedReceiptSurvivesAnotherSuccess()
+    {
+        var store = new MemorySaveStore();
+        var session = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(Score), "p")).Session!;
+        store.BeforePublish = _ => SaveStatus.OutcomeUnknown;
+        var pending = await session.CommitAsync(session.Begin(Point).Set(Score, 1));
+        Assert.Equal(SaveStatus.NotFound, (await session.ResolveCommitAsync(pending.CommitId)).Status);
+        store.BeforePublish = null;
+        var other = new SavePoint("run", "other");
+        Assert.True((await session.CommitAsync(session.Begin(other).Set(Score, 2))).Succeeded);
+        Assert.Equal(SaveStatus.NotFound, await session.FlushAsync());
+        Assert.True(session.IsDirty(Point, Score));
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 1))).Succeeded);
+        Assert.Equal(SaveStatus.Success, await session.FlushAsync());
+    }
+
+    [Fact]
     public async Task AnUnrelatedSuccessCannotHideUnmarkedFailures()
     {
         var store = new MemorySaveStore();
