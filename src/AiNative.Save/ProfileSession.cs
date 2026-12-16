@@ -101,17 +101,16 @@ namespace AiNative.Save
             return new SavePoint(parts[1], parts[2]);
         }
 
-        public IReadOnlyList<PointSummary> ListPoints()
+        public IReadOnlyList<PointSummary> ListPoints() => PointSummary.List(_image.Blocks);
+        public string DisplayName => ProfileSummary.Name(_image.ProfileId, _image.Blocks);
+        public SaveSlot NewSlot() => new SaveSlot(this, Guid.NewGuid().ToString("N"));
+        public SaveSlot SelectSlot(string id) => new SaveSlot(this, SaveId.Check(id));
+
+        public Task<SaveResult> RenameAsync(string displayName)
         {
-            var points = new List<PointSummary>();
-            foreach (var entry in _image.Blocks)
-            {
-                if (entry.Key.StartsWith("points/", StringComparison.Ordinal) && entry.Key.EndsWith("/@summary", StringComparison.Ordinal))
-                {
-                    points.Add(new PointSummary(ParsePoint(entry.Key), Encoding.UTF8.GetString(entry.Value.CopyBytes())));
-                }
-            }
-            return points;
+            var change = Begin(new SavePoint("profile", "name"));
+            change.Rename(displayName);
+            return CommitAsync(change);
         }
 
         internal long Version(string key)

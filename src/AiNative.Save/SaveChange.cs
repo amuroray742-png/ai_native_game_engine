@@ -88,6 +88,16 @@ namespace AiNative.Save
                 Status = SaveStatus.Incompatible;
             }
             _blocks["@schema"] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
+            if (Captured.Keys.Any(k => k.StartsWith(Point.Prefix, StringComparison.Ordinal)))
+            {
+                long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var time = new SaveBlock(1, Encoding.ASCII.GetBytes(timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                if (!Baseline.Blocks.ContainsKey(Point.Prefix + "@summary"))
+                {
+                    _blocks[Point.Prefix + "@created"] = time;
+                }
+                _blocks[Point.Prefix + "@updated"] = time;
+            }
             string structure = Point.Prefix + "@structure";
             if (_blocks.ContainsKey(Point.Prefix + "@summary"))
             {
@@ -145,18 +155,6 @@ namespace AiNative.Save
             {
                 throw new InvalidOperationException("Capture already submitted.");
             }
-        }
-    }
-
-    public sealed class PointSummary
-    {
-        public SavePoint Point { get; }
-        public string Text { get; }
-
-        internal PointSummary(SavePoint point, string text)
-        {
-            Point = point;
-            Text = text;
         }
     }
 }

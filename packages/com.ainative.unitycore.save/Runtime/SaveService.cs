@@ -21,6 +21,7 @@ namespace AiNative.UnityCore.Save
         event Action<SaveStatus>? ExitBlocked;
         Task<SaveStatus> FlushBeforeExitAsync();
         void DiscardAndQuit();
+        Task<IReadOnlyList<ProfileSummary>> ListProfilesAsync();
         Task<IReadOnlyList<RecoveryOption>> InspectRecoveryAsync(string id);
         Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry);
         Task<SaveStatus> OpenAsync(string id, SaveRegistry registry, bool createIfMissing = true, Func<ProfileSession, bool>? validate = null,
@@ -154,6 +155,9 @@ namespace AiNative.UnityCore.Save
                 return SaveStatus.Unavailable;
             }
         }
+
+        public Task<IReadOnlyList<ProfileSummary>> ListProfilesAsync() =>
+            (_store ?? throw new InvalidOperationException("Service unavailable.")).ListProfilesAsync();
 
         public Task<IReadOnlyList<RecoveryOption>> InspectRecoveryAsync(string id)
         {

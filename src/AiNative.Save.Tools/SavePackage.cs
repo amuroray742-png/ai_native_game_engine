@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -162,6 +163,12 @@ namespace AiNative.Save.Tools
             string[] parts = key.Split('/');
             if (key == "@schema" && value.Version == version && value.Size == 0)
             { return; }
+            if (key == "@display" && value.Version == 1 && value.Size is > 0 and <= 1024)
+            {
+                string name = new UTF8Encoding(false, true).GetString(value.CopyBytes());
+                if (!string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl))
+                { return; }
+            }
             if (key == "@continue" && value.Version == 1)
             { return; }
             if (parts.Length == 2 && parts[0] == "@awards" && value.Version == 1 && value.Size == 0)
@@ -171,6 +178,10 @@ namespace AiNative.Save.Tools
                 var point = new SavePoint(parts[1], parts[2]);
                 points.Add(point.Prefix);
                 if (parts[3] == "@summary" && value.Version == 1 && value.Size <= 4096)
+                { return; }
+                if (parts[3] is "@created" or "@updated" && value.Version == 1 && value.Size <= 16 &&
+                    long.TryParse(Encoding.ASCII.GetString(value.CopyBytes()), NumberStyles.None, CultureInfo.InvariantCulture, out long time)
+                    && time <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())
                 { return; }
                 if (parts[3] == "@structure" && value.Version == version && value.Size == 0)
                 { return; }
