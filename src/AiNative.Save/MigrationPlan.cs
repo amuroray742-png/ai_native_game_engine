@@ -86,6 +86,10 @@ namespace AiNative.Save
             return this;
         }
 
+        public int TargetVersion => _target;
+        public bool HasStructureStep(int from) => _structure.ContainsKey(from);
+        public bool HasModuleStep(SaveModule module, int from) => _steps.ContainsKey((module, from));
+
         public MigrationPlan Restructure(int from, Action<MigrationDraft> transform)
         {
             RequireStep(from, _target);

@@ -16,6 +16,10 @@ namespace GameClient
             ["best"] = new SaveFieldAttribute("best", FieldAccess.Derived) { Min = 0, Max = int.MaxValue }
         };
 
+        public SaveSchema Schema => SaveSchema.Capture(Registry,
+            SaveCode.Scalar(ScoreProgress.Score, Fields["score"]),
+            SaveCode.Scalar(ScoreProgress.Best, Fields["best"]));
+
         public IReadOnlyDictionary<string, int> Inspect(LoadCandidate data) => new Dictionary<string, int>
         {
             ["score"] = data.Get(ScoreProgress.Score),
