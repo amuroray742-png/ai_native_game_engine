@@ -38,6 +38,7 @@ namespace AiNative.Examples.GridGame.Play
             Changed?.Invoke();
         }
 
+        internal void RefreshSaveState() { if (Connected) { Changed?.Invoke(); } }
         internal void ShowFailure(string message) { Feedback = message; Changed?.Invoke(); }
         internal void MarkReady()
         {

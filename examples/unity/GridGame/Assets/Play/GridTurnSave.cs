@@ -95,7 +95,13 @@ namespace AiNative.Examples.GridGame.Play
             SaveBusy = true;
             GridHudModel owner = _hud;
             SaveStatus status;
-            try { status = await action(); }
+            try
+            {
+                // An automatic request can start after Draw. Cancel interaction before
+                // the next EventSystem pass, not on the next presentation frame.
+                owner.RefreshSaveState();
+                status = await action();
+            }
             catch (ProtocolException) { status = SaveStatus.Incompatible; }
             catch (Exception error)
             {
@@ -107,6 +113,7 @@ namespace AiNative.Examples.GridGame.Play
             {
                 if (!PositionPending) { TurnStatus = status; }
                 if (status != SaveStatus.Success) { SaveNote = ""; }
+                owner.RefreshSaveState();
             }
             return status;
         }

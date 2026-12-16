@@ -149,7 +149,9 @@ namespace AiNative.Examples.GridGame.PlayTests
             game.SecondsPerEvent = 0;
             game.HandlePointer(Camera.main.WorldToScreenPoint(Vector3.zero));
             game.HandlePointer(Camera.main.WorldToScreenPoint(Vector3.right));
+            game.RequestSave();
             await UniTask.WaitUntil(() => game.Frames.Presented.Tick == 1).Timeout(TimeSpan.FromSeconds(10));
+            Assert.IsFalse(game.SaveBusy && hud.EndTurn.IsInteractable(), "Busy HUD accepted a turn it would drop.");
             await GridSmokeInput.PressAsync(hud.EndTurn);
             await UniTask.WaitUntil(() => game.Frames.Presented.Tick == 2).Timeout(TimeSpan.FromSeconds(10));
             await GridSmokeInput.PressAsync(hud.Restart);

@@ -152,6 +152,14 @@ namespace AiNative.Examples.GridGame.PlayTests
         [UnityTest]
         public IEnumerator VirtualPointerRespectsHudAndPresentation()
         {
+#if UNITY_EDITOR
+            // The isolated verification editor can lose Game view focus. Route only this
+            // test's virtual devices through the same Input System event path in that case.
+            var settings = InputSystem.settings;
+            var routing = settings.editorInputBehaviorInPlayMode;
+            var background = settings.backgroundBehavior;
+            bool isolated = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AINATIVE_GRID_EVIDENCE"));
+#endif
             var mouse = InputSystem.AddDevice<Mouse>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var touch = InputSystem.AddDevice<Touchscreen>();
@@ -171,6 +179,13 @@ namespace AiNative.Examples.GridGame.PlayTests
             }
             try
             {
+#if UNITY_EDITOR
+                if (isolated)
+                {
+                    settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                    settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                }
+#endif
                 _game.SecondsPerEvent = .5f;
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 9, position = Cell(0),
                     phase = UnityEngine.InputSystem.TouchPhase.Began });
@@ -221,6 +236,13 @@ namespace AiNative.Examples.GridGame.PlayTests
                 InputSystem.RemoveDevice(mouse);
                 InputSystem.RemoveDevice(keyboard);
                 InputSystem.RemoveDevice(touch);
+#if UNITY_EDITOR
+                if (isolated)
+                {
+                    settings.backgroundBehavior = background;
+                    settings.editorInputBehaviorInPlayMode = routing;
+                }
+#endif
             }
         }
 

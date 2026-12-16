@@ -12,7 +12,7 @@
 
 单机棋盘底部的「保存」写入手动点，「读取」恢复这个手动点。输入待执行或回合动画还在播放时，需等待安全边界。有新进度时，先验证要读的棋盘，再把当前棋盘存到另一个自动点，避开读取目标和原续玩点。成功换局后才更新续玩位置。返回菜单和开始下一局前也会先保护当前进度。定时、暂停、失焦请求可等到回合完成再处理。主菜单「继续游戏」使用最近生效的存档点。配置或构建不兼容时保留当前棋盘。若已换棋盘但续玩位置写入失败，点「重试」只更新位置。保存失败后，自动存档和离开操作会先重试原来的存档点。离开仍未成功时，在结果明确后可选择「放弃并离开」。这只放弃本次未写入的棋盘或续玩位置，保留其他待写偏好。联机不会加载本地棋盘。
 
-运行上面的 verify 命令，关注 GridMenuTests.MenuSavesContinuesAndSwitchesRealProfiles 和 GridPlayTests.PendingInputBlocksLoadAndPositionRetriesDoNotReinstall。前者用 UI 射线点击完成切档、保存、退出、续玩、手动读取和下一回合，后者注入多次空间不足，验证重试不会重复换局。
+运行上面的 verify 命令，关注 GridMenuTests.MenuSavesContinuesAndSwitchesRealProfiles 和 GridPlayTests.PendingInputBlocksLoadAndPositionRetriesDoNotReinstall。前者用 UI 射线点击完成切档、保存、退出、续玩、手动读取和下一回合，后者注入多次空间不足，验证重试不会重复换局。BothModesStartFromMenuAndReleaseTheirWindows 在结束回合前主动请求存档，覆盖按钮状态及时更新。隔离验收的 VirtualPointerRespectsHudAndPresentation 用例允许后台接收虚拟设备输入，结束时还原 Input System 焦点设置。
 
 ## 双人联机
 
