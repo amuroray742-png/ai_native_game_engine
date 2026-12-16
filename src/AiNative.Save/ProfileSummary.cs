@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -63,7 +64,9 @@ namespace AiNative.Save
                 if (entry.Key.StartsWith("points/", StringComparison.Ordinal) && entry.Key.EndsWith("/@summary", StringComparison.Ordinal))
                 {
                     string[] parts = entry.Key.Split('/');
-                    points.Add(new PointSummary(new SavePoint(parts[1], parts[2]), entry.Value, blocks));
+                    if (parts.Length != 4) { throw new InvalidDataException("Invalid point summary key."); }
+                    try { points.Add(new PointSummary(new SavePoint(parts[1], parts[2]), entry.Value, blocks)); }
+                    catch (ArgumentException error) { throw new InvalidDataException("Invalid point ID.", error); }
                 }
             }
             return points.OrderByDescending(p => p.UpdatedUtc).ThenBy(p => p.Point.Prefix, StringComparer.Ordinal).ToArray();

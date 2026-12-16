@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
@@ -9,6 +10,16 @@ namespace AiNative.Save.Tests;
 
 public sealed class CatalogTests
 {
+    [Theory]
+    [InlineData("points/@summary")]
+    [InlineData("points/!/a/@summary")]
+    public void InvalidSummaryIsIsolatedAsDataCorruption(string key)
+    {
+        var score = SaveModule<int>.Json("score", 1, SaveScope.Point, n => n >= 0);
+        var metadata = new Dictionary<string, SaveBlock> { [key] = score.Encode(1) };
+        Assert.Throws<InvalidDataException>(() => new ProfileSummary("p", SaveStatus.Success, Guid.NewGuid(), metadata));
+    }
+
     [Fact]
     public async Task ListSummariesWithoutBodyAndRotateAndRecycleOnlyOneSlot()
     {
