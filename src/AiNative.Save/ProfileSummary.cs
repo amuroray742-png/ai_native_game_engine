@@ -64,8 +64,10 @@ namespace AiNative.Save
                 if (entry.Key.StartsWith("points/", StringComparison.Ordinal) && entry.Key.EndsWith("/@summary", StringComparison.Ordinal))
                 {
                     string[] parts = entry.Key.Split('/');
-                    if (parts.Length != 4) { throw new InvalidDataException("Invalid point summary key."); }
-                    try { points.Add(new PointSummary(new SavePoint(parts[1], parts[2]), entry.Value, blocks)); }
+                    if (parts.Length != 4)
+                    { throw new InvalidDataException("Invalid point summary key."); }
+                    try
+                    { points.Add(new PointSummary(new SavePoint(parts[1], parts[2]), entry.Value, blocks)); }
                     catch (ArgumentException error) { throw new InvalidDataException("Invalid point ID.", error); }
                 }
             }

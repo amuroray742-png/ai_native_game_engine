@@ -13,11 +13,13 @@ namespace AiNative.Save.Storage
         private IReadOnlyList<ProfileSummary> ListProfiles()
         {
             var result = new List<ProfileSummary>();
-            if (!Directory.Exists(_root)) { return result; }
+            if (!Directory.Exists(_root))
+            { return result; }
             foreach (string directory in Directory.EnumerateDirectories(_root, "profile-*").OrderBy(s => s, StringComparer.Ordinal))
             {
                 string id = Path.GetFileName(directory).Substring("profile-".Length);
-                try { SaveId.Check(id); }
+                try
+                { SaveId.Check(id); }
                 catch (ArgumentException) { continue; }
                 try
                 {
