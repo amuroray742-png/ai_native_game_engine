@@ -37,3 +37,9 @@ if (opened.Session is ProfileSession session)
 以 `new SaveRegistry(2, score, wallet)` 声明结构版本，使用相同目标版本的 `MigrationPlan`。每个 Restructure 步骤负责一次结构升级，声明要读取、移除和写入的模块。Upgrade 每次只提高一个模块版本。转换后统一校验当前点、共享模块和游戏提供的引用约束。旧摘要在迁移后清空，由游戏重新提供。
 
 `PrepareLoadAsync` 只在副本上执行。游戏准备资源后再核对候选的 IsCurrent，成功安装后通过 Accept 生成待提交变化。旧版不能写入曾被更高结构版本更新的档案。补偿使用稳定的业务标识和 CompensateOnce。批量处理不同点时，每次从最新提交重新准备。参见[跨点补偿及跳版本测试](../tests/AiNative.Save.Tests/MigrationTests.cs)。
+
+## 04 恢复和空间管理
+
+文件实现默认沿已发布的清单保留最近三代。损坏或成对的提交入口缺失时阻止写入，调用 InspectRecovery 查看可验证的进度。展示时间、进度和共享成果回退影响，经玩家确认才调用 RestoreConfirmed。确认时再次核对入口，恢复发布新提交并隔离受损原件。恢复后重新打开档案。
+
+迁移提交前保存独立副本，也可显式 CreateBackup。Collect 只回收超出三代、无引用的内容与废弃临时文件，损坏的历史会阻止清理。备份和隔离目录独立保留，需计入磁盘预算。管理操作遇到访问失败可能抛出文件异常，宿主须提示并停止清理。逻辑删除通过 Recycle 暂存，默认七天，RestoreRecycled 按到期时间找回，PurgeExpired 显式清理到期项。

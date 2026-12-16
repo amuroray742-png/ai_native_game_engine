@@ -59,6 +59,7 @@ namespace AiNative.Save
         public Guid CommitId { get; }
         public Guid ParentId { get; }
         public long Revision { get; }
+        public bool RequiresBackup { get; private set; }
         public IReadOnlyDictionary<string, SaveBlock> Blocks { get; }
 
         public ProfileImage(string profileId, Guid commitId, Guid parentId, long revision,
@@ -75,7 +76,7 @@ namespace AiNative.Save
             Blocks = new ReadOnlyDictionary<string, SaveBlock>(new Dictionary<string, SaveBlock>(blocks, StringComparer.Ordinal));
         }
 
-        public ProfileImage Next(IReadOnlyDictionary<string, SaveBlock> blocks) =>
-            new ProfileImage(ProfileId, Guid.NewGuid(), CommitId, checked(Revision + 1), blocks);
+        public ProfileImage Next(IReadOnlyDictionary<string, SaveBlock> blocks, bool backup = false) =>
+            new ProfileImage(ProfileId, Guid.NewGuid(), CommitId, checked(Revision + 1), blocks) { RequiresBackup = backup };
     }
 }
