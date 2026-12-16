@@ -733,6 +733,42 @@ namespace AiNative.Examples.PhysicsPlayTests
 
 #if UNITY_EDITOR
         [UnityTest]
+        public IEnumerator RetryOpeningWaitsForTheLeaseAndKeepsTheSameCommit()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            var front = Object.FindFirstObjectByType<SandboxFrontend>();
+            var baseline = app.Saves.Current.Image.CommitId;
+            front.enabled = false;
+            yield return WaitForIdle(app);
+            yield return AiNative.UnityCore.Core.Inst.CloseAsync().ToCoroutine();
+            string lease = Path.Combine(Application.persistentDataPath, "saves-dev",
+                SandboxApplication.StoreName(), "profile-default", "lease");
+            SandboxFrontView view;
+            using (new FileStream(lease, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                front.enabled = true;
+                yield return WaitForIdle(app);
+                Assert.AreEqual(SandboxLoadState.Ready, app.State);
+                view = Object.FindFirstObjectByType<SandboxFrontView>();
+                Assert.IsNull(app.Saves.Current);
+                Assert.IsTrue(view.RetryOpen.gameObject.activeInHierarchy);
+                yield return ArenaSmokeUi.Click(view.RetryOpen).ToCoroutine();
+                yield return new WaitUntil(() => !front.Loading);
+                Assert.IsNull(app.Saves.Current);
+                Assert.IsTrue(view.RetryOpen.interactable);
+                Assert.IsTrue(view.online.interactable);
+            }
+            yield return ArenaSmokeUi.Click(view.RetryOpen).ToCoroutine();
+            yield return new WaitUntil(() => !front.Loading);
+            Assert.AreEqual(baseline, app.Saves.Current.Image.CommitId);
+            Assert.IsFalse(view.RetryOpen.gameObject.activeSelf);
+            Assert.IsTrue(view.Resume.gameObject.activeSelf);
+            Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+        }
+
+        [UnityTest]
         public IEnumerator WaitingManualSaveCannotBeReplacedByLeave()
         {
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");

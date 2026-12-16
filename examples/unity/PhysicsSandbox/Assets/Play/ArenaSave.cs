@@ -156,7 +156,13 @@ namespace AiNative.Examples.PhysicsPlay
             try
             {
                 ProfileSession? profile = _app.Saves.Current;
-                status = profile == null ? SaveStatus.Unavailable : await WriteAsync(profile, intent, generation);
+                status = SaveStatus.Unavailable;
+                if (profile == null && intent != Intent.Automatic)
+                {
+                    status = await _app.RetryOpenAsync();
+                    profile = _app.Saves.Current;
+                }
+                if (profile != null) { status = await WriteAsync(profile, intent, generation); }
             }
             catch (Exception error)
             {
@@ -213,6 +219,25 @@ namespace AiNative.Examples.PhysicsPlay
                 PublishedTick = _savedTick = tick;
             }
             return result.Status;
+        }
+
+        internal async Task RetryOpenAsync()
+        {
+            if (SaveBusy || Local != null || OnlineMode || _app.Saves.Current != null ||
+                _app.State != SandboxLoadState.Ready) { return; }
+            int navigation = _navigation;
+            Loading = true;
+            Changed?.Invoke();
+            try
+            {
+                var status = await _app.RetryOpenAsync();
+                if (this != null && navigation == _navigation) { LastSaveStatus = status; }
+            }
+            finally
+            {
+                Loading = false;
+                if (this != null && navigation == _navigation) { Changed?.Invoke(); }
+            }
         }
 
         public Task<SaveStatus> ResumeMatchAsync(bool restartAtKickoff = false) =>

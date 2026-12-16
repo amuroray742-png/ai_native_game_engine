@@ -23,13 +23,16 @@ namespace AiNative.Examples.PhysicsPlay
     {
         internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService(StoreName());
 
-        private static string StoreName()
+        internal static string StoreName()
         {
 #if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") >= 0) { return "physics-sandbox-tests"; }
 #endif
             return "physics-sandbox";
         }
+
+        internal Task<AiNative.Save.SaveStatus> RetryOpenAsync() =>
+            Saves.OpenAsync("default", SandboxFrontend.SaveModules, createIfMissing: false);
 
         private void RequestSave() => _owner?.RequestAutoSave();
 

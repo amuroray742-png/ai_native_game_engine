@@ -35,6 +35,7 @@ namespace AiNative.Examples.PhysicsPlay
         [SerializeField] internal SandboxStick stick = null!;
         internal Button Save { get; private set; } = null!;
         internal Button Resume { get; private set; } = null!;
+        internal Button RetryOpen { get; private set; } = null!;
         internal Button Manual { get; private set; } = null!;
         internal Button Kickoff { get; private set; } = null!;
         internal Button Discard { get; private set; } = null!;
@@ -45,6 +46,7 @@ namespace AiNative.Examples.PhysicsPlay
         {
             ((RectTransform)menu.transform).sizeDelta = new Vector2(360, 338);
             Resume = AddButton(online, "MainMenu.Continue", 30, 200, 145);
+            RetryOpen = AddButton(online, "MainMenu.RetryOpen", 30, 200, 145);
             Manual = AddButton(online, "MainMenu.LoadSave", 185, 200, 145);
             Kickoff = AddButton(online, "MainMenu.RestartSeed", 30, 252, 300);
             MenuStatus = StatusLabel(menu.transform, 30, 294, 300);

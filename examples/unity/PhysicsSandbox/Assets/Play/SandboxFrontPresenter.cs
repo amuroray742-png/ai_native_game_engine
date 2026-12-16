@@ -65,6 +65,7 @@ namespace AiNative.Examples.PhysicsPlay
             _arenaPredictionLabel = _view.arenaPrediction.GetComponentInChildren<Text>(true);
             _view.AddSaveControls();
             Listen(_view.Save, _game.RequestManualSave);
+            Listen(_view.RetryOpen, () => _game.RetryOpenAsync().AsUniTask().Forget(Debug.LogException));
             Listen(_view.Resume, () => _game.ContinueAsync().AsUniTask().Forget(Debug.LogException));
             Listen(_view.Manual, () => _game.ResumeMatchAsync().AsUniTask().Forget(Debug.LogException));
             Listen(_view.Kickoff, () => Ask(Confirmation.Kickoff));
@@ -321,6 +322,11 @@ namespace AiNative.Examples.PhysicsPlay
         private void RefreshSaves(bool online, bool local)
         {
             bool en = Language.Current == "en";
+            bool missing = _app.Saves.Current == null;
+            _view.RetryOpen.gameObject.SetActive(missing);
+            _view.RetryOpen.interactable = !_game.Loading;
+            _view.RetryOpen.GetComponentInChildren<Text>(true).text = en ? "Retry opening" : "重试打开档案";
+            _view.Resume.gameObject.SetActive(!missing);
             bool resume = _game.HasContinue && !_game.Loading && JoltWorldFactory.SupportsPrediction;
             _view.Resume.interactable = _view.Kickoff.interactable = resume;
             _view.Manual.interactable = _game.HasManual && !_game.Loading && JoltWorldFactory.SupportsPrediction;
@@ -328,15 +334,15 @@ namespace AiNative.Examples.PhysicsPlay
             _view.Save.gameObject.SetActive(local);
             _view.Save.interactable = !_game.SaveBusy;
             _view.SaveStatus.gameObject.SetActive(local);
-            _view.Resume.GetComponentInChildren<Text>().text = en ? "Continue" : "继续游戏";
-            _view.Manual.GetComponentInChildren<Text>().text = en ? "Load save" : "读取手动档";
-            _view.Kickoff.GetComponentInChildren<Text>().text = en ? "Restart from kickoff" : "按原种子重新开球";
-            _view.Save.GetComponentInChildren<Text>().text = _game.HasPendingPosition || _game.HasFailedPoint ? (en ? "Retry" : "重试") :
+            _view.Resume.GetComponentInChildren<Text>(true).text = en ? "Continue" : "继续游戏";
+            _view.Manual.GetComponentInChildren<Text>(true).text = en ? "Load save" : "读取手动档";
+            _view.Kickoff.GetComponentInChildren<Text>(true).text = en ? "Restart from kickoff" : "按原种子重新开球";
+            _view.Save.GetComponentInChildren<Text>(true).text = missing || _game.HasPendingPosition || _game.HasFailedPoint ? (en ? "Retry" : "重试") :
                 (en ? "Save" : "保存");
             _view.confirm.interactable = _view.cancel.interactable = !_game.ExitPending;
             bool discard = local && _game.CanDiscard && !_game.SaveBusy;
             _view.Discard.gameObject.SetActive(discard);
-            _view.Discard.GetComponentInChildren<Text>().text = en ? "Discard and leave" : "放弃未保存进度并离开";
+            _view.Discard.GetComponentInChildren<Text>(true).text = en ? "Discard and leave" : "放弃未保存进度并离开";
             ((RectTransform)_view.dialog.transform).sizeDelta = new Vector2(390, discard ? 210 : 160);
             if (online) { return; }
             string status = _game.LastSaveStatus switch
@@ -351,7 +357,7 @@ namespace AiNative.Examples.PhysicsPlay
             };
             if (_game.SaveBusy) { status = en ? "Please wait…" : "处理中…"; }
             else if (_game.HasPendingPosition) { status = en ? "Loaded · retry continue" : "已读取，请重试续玩位置"; }
-            _view.MenuStatus.text = _app.Saves.Current == null ? (en ? "Storage unavailable" : "存储暂不可用") : status;
+            _view.MenuStatus.text = missing && status.Length == 0 ? (en ? "Storage unavailable" : "存储暂不可用") : status;
             _view.SaveStatus.text = status.Length == 0 && _game.PublishedTick is long tick ?
                 (en ? "Saved at tick " : "已保存到步数 ") + tick : status;
             if (_confirmation == Confirmation.Kickoff)
