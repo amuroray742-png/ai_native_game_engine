@@ -641,6 +641,20 @@ namespace AiNative.Examples.PhysicsPlayTests
             Object.FindFirstObjectByType<SandboxApplication>().Language.Select("zh-CN");
             Assert.True(view.menu.activeInHierarchy);
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+            void AssertPanelVisible(GameObject panel)
+            {
+                Canvas.ForceUpdateCanvases();
+                var corners = new Vector3[4];
+                ((RectTransform)panel.transform).GetWorldCorners(corners);
+                foreach (var corner in corners)
+                {
+                    Vector2 point = RectTransformUtility.WorldToScreenPoint(null, corner);
+                    string location = $"{panel.name} corner at {point} on {Screen.width}×{Screen.height}";
+                    Assert.That(point.x, Is.InRange(-.5f, Screen.width + .5f), location);
+                    Assert.That(point.y, Is.InRange(-.5f, Screen.height + .5f), location);
+                }
+            }
+            AssertPanelVisible(view.menu);
             view.online.onClick.Invoke();
             Assert.True(view.lobby.activeInHierarchy);
 #if UNITY_EDITOR
@@ -648,7 +662,7 @@ namespace AiNative.Examples.PhysicsPlayTests
 #endif
             Assert.False(view.create.IsInteractable());
             yield return null;
-            Canvas.ForceUpdateCanvases();
+            AssertPanelVisible(view.lobby);
             void Drag(UnityEngine.UI.Slider slider)
             {
                 var track = (RectTransform)slider.handleRect.parent;
