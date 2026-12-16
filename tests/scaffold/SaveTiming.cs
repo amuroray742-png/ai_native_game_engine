@@ -40,9 +40,6 @@ internal static class SaveTiming
             samples[99], samples[189], samples[197]);
     }
 
-    private static long Bytes(string path) =>
-        new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
-
     public static IEnumerator Measure(bool incremental)
     {
         string root = Path.Combine(Application.dataPath, "..", "timing-data", Guid.NewGuid().ToString("N"));
@@ -62,7 +59,7 @@ internal static class SaveTiming
         int queue = 0;
         for (int i = -Warm; i < Count; i++)
         {
-            if (i == 0) { startSize = Bytes(root); }
+            if (i == 0) { startSize = store.WrittenBytes; }
             long allocated = Allocation();
             clock.Restart();
             SaveChange change = session.Begin(Point);
@@ -100,9 +97,10 @@ internal static class SaveTiming
             apply[i] = clock.Elapsed.TotalMilliseconds;
             peak = Math.Max(peak, Profiler.GetMonoUsedSizeLong());
         }
-        // All objects are immutable. Each request also replaces one 128-byte head.
-        long bytes = Bytes(root) - startSize + 128 * Count;
+        // Include metadata writes even if older objects have been collected.
+        long bytes = store.WrittenBytes - startSize;
         string mode = incremental ? "incremental" : "full";
+        if (bytes <= 0 || peak <= 0) { throw new InvalidDataException("Missing timing counters"); }
         Debug.Log("SAVE_PERF {\"mode\":\"" + mode + "\",\"samples\":200,\"captureMs\":" + Stats(capture)
             + ",\"endToEndMs\":" + Stats(latency) + ",\"applyMs\":" + Stats(apply)
             + ",\"captureAllocationBytes\":" + Stats(allocations) + ",\"queueDepth\":" + queue

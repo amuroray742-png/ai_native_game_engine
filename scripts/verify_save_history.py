@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import uuid
 
@@ -30,10 +31,15 @@ def prepare_fixture(target):
 
 def stop_writer(command, cwd, stage):
     # Read one ready record while the child still holds the exclusive store lease.
-    with subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, text=True) as child:
+    with (tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as errors,
+          subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=errors, text=True) as child):
         with ThreadPoolExecutor(max_workers=1) as pool:
             try:
-                record = json.loads(pool.submit(child.stdout.readline).result(timeout=30))
+                line = pool.submit(child.stdout.readline).result(timeout=30)
+                if not line:
+                    errors.seek(0)
+                    raise ValueError(f"Writer exited before {stage}: {errors.read(4096)}")
+                record = json.loads(line)
                 if record["stage"] != stage or uuid.UUID(record["id"]).int == 0 or child.poll() is not None:
                     raise ValueError("Writer did not reach " + stage)
             finally:

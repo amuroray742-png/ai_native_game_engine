@@ -2,6 +2,20 @@
 
 [功能设计](save-proposal.md)和[交付计划](save-review.md)描述目标。本文按批次记录代码入口与复验方式，未实测的平台不作发布承诺。
 
+## 13～28 交付和复验入口
+
+| 批次 | 内容 | 复验入口 |
+| --- | --- | --- |
+| 13～15 | 打开档案、分层迁移、回收站恢复与最终校验 | [存档单测](../tests/AiNative.Save.Tests) |
+| 16、17、19 | 三代恢复、备份、跨进程回执和空间预算 | [本地提交与恢复](save-storage.md) |
+| 18、20～22 | 保存队列、UnityCore、独立冒险和切局保护 | 本页的关档流程与 Basic 验收 |
+| 23 | GridGame 切档、棋盘存读、失败重试与安全离场 | [回合与偏好](#08-gridgame-回合与偏好) |
+| 24 | 球赛保存、精确续玩、重新开球和失败保护 | [球赛与挑战模板](#09-球赛与挑战模板) |
+| 25～26 | 已发布结构对比、多点操作计划、字段差异与跨版本包 | [结构和工具](save-tools.md) |
+| 27～28 | 双点旧档、强杀重试、普通包与验收包隔离、按目标平台判定 | [回归入口](#12-回归与发布报告)与[发布证据](save-tools.md#分平台发布判定) |
+
+下文保留 01～12 的使用入口和早期实测数据。带有提交号的旧记录只说明对应版本的结果。当前版本应在新的输出目录运行验收并核对报告内的提交号。
+
 ## 13 兼容性准入
 
 打开档案时核对整体、各点和已注册模块的版本。遇到未来版本返回 `Incompatible` 且不返回可写会话，包括尝试单独修改共享数据的旧客户端。只有 `NotFound` 允许自动创建。旧档未升级时拒绝直接新建点。首次提升档案结构时文件存储先保护原件。
@@ -66,13 +80,13 @@ if (opened.Session is ProfileSession session)
 
 以 `new SaveRegistry(2, score, wallet)` 声明结构版本，使用相同目标版本的 `MigrationPlan`。每个 Restructure 步骤负责一次结构升级，声明要读取、移除和写入的模块。Upgrade 每次只提高一个模块版本。转换后统一校验当前点、共享模块和游戏提供的引用约束。旧摘要在迁移后清空，由游戏重新提供。
 
-`PrepareLoadAsync` 只在副本上执行。游戏准备资源后再核对候选的 IsCurrent，成功安装后通过 Accept 生成待提交变化。旧版不能写入曾被更高结构版本更新的档案。补偿使用稳定的业务标识和 CompensateOnce。批量处理不同点时，每次从最新提交重新准备。参见[跨点补偿及跳版本测试](../tests/AiNative.Save.Tests/MigrationTests.cs)。
+`PrepareLoadAsync` 只在副本上执行。游戏准备资源后调用候选的 IsCurrentAsync 核对磁盘，再用 IsCurrent 复核内存，成功安装后通过 Accept 生成待提交变化。旧版不能写入曾被更高结构版本更新的档案。补偿使用稳定的业务标识和 CompensateOnce。批量处理不同点时，每次从最新提交重新准备。参见[跨点补偿及跳版本测试](../tests/AiNative.Save.Tests/MigrationTests.cs)。
 
 ## 04 恢复和空间管理
 
 文件实现默认沿已发布的清单保留最近三代。损坏或成对的提交入口缺失时阻止写入，调用 InspectRecovery 查看可验证的进度。展示时间、进度和共享成果回退影响，经玩家确认才调用 RestoreConfirmed。确认时再次核对入口，恢复发布新提交并隔离受损原件。恢复后重新打开档案。
 
-迁移提交前保存独立副本，也可显式 CreateBackup。Collect 只回收超出三代、无引用的内容与废弃临时文件，损坏的历史会阻止清理。备份和隔离目录独立保留，需计入磁盘预算。管理操作遇到访问失败可能抛出文件异常，宿主须提示并停止清理。逻辑删除通过 Recycle 暂存，默认七天，RestoreRecycled 按到期时间找回，PurgeExpired 显式清理到期项。
+迁移提交前保存独立副本，也可显式 CreateBackup。Collect 只回收超出三代、无引用的内容与废弃临时文件，损坏的历史会阻止清理。备份和隔离目录独立保留，需计入磁盘预算。管理操作遇到访问失败可能抛出文件异常，宿主须提示并停止清理。逻辑删除通过 Recycle 暂存，默认七天，RestoreRecycled 按到期时间找回，可通过 PurgeExpired 显式清理到期项，常规写入也会按维护周期检查。
 
 ## 05 排队与结果核对
 
@@ -86,9 +100,9 @@ if (opened.Session is ProfileSession session)
 
 ## 07 UnityCore.Save 与 Basic
 
-通过 `python scripts/game.py create <空目录> --save --non-interactive` 创建游戏。后装使用游戏根目录下的 `python Framework/scripts/game.py add save`。GameApplication 装配应用级 SaveService，存储位于 persistentDataPath 下的 saves，Editor 使用独立的 saves-dev。服务只提出定时、暂停或失焦请求，由宿主在安全边界导出。GameSessionView 用对局代次及操作版本隔离迟到的加载。计分模板提供两个手动点、独立自动点、继续与重试按钮。启动后未发生变化的初始局不触发自动保存。
+通过 `python scripts/game.py create <空目录> --save --non-interactive` 创建游戏。后装使用游戏根目录下的 `python Framework/scripts/game.py add save`。GameApplication 装配应用级 SaveService，存储位于 persistentDataPath 下的 saves，Editor 使用独立的 saves-dev。服务负责定时、暂停和失焦通知，并在支持拦截退出的平台等待宿主完成退出前采集。GameSessionView 用对局代次及操作版本隔离迟到的加载。计分模板提供两个手动点、三个轮换自动点、继续与重试按钮。启动后未发生变化的初始局不触发自动保存。
 
-Windows 运行 `python scripts/verify_save_player.py C:/temp/UniqueSaveTest`，目录及项目名必须全新。脚本只在独立验收工程中加入测试驱动，构建 Windows x64 IL2CPP，首次启动构造旧版 7、12 分存档，调用真实菜单加载 A 并加分保存。再次启动从 8 分继续，读 B 仍为 12 分。两个进程分别输出 SAVE_OK upgrade 和 SAVE_OK restart。仅调用按钮与断言文字，布局与实体点击需另验。
+Windows 运行 `python scripts/verify_save_player.py C:/temp/UniqueSaveTest`，目录及项目名必须全新。验收版从冻结的双点 V1 样本启动，使用 EventSystem 射线检测和指针事件加载 A、加一分并保存。重开后从 8 分继续，读取 B 仍为 12 分。普通版另行启动，验证首次建档和程序集隔离。两者的检查都不包括实体鼠标点击。
 
 本地验收记录为 2026-12-16，Windows x64，Unity 6000.3.23f1，提交 `bbaac85`。上述 IL2CPP 专用 Player 两个进程的标记均通过。早期 `874c74f` 模板另跑了两个原有 PlayMode 用例，未据此宣称双 Domain Reload 或移动端通过。
 
@@ -102,7 +116,7 @@ GridGame 在 Windows Editor 6000.3.23f1 上按上述命令复验 `9bf3074`。两
 
 ## 09 球赛与挑战模板
 
-PhysicsSandbox 本地球赛由 SandboxFrontend.SaveMatchAsync 保存。跳跃仍暂存、设备缓冲未清、已提交命令未执行、积压整步或模拟故障时返回 Busy，不在暂停期间补步。返回本地菜单后 ResumeMatchAsync 核对模式、导航代次、配置和物理环境，先准备世界与显示。传入 restartAtKickoff 为 true 表示明确选择用原种子重新开球，之前的对局进度不会保留。联机不可用这条路径读写比赛。
+PhysicsSandbox 本地球赛由 SandboxFrontend.SaveMatchAsync 保存。跳跃仍暂存、设备缓冲未清、已提交命令未执行、非终局积压整步或模拟故障时返回 Busy，不在暂停期间补步。返回本地菜单后 ResumeMatchAsync 核对模式、导航代次、配置和物理环境，先准备世界与显示。传入 restartAtKickoff 为 true 表示明确选择用原种子重新开球，之前的对局进度不会保留。终局没有待处理输入时可以保存，不再等待已经停止的物理步。启动期间档案被占用可在租约释放后重试打开原档。联机不可用这条路径读写比赛。
 
 为 turn-based、realtime 和 realtime-physics 创建项目时都可以加 `--save`。前两种仅在兼容构建恢复模拟，后者明确显示 Restart，保存的是关卡起点。模板场景重载时沿用相同模块，候选局也要启用本地轮流操作。旧版自定义 ChallengeScreen 需把本地设置移到 ConfigureLocal。普通 prepare 不覆盖游戏代码。
 
@@ -143,9 +157,22 @@ python scripts/verify_save_player.py C:/temp/SaveWindowsUnique --archive TestRes
 python scripts/verify_saves.py Release --player-project TestResults/save-player --output TestResults/save-release
 ```
 
-Quick 包括架构检查、非文件存档测试和[七个固定样本](../examples/data/save-cases.jsonl)。Full 同时运行文件存储、杀进程、升级保护、回收、低空间和写盘报满注入测试，加入 14 个两两组合和 32 个固定种子变异。Gameplay 实际推进模拟，Constructed 直接构造历史字段，不证明可通过实玩达到。Invalid 明确标记违反的条件和拒绝结果。每行记录输入、期望、实际及原档是否保持。预期由样本指定。
+Quick 包括架构检查、非文件存档测试和[七个固定样本](../examples/data/save-cases.jsonl)。Full 另用冻结的 V1 档案执行两份独立升级、两次强杀、回执核对和有条件重试，确认只加一次分。Full 同时运行文件存储、杀进程、升级保护、回收、低空间和写盘报满注入测试，加入 14 个两两组合和 32 个固定种子变异。Gameplay 实际推进模拟，Constructed 直接构造历史字段，不证明可通过实玩达到。Invalid 明确标记违反的条件和拒绝结果。每行记录输入、期望、实际及原档是否保持。预期由样本指定。
 
 取证文件为 report.json、cases.jsonl 和测试结果。报告包含提交、种子、宿主、跳过项和未验证项。失败时保存 failed.jsonl，按 reproduce 参数执行。仅 Quick 接受局部重放。也可把单条原始样本送给 Examples.Runner 的 save-batch 命令。单独将旧档的预期 7 改为 8 后已验证首次失败与重放逐字节一致。
+
+### Windows 双点升级和普通包启动
+
+2026-12-16 在 Windows x64、Unity 6000.3.23f1 使用提交 `a6c8750` 生成独立项目。Editor 两种 Domain Reload 都从 23 分启动，取消读档保留当前 24 分，选择保存再读档时重新打开磁盘确认手动点 23 分、自动副本 24 分。普通 IL2CPP 包单独启动，首次建档清单和内容摘要通过核对。验收包通过真实菜单射线检测和模拟指针输入从冻结 V1 样本加载 A 的 7 分，加一分保存，重启继续到 8 分。B 和最高分均为 12 分。归档和原始项目的判定结果一致。
+
+约 1 MiB，十个模块，每组 200 次。下表时间为毫秒，写入量为整组的内容字节计数。两组队列峰值均为 1。
+
+| 方式 | 采集 P95 | 应用 P95 | 端到端 P50 / P95 / P99 | 写入字节 | 采样托管峰值字节 |
+| --- | ---: | ---: | --- | ---: | ---: |
+| 完整 | 0.918 | 0.837 | 45.08 / 83.38 / 90.12 | 210175312 | 6705152 |
+| 单模块变化 | 0.190 | 0.750 | 40.92 / 70.41 / 74.01 | 21430912 | 7598080 |
+
+采集分配计数不可用，仍需对应构建的分配跟踪。采样托管峰值与分配量是不同指标。基线未覆盖真实磁盘耗尽和设备挂起或终止，不作为发布批准。每次合并改变提交号后须按新版本重新取证。
 
 ### Windows 首轮基线
 
@@ -162,4 +189,4 @@ Quick 包括架构检查、非文件存档测试和[七个固定样本](../examp
 
 ### 发布边界
 
-当前 Release 仍缺少真实磁盘耗尽、受控断电、目标设备挂起和终止、移动真机及其他桌面 Player 的证据。强持久化请求继续返回 UnsupportedDurability。报告明确保留这些缺项，尚不能据此批准商业发行。Windows 专项验收使用[现有授权工作流](../.github/workflows/unity.yml)的 Player 开关，托管无头 CI 只运行 Full。
+首轮基线缺少实际磁盘耗尽、目标设备挂起和终止的证据。当前 Release 按所选目标分别检查这些项目，强持久化声明还需受控断电验证。强持久化请求继续返回 UnsupportedDurability。报告明确保留这些缺项，尚不能据此批准商业发行。Windows 专项验收使用[现有授权工作流](../.github/workflows/unity.yml)的 Player 开关，托管无头 CI 只运行 Full。

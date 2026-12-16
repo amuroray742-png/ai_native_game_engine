@@ -38,3 +38,32 @@
 Windows 验收 Player 从同一冻结档案和独立预期启动。探针通过真实画布射线命中检测，再向最上层命中的按钮派发模拟指针按下、抬起和点击，核对分数、最高分、保存及重启后的变化。SAVE_HIT 记录每次命中。此路径未驱动物理鼠标。
 
 中断后用提交 ID 核对回执。仅确认未发布时重做一次操作并使用新 ID，已发布时沿用原提交。两条路径都要再次重开，验证 A 为 8、父提交未变且版本只增加一次。
+
+## 分平台发布判定
+
+按当前提交进行 Windows 采集和发布检查。项目与两个输出目录都必须全新。
+
+```powershell
+python scripts/verify_save_player.py C:/temp/SaveCheckUnique --archive TestResults/save-player
+python scripts/verify_saves.py Release --player-project TestResults/save-player --target windows-x64 --durability normal --device-evidence TestResults/save-devices --output TestResults/save-release
+```
+
+Release 要求重新构建当前提交，拒绝 `--no-build`，并在完成时复核框架提交。Quick 和 Full 仍可使用该参数进行本地复查。
+
+普通 IL2CPP 包以独立产品名启动，检查实际生成的首次档案、清单和头部摘要，进程随后由脚本结束。普通包不装测试控制代码。验收包验证菜单、重启和约 1 MiB 串行基线。两种构建都核对程序集清单、生成 C++ 中探针的有无并记录 GameAssembly 与程序的 SHA-256。测试开始前把 Framework 提交写入 framework.txt，构建后复核并把该提交写进两份 build.json。归档沿用实测提交，archive.json 固定档案内每份证据的摘要。使用完整项目时还会核对当前 Framework 检出提交和可执行文件。跨提交证据不能使当前版本获得发布通过。
+
+报告只判断显式目标。可重复传入 `--target`，支持 windows-x64、macos-arm64、linux-x64、android 和 ios，省略时仅检查 windows-x64。所有目标仍需 Windows Editor 双 Domain Reload 和 Windows IL2CPP 基线。默认 normal 只声明普通存档，另列未要求的强保障项目。strong 增加受控断电检查，当前实现拒绝 Strong，因此不能批准该等级。
+
+每个平台在设备证据目录下用目标名建立子目录。每项检查由同名 .json 和非空的原始 .log 组成。JSON 的 revision 必须是完整源码提交，target 是目标名，check 是下表的检查名，device 标识实测设备，assembly 是该普通构建的 SHA-256 小写十六进制，logSha256 是原始日志摘要，observed 包含下列字段。Windows 使用 build.json 中的 assembly，分配跟踪使用验收包的 assembly。其他平台使用二进制或安装包摘要，所有检查必须使用同一份构建。摘要只验证归档一致性，真机来源、操作权限和设备安全仍由验收者审查。
+
+| 检查名 | 所需场景与 observed 内容 |
+| --- | --- |
+| disk-full | 使用隔离测试卷，真实写满。injected 为 false，status 为 InsufficientSpace，before 与 reopened 是相同的原提交 GUID。释放空间后 retry 是成功重试的新 GUID |
+| suspend、terminate | 目标设备挂起或终止后重新进入。acknowledged 与 reopened 是相同的非空提交 GUID，awards 为 1 |
+| power-loss | 仅 strong 需要。在授权硬件环境中执行受控断电，除上项结果外 durability 为 Strong |
+| player | 非 Windows 目标。ordinaryStarted 为 true，toolsPresent 与 probePresent 均为 false，restart 记录 a 为 8、b 和 best 为 12、continue 为 story/a |
+| allocation | Windows IL2CPP 分配计数不可用时补交同一验收构建的跟踪。full 与 incremental 各包含 200 个按次实测的分配字节数 |
+
+计时归档和 Player 输出必须一致。写入量按存储实例实际完成的文件内容写入累计，包含维护期间已清理的旧对象，不计底层设备写放大。采集和应用 P95 各 2 毫秒、端到端 P95 250 毫秒沿用观察目标。超出时报告 performanceWarnings，基线不代表实际场景重建、图形资源或移动设备表现。
+
+退出码 0 表示所选等级的要求均满足，1 表示失败或证据错误，2 表示缺证。Release 只有当前目标检查完整且未失败才会写入 releaseReady。可运行 `python -m unittest discover -s scripts -p test_save_release.py` 检查判定逻辑。测试使用临时构造材料，不充当设备验收。

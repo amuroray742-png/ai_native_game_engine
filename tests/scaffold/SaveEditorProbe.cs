@@ -37,6 +37,7 @@ public sealed class SaveEditorProbe
             string response = commands.ExecuteAsync(request).GetAwaiter().GetResult();
             StringAssert.Contains("\"ok\":true", response);
             SessionState.SetString(key, id + "/story/a");
+            SessionState.SetString(key + ".probe", id);
             yield return new EnterPlayMode();
             double deadline = EditorApplication.timeSinceStartup + 25;
             while (EditorApplication.timeSinceStartup < deadline)
@@ -60,19 +61,26 @@ public sealed class SaveEditorProbe
             GameObject.Find("Save changes").GetComponent<Button>().onClick.Invoke();
             while (!status.text.StartsWith("Loaded 23") && EditorApplication.timeSinceStartup < deadline) { yield return null; }
             StringAssert.StartsWith("Loaded 23", status.text);
-            Assert.AreEqual(2, CountPoints(store, id));
-
-            static int CountPoints(FileSaveStore files, string profile)
-            {
-                return files.ListProfilesAsync().GetAwaiter().GetResult().Single(p => p.Id == profile).Points.Count;
-            }
+            VerifyPoints(SessionState.GetString(key + ".probe", ""));
             yield return new ExitPlayMode();
         }
         finally
         {
             SessionState.EraseString(key);
+            SessionState.EraseString(key + ".probe");
             EditorSettings.enterPlayModeOptions = options;
             EditorSettings.enterPlayModeOptionsEnabled = enabled;
         }
+    }
+
+    // Keep the query closure outside the iterator. EnterPlayMode can replace its managed domain.
+    private static void VerifyPoints(string profile)
+    {
+        Assert.IsNotEmpty(profile);
+        var reader = new FileSaveStore(Path.Combine(Application.persistentDataPath, "saves-test", "game"));
+        var points = reader.ListProfilesAsync().GetAwaiter().GetResult().Single(p => p.Id == profile).Points;
+        Assert.AreEqual(2, points.Count);
+        Assert.AreEqual("23", points.Single(p => p.Point.Id == "a").Text);
+        Assert.AreEqual("24", points.Single(p => p.Point.Id.StartsWith("auto-")).Text);
     }
 }

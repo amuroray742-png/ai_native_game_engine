@@ -205,13 +205,25 @@ namespace AiNative.Save.Storage
 
         private static void InstallFile(string temp, string head)
         {
-            if (File.Exists(head))
-            {
-                File.Replace(temp, head, null);
-            }
-            else
+            if (!File.Exists(head))
             {
                 File.Move(temp, head);
+                return;
+            }
+            // A Windows reader can briefly prevent replacement. Keep the same lease, intent,
+            // temporary file and commit ID. Never repeat the game operation or the receipt.
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Replace(temp, head, null);
+                    return;
+                }
+                catch (IOException error) when (Path.DirectorySeparatorChar == '\\' &&
+                    (error.HResult & 0xffff) is 32 or 33 && attempt < 5 && File.Exists(temp) && File.Exists(head))
+                {
+                    Thread.Sleep(5 << attempt);
+                }
             }
         }
 

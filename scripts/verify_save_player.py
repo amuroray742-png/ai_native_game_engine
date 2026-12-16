@@ -1,14 +1,59 @@
 """Build an isolated Windows IL2CPP player, migrate V1 via the menu and restart it."""
-from pathlib import Path
+import hashlib
 import json
-from verify_save_history import prepare_fixture
 import os
+from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
+import time
+
+from save_release import REQUIRED, digest, revision
+from verify_save_history import prepare_fixture
 
 
-def audit_player(player, kind):
+def smoke_ordinary(player):
+    product = (player.parent / "product.txt").read_text(encoding="utf-8-sig")
+    if not re.fullmatch(r"SaveSmoke-[a-f0-9]{32}", product):
+        raise ValueError("Unexpected ordinary product ID")
+    # The generated single-player template declares DefaultCompany.
+    data = Path(os.environ["USERPROFILE"]) / "AppData/LocalLow/DefaultCompany" / product
+    if data.exists():
+        raise ValueError("Expected a fresh ordinary Player profile")
+    profile = data / "saves/game/profile-player"
+    head = profile / "head-1"
+    log = player.parent / "launch.log"
+    with subprocess.Popen([str(player), "-batchmode", "-logFile", str(log)]) as process:
+        try:
+            deadline = time.monotonic() + 90
+            while not head.is_file():
+                if process.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError(f"Ordinary Player failed to create a profile. Check {log}")
+                time.sleep(0.1)
+            time.sleep(1)
+            if process.poll() is not None:
+                raise RuntimeError("Ordinary Player exited unexpectedly")
+            record = head.read_bytes()
+            key = record[:64]
+            if not re.fullmatch(b"[A-F0-9]{128}", record) or hashlib.sha256(key).hexdigest().upper().encode() != record[64:]:
+                raise ValueError("Invalid ordinary commit record")
+            manifest = profile / key.decode()
+            if digest(manifest).upper().encode() != key:
+                raise ValueError("Invalid ordinary manifest")
+            body = json.loads(manifest.read_bytes())
+            if body["profile"] != "player" or body["revision"] != 1:
+                raise ValueError("Ordinary profile was not freshly created")
+            shutil.copyfile(head, player.parent / "head-1")
+            shutil.copyfile(manifest, player.parent / "manifest.json")
+        finally:
+            if process.poll() is None:
+                process.terminate()
+            process.wait(timeout=20)
+    print("SAVE_ORDINARY_LAUNCHED", body["id"])
+
+
+def audit_player(player, kind, framework_revision):
     backup = player.parent / "Game_BackUpThisFolder_ButDontShipItWithYourGame"
     managed = {p.name for p in (backup / "Managed").glob("*.dll")}
     if "AiNative.Save.dll" not in managed or managed.intersection({
@@ -21,6 +66,10 @@ def audit_player(player, kind):
     if probe != (kind == "acceptance"):
         raise RuntimeError(f"Unexpected {kind} test controls")
     (player.parent / "assemblies.txt").write_text("\n".join(sorted(managed)) + "\n", encoding="utf-8")
+    build = {"kind": kind, "target": "windows-x64", "probe": probe, "revision": framework_revision,
+             "assembly": digest(player.parent / "GameAssembly.dll"),
+             "executable": digest(player), "inventory": digest(player.parent / "assemblies.txt")}
+    (player.parent / "build.json").write_text(json.dumps(build, indent=2) + "\n", encoding="utf-8")
     print(f"SAVE_ISOLATION_OK {kind}")
 
 
@@ -46,6 +95,8 @@ def verify(folder):
 
 
 def run_checks(folder, output):
+    sha = revision(folder / "Framework")
+    (output / "framework.txt").write_text(sha + "\n", encoding="ascii")
     subprocess.run(["unity", "test", str(folder / "Unity"), "--mode", "EditMode", "--timeout", "600",
                     "--output", str(output / "editor.xml"), "--format", "json"], check=True)
     import xml.etree.ElementTree as ET
@@ -59,7 +110,10 @@ def run_checks(folder, output):
                         "--execute-method", "SaveAcceptanceBuild.Build", "--timeout", "1800",
                         "--output", str(player), "--format", "json", "--log-file", str(output / f"{kind}.log")],
                        check=True, env=dict(os.environ, AINATIVE_SAVE_BUILD=kind))
-        audit_player(player, kind)
+        if revision(folder / "Framework") != sha:
+            raise RuntimeError("Framework revision changed during the Player build")
+        audit_player(player, kind, sha)
+    smoke_ordinary(output / "ordinary/Game.exe")
     player = output / "acceptance/Game.exe"
     fixture = output / "frozen-v1"
     expected = prepare_fixture(fixture)
@@ -87,15 +141,13 @@ def run_checks(folder, output):
 
 def archive(project, destination):
     destination.mkdir(parents=True, exist_ok=False)
-    if (project / "Framework/.git").exists():
-        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project / "Framework")
-        (destination / "framework.txt").write_bytes(sha)
     folder = project / "TestResults"
-    for name in ("editor.xml", "timing.json", "upgrade.log", "restart.log", "timing.log",
-                 "ordinary/assemblies.txt", "acceptance/assemblies.txt"):
+    for name in REQUIRED:
         if (folder / name).is_file():
             (destination / name).parent.mkdir(exist_ok=True)
             shutil.copyfile(folder / name, destination / name)
+    files = {p.relative_to(destination).as_posix(): digest(p) for p in destination.rglob("*") if p.is_file()}
+    (destination / "archive.json").write_text(json.dumps(files, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

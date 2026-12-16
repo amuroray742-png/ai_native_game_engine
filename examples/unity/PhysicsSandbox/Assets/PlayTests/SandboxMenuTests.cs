@@ -149,7 +149,8 @@ namespace AiNative.Examples.PhysicsPlayTests
             {
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.A));
                 yield return null;
-                Assert.Less(view.stick.Sample.x, 0);
+                Assert.Less(view.stick.Sample.x, 0, $"A: focus={Application.isFocused}, down={keyboard.aKey.isPressed}, " +
+                    $"enabled={keyboard.enabled}, action={game.Devices.Player.Value(GameActions.Move)}, block={game.Devices.Player.Blocker(GameActions.Move)}");
             }
             finally { InputSystem.RemoveDevice(keyboard); }
             view.arenaLeave.onClick.Invoke();
@@ -202,6 +203,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 game.BeginRecording(2048, 60);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.J));
                 yield return null;
+                Assert.True(keyboard.jKey.isPressed, $"J event missing: focus={Application.isFocused}, enabled={keyboard.enabled}");
                 Assert.Greater(game.Devices.Player.Value(GameActions.Move).X, 0);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
@@ -408,7 +410,8 @@ namespace AiNative.Examples.PhysicsPlayTests
                 Assert.IsNull(front.Devices.Player.Blocker(GameActions.Jump));
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
                 yield return null;
-                Assert.Greater(view.stick.Sample.x, 0);
+                Assert.Greater(view.stick.Sample.x, 0, $"D: focus={Application.isFocused}, down={keyboard.dKey.isPressed}, " +
+                    $"enabled={keyboard.enabled}, action={front.Devices.Player.Value(GameActions.Move)}, block={front.Devices.Player.Blocker(GameActions.Move)}");
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
                 yield return Tap(view.arenaLeave);
