@@ -72,8 +72,49 @@ public sealed class MigrationTests
         var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Score), "p")).Session!;
         var change = session.Begin(new SavePoint("story", "new")).Set(Score, 7);
         var result = await session.CommitAsync(change);
-        Assert.True(result.Succeeded);
-        Assert.True(result.Image!.RequiresBackup);
+        Assert.Equal(SaveStatus.Incompatible, result.Status);
+        var upgrade = await new MigrationPlan(2).PrepareProfileAsync(session);
+        var saved = await session.CommitAsync(upgrade.Candidate!.Accept());
+        Assert.True(saved.Image!.RequiresBackup);
+        Assert.True((await session.CommitAsync(session.Begin(new SavePoint("story", "new")).Set(Score, 7))).Succeeded);
+    }
+
+    [Fact]
+    public async Task PreferenceOnlyProfileCanUpgradeWithoutCreatingAPoint()
+    {
+        var store = new MemorySaveStore();
+        var old = SaveModule<int>.Json("lang", 1, SaveScope.Preference, x => x > 0);
+        var next = SaveModule<int>.Json("lang", 2, SaveScope.Preference, x => x > 0);
+        var original = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(old), "p")).Session!;
+        await original.CommitAsync(original.Begin(A).Set(old, 1));
+        var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(next), "p")).Session!;
+        var plan = new MigrationPlan(validateProfile: d => d.Get(next) == 2).Upgrade(next, 1, _ => next.Encode(2).CopyBytes());
+        var load = await plan.PrepareProfileAsync(session);
+        Assert.Equal(2, load.Candidate!.Get(next));
+        Assert.True((await session.CommitAsync(load.Candidate.Accept())).Succeeded);
+        Assert.Equal(2, session.Read(A, next));
+        Assert.Empty(session.ListPoints());
+        Assert.False((await plan.PrepareProfileAsync(session)).Candidate!.Migrated);
+    }
+
+    [Fact]
+    public async Task SharedConversionRunsOnceAcrossOldPoints()
+    {
+        var store = await Seed();
+        var old = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(Old, Wallet), "p")).Session!;
+        await old.CommitAsync(old.Begin(A).Set(Wallet, 12));
+        var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Old, Wallet), "p")).Session!;
+        var unsafePlan = new MigrationPlan(2).Restructure(1, d => d.Set(Wallet, d.Get(Wallet) * 10));
+        Assert.Equal(SaveStatus.Invalid, (await unsafePlan.PrepareLoadAsync(session, A)).Status);
+        var plan = new MigrationPlan(2).RestructureProfile(1, d => d.Set(Wallet, d.Get(Wallet) * 10))
+            .Restructure(1, _ => { });
+        foreach (var point in new[] { A, B })
+        {
+            var load = await plan.PrepareLoadAsync(session, point);
+            Assert.Equal(120, load.Candidate!.Get(Wallet));
+            Assert.True((await session.CommitAsync(load.Candidate.Accept())).Succeeded);
+        }
+        Assert.Equal(120, session.Read(B, Wallet));
     }
 
     [Fact]

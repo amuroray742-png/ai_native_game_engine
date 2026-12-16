@@ -24,18 +24,21 @@ namespace AiNative.Save
     public sealed class LoadCandidate
     {
         private readonly ProfileSession _owner;
+        private readonly bool _profileOnly;
         private readonly ProfileImage _source;
         private readonly Dictionary<string, SaveBlock> _blocks;
-        public SavePoint Point { get; }
+        private readonly SavePoint _point;
+        public SavePoint Point => !_profileOnly ? _point : throw new InvalidOperationException("Profile candidate has no point.");
         public bool IsCurrent => _owner.Image == _source && !_owner.IsClosed;
         public Guid Baseline => _source.CommitId;
         public bool Migrated { get; }
 
-        internal LoadCandidate(ProfileSession owner, ProfileImage source, SavePoint point, MigrationDraft draft)
+        internal LoadCandidate(ProfileSession owner, ProfileImage source, SavePoint point, MigrationDraft draft, bool profileOnly)
         {
             _owner = owner;
             _source = source;
-            Point = point;
+            _point = point;
+            _profileOnly = profileOnly;
             _blocks = new Dictionary<string, SaveBlock>(draft.Blocks);
             Migrated = draft.Changed;
         }
@@ -43,11 +46,15 @@ namespace AiNative.Save
         public T Get<T>(SaveModule<T> module)
         {
             _owner.Registry.Require(module);
-            return module.Decode(_blocks[module.Key(Point)]);
+            if (_profileOnly && module.Scope == SaveScope.Point)
+            {
+                throw new InvalidOperationException("Choose a point first.");
+            }
+            return module.Decode(_blocks[module.Key(_point)]);
         }
 
         // Commit checks the exact baseline again after the host prepares its world.
-        public SaveChange Accept() => new SaveChange(_owner, _source, Point, Migrated ? _blocks : null);
+        public SaveChange Accept() => new SaveChange(_owner, _source, _point, Migrated ? _blocks : null, _profileOnly);
     }
 
     public sealed class MigrationPlan
@@ -55,13 +62,24 @@ namespace AiNative.Save
         private readonly Dictionary<int, Action<MigrationDraft>> _structure = new Dictionary<int, Action<MigrationDraft>>();
         private readonly Dictionary<(SaveModule, int), Func<byte[], byte[]>> _steps =
             new Dictionary<(SaveModule, int), Func<byte[], byte[]>>();
+        private readonly Dictionary<int, Action<MigrationDraft>> _profileSteps = new Dictionary<int, Action<MigrationDraft>>();
         private readonly int _target;
+        private readonly Predicate<MigrationDraft>? _validateProfile;
         private readonly Predicate<MigrationDraft> _validate;
 
-        public MigrationPlan(int structureVersion = 1, Predicate<MigrationDraft>? validate = null)
+        public MigrationPlan(int structureVersion = 1, Predicate<MigrationDraft>? validate = null,
+            Predicate<MigrationDraft>? validateProfile = null)
         {
             _target = structureVersion > 0 ? structureVersion : throw new ArgumentOutOfRangeException(nameof(structureVersion));
             _validate = validate ?? (_ => true);
+            _validateProfile = validateProfile;
+        }
+
+        public MigrationPlan RestructureProfile(int from, Action<MigrationDraft> transform)
+        {
+            RequireStep(from, _target);
+            _profileSteps.Add(from, transform);
+            return this;
         }
 
         public MigrationPlan Restructure(int from, Action<MigrationDraft> transform)
@@ -89,86 +107,125 @@ namespace AiNative.Save
         public Task<PreparedLoad> PrepareLoadAsync(ProfileSession session, SavePoint point, CancellationToken cancellation = default)
         {
             ProfileImage source = session.Image;
-            return Task.Run(() => Prepare(session, source, point, cancellation), cancellation);
+            return Task.Run(() => Prepare(session, source, point, false, cancellation), cancellation);
         }
 
-        private PreparedLoad Prepare(ProfileSession session, ProfileImage source, SavePoint point, CancellationToken cancellation)
+        public Task<PreparedLoad> PrepareProfileAsync(ProfileSession session, CancellationToken cancellation = default)
+        {
+            ProfileImage source = session.Image;
+            // No point is read, created or exposed during profile preparation.
+            return Task.Run(() => Prepare(session, source, new SavePoint("profile", "settings"), true, cancellation), cancellation);
+        }
+
+        private PreparedLoad Prepare(ProfileSession session, ProfileImage source, SavePoint point,
+            bool profileOnly, CancellationToken cancellation)
         {
             if (session.IsClosed)
             {
                 return new PreparedLoad(SaveStatus.Closed, "closed");
             }
-            if (!source.Blocks.ContainsKey(point.Prefix + "@summary"))
+            if (!profileOnly && !source.Blocks.ContainsKey(point.Prefix + "@summary"))
             {
                 return new PreparedLoad(SaveStatus.NotFound, point.Prefix);
             }
             var draft = new MigrationDraft(source, point);
             try
             {
-                if (draft.StructureVersion > _target || session.Registry.StructureVersion != _target ||
-                    (source.Blocks.TryGetValue("@schema", out SaveBlock schema) && schema.Version > _target))
+                if (session.Registry.StructureVersion != _target)
                 {
-                    return new PreparedLoad(SaveStatus.Incompatible, "newer structure");
+                    return Incompatible("structure");
                 }
-                for (int v = draft.StructureVersion; v < _target; v++)
+                draft.EnterProfile();
+                int version = source.Blocks.TryGetValue("@schema", out SaveBlock schema) ? schema.Version : 1;
+                for (int v = version; v < _target; v++)
                 {
                     cancellation.ThrowIfCancellationRequested();
-                    if (!_structure.TryGetValue(v, out Action<MigrationDraft> step))
+                    if (_profileSteps.TryGetValue(v, out var step))
                     {
-                        return new PreparedLoad(SaveStatus.Incompatible, "structure " + v);
+                        step(draft);
                     }
-                    step(draft);
                     draft.Advance(v + 1);
                 }
-                foreach (SaveModule module in session.Registry.Modules)
+                string? missing = UpgradeModules(session.Registry, draft, point, true, cancellation);
+                if (missing != null || _validateProfile?.Invoke(draft) == false)
                 {
-                    cancellation.ThrowIfCancellationRequested();
-                    if (!draft.Blocks.TryGetValue(module.Key(point), out SaveBlock block))
+                    return Incompatible(missing ?? "profile validation");
+                }
+                if (!profileOnly)
+                {
+                    draft.EnterPoint();
+                    for (int v = draft.StructureVersion; v < _target; v++)
                     {
-                        continue;
-                    }
-                    if (block.Version > module.Version)
-                    {
-                        return new PreparedLoad(SaveStatus.Incompatible, module.Id);
-                    }
-                    while (block.Version < module.Version)
-                    {
-                        if (!_steps.TryGetValue((module, block.Version), out Func<byte[], byte[]> transform))
+                        cancellation.ThrowIfCancellationRequested();
+                        if (!_structure.TryGetValue(v, out var step))
                         {
-                            return new PreparedLoad(SaveStatus.Incompatible, module.Id + "@" + block.Version);
+                            return Incompatible("structure " + v);
                         }
-                        block = new SaveBlock(block.Version + 1, transform(block.CopyBytes()));
-                        draft.Put(module, block);
+                        step(draft);
+                        draft.Advance(v + 1);
                     }
-                }
-                if (!session.Registry.Modules.Any(m => m.Scope == SaveScope.Point && draft.Has(m)))
-                {
-                    return new PreparedLoad(SaveStatus.Incompatible, "missing point data");
-                }
-                if (draft.Changed)
-                {
-                    draft.Blocks[point.Prefix + "@summary"] = new SaveBlock(1, Array.Empty<byte>());
+                    missing = UpgradeModules(session.Registry, draft, point, false, cancellation);
+                    if (missing != null || !session.Registry.Modules.Any(m => m.Scope == SaveScope.Point && draft.Has(m)))
+                    {
+                        return Incompatible(missing ?? "missing point data");
+                    }
+                    if (draft.Changed)
+                    {
+                        draft.Blocks[point.Prefix + "@summary"] = new SaveBlock(1, Array.Empty<byte>());
+                    }
                 }
                 draft.Freeze();
                 foreach (SaveModule module in session.Registry.Modules)
                 {
-                    if (draft.Blocks.TryGetValue(module.Key(point), out SaveBlock block))
+                    if ((!profileOnly || module.Scope != SaveScope.Point) &&
+                        draft.Blocks.TryGetValue(module.Key(point), out SaveBlock block))
                     {
                         module.Validate(block);
                     }
                 }
-                if (!_validate(draft))
+                if (!profileOnly && !_validate(draft))
                 {
-                    return new PreparedLoad(SaveStatus.Incompatible, "game validation");
+                    return Incompatible("game validation");
                 }
                 cancellation.ThrowIfCancellationRequested();
-                return new PreparedLoad(SaveStatus.Success, string.Empty, new LoadCandidate(session, source, point, draft));
+                var candidate = new LoadCandidate(session, source, point, draft, profileOnly);
+                return new PreparedLoad(SaveStatus.Success, string.Empty, candidate);
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or
                 KeyNotFoundException or JsonException or FormatException or OverflowException)
             {
                 return new PreparedLoad(SaveStatus.Invalid, error.Message);
             }
+        }
+
+        private static PreparedLoad Incompatible(string reason) => new PreparedLoad(SaveStatus.Incompatible, reason);
+
+        private string? UpgradeModules(SaveRegistry registry, MigrationDraft draft, SavePoint point,
+            bool profile, CancellationToken cancellation)
+        {
+            foreach (SaveModule module in registry.Modules)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if ((module.Scope != SaveScope.Point) != profile ||
+                    !draft.Blocks.TryGetValue(module.Key(point), out SaveBlock block))
+                {
+                    continue;
+                }
+                if (block.Version > module.Version)
+                {
+                    return module.Id;
+                }
+                while (block.Version < module.Version)
+                {
+                    if (!_steps.TryGetValue((module, block.Version), out var transform))
+                    {
+                        return module.Id + "@" + block.Version;
+                    }
+                    block = new SaveBlock(block.Version + 1, transform(block.CopyBytes()));
+                    draft.Put(module, block);
+                }
+            }
+            return null;
         }
     }
 }

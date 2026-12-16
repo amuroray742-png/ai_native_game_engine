@@ -13,6 +13,7 @@ namespace AiNative.Save
         internal ProfileImage Baseline { get; }
         public SavePoint Point { get; }
         internal bool Mergeable => !_continue && !_restored && !_backup && !_management && Captured.Count > 0;
+        private readonly bool _profileOnly;
         private bool _management;
         internal bool Sealed { get; private set; }
         internal SaveStatus Status { get; private set; } = SaveStatus.Success;
@@ -21,8 +22,9 @@ namespace AiNative.Save
         private bool _continue;
 
         internal SaveChange(ProfileSession owner, ProfileImage baseline, SavePoint point,
-            IReadOnlyDictionary<string, SaveBlock>? migrated = null)
+            IReadOnlyDictionary<string, SaveBlock>? migrated = null, bool profileOnly = false)
         {
+            _profileOnly = profileOnly;
             Owner = owner;
             Baseline = baseline;
             Point = point;
@@ -70,11 +72,22 @@ namespace AiNative.Save
         {
             EnsureMutable();
             Sealed = true;
-            if (_blocks.TryGetValue("@schema", out SaveBlock schema) && schema.Version > Owner.Registry.StructureVersion)
+            if (_profileOnly)
+            {
+                if (_management || _continue || _described || Captured.Count != 0)
+                {
+                    Status = SaveStatus.Invalid;
+                }
+                return Baseline.Next(_blocks, _backup);
+            }
+            if (_blocks.TryGetValue("@schema", out SaveBlock schema) && schema.Version != Owner.Registry.StructureVersion && !_management)
             {
                 Status = SaveStatus.Incompatible;
             }
-            _blocks["@schema"] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
+            if (!_management)
+            {
+                _blocks["@schema"] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
+            }
             string structure = Point.Prefix + "@structure";
             if (_blocks.ContainsKey(Point.Prefix + "@summary"))
             {
@@ -93,9 +106,7 @@ namespace AiNative.Save
             {
                 Status = SaveStatus.Invalid;
             }
-            bool upgrade = Baseline.Blocks.TryGetValue("@schema", out SaveBlock previous) &&
-                previous.Version < Owner.Registry.StructureVersion;
-            return Baseline.Next(_blocks, _backup || upgrade);
+            return Baseline.Next(_blocks, _backup);
         }
 
         private void EnsureMutable()

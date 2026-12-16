@@ -8,6 +8,8 @@ namespace AiNative.Save
         private readonly SavePoint _point;
         private readonly string _versionKey;
         private bool _frozen;
+        private bool _profile;
+        private bool _compensating;
         internal Dictionary<string, SaveBlock> Blocks { get; }
         internal bool Changed { get; private set; }
         internal int StructureVersion => Blocks.TryGetValue(_versionKey, out SaveBlock block) ? block.Version : 1;
@@ -19,16 +21,37 @@ namespace AiNative.Save
             Blocks = new Dictionary<string, SaveBlock>(image.Blocks);
         }
 
-        public bool Has(SaveModule module) => Blocks.ContainsKey(module.Key(_point));
+        internal void EnterProfile() => _profile = true;
+        internal void EnterPoint() => _profile = false;
 
-        public T Get<T>(SaveModule<T> module) => module.Decode(Blocks[module.Key(_point)]);
+        private string ReadKey(SaveModule module)
+        {
+            if (_profile && module.Scope == SaveScope.Point)
+            {
+                throw new InvalidOperationException("Profile steps cannot depend on a particular point.");
+            }
+            return module.Key(_point);
+        }
+
+        private string WriteKey(SaveModule module)
+        {
+            if (!_profile && module.Scope != SaveScope.Point && !_compensating)
+            {
+                throw new InvalidOperationException("Use RestructureProfile or CompensateOnce for shared changes.");
+            }
+            return ReadKey(module);
+        }
+
+        public bool Has(SaveModule module) => Blocks.ContainsKey(ReadKey(module));
+
+        public T Get<T>(SaveModule<T> module) => module.Decode(Blocks[ReadKey(module)]);
 
         public void Set<T>(SaveModule<T> module, T value) => Put(module, module.Encode(value));
 
         public void Remove(SaveModule module)
         {
             RequireMutable();
-            string key = module.Key(_point);
+            string key = WriteKey(module);
             if (!Blocks.TryGetValue(key, out SaveBlock old) || old.Version != module.Version)
             {
                 throw new InvalidOperationException("Unexpected input: " + module.Id);
@@ -46,7 +69,10 @@ namespace AiNative.Save
                 return false;
             }
             Blocks.Add(key, new SaveBlock(1, Array.Empty<byte>()));
-            apply(this);
+            bool previous = _compensating;
+            _compensating = true;
+            try { apply(this); }
+            finally { _compensating = previous; }
             Changed = true;
             return true;
         }
@@ -54,7 +80,7 @@ namespace AiNative.Save
         internal void Put(SaveModule module, SaveBlock block)
         {
             RequireMutable();
-            string key = module.Key(_point);
+            string key = WriteKey(module);
             if (Blocks.TryGetValue(key, out SaveBlock old) && old.Version > block.Version)
             {
                 throw new InvalidOperationException("Newer input: " + module.Id);
@@ -65,7 +91,7 @@ namespace AiNative.Save
 
         internal void Advance(int version)
         {
-            Blocks[_versionKey] = new SaveBlock(version, Array.Empty<byte>());
+            Blocks[_profile ? "@schema" : _versionKey] = new SaveBlock(version, Array.Empty<byte>());
             Changed = true;
         }
 
