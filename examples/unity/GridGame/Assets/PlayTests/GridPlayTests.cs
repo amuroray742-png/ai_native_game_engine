@@ -160,9 +160,9 @@ namespace AiNative.Examples.GridGame.PlayTests
             var background = settings.backgroundBehavior;
             bool isolated = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AINATIVE_GRID_EVIDENCE"));
 #endif
-            var mouse = InputSystem.AddDevice<Mouse>();
-            var keyboard = InputSystem.AddDevice<Keyboard>();
-            var touch = InputSystem.AddDevice<Touchscreen>();
+            Mouse mouse = null!;
+            Keyboard keyboard = null!;
+            Touchscreen touch = null!;
             var hud = Object.FindFirstObjectByType<GridHud>();
             var overlay = (RectTransform)hud.EndTurn.transform;
             Vector3 original = overlay.position;
@@ -189,6 +189,13 @@ namespace AiNative.Examples.GridGame.PlayTests
                     yield return null;
                 }
 #endif
+                // Create devices after the focus transition. Devices added while unfocused can be disabled.
+                mouse = InputSystem.AddDevice<Mouse>();
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                touch = InputSystem.AddDevice<Touchscreen>();
+                InputSystem.EnableDevice(mouse);
+                InputSystem.EnableDevice(keyboard);
+                InputSystem.EnableDevice(touch);
                 _game.SecondsPerEvent = .5f;
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 9, position = Cell(0),
                     phase = UnityEngine.InputSystem.TouchPhase.Began });
@@ -205,7 +212,8 @@ namespace AiNative.Examples.GridGame.PlayTests
                 yield return null;
                 Assert.AreEqual("Scene", _game.UiApplication.Controls.Devices.Pointers.Owner(1),
                     $"Touch down: focus={Application.isFocused}, ready={_game.UIReady}, busy={_game.SaveBusy}, " +
-                    $"blocked={_game.UiApplication.BlocksPointer(Cell(0))}, touch={touch.primaryTouch.phase.ReadValue()}");
+                    $"blocked={_game.UiApplication.BlocksPointer(Cell(0))}, touch={touch.primaryTouch.phase.ReadValue()}, " +
+                    $"enabled={touch.enabled}, added={touch.added}, update={InputSystem.settings.updateMode}");
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, position = Cell(0),
                     phase = UnityEngine.InputSystem.TouchPhase.Ended });
                 yield return null;
@@ -239,9 +247,9 @@ namespace AiNative.Examples.GridGame.PlayTests
             finally
             {
                 if (overlay != null) { overlay.position = original; }
-                InputSystem.RemoveDevice(mouse);
-                InputSystem.RemoveDevice(keyboard);
-                InputSystem.RemoveDevice(touch);
+                if (mouse != null) { InputSystem.RemoveDevice(mouse); }
+                if (keyboard != null) { InputSystem.RemoveDevice(keyboard); }
+                if (touch != null) { InputSystem.RemoveDevice(touch); }
 #if UNITY_EDITOR
                 if (isolated)
                 {
