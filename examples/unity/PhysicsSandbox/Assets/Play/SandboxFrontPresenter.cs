@@ -68,12 +68,7 @@ namespace AiNative.Examples.PhysicsPlay
             Listen(_view.Resume, () => _game.ContinueAsync().AsUniTask().Forget(Debug.LogException));
             Listen(_view.Manual, () => _game.ResumeMatchAsync().AsUniTask().Forget(Debug.LogException));
             Listen(_view.Kickoff, () => Ask(Confirmation.Kickoff));
-            Listen(_view.Discard, () =>
-            {
-                if (!_game.CanDiscard || _game.ExitPending || _game.OnlineMode) { return; }
-                _confirmation = Confirmation.None;
-                _game.Menu();
-            });
+            Listen(_view.Discard, _game.DiscardAndLeave);
             Listen(_view.single, _game.Single);
             Listen(_view.online, () => { _error = ""; _game.Online(); });
             Listen(_view.back, _game.Menu);
@@ -233,7 +228,12 @@ namespace AiNative.Examples.PhysicsPlay
             Run(() => Session.JoinRoomAsync(epoch, roomId)).Forget();
         }
 
-        private void Ask(Confirmation confirmation) { _confirmation = confirmation; Refresh(); }
+        private void Ask(Confirmation confirmation)
+        {
+            if (confirmation == Confirmation.Leave && _game.WaitingForManual) { return; }
+            _confirmation = confirmation;
+            Refresh();
+        }
         private void Confirm()
         {
             var choice = _confirmation;
@@ -331,10 +331,10 @@ namespace AiNative.Examples.PhysicsPlay
             _view.Resume.GetComponentInChildren<Text>().text = en ? "Continue" : "继续游戏";
             _view.Manual.GetComponentInChildren<Text>().text = en ? "Load save" : "读取手动档";
             _view.Kickoff.GetComponentInChildren<Text>().text = en ? "Restart from kickoff" : "按原种子重新开球";
-            _view.Save.GetComponentInChildren<Text>().text = _game.HasPendingPosition ? (en ? "Retry" : "重试") :
+            _view.Save.GetComponentInChildren<Text>().text = _game.HasPendingPosition || _game.HasFailedPoint ? (en ? "Retry" : "重试") :
                 (en ? "Save" : "保存");
             _view.confirm.interactable = _view.cancel.interactable = !_game.ExitPending;
-            bool discard = local && _game.CanDiscard && !_game.ExitPending;
+            bool discard = local && _game.CanDiscard && !_game.SaveBusy;
             _view.Discard.gameObject.SetActive(discard);
             _view.Discard.GetComponentInChildren<Text>().text = en ? "Discard and leave" : "放弃未保存进度并离开";
             ((RectTransform)_view.dialog.transform).sizeDelta = new Vector2(390, discard ? 210 : 160);
@@ -401,7 +401,8 @@ namespace AiNative.Examples.PhysicsPlay
             if (local == null) { _arenaPredictionLabel.text = Language[!JoltWorldFactory.SupportsPrediction ?
                 TextKeys.ServerSync : Session.PredictionEnabled ? TextKeys.PredictionOn : TextKeys.PredictionOff]; }
             _view.arenaPrediction.interactable = JoltWorldFactory.SupportsPrediction;
-            _view.arenaLeave.interactable = local != null ? !_game.Loading : !_writing && !Session.Busy;
+            _view.arenaLeave.interactable = local != null ? !_game.Loading && !_game.WaitingForManual :
+                !_writing && !Session.Busy;
         }
 
         private string Explain(string? code) => code switch

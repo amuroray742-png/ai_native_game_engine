@@ -34,7 +34,9 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly ArenaModule _module;
         private readonly System.Text.Json.JsonElement _config;
         internal ulong Seed { get; }
-        internal bool CanCapture => !_jump && !_host.IsFaulted && _game.Pending == 0 && _host.Interpolation < 1;
+        // A terminal result stops Pump permanently. Only live matches can still consume whole steps.
+        internal bool CanCapture => !_jump && !_host.IsFaulted && _game.Pending == 0 &&
+            (State.OutcomeTick.HasValue || _host.Interpolation < 1);
 
         internal byte[] Capture()
         {

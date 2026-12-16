@@ -145,13 +145,20 @@ namespace AiNative.Examples.PhysicsPlayTests
             while (!uniform.State.OutcomeTick.HasValue && uniform.State.Tick < 36000)
             {
                 for (int i = 0; i < 4; i++) { uniform.Update(1d / 60, Vector2Int.zero); }
-                grouped.Update(4d / 60, Vector2Int.zero);
+                // Leave at least four whole steps in the last frame. A finished match must
+                // remain capturable without advancing beyond the result.
+                grouped.Update((uniform.State.OutcomeTick.HasValue ? 8d : 4d) / 60, Vector2Int.zero);
                 Assert.AreEqual(uniform.State.Tick, grouped.State.Tick);
             }
             Assert.IsTrue(uniform.State.OutcomeTick.HasValue);
             Assert.AreEqual(uniform.State.OutcomeTick, grouped.State.Tick);
             Assert.AreEqual(grouped.State.OutcomeTick, grouped.State.Tick);
             Assert.AreEqual(uniform.State.WinnerSeat, grouped.State.WinnerSeat);
+            Assert.IsTrue(grouped.CanCapture);
+            using var restored = new LocalArenaMatch(42, grouped.Capture());
+            restored.Update(1d / 60, Vector2Int.zero);
+            Assert.AreEqual(grouped.State.OutcomeTick, restored.State.Tick);
+            Assert.AreEqual(grouped.State.WinnerSeat, restored.State.WinnerSeat);
         }
 
 #if UNITY_EDITOR

@@ -733,6 +733,38 @@ namespace AiNative.Examples.PhysicsPlayTests
 
 #if UNITY_EDITOR
         [UnityTest]
+        public IEnumerator WaitingManualSaveCannotBeReplacedByLeave()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var view = Object.FindFirstObjectByType<SandboxFrontView>();
+            var front = Object.FindFirstObjectByType<SandboxFrontend>();
+            var profile = Object.FindFirstObjectByType<SandboxApplication>().Saves.Current;
+            view.single.onClick.Invoke();
+            var baseline = profile.Image.CommitId;
+            view.arenaJump.onClick.Invoke();
+            view.Save.onClick.Invoke();
+            Assert.IsTrue(front.WaitingForManual);
+            Assert.IsFalse(view.arenaLeave.interactable);
+            view.arenaLeave.onClick.Invoke();
+            front.LeaveAfterSaving();
+            Assert.IsFalse(front.ExitPending);
+            Assert.IsFalse(view.dialog.activeInHierarchy);
+            double deadline = Time.realtimeSinceStartupAsDouble + 20;
+            while (front.SaveBusy && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+            Assert.IsFalse(front.SaveBusy);
+            Assert.AreNotEqual(baseline, profile.Image.CommitId);
+            Assert.AreEqual("match", profile.ContinuePoint.Id);
+            Assert.IsTrue(front.PublishedTick.HasValue);
+            Assert.IsTrue(view.arenaLeave.interactable);
+            view.arenaLeave.onClick.Invoke();
+            view.confirm.onClick.Invoke();
+            yield return WaitForMenu(view);
+            CollectionAssert.IsEmpty(profile.DirtyKeys);
+            Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+        }
+
+        [UnityTest]
         public IEnumerator RealMenuSavesContinuesAndRestartsFromKickoff()
         {
             yield return SceneManager.LoadSceneAsync("PhysicsSandbox");

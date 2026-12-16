@@ -29,8 +29,11 @@ namespace AiNative.Examples.PhysicsPlay
         private long _savedTick;
         private double _leaveDeadline;
         private SavePoint? _pendingPosition;
+        private SavePoint? _retryPoint;
         internal bool Loading { get; private set; }
         internal bool SaveBusy => Loading || _writing || _request != Intent.None;
+        internal bool WaitingForManual => _request == Intent.Manual;
+        internal bool HasFailedPoint => _retryPoint != null;
         internal bool ExitPending => _leaving || _request == Intent.Leave;
         internal bool CanDiscard { get; private set; }
         internal bool HasManual => _app.Saves.Current?.Image.Blocks.ContainsKey(ArenaSnapshot.Key(LastMatch)) == true;
@@ -51,6 +54,7 @@ namespace AiNative.Examples.PhysicsPlay
             PublishedTick = null;
             CanDiscard = false;
             _pendingPosition = null;
+            _retryPoint = null;
             LastSaveStatus = SaveStatus.Success;
         }
 
@@ -70,12 +74,22 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void LeaveAfterSaving()
         {
-            if (Local == null || OnlineMode || ExitPending) { return; }
+            if (Local == null || OnlineMode || ExitPending || WaitingForManual || Loading) { return; }
             _request = Intent.Leave;
             CanDiscard = false;
             _leaveDeadline = Time.realtimeSinceStartupAsDouble + 5;
             PumpSaveRequests();
             Changed?.Invoke();
+        }
+
+        internal void DiscardAndLeave()
+        {
+            if (!CanDiscard || SaveBusy || OnlineMode || Local == null) { return; }
+            var profile = _app.Saves.Current;
+            var target = _retryPoint ?? _pendingPosition;
+            if (profile?.UnresolvedCommit != null || (target != null && profile?.DiscardFailed(target) != true))
+            { return; }
+            Menu();
         }
 
         private void PumpSaveRequests()
@@ -94,7 +108,7 @@ namespace AiNative.Examples.PhysicsPlay
             }
             Intent action = _request;
             _request = Intent.None;
-            if (action == Intent.Automatic && _savedTick == Local.State.Tick)
+            if (action == Intent.Automatic && _savedTick == Local.State.Tick && !HasFailedPoint && !HasPendingPosition)
             {
                 Changed?.Invoke();
                 return;
@@ -120,11 +134,11 @@ namespace AiNative.Examples.PhysicsPlay
             await _writer;
             if (this == null || OnlineMode || Local == null) { return SaveStatus.Success; }
             if (Loading || !CanCapture) { return SaveStatus.Busy; }
-            if (_savedTick == Local.State.Tick && _pendingPosition == null && _request == Intent.None)
+            if (_savedTick == Local.State.Tick && !HasPendingPosition && !HasFailedPoint && _request == Intent.None)
             { return LastSaveStatus; }
-            Intent action = _request == Intent.Manual ? Intent.Manual : Intent.Leave;
+            if (WaitingForManual && !HasPendingPosition) { _retryPoint ??= LastMatch; }
             _request = Intent.None;
-            return await StartSave(action);
+            return await StartSave(Intent.Leave);
         }
 
         private Task<SaveStatus> StartSave(Intent intent)
@@ -170,13 +184,16 @@ namespace AiNative.Examples.PhysicsPlay
                 if (resolved.Status == SaveStatus.OutcomeUnknown) { return resolved.Status; }
             }
             if (this == null || generation != _navigation || !CanCapture) { return SaveStatus.Busy; }
-            if (_pendingPosition != null && intent == Intent.Manual)
+            if (_pendingPosition != null)
             {
-                return await SetPositionAsync(profile, _pendingPosition, generation);
+                var status = await SetPositionAsync(profile, _pendingPosition, generation);
+                if (status != SaveStatus.Success || intent == Intent.Manual || _savedTick == Local!.State.Tick)
+                { return status; }
+                if (!CanCapture) { return SaveStatus.Busy; }
             }
-            bool manual = intent == Intent.Manual;
-            var point = manual ? LastMatch :
-                new SavePoint("practice", profile.ContinuePoint?.Id == "auto" ? "previous" : "auto");
+            // A later automatic request or departure must settle the failed target first.
+            var point = _retryPoint ?? (intent == Intent.Manual ? LastMatch :
+                new SavePoint("practice", profile.ContinuePoint?.Id == "auto" ? "previous" : "auto"));
             LocalArenaMatch match = Local!;
             long tick = match.State.Tick;
             var clock = Stopwatch.StartNew();
@@ -185,12 +202,14 @@ namespace AiNative.Examples.PhysicsPlay
                 .Set(Kickoff, match.Seed).Describe("Tick " + tick).ContinueHere();
             CaptureMilliseconds = clock.Elapsed.TotalMilliseconds;
             SnapshotBytes = snapshot.Length;
-            SaveResult result = manual ? await profile.CommitAsync(change) : await profile.RequestAutoSave(change).Completion;
+            _retryPoint = point;
+            SaveResult result = point == LastMatch ? await profile.CommitAsync(change) :
+                await profile.RequestAutoSave(change).Completion;
             if (result.Status == SaveStatus.OutcomeUnknown) { result = await profile.ResolveCommitAsync(result.CommitId); }
             if (this == null || generation != _navigation || match != Local) { return SaveStatus.Closed; }
             if (result.Succeeded)
             {
-                _pendingPosition = null;
+                _retryPoint = null;
                 PublishedTick = _savedTick = tick;
             }
             return result.Status;
