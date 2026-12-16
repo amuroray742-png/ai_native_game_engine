@@ -99,6 +99,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 StringAssert.Contains("我", view.lives[0].text);
                 view.arenaLeave.onClick.Invoke();
                 view.confirm.onClick.Invoke();
+                yield return WaitForMenu(view);
                 Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             }
             finally
@@ -153,6 +154,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             finally { InputSystem.RemoveDevice(keyboard); }
             view.arenaLeave.onClick.Invoke();
             view.confirm.onClick.Invoke();
+            yield return WaitForMenu(view);
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
         }
 
@@ -231,6 +233,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 Assert.AreEqual(0, game.Devices.Player.Value(GameActions.Move).X);
                 view.arenaLeave.onClick.Invoke();
                 view.confirm.onClick.Invoke();
+                yield return WaitForMenu(view);
                 Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             }
             finally { InputSystem.RemoveDevice(keyboard); }
@@ -410,6 +413,7 @@ namespace AiNative.Examples.PhysicsPlayTests
                 yield return null;
                 yield return Tap(view.arenaLeave);
                 yield return Tap(view.confirm);
+                yield return WaitForMenu(view);
                 Assert.True(view.menu.activeInHierarchy);
                 Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             }
@@ -705,6 +709,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.True(view.arena.activeInHierarchy);
             view.arenaLeave.onClick.Invoke();
             view.confirm.onClick.Invoke();
+            yield return WaitForMenu(view);
             Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
             Assert.True(view.menu.activeInHierarchy);
             Object.FindFirstObjectByType<SandboxFrontend>().enabled = false;
@@ -718,6 +723,65 @@ namespace AiNative.Examples.PhysicsPlayTests
             Assert.AreEqual(0, released.PendingOperations);
             Assert.AreEqual(0, released.Errors.Count);
         }
+
+        private static IEnumerator WaitForMenu(SandboxFrontView view)
+        {
+            double deadline = Time.realtimeSinceStartupAsDouble + 20;
+            while (!view.menu.activeInHierarchy && Time.realtimeSinceStartupAsDouble < deadline) { yield return null; }
+            Assert.IsTrue(view.menu.activeInHierarchy, view.question.text);
+        }
+
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator RealMenuSavesContinuesAndRestartsFromKickoff()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var view = Object.FindFirstObjectByType<SandboxFrontView>();
+            var front = Object.FindFirstObjectByType<SandboxFrontend>();
+            yield return ArenaSmokeUi.Click(view.single).ToCoroutine();
+            ulong seed = front.Local.Seed;
+            yield return ArenaSmokeUi.Click(view.arenaJump).ToCoroutine();
+            yield return new WaitUntil(() => front.Local.State.Tick > 3 && front.Local.CanCapture);
+            float scale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0;
+                long tick = front.Local.State.Tick;
+                yield return ArenaSmokeUi.Click(view.Save).ToCoroutine();
+                yield return new WaitUntil(() => !front.SaveBusy);
+                Assert.AreEqual(tick, front.PublishedTick);
+                Assert.AreEqual(tick, front.Local.State.Tick);
+                yield return ArenaSmokeUi.Click(view.arenaLeave).ToCoroutine();
+                yield return ArenaSmokeUi.Click(view.confirm).ToCoroutine();
+                yield return WaitForMenu(view);
+                Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+                yield return ArenaSmokeUi.Click(view.Resume).ToCoroutine();
+                yield return new WaitUntil(() => !front.Loading);
+                Assert.AreEqual(tick, front.Local.State.Tick);
+                Assert.AreEqual(seed, front.Local.Seed);
+                Assert.AreEqual(1u, JoltWorldFactory.ActiveWorldCount);
+                Time.timeScale = 1;
+                yield return new WaitUntil(() => front.Local.State.Tick > tick);
+                yield return ArenaSmokeUi.Click(view.arenaLeave).ToCoroutine();
+                yield return ArenaSmokeUi.Click(view.confirm).ToCoroutine();
+                yield return WaitForMenu(view);
+                Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+                Time.timeScale = 0;
+                yield return ArenaSmokeUi.Click(view.Kickoff).ToCoroutine();
+                Assert.IsTrue(view.dialog.activeInHierarchy);
+                yield return ArenaSmokeUi.Click(view.confirm).ToCoroutine();
+                yield return new WaitUntil(() => !front.Loading);
+                Assert.AreEqual(seed, front.Local.Seed);
+                Assert.AreEqual(0, front.Local.State.Tick);
+                yield return ArenaSmokeUi.Click(view.arenaLeave).ToCoroutine();
+                yield return ArenaSmokeUi.Click(view.confirm).ToCoroutine();
+                yield return WaitForMenu(view);
+                Assert.AreEqual(0u, JoltWorldFactory.ActiveWorldCount);
+            }
+            finally { Time.timeScale = scale; }
+        }
+#endif
 
         private static IEnumerator Window<T>() where T : MonoBehaviour
         {

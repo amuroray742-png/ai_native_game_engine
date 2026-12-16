@@ -30,6 +30,7 @@ namespace AiNative.Examples.PhysicsPlay
 #endif
 
         private ArenaHost _game;
+        private readonly SandboxIdentity _identity = new();
         private readonly ArenaModule _module;
         private readonly System.Text.Json.JsonElement _config;
         internal ulong Seed { get; }
@@ -38,7 +39,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal byte[] Capture()
         {
             if (!CanCapture) { throw new InvalidOperationException("Pending input or simulation step."); }
-            return JsonData.CanonicalBytes(StateCodec.Encode(_module, _config, _game, SandboxIdentity.Read(_module)));
+            return JsonData.CanonicalBytes(StateCodec.Encode(_module, _config, _game, _identity.Current(_module)));
         }
 
         internal LocalArenaMatch(ulong seed, byte[]? snapshot = null)
@@ -57,27 +58,35 @@ namespace AiNative.Examples.PhysicsPlay
             {
                 SnapshotData saved = StateCodec.Read(JsonData.Parse(snapshot), new GameRegistry(module));
                 JsonData.Require(JsonData.Hash(local) == JsonData.Hash(saved.Configuration), "ConfigurationMismatch", "$.configuration");
-                game = (ArenaHost)StateCodec.Restore(saved, SandboxIdentity.Read(module));
+                game = (ArenaHost)StateCodec.Restore(saved, _identity.Current(module));
             }
             _game = game;
-            _host.Replace(() => game);
+            try
+            {
+                _host.Replace(() => game);
 #if UNITY_EDITOR
-            Trials = new TrialControls(module, game, local, () => SandboxIdentity.Read(module), (next, _) =>
-            {
-                _host.Replace(() => (ArenaHost)next);
-                _game = (ArenaHost)next;
-                _submitted.Clear();
-                SyncSeats();
-                var player = State.Players[0];
-                _lastStick = new Vector2Int(player.StickX, player.StickZ);
-                HudChanged = true;
-            }, () => JsonData.Require(!_jump, "PendingCommands", "$.jump"));
-            _host.InputRecorded = command => Trials.Active?.Submitted(module.EncodePlayCommand(command));
+                Trials = new TrialControls(module, game, local, () => _identity.Current(module), (next, _) =>
+                {
+                    _host.Replace(() => (ArenaHost)next);
+                    _game = (ArenaHost)next;
+                    _submitted.Clear();
+                    SyncSeats();
+                    var player = State.Players[0];
+                    _lastStick = new Vector2Int(player.StickX, player.StickZ);
+                    HudChanged = true;
+                }, () => JsonData.Require(!_jump, "PendingCommands", "$.jump"));
+                _host.InputRecorded = command => Trials.Active?.Submitted(module.EncodePlayCommand(command));
 #endif
-            SyncSeats();
-            if (snapshot != null)
+                SyncSeats();
+                if (snapshot != null)
+                {
+                    _lastStick = new Vector2Int(State.Players[0].StickX, State.Players[0].StickZ);
+                }
+            }
+            catch
             {
-                _lastStick = new Vector2Int(State.Players[0].StickX, State.Players[0].StickZ);
+                _host.Dispose();
+                throw;
             }
         }
 
@@ -114,6 +123,8 @@ namespace AiNative.Examples.PhysicsPlay
                 _lastStick = stick;
             }
             _jump = false;
+            // A pause can leave whole catch-up steps in the host. Do not spend them to make a save possible.
+            if (elapsed == 0) { return; }
             long tick = State.Tick;
 #if UNITY_EDITOR
             if (Trials.Active is MatchTrials recording)

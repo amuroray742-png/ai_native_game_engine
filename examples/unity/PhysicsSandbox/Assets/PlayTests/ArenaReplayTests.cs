@@ -37,6 +37,86 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [Test]
+        public void PausedBacklogCannotBeSpentBySaving()
+        {
+            using var match = new LocalArenaMatch(42);
+            match.Update(8d / 60, Vector2Int.zero);
+            long tick = match.State.Tick;
+            Assert.AreEqual(4, tick);
+            match.Update(0, Vector2Int.zero);
+            Assert.Throws<InvalidOperationException>(() => match.Capture());
+            Assert.AreEqual(tick, match.State.Tick);
+        }
+
+        [Test]
+        public void ArenaCaptureTimingAndStrictRestoreReleaseWorlds()
+        {
+            uint baseline = JoltWorldFactory.ActiveWorldCount;
+            using (var match = new LocalArenaMatch(42))
+            {
+                for (int i = 0; i < 310; i++) { match.Update(1d / 60, Vector2Int.zero); }
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                byte[] bytes = match.Capture();
+                double cold = clock.Elapsed.TotalMilliseconds;
+                for (int i = 0; i < 10; i++) { match.Capture(); }
+                var samples = new double[40];
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    match.Update(1d / 60, Vector2Int.zero);
+                    clock.Restart();
+                    bytes = match.Capture();
+                    samples[i] = clock.Elapsed.TotalMilliseconds;
+                }
+                Array.Sort(samples);
+                JsonElement snapshot = JsonData.Parse(bytes);
+                var foreign = HostEnvironment.Read(snapshot.GetProperty("environment"));
+                var other = new HostEnvironment("incompatible", foreign.Os, foreign.Architecture, foreign.Components);
+                byte[] rejected = JsonData.CanonicalBytes(JsonData.Write(writer =>
+                {
+                    writer.WriteStartObject();
+                    foreach (var property in snapshot.EnumerateObject())
+                    {
+                        writer.WritePropertyName(property.Name);
+                        if (property.Name == "environment") { other.ToJson().WriteTo(writer); }
+                        else { property.Value.WriteTo(writer); }
+                    }
+                    writer.WriteEndObject();
+                }));
+                Assert.Throws<ProtocolException>(() => new LocalArenaMatch(42, rejected));
+                Assert.AreEqual(baseline + 1, JoltWorldFactory.ActiveWorldCount);
+                clock.Restart();
+                using (var restored = new LocalArenaMatch(42, bytes))
+                {
+                    double restore = clock.Elapsed.TotalMilliseconds;
+                    Assert.AreEqual(match.State.Tick, restored.State.Tick);
+                    Assert.AreEqual(baseline + 2, JoltWorldFactory.ActiveWorldCount);
+                    CollectionAssert.AreEqual(match.State.Players, restored.State.Players);
+                    string report = JsonData.Write(w =>
+                    {
+                        w.WriteStartObject();
+                        w.WriteNumber("tick", match.State.Tick);
+                        w.WriteNumber("bodies", match.State.Bodies.Count);
+                        w.WriteNumber("snapshotBytes", bytes.Length);
+                        w.WriteNumber("coldCaptureMs", cold);
+                        w.WriteNumber("samples", samples.Length);
+                        w.WriteNumber("captureP50Ms", samples[19]);
+                        w.WriteNumber("captureP95Ms", samples[37]);
+                        w.WriteNumber("captureP99Ms", samples[39]);
+                        w.WriteNumber("strictRestoreMs", restore);
+                        w.WriteNumber("managedBytesWithBothWorlds", UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong());
+                        w.WriteEndObject();
+                    }).GetRawText();
+                    Debug.Log("ARENA_SAVE_TIMING " + report);
+                    string? output = Environment.GetEnvironmentVariable("AINATIVE_PHYSICS_EVIDENCE");
+                    if (!string.IsNullOrEmpty(output))
+                    { File.WriteAllText(Path.Combine(output, "arena-save.json"), report); }
+                }
+                Assert.AreEqual(baseline + 1, JoltWorldFactory.ActiveWorldCount);
+            }
+            Assert.AreEqual(baseline, JoltWorldFactory.ActiveWorldCount);
+        }
+
+        [Test]
         public void LocalBotsUseTheSameInputsWhenCatchUpCrossesADecision()
         {
             using var uniform = new LocalArenaMatch(42);

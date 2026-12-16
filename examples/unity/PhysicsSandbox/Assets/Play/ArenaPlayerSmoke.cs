@@ -21,6 +21,9 @@ namespace AiNative.Examples.PhysicsPlay
             public long tick;
             public int players, neutrals;
             public uint worldsAfterDisconnect;
+            public int snapshotBytes;
+            public double captureMilliseconds;
+            public double restoreMilliseconds;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -90,15 +93,33 @@ namespace AiNative.Examples.PhysicsPlay
                     "Court corner outside play area: " + point);
             }
             Capture(camera, Path.ChangeExtension(path, ".png"));
+            await ArenaSmokeUi.Click(view.Save);
+            await TwoClientRun.WaitUntilAsync(() => !front.SaveBusy && front.PublishedTick.HasValue, "manual save", 25);
+            long saved = front.PublishedTick!.Value;
+            result.snapshotBytes = front.SnapshotBytes;
+            result.captureMilliseconds = front.CaptureMilliseconds;
+            Check(result.snapshotBytes > 0, "Empty arena snapshot");
             await ArenaSmokeUi.Click(view.arenaLeave);
             await ArenaSmokeUi.Click(view.confirm);
+            await TwoClientRun.WaitUntilAsync(() => view.menu.activeInHierarchy, "leave after save", 25);
             result.worldsAfterDisconnect = JoltWorldFactory.ActiveWorldCount;
             Check(result.worldsAfterDisconnect == 0 && view.menu.activeInHierarchy, "World not released on exit.");
+            await ArenaSmokeUi.Click(view.Manual);
+            var restore = System.Diagnostics.Stopwatch.StartNew();
+            await TwoClientRun.WaitUntilAsync(() => front.Local != null && !front.Loading, "restore", 25);
+            result.restoreMilliseconds = restore.Elapsed.TotalMilliseconds;
+            Check(front.Local!.Seed == local.Seed && front.Local.State.Tick >= saved,
+                "Manual save did not restore the same match.");
+            await ArenaSmokeUi.Click(view.arenaLeave);
+            await ArenaSmokeUi.Click(view.confirm);
+            await TwoClientRun.WaitUntilAsync(() => view.menu.activeInHierarchy, "release restored match", 25);
+            Check(JoltWorldFactory.ActiveWorldCount == 0, "Restored world not released.");
             await ArenaSmokeUi.Click(view.single);
             Check(front.Local!.State.Tick == 0 && front.Local.Seats.All(p => p.Lives == 5), "Fresh match did not reset.");
             await ArenaSmokeUi.Click(view.arenaLeave);
             await ArenaSmokeUi.Click(view.confirm);
-            result.message = "Offline match, computer seats, jump, neutral drop, framing, exit and re-entry passed.";
+            await TwoClientRun.WaitUntilAsync(() => view.menu.activeInHierarchy, "release fresh match", 25);
+            result.message = "Offline match, computer seats, jump, neutral drop, framing, save, restore and re-entry passed.";
         }
 
         private static void Check(bool ok, string message)
