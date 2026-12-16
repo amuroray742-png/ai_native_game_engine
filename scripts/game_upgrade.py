@@ -13,6 +13,8 @@ from game_tools import COMMANDS, SCENE, compile_game, invoke
 def prepare(game, *, sync_sdk=True):
     framework = game / "Framework"
     update = Changes(game)
+    from game_features import stage_entry
+    stage_entry(update)
     if sync_sdk:
         update.write("global.json", (framework / "global.json").read_bytes())
     tests = Path("Unity/Assets/Tests")

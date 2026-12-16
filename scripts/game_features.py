@@ -188,16 +188,6 @@ def install_features(changes, features):
         project = "Rules/Game.Rules.csproj"
         if not (root / project).exists():
             changes.write(project, (root / "Framework/templates/singleplayer" / project).read_bytes(), new=True)
-        # 只升级仍与初版模板一致的文件，保留游戏已编写的 UI 与测试。
-        originals = {
-            "Unity/Assets/Game/ScoreScreen.cs": "9ba09744897a9ce2b2fa8035e2d601ff6ee421e0309a3f7c80ba107ace0b0015",
-            "Unity/Assets/Tests/ScorePlayTests.cs": "072c39b7070823a220abf453a4e20aa4c38584d7cc5971f8ffe84f6da251b1ba",
-        }
-        for path, original_hash in originals.items():
-            if (root / path).is_file():
-                original = (root / path).read_bytes().replace(b"\r\n", b"\n")
-                if hashlib.sha256(original).hexdigest() == original_hash:
-                    changes.write(path, (root / "Framework/templates/singleplayer" / path).read_bytes())
 
 
 def update_play_assembly(changes, additions):
@@ -218,7 +208,7 @@ def update_play_assembly(changes, additions):
             meta = root / "Framework/packages" / package / "Runtime" / (name + ".asmdef.meta")
             name = "GUID:" + re.search(r"^guid: (\w+)", meta.read_text(), re.MULTILINE)[1]
         names.append(name)
-    if "multiplayer" in additions:
+    if "multiplayer" in additions or (root / "Unity/Assets/Game/GameApplication.cs").exists() or "save" in additions:
         # UniTask 的运行时 .asmdef GUID 由包版本锁定。
         names.append("GUID:f51ebe6a0ceec4240a699833d6309b23" if use_guids else "UniTask")
     refs.extend(name for name in names if name not in refs)
@@ -230,3 +220,42 @@ def update_play_assembly(changes, additions):
             dlls.extend(n for n in ("AiNative.Multiplayer.Protocol.dll", "Google.Protobuf.dll") if n not in dlls)
     if asm != read_json(root, ASSEMBLY):
         changes.json(ASSEMBLY, asm)
+
+def stage_entry(changes):
+    """Upgrade the known room bootstrap only on explicit upgrade or feature install."""
+    root = changes.root
+    templates = root / "Framework/templates"
+    entry = "Unity/Assets/Game/GameApplication.cs"
+    room = "Unity/Assets/Multiplayer/RoomApplication.cs"
+    if not (templates / "singleplayer" / entry).is_file():
+        return
+    if (root / entry).exists():
+        if (root / entry).read_bytes().replace(b"\r\n", b"\n") != (templates / "singleplayer" / entry).read_bytes().replace(b"\r\n", b"\n"):
+            raise ValueError(f"Custom {entry}. Compare with Framework/templates/singleplayer/{entry} before migrating.")
+        return
+    if not (root / entry).exists():
+        # 只升级仍与初版模板一致的文件，保留游戏已编写的 UI 与测试。
+        originals = {
+            "Unity/Assets/Game/ScoreScreen.cs": "9ba09744897a9ce2b2fa8035e2d601ff6ee421e0309a3f7c80ba107ace0b0015",
+            "Unity/Assets/Tests/ScorePlayTests.cs": "072c39b7070823a220abf453a4e20aa4c38584d7cc5971f8ffe84f6da251b1ba",
+        }
+        for path, original_hash in originals.items():
+            if (root / path).is_file():
+                original = (root / path).read_bytes().replace(b"\r\n", b"\n")
+                if hashlib.sha256(original).hexdigest() == original_hash:
+                    changes.write(path, (root / "Framework/templates/singleplayer" / path).read_bytes())
+        screen = root / "Unity/Assets/Game/ScoreScreen.cs"
+        if screen.exists() and screen not in changes.edits and b"PlaySceneHost" in screen.read_bytes():
+            raise ValueError(f"Custom {screen}. Migrate to GameSessionView to keep your changes.")
+    if (root / room).exists():
+        data = (root / room).read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(data).hexdigest() != "d314b2e56b73b2bbfa2633a9a572d7a47172ff283bcc334fd00bdfa6f659986a":
+            raise ValueError(f"Custom {room}. Preserve the menu and migrate Core startup before adding GameApplication.")
+        changes.write(room, (templates / "features/multiplayer" / room).read_bytes())
+        asm = "Unity/Assets/Multiplayer/Game.Rooms.asmdef"
+        settings = read_json(root, asm)
+        if "Game.Play" not in settings["references"]:
+            settings["references"].append("Game.Play")
+            changes.json(asm, settings)
+    for suffix in ("", ".meta"):
+        changes.write(entry + suffix, (templates / "singleplayer" / (entry + suffix)).read_bytes(), new=True)

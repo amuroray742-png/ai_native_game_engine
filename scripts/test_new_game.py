@@ -33,9 +33,28 @@ def check_unitycore(test, game):
                         for r in manifest["scopedRegistries"]))
     assembly = json.loads((game / "Unity/Assets/Game/Game.Play.asmdef").read_bytes())
     test.assertEqual(assembly["references"].count("AiNative.UnityCore"), 1)
+    if (game / "Unity/Assets/Game/GameApplication.cs").exists():
+        test.assertEqual(assembly["references"].count("UniTask"), 1)
 
 
 class StarterTests(unittest.TestCase):
+    def test_custom_entry_is_preserved(self):
+        from game_features import stage_entry
+        from game_files import Changes
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            entry = Path("Unity/Assets/Game/GameApplication.cs")
+            template = root / "Framework/templates/singleplayer" / entry
+            template.parent.mkdir(parents=True)
+            template.write_bytes(b"template")
+            (root / entry).parent.mkdir(parents=True)
+            (root / entry).write_bytes(b"custom")
+            changes = Changes(root)
+            with self.assertRaisesRegex(ValueError, "Custom"):
+                stage_entry(changes)
+            self.assertEqual((root / entry).read_bytes(), b"custom")
+            self.assertFalse(changes.edits)
+
     def test_prepare_merges_legacy_input_packages_and_renames_ui(self):
         with tempfile.TemporaryDirectory(prefix="input-upgrade-") as temp:
             game = create(Path(temp) / "Game", "https://framework.invalid/sdk.git")

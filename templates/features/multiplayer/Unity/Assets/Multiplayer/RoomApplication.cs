@@ -71,7 +71,6 @@ namespace GameRooms
         }
 
         private NetworkModule network;
-        private Core core;
         private EventSystem input;
         private EventSystem previousInput;
         private UIModule ui;
@@ -79,22 +78,32 @@ namespace GameRooms
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Register()
         {
-            GameSessionView.Opening += Open;
+            instance = null;
+            GameClient.GameApplication.Configure += Configure;
+            GameClient.GameApplication.OpenMenu += Open;
+        }
+
+        private static void Configure(Core core)
+        {
+            var root = new GameObject("Game room UI");
+            DontDestroyOnLoad(root);
+            instance = root.AddComponent<RoomApplication>();
+            instance.Initialize(core);
         }
 
         private static void Open(GameSessionView game)
         {
-            if (instance == null)
+            instance.Attach(game);
+            if (!instance.menuOpened)
             {
-                var root = new GameObject("Game room UI");
-                DontDestroyOnLoad(root);
-                instance = root.AddComponent<RoomApplication>();
-                instance.Initialize(game);
+                instance.menuOpened = true;
+                instance.OpenMenuAsync().Forget(Debug.LogException);
             }
-            else { instance.Attach(game); }
         }
 
-        private void Initialize(GameSessionView game)
+        private bool menuOpened;
+
+        private void Initialize(Core core)
         {
             Application.runInBackground = true;
             var eventObject = new GameObject("Room input");
@@ -106,15 +115,11 @@ namespace GameRooms
             ui = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(1000, 600)), input);
             ui.Register(new UIWindowDefinition<RoomMenu>("Assets/Multiplayer/RoomMenu", UIRole.Page,
                 (view, _) => new RoomPresenter(view, this)));
-            core = Core.Inst;
             core.RegisterModule(CreateAssets()).RegisterModule(network).RegisterModule(ui);
-            Attach(game);
-            RunAsync().Forget(Debug.LogException);
         }
 
-        private async UniTask RunAsync()
+        private async UniTask OpenMenuAsync()
         {
-            await core.RunAsync(this.GetCancellationTokenOnDestroy());
             var opened = await ui.PushAsync<RoomMenu>(this.GetCancellationTokenOnDestroy());
             if (!opened.Succeeded) { throw new InvalidOperationException("Room menu failed to open: " + opened.Error); }
         }
@@ -151,7 +156,6 @@ namespace GameRooms
         private void OnDestroy()
         {
             Detach();
-            if (core != null) { core.CloseAsync().Forget(Debug.LogException); }
         }
     }
 }
