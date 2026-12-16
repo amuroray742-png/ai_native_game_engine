@@ -117,6 +117,20 @@ namespace AiNative.Save.Tools
             if (!existing.Succeeded && existing.Status != SaveStatus.NotFound)
             { throw new IOException(existing.Status.ToString()); }
             var previous = existing.Image;
+            if (previous != null)
+            {
+                foreach (var old in previous.Blocks)
+                {
+                    if (old.Key == "@schema" && old.Value.Version > registry.StructureVersion)
+                    { throw new InvalidDataException("Newer target profile"); }
+                    if (!old.Key.StartsWith(prefix, StringComparison.Ordinal) || old.Key.StartsWith("trash/", StringComparison.Ordinal))
+                    { continue; }
+                    string name = old.Key.Substring(old.Key.LastIndexOf('/') + 1);
+                    if (name == "@structure" && old.Value.Version > registry.StructureVersion ||
+                        modules.TryGetValue(name, out var module) && old.Value.Version > module.Version)
+                    { throw new InvalidDataException("Newer target data"); }
+                }
+            }
             var blocks = new Dictionary<string, SaveBlock>(imported);
             if (prefix.Length > 0 && previous != null)
             {

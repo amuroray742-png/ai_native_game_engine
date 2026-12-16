@@ -19,11 +19,26 @@ namespace AiNative.Save.Tests
             Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "expected.txt")).ReplaceLineEndings("\n"), code.Source);
             Assert.Contains("\"FormerName\":\"points\"", code.Description);
             Assert.DoesNotContain("Transient", code.Description);
-            var generated = SaveSampleCodec.Create(v => v.Score is >= 0 and <= 999);
+            var generated = SaveSampleCodec.Create(_ => true);
             var bytes = generated.Encode(new SaveSample { Score = 7, Transient = 8 });
             Assert.Equal("{\"score\":7}", Encoding.UTF8.GetString(bytes.CopyBytes()));
             Assert.Equal(7, generated.Decode(bytes).Score);
             Assert.Throws<ArgumentException>(() => generated.Encode(new SaveSample { Score = -1 }));
+        }
+
+        [Fact]
+        public async Task OlderImportCannotReplaceANewerTarget()
+        {
+            var store = new MemorySaveStore();
+            var old = new SaveRegistry(ScoreProgress.Score);
+            var source = (await ProfileSession.CreateProfileAsync(store, old, "source")).Session!;
+            var target = (await ProfileSession.CreateProfileAsync(store, ScoreProgress.Registry, "target")).Session!;
+            var a = new SavePoint("story", "a");
+            Assert.True((await source.CommitAsync(source.Begin(a).Set(ScoreProgress.Score, 1))).Succeeded);
+            Assert.True((await target.CommitAsync(ScoreProgress.Capture(target, a, 99))).Succeeded);
+            byte[] pack = SavePackage.Export(source.Image, "basic");
+            Assert.Throws<InvalidDataException>(() => SavePackage.Preview(pack, "basic", store, "target", old, _ => true));
+            Assert.Equal(target.Image.CommitId, store.Read("target").CommitId);
         }
 
         [Theory]

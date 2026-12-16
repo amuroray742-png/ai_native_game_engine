@@ -8,7 +8,7 @@ namespace SaveAcceptance
     public static class SaveSampleCodec
     {
         public static SaveModule<SaveSample> Create(System.Predicate<SaveSample> valid) =>
-            new SaveModule<SaveSample>("progress", 2, SaveScope.Point, Encode, Decode, valid);
+            new SaveModule<SaveSample>("progress", 2, SaveScope.Point, Encode, Decode, value => value.@Score >= 0L && value.@Score <= 999L && valid(value));
 
         private static byte[] Encode(SaveSample data)
         {

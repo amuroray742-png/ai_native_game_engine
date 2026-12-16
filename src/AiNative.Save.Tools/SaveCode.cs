@@ -25,6 +25,7 @@ namespace AiNative.Save.Tools
             {
                 throw new ArgumentException("Expected unique save fields.");
             }
+            var bounds = new StringBuilder();
             var encode = new StringBuilder();
             var decode = new StringBuilder();
             foreach (var item in fields)
@@ -44,6 +45,15 @@ namespace AiNative.Save.Tools
                     TypeCode.String => ("WriteString", "GetString() ?? throw new JsonException()"),
                     _ => throw new NotSupportedException(p.Name)
                 };
+                if (p.PropertyType == typeof(string))
+                {
+                    bounds.Append($"value.@{p.Name} != null && ");
+                }
+                else if (p.PropertyType == typeof(int) || p.PropertyType == typeof(long))
+                {
+                    if (field.Min != long.MinValue) { bounds.Append(FormattableString.Invariant($"value.@{p.Name} >= {field.Min}L && ")); }
+                    if (field.Max != long.MaxValue) { bounds.Append(FormattableString.Invariant($"value.@{p.Name} <= {field.Max}L && ")); }
+                }
                 encode.Append($"                writer.{write}(\"{field.Name}\", data.@{p.Name});\n");
                 decode.Append($"                @{p.Name} = root.GetProperty(\"{field.Name}\").{read},\n");
             }
@@ -75,7 +85,7 @@ namespace {type.Namespace}
     public static class {name}Codec
     {{
         public static SaveModule<{name}> Create(System.Predicate<{name}> valid) =>
-            new SaveModule<{name}>(""{contract.Id}"", {contract.Version}, SaveScope.{contract.Scope}, Encode, Decode, valid);
+            new SaveModule<{name}>(""{contract.Id}"", {contract.Version}, SaveScope.{contract.Scope}, Encode, Decode, value => {bounds}valid(value));
 
         private static byte[] Encode({name} data)
         {{
