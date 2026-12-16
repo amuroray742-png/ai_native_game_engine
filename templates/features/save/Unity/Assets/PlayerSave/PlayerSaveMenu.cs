@@ -102,6 +102,8 @@ namespace GameClient
 
         private bool Basic => game.Module.Id == "click-game";
         private bool Checkpoint => game.Module.NativeLibraries.Count != 0;
+        private static readonly System.Collections.Generic.Dictionary<string, SaveModule<byte[]>> Rounds =
+            new System.Collections.Generic.Dictionary<string, SaveModule<byte[]>>();
         private SaveModule<byte[]> progress;
         private MigrationPlan roundMigration;
 
@@ -112,7 +114,12 @@ namespace GameClient
                 {
                     w.WriteStartObject();
 #if UNITY_EDITOR
-                    foreach (Type type in game.Module.CodeTypes)
+                    var types = new System.Collections.Generic.HashSet<Type>(game.Module.CodeTypes)
+                    {
+                        typeof(IGameModule), typeof(GameSessionView), typeof(AiNative.Core.RuntimeState),
+                        typeof(System.Text.Json.JsonDocument)
+                    };
+                    foreach (Type type in types)
                     {
                         w.WriteString(type.FullName, JsonData.Hash(File.ReadAllBytes(type.Assembly.Location)));
                     }
@@ -127,7 +134,11 @@ namespace GameClient
         {
             if (!Basic)
             {
-                progress ??= new SaveModule<byte[]>(game.Module.Id, 1, SaveScope.Point, b => b, b => b, b => b.Length > 0);
+                if (!Rounds.TryGetValue(game.Module.Id, out progress))
+                {
+                    progress = new SaveModule<byte[]>(game.Module.Id, 1, SaveScope.Point, b => b, b => b, b => b.Length > 0);
+                    Rounds.Add(game.Module.Id, progress);
+                }
                 roundMigration = new MigrationPlan(validate: draft => draft.Has(progress));
                 return (await service.OpenAsync("player", new SaveRegistry(progress))).ToString();
             }

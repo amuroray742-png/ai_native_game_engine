@@ -34,7 +34,8 @@ namespace AiNative.Unity
         public void StartLocal()
         {
             StopGame();
-            InstallLocal(CreateLocalGame());
+            var created = CreateLocalGame();
+            InstallLocal(created, PrepareLocal(created));
         }
 
         public bool IsLocal => local != null;
@@ -77,6 +78,7 @@ namespace AiNative.Unity
         public bool ReplaceLocal(IHostedGame candidate)
         {
             if (local == null || candidate == local || candidate == null) { return false; }
+            JsonElement first = PrepareLocal(candidate);
             IHostedGame previous = local;
             local = null;
             try { previous.Dispose(); }
@@ -88,20 +90,33 @@ namespace AiNative.Unity
             }
             pendingSteps = 0;
             LocalFinished = false;
-            InstallLocal(candidate);
+            InstallLocal(candidate, first);
             return true;
         }
 
-        private void InstallLocal(IHostedGame game)
+        private JsonElement PrepareLocal(IHostedGame game)
+        {
+            try
+            {
+                ConfigureLocal(game);
+                return game is IPlayerGameView view ? view.ObserveFor(0) : game.Observe();
+            }
+            catch
+            {
+                game.Dispose();
+                throw;
+            }
+        }
+
+        private void InstallLocal(IHostedGame game, JsonElement first)
         {
             loading = false;
-            ConfigureLocal(game);
             LocalGeneration++;
             LocalRevision = 0;
             local = game;
             SetPlaying(true);
             SetInputEnabled(true);
-            Present(LocalObservation(), EmptyEvents);
+            Present(first, EmptyEvents);
             CheckCompletion();
         }
 
