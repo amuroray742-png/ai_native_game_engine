@@ -8,7 +8,6 @@ namespace AiNative.Save
     public sealed partial class SaveChange
     {
         private readonly bool _backup;
-        private bool _restored;
 
         public SaveChange Recycle(DateTimeOffset now, int days = 7)
         {
@@ -41,7 +40,6 @@ namespace AiNative.Save
         {
             EnsureMutable();
             _management = true;
-            _restored = true;
             string prefix = "trash/" + expiryUnixSeconds.ToString(CultureInfo.InvariantCulture) + "/";
             string[] keys = _blocks.Keys.Where(k => k.StartsWith(prefix + Point.Prefix, StringComparison.Ordinal)).ToArray();
             if (keys.Length == 0 || _blocks.Keys.Any(k => k.StartsWith(Point.Prefix, StringComparison.Ordinal)))

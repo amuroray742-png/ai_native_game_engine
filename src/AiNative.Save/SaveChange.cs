@@ -12,8 +12,9 @@ namespace AiNative.Save
         internal ProfileSession Owner { get; }
         internal ProfileImage Baseline { get; }
         public SavePoint Point { get; }
-        internal bool Mergeable => !_continue && !_restored && !_backup && !_management && Captured.Count > 0;
+        internal bool Mergeable => !_continue && !_backup && !_management && Captured.Count > 0;
         private readonly bool _profileOnly;
+        private readonly MigrationPlan? _plan;
         private bool _management;
         internal bool Sealed { get; private set; }
         internal SaveStatus Status { get; private set; } = SaveStatus.Success;
@@ -22,8 +23,9 @@ namespace AiNative.Save
         private bool _continue;
 
         internal SaveChange(ProfileSession owner, ProfileImage baseline, SavePoint point,
-            IReadOnlyDictionary<string, SaveBlock>? migrated = null, bool profileOnly = false)
+            IReadOnlyDictionary<string, SaveBlock>? migrated = null, bool profileOnly = false, MigrationPlan? plan = null)
         {
+            _plan = plan;
             _profileOnly = profileOnly;
             Owner = owner;
             Baseline = baseline;
@@ -72,31 +74,29 @@ namespace AiNative.Save
         {
             EnsureMutable();
             Sealed = true;
-            if (_profileOnly)
+            bool edits = _continue || _described || Captured.Count != 0;
+            if ((_management && (edits || _plan != null)) || (_profileOnly && edits))
             {
-                if (_management || _continue || _described || Captured.Count != 0)
-                {
-                    Status = SaveStatus.Invalid;
-                }
-                return Baseline.Next(_blocks, _backup);
+                Status = SaveStatus.Invalid;
             }
-            if (_blocks.TryGetValue("@schema", out SaveBlock schema) && schema.Version != Owner.Registry.StructureVersion && !_management)
+            if (_profileOnly || _management)
+            {
+                return CheckFinalImage();
+            }
+            if (_blocks.TryGetValue("@schema", out SaveBlock schema) && schema.Version != Owner.Registry.StructureVersion)
             {
                 Status = SaveStatus.Incompatible;
             }
-            if (!_management)
-            {
-                _blocks["@schema"] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
-            }
+            _blocks["@schema"] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
             string structure = Point.Prefix + "@structure";
             if (_blocks.ContainsKey(Point.Prefix + "@summary"))
             {
-                if (!_restored && !Baseline.Blocks.ContainsKey(Point.Prefix + "@summary"))
+                if (!Baseline.Blocks.ContainsKey(Point.Prefix + "@summary"))
                 {
                     _blocks[structure] = new SaveBlock(Owner.Registry.StructureVersion, Array.Empty<byte>());
                 }
                 int version = _blocks.TryGetValue(structure, out SaveBlock metadata) ? metadata.Version : 1;
-                if (version > Owner.Registry.StructureVersion || (!_restored && version != Owner.Registry.StructureVersion))
+                if (version != Owner.Registry.StructureVersion)
                 {
                     Status = SaveStatus.Incompatible;
                 }
@@ -106,7 +106,17 @@ namespace AiNative.Save
             {
                 Status = SaveStatus.Invalid;
             }
-            return Baseline.Next(_blocks, _backup);
+            return CheckFinalImage();
+        }
+
+        private ProfileImage CheckFinalImage()
+        {
+            ProfileImage image = Baseline.Next(_blocks, _backup);
+            if (Status == SaveStatus.Success && _plan != null)
+            {
+                Status = _plan.CheckSubmission(image, Point, _profileOnly);
+            }
+            return image;
         }
 
         private void EnsureMutable()

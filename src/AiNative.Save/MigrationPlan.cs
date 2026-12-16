@@ -25,6 +25,7 @@ namespace AiNative.Save
     {
         private readonly ProfileSession _owner;
         private readonly bool _profileOnly;
+        private readonly MigrationPlan _plan;
         private readonly ProfileImage _source;
         private readonly Dictionary<string, SaveBlock> _blocks;
         private readonly SavePoint _point;
@@ -33,12 +34,13 @@ namespace AiNative.Save
         public Guid Baseline => _source.CommitId;
         public bool Migrated { get; }
 
-        internal LoadCandidate(ProfileSession owner, ProfileImage source, SavePoint point, MigrationDraft draft, bool profileOnly)
+        internal LoadCandidate(ProfileSession owner, ProfileImage source, SavePoint point, MigrationDraft draft, bool profileOnly, MigrationPlan plan)
         {
             _owner = owner;
             _source = source;
             _point = point;
             _profileOnly = profileOnly;
+            _plan = plan;
             _blocks = new Dictionary<string, SaveBlock>(draft.Blocks);
             Migrated = draft.Changed;
         }
@@ -54,7 +56,7 @@ namespace AiNative.Save
         }
 
         // Commit checks the exact baseline again after the host prepares its world.
-        public SaveChange Accept() => new SaveChange(_owner, _source, _point, Migrated ? _blocks : null, _profileOnly);
+        public SaveChange Accept() => new SaveChange(_owner, _source, _point, Migrated ? _blocks : null, _profileOnly, _plan);
     }
 
     public sealed class MigrationPlan
@@ -147,9 +149,9 @@ namespace AiNative.Save
                     draft.Advance(v + 1);
                 }
                 string? missing = UpgradeModules(session.Registry, draft, point, true, cancellation);
-                if (missing != null || _validateProfile?.Invoke(draft) == false)
+                if (missing != null)
                 {
-                    return Incompatible(missing ?? "profile validation");
+                    return Incompatible(missing);
                 }
                 if (!profileOnly)
                 {
@@ -183,18 +185,44 @@ namespace AiNative.Save
                         module.Validate(block);
                     }
                 }
-                if (!profileOnly && !_validate(draft))
+                if (!Valid(draft, profileOnly))
                 {
                     return Incompatible("game validation");
                 }
                 cancellation.ThrowIfCancellationRequested();
-                var candidate = new LoadCandidate(session, source, point, draft, profileOnly);
+                var candidate = new LoadCandidate(session, source, point, draft, profileOnly, this);
                 return new PreparedLoad(SaveStatus.Success, string.Empty, candidate);
             }
             catch (Exception error) when (error is ArgumentException or InvalidOperationException or
                 KeyNotFoundException or JsonException or FormatException or OverflowException)
             {
                 return new PreparedLoad(SaveStatus.Invalid, error.Message);
+            }
+        }
+
+        private bool Valid(MigrationDraft draft, bool profileOnly)
+        {
+            draft.EnterProfile();
+            if (_validateProfile?.Invoke(draft) == false)
+            {
+                return false;
+            }
+            draft.EnterPoint();
+            return profileOnly || _validate(draft);
+        }
+
+        internal SaveStatus CheckSubmission(ProfileImage image, SavePoint point, bool profileOnly)
+        {
+            var draft = new MigrationDraft(image, point);
+            draft.Freeze();
+            try
+            {
+                return Valid(draft, profileOnly) ? SaveStatus.Success : SaveStatus.Incompatible;
+            }
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException or
+                KeyNotFoundException or JsonException or FormatException or OverflowException)
+            {
+                return SaveStatus.Invalid;
             }
         }
 
