@@ -28,7 +28,7 @@ SIMULATION_PLUGINS = (
     "System.Text.Json", "System.Text.Encodings.Web", "System.IO.Pipelines", "Microsoft.Bcl.AsyncInterfaces",
     "System.Runtime.CompilerServices.Unsafe",
 )
-PLUGINS = (*SIMULATION_PLUGINS, "AiNative.Config", "AiNative.Multiplayer.Protocol", "AiNative.GridGame.Multiplayer.Protocol", "Google.Protobuf")
+PLUGINS = (*SIMULATION_PLUGINS, "AiNative.Save", "AiNative.Save.Storage", "AiNative.Config", "AiNative.Multiplayer.Protocol", "AiNative.GridGame.Multiplayer.Protocol", "Google.Protobuf")
 
 
 def prepare():
@@ -45,6 +45,8 @@ def prepare():
         subprocess.run(["dotnet", "publish", str(GRID_WIRE), "-c", "Release", "--no-restore",
                         "-o", publish], cwd=ROOT, check=True)
         subprocess.run(["dotnet", "publish", "src/AiNative.Config", "-p:RestoreLockedMode=true", "-c", "Release",
+                        "-o", publish], cwd=ROOT, check=True)
+        subprocess.run(["dotnet", "publish", "src/AiNative.Save.Storage", "-p:RestoreLockedMode=true", "-c", "Release",
                         "-o", publish], cwd=ROOT, check=True)
         for name in PLUGINS:
             filename = name + ".dll"

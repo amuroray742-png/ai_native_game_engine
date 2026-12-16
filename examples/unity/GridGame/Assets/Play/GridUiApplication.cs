@@ -21,7 +21,7 @@ namespace AiNative.Examples.GridGame.Play
 {
     // 应用依赖显式装配并跨场景重载复用，由应用实例持有。
     [DefaultExecutionOrder(50)]
-    public sealed class GridUiApplication : MonoBehaviour
+    public sealed partial class GridUiApplication : MonoBehaviour
     {
         internal const float ResultDisplaySeconds = 3f;
         internal const string HudAddress = "Assets/UI/GridHud";
@@ -136,6 +136,8 @@ namespace AiNative.Examples.GridGame.Play
             { languageId = "GridGame.Acceptance"; }
 #endif
             Language = new GameLanguage(languageId);
+            _originalLanguage = Language.Current;
+            _originalBindings = Controls.Profiles.Save();
             UI.Register(new UIWindowDefinition<GridMenu>("Assets/UI/GridMenu", UIRole.Page,
                 (view, assets) => new GridMenuPresenter(view, this), opaqueFullscreen: true));
             UI.Register(new UIWindowDefinition<GridRemoteView>("Assets/UI/GridRemoteView", UIRole.Hud,
@@ -143,6 +145,7 @@ namespace AiNative.Examples.GridGame.Play
             var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
             Configs = new AiNative.UnityCore.Config.ConfigModule(GridSettings.GameConfigs.SchemaVersion,
                 candidate => GridGameBootstrap.ReadGrid(candidate));
+            core.RegisterModule(_saves);
             core.RegisterModule(Assets).RegisterModule(Configs).RegisterModule(UI).RegisterModule(network);
             Messages = network;
             Core = core;
@@ -163,6 +166,17 @@ namespace AiNative.Examples.GridGame.Play
                     if (restart) { await Core.RestartAsync(token); }
                     else { await Core.RunAsync(token); }
                     window.Progress(75);
+                    if (!LanguageProbe)
+                    {
+                        var status = await SwitchPlayerAsync("default");
+                        if (status != AiNative.Save.SaveStatus.Success)
+                        {
+                            Language.RememberLanguage = _ => Debug.LogWarning("Profile unavailable");
+                            Controls.RememberBindings = _ => Debug.LogWarning("Profile unavailable");
+                            Debug.LogWarning("Player profile unavailable: " + status);
+                        }
+                    }
+                    token.ThrowIfCancellationRequested();
                     var loader = LanguageAssets.From(Assets, "Assets/Localization/AiNativeBusiness",
                         releaseCatalogAfterRead: true);
                     if (!await Language.LoadAsync(Language.Current, loader, cancellation: token))

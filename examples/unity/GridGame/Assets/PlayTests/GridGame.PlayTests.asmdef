@@ -21,6 +21,7 @@
   "overrideReferences": true,
   "precompiledReferences": [
     "nunit.framework.dll",
+    "AiNative.Save.dll",
     "AiNative.Core.dll",
     "AiNative.Hosting.dll",
     "AiNative.GridGame.dll",

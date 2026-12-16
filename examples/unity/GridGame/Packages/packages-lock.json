@@ -54,6 +54,15 @@
         "com.cysharp.unitask": "2.5.11"
       }
     },
+    "com.ainative.unitycore.save": {
+      "version": "file:../../../../packages/com.ainative.unitycore.save",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.ainative.unitycore": "0.1.0",
+        "com.cysharp.unitask": "2.5.11"
+      }
+    },
     "com.ainative.unitycore.input": {
       "version": "file:../../../../packages/com.ainative.unitycore.input",
       "depth": 0,

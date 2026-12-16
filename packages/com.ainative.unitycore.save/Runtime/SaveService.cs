@@ -16,7 +16,7 @@ namespace AiNative.UnityCore.Save
     {
         ProfileSession? Current { get; }
         event Action? SaveRequested;
-        Task<SaveStatus> OpenAsync(string id, SaveRegistry registry, bool createIfMissing = true);
+        Task<SaveStatus> OpenAsync(string id, SaveRegistry registry, bool createIfMissing = true, Func<ProfileSession, bool>? validate = null);
     }
 
     public sealed class SaveService : IModule, IAsyncShutdownModule, ISaveService
@@ -61,7 +61,7 @@ namespace AiNative.UnityCore.Save
         public void AfterStart(ICore core) { }
 
         // Only the owner switches profiles. A failed open leaves the current session installed.
-        public async Task<SaveStatus> OpenAsync(string id, SaveRegistry registry, bool createIfMissing = true)
+        public async Task<SaveStatus> OpenAsync(string id, SaveRegistry registry, bool createIfMissing = true, Func<ProfileSession, bool>? validate = null)
         {
             if (_store == null) { return SaveStatus.Closed; }
             if (_opening) { return SaveStatus.Busy; }
@@ -79,6 +79,7 @@ namespace AiNative.UnityCore.Save
                 }
                 if (generation != _generation) { return SaveStatus.Closed; }
                 if (result.Session == null) { return result.Status; }
+                if (validate != null && !validate(result.Session)) { return SaveStatus.Incompatible; }
                 if (Current != null)
                 {
                     SaveStatus status = await Current.CloseAsync();

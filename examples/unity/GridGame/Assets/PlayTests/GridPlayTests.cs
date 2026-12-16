@@ -30,6 +30,24 @@ namespace AiNative.Examples.GridGame.PlayTests
         private string _output = "";
         private string _inputs = "";
 
+        [UnityTest]
+        public IEnumerator SaveTurnAndRestoreWithCandidate()
+        {
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(new AiNative.Save.MemorySaveStore(),
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "test");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var session = open.GetAwaiter().GetResult().Session;
+            var save = _game.SaveTurnAsync(session, "test", "turn");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.GetAwaiter().GetResult());
+            var previous = _game.Session;
+            var load = _game.LoadTurnAsync(session, "test", "turn");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, load.GetAwaiter().GetResult());
+            Assert.AreNotSame(previous, _game.Session);
+            Assert.AreEqual(0, _game.Session.Tick);
+        }
+
         [UnitySetUp]
         public IEnumerator LoadScene()
         {
