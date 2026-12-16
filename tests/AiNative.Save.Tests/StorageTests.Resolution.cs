@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Save.Storage;
 using Xunit;
@@ -9,6 +10,55 @@ namespace AiNative.Save.Tests;
 
 public sealed partial class StorageTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReplacingAHeadWithAnOpenReaderPreservesOneReceipt(bool persistent)
+    {
+        int attempts = 0;
+        bool hold = false;
+        FileStream? reader = null;
+        Thread? release = null;
+        var store = new FileSaveStore(_root, stage =>
+        {
+            if (!hold || stage != PublishStage.BeforePublish)
+            { return; }
+            attempts++;
+            reader = File.Open(Path.Combine(_root, "profile-p", "head-1"), FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (!persistent)
+            {
+                release = new Thread(() => { Thread.Sleep(25); reader.Dispose(); });
+                release.Start();
+            }
+        });
+        var session = (await ProfileSession.CreateProfileAsync(store, Registry, "p")).Session!;
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 7))).Succeeded);
+        Guid baseline = session.Image.CommitId;
+        hold = true;
+        SaveResult result;
+        try
+        { result = await session.CommitAsync(session.Begin(Point).Set(Score, 8)); }
+        finally
+        {
+            release?.Join();
+            reader?.Dispose();
+        }
+        Assert.Equal(1, attempts);
+        if (OperatingSystem.IsWindows() && persistent)
+        {
+            Assert.Equal(SaveStatus.OutcomeUnknown, result.Status);
+            Assert.Equal(SaveStatus.NotFound, (await session.ResolveCommitAsync(result.CommitId)).Status);
+            Assert.Equal(baseline, store.Read("p").CommitId);
+        }
+        else
+        {
+            Assert.Equal(SaveStatus.Success, result.Status);
+            Assert.Equal(result.CommitId, store.Read("p").CommitId);
+            Assert.Equal(3, session.Image.Revision);
+        }
+        Assert.Null(store.PendingCommit("p"));
+    }
+
     [Fact]
     public async Task VerifiedNonPublicationRetainsDirtyProgressAndAllowsRetryOrExplicitDiscard()
     {
