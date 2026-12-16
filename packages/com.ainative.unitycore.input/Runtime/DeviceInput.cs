@@ -119,6 +119,21 @@ namespace AiNative.Unity.Input
             return Player.Sample(Now);
         }
 
+        internal bool AcceptsInput(InputDevice device)
+        {
+#if UNITY_EDITOR
+            // In isolated tests the editor can route virtual events to an unfocused Game view.
+            // Physical devices and all Player builds must still respect application focus.
+            if (!Focused && !device.native)
+            {
+                var settings = InputSystem.settings;
+                return settings.backgroundBehavior == InputSettings.BackgroundBehavior.IgnoreFocus &&
+                    settings.editorInputBehaviorInPlayMode == InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            }
+#endif
+            return Focused;
+        }
+
         private void Focus(bool focused)
         {
             Focused = focused;

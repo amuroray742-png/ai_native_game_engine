@@ -33,15 +33,6 @@ namespace AiNative.Examples.PhysicsPlayTests
             private readonly InputSettings _settings;
             private readonly InputSettings.EditorInputBehaviorInPlayMode _routing;
             private readonly InputSettings.BackgroundBehavior _background;
-            private readonly bool _runInBackground;
-
-            private static void EnableVirtual(InputDevice device, InputDeviceChange change)
-            {
-                if (change == InputDeviceChange.Added && !device.native)
-                {
-                    InputSystem.EnableDevice(device);
-                }
-            }
 
             public VirtualInputScope()
             {
@@ -52,12 +43,6 @@ namespace AiNative.Examples.PhysicsPlayTests
                 _background = _settings.backgroundBehavior;
                 _settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
                 _settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-                // DeviceInput also tracks Application.focusChanged. Focus the isolated Game view
-                // before the scene creates the input routes or tests add virtual devices.
-                _runInBackground = Application.runInBackground;
-                Application.runInBackground = true;
-                UnityEditor.EditorWindow.GetWindow(typeof(UnityEditor.EditorWindow).Assembly.GetType("UnityEditor.GameView")).Focus();
-                InputSystem.onDeviceChange += EnableVirtual;
             }
 #endif
 
@@ -65,8 +50,6 @@ namespace AiNative.Examples.PhysicsPlayTests
             {
 #if UNITY_EDITOR
                 if (_settings == null) { return; }
-                InputSystem.onDeviceChange -= EnableVirtual;
-                Application.runInBackground = _runInBackground;
                 _settings.backgroundBehavior = _background;
                 _settings.editorInputBehaviorInPlayMode = _routing;
 #endif

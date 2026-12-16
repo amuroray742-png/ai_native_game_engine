@@ -45,7 +45,7 @@ namespace AiNative.Unity.Input
             string? owner = tracker.Owner(id);
             if (phase == ContactPhase.Down)
             {
-                if (!_session.Focused) { return; }
+                if (!_session.AcceptsInput(context.control.device)) { return; }
                 owner = _session.ResolveOwner?.Invoke(id, position) ?? "Scene";
                 GestureKind enabled = _session.EnabledGestures?.Invoke(owner) ?? (owner == "Scene" ? GestureKind.All : GestureKind.None);
                 if (!tracker.Down(id, owner, point, time, enabled)) { return; }
