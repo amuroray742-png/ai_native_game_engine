@@ -28,6 +28,7 @@ namespace AiNative.Save
         private volatile bool _closed;
         internal SaveRegistry Registry { get; }
         public ProfileImage Image => _image;
+        public bool Uses(SaveRegistry registry) => Registry.SameModules(registry);
         internal bool IsClosed => _closed || _closing;
 
         internal bool Matches(ProfileImage baseline)

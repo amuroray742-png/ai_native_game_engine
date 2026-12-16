@@ -98,7 +98,7 @@ namespace AiNative.Save
 
         // Admission covers the whole profile. A client that cannot interpret a newer
         // point must not update shared progress through a different, older point.
-        internal bool CanOpen(ProfileImage image)
+        public bool CanOpen(ProfileImage image)
         {
             foreach (var pair in image.Blocks)
             {
@@ -117,6 +117,22 @@ namespace AiNative.Save
                      key.StartsWith("trash/", StringComparison.Ordinal) ||
                      key.StartsWith("shared/", StringComparison.Ordinal) ||
                      key.StartsWith("preference/", StringComparison.Ordinal)))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        internal bool SameModules(SaveRegistry registry)
+        {
+            if (StructureVersion != registry.StructureVersion || _modules.Count != registry._modules.Count)
+            {
+                return false;
+            }
+            foreach (var item in _modules)
+            {
+                if (!registry._modules.TryGetValue(item.Key, out var module) || module != item.Value)
                 {
                     return false;
                 }
