@@ -59,9 +59,31 @@ namespace AiNative.Save.Storage
             string dir = Folder(profileId);
             try
             {
-                using var lease = Acquire(dir, false);
-                SaveManifest? latest = Current(dir, profileId);
-                return latest == null ? new SaveResult(SaveStatus.NotFound) : new SaveResult(latest.Open(dir));
+                using (var read = Acquire(dir, false))
+                {
+                    string? unresolved = Unresolved(dir);
+                    if (unresolved == null)
+                    {
+                        return ReadCurrent(dir, profileId);
+                    }
+                    if (Path.GetFileName(unresolved) == "pending")
+                    {
+                        ReadIntent(unresolved);
+                        return ReadCurrent(dir, profileId);
+                    }
+                }
+                // 读取时已拿到共享租约，仍有 publishing 说明写入者退出时没给出回执。
+                using var lease = Acquire(dir, true);
+                string path = Path.Combine(dir, "publishing");
+                if (File.Exists(path))
+                {
+                    SaveResult resolution = Reconcile(dir, profileId, path);
+                    if (resolution.Status == SaveStatus.OutcomeUnknown)
+                    {
+                        return resolution;
+                    }
+                }
+                return ReadCurrent(dir, profileId);
             }
             catch (DirectoryNotFoundException)
             {
@@ -71,6 +93,12 @@ namespace AiNative.Save.Storage
             {
                 return new SaveResult(Classify(error));
             }
+        }
+
+        private static SaveResult ReadCurrent(string dir, string profileId)
+        {
+            SaveManifest? latest = Current(dir, profileId);
+            return latest == null ? new SaveResult(SaveStatus.NotFound) : new SaveResult(latest.Open(dir));
         }
 
         private static FileStream Acquire(string dir, bool write)
@@ -129,12 +157,15 @@ namespace AiNative.Save.Storage
             {
                 return new SaveResult(SaveStatus.UnsupportedDurability);
             }
-            bool publishing = false;
             string dir = Folder(candidate.ProfileId);
             try
             {
                 Directory.CreateDirectory(dir);
                 using var lease = Acquire(dir, true);
+                if (Unresolved(dir) != null)
+                {
+                    return new SaveResult(SaveStatus.Busy, candidate.CommitId);
+                }
                 SaveManifest? parent = Current(dir, candidate.ProfileId);
                 if ((parent?.CommitId ?? Guid.Empty) != candidate.ParentId ||
                     (parent?.Revision ?? 0) != candidate.Revision - 1)
@@ -166,33 +197,15 @@ namespace AiNative.Save.Storage
                 string hash = SaveManifest.Digest(manifest);
                 WriteObject(dir, hash, manifest);
                 SaveManifest.Load(dir, candidate.ProfileId, hash).Open(dir);
-                string head = Path.Combine(dir, "head-" + (candidate.Revision % 2));
-                string temp = parent == null ? creating : WriteTemp(dir, Record(hash));
-                _checkpoint?.Invoke(PublishStage.BeforePublish);
-                cancellation.ThrowIfCancellationRequested();
-                publishing = true;
-                if (File.Exists(head))
-                {
-                    File.Replace(temp, head, null);
-                }
-                else
-                {
-                    File.Move(temp, head);
-                }
-                if (candidate.Revision == 2)
-                {
-                    File.WriteAllText(Path.Combine(dir, "paired"), "2");
-                }
-                _checkpoint?.Invoke(PublishStage.Published);
-                return new SaveResult(candidate);
+                return PublishHeads(dir, candidate, hash, restore: false, cancellation);
             }
-            catch (OperationCanceledException) when (!publishing && cancellation.IsCancellationRequested)
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
                 return new SaveResult(SaveStatus.Cancelled, candidate.CommitId);
             }
-            catch (Exception error) when (IsStorageError(error) || (publishing && error is OperationCanceledException))
+            catch (Exception error) when (IsStorageError(error))
             {
-                return new SaveResult(publishing ? SaveStatus.OutcomeUnknown : Classify(error), candidate.CommitId);
+                return new SaveResult(Classify(error), candidate.CommitId);
             }
         }
 

@@ -222,31 +222,55 @@ namespace AiNative.Save
             try
             {
                 Pending? pending = _unknown;
-                if (_image.CommitId == id)
-                {
-                    return new SaveResult(_image);
-                }
-                if (pending == null || pending.Image.CommitId != id)
+                if (pending != null && pending.Image.CommitId != id)
                 {
                     return new SaveResult(SaveStatus.OutcomeUnknown, id);
                 }
-                SaveResult read = await Task.Run(() => _store.Read(_image.ProfileId), cancellation).ConfigureAwait(false);
-                if (!read.Succeeded || (read.CommitId != id && read.CommitId != pending.Image.ParentId))
+                SaveResult read = await Task.Run(() => ResolveStored(id, pending), cancellation).ConfigureAwait(false);
+                if (read.CommitId != id)
                 {
                     return new SaveResult(SaveStatus.OutcomeUnknown, id);
                 }
-                if (read.CommitId == id)
+                if (pending == null || (read.Status != SaveStatus.NotFound && !read.Succeeded))
+                {
+                    return read;
+                }
+                if (read.Succeeded)
                 {
                     Confirm(pending);
                 }
+                else
+                {
+                    LastStatus = SaveStatus.NotFound;
+                }
                 lock (_queue)
-                { _unknown = null; }
-                return read.CommitId == id ? read : new SaveResult(SaveStatus.NotFound, id);
+                {
+                    _unknown = null;
+                }
+                return read;
             }
             finally
             {
                 _writer.Release();
             }
+        }
+
+        private SaveResult ResolveStored(Guid id, Pending? pending)
+        {
+            if (_store is ICommitResolutionStore receipts)
+            {
+                return receipts.ResolveCommit(_image.ProfileId, id);
+            }
+            SaveResult latest = _store.Read(_image.ProfileId);
+            if (latest.Succeeded && latest.CommitId == id)
+            {
+                return latest;
+            }
+            if (latest.Succeeded && pending != null && latest.CommitId == pending.Image.ParentId)
+            {
+                return new SaveResult(SaveStatus.NotFound, id);
+            }
+            return new SaveResult(SaveStatus.OutcomeUnknown, id);
         }
 
         public async Task<SaveStatus> FlushAsync()

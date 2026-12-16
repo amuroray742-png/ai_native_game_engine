@@ -132,10 +132,13 @@ namespace AiNative.Save.Storage
                 return new SaveResult(SaveStatus.Conflict);
             }
             Guid commit = Guid.NewGuid();
-            bool publishing = false;
             try
             {
                 using var lease = Acquire(dir, true);
+                if (Unresolved(dir) != null)
+                {
+                    return new SaveResult(SaveStatus.Busy, commit);
+                }
                 List<RecoveryOption> options = Inspect(dir, id);
                 RecoveryOption? source = options.FirstOrDefault(entry => entry.Fingerprint == option.Fingerprint &&
                     entry.Source == option.Source && entry.ManifestHash == option.ManifestHash);
@@ -184,23 +187,22 @@ namespace AiNative.Save.Storage
                 string hash = SaveManifest.Digest(content);
                 WriteObject(dir, hash, content);
                 SaveManifest.Load(dir, id, hash).Open(dir);
-                publishing = true;
-                ReplaceHead(dir, hash, candidate.Revision % 2);
-                ReplaceHead(dir, hash, 1 - candidate.Revision % 2);
-                return new SaveResult(candidate);
+                return PublishHeads(dir, candidate, hash, restore: true, default);
             }
             catch (Exception error) when (IsStorageError(error))
             {
-                return new SaveResult(publishing ? SaveStatus.OutcomeUnknown : Classify(error), commit);
+                return new SaveResult(Classify(error), commit);
             }
         }
 
         private static void ReplaceHead(string dir, string hash, long index) =>
             InstallRecord(dir, Path.Combine(dir, "head-" + index), hash);
 
-        private static void InstallRecord(string dir, string head, string hash)
+        private static void InstallRecord(string dir, string head, string hash) =>
+            InstallFile(WriteTemp(dir, Record(hash)), head);
+
+        private static void InstallFile(string temp, string head)
         {
-            string temp = WriteTemp(dir, Record(hash));
             if (File.Exists(head))
             {
                 File.Replace(temp, head, null);
@@ -230,6 +232,10 @@ namespace AiNative.Save.Storage
         {
             string dir = Folder(profileId);
             using var lease = Acquire(dir, true);
+            if (Unresolved(dir) != null)
+            {
+                throw new InvalidOperationException("Resolve the pending commit before backing up.");
+            }
             Backup(dir, Current(dir, profileId) ?? throw new FileNotFoundException());
         }
 
@@ -238,6 +244,10 @@ namespace AiNative.Save.Storage
         {
             string dir = Folder(profileId);
             using var lease = Acquire(dir, true);
+            if (Unresolved(dir) != null)
+            {
+                return 0;
+            }
             SaveManifest latest = Current(dir, profileId) ?? throw new FileNotFoundException();
             var live = new HashSet<string>();
             foreach (SaveManifest manifest in History(dir, latest))
@@ -248,6 +258,12 @@ namespace AiNative.Save.Storage
             foreach (string head in Heads(dir))
             {
                 live.UnionWith(ReadHead(head, dir, profileId).References);
+            }
+            string proof = Path.Combine(dir, "verified");
+            if (File.Exists(proof))
+            {
+                var record = ReadIntent(proof);
+                live.UnionWith(VerifiedCandidate(dir, profileId, record.Id, record.Hash).References);
             }
             long released = 0;
             foreach (string file in Directory.EnumerateFiles(dir))
