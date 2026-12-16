@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading.Tasks;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -41,11 +42,56 @@ namespace AiNative.Save.Tools
             return Convert.ToBase64String(sha.ComputeHash(data));
         }
 
+        // Upgrade a private copy. Visiting one point can change shared state used by another.
+        public static async Task<byte[]> ExportCurrentAsync(ProfileImage source, string game, SaveRegistry registry,
+            MigrationPlan migration, string? slot = null, string? point = null)
+        {
+            var sandbox = new MemorySaveStore();
+            var copy = new ProfileImage(source.ProfileId, Guid.NewGuid(), Guid.Empty, 1, source.Blocks);
+            SaveResult seeded = sandbox.Publish(copy, Durability.Normal, CancellationToken.None);
+            if (!seeded.Succeeded)
+            { throw new InvalidDataException(seeded.Status.ToString()); }
+            var opened = await ProfileSession.OpenProfileAsync(sandbox, registry, source.ProfileId).ConfigureAwait(false);
+            ProfileSession session = opened.Session ?? throw new InvalidDataException(opened.Status.ToString());
+            var points = session.ListPoints().OrderBy(p => p.Point.Prefix, StringComparer.Ordinal).ToArray();
+            foreach (PointSummary entry in points)
+            {
+                var check = await migration.PrepareLoadAsync(session, entry.Point).ConfigureAwait(false);
+                if (check.Candidate == null)
+                { throw new InvalidDataException(entry.Point.Prefix + check.Status); }
+                if (check.Candidate.Migrated)
+                {
+                    var result = await session.CommitAsync(check.Candidate.Accept()).ConfigureAwait(false);
+                    if (!result.Succeeded)
+                    { throw new InvalidDataException(entry.Point.Prefix + result.Status); }
+                }
+            }
+            foreach (PointSummary entry in points)
+            {
+                var final = await migration.PrepareLoadAsync(session, entry.Point).ConfigureAwait(false);
+                if (final.Candidate == null || final.Candidate.Migrated)
+                { throw new InvalidDataException("Unstable migration at " + entry.Point.Prefix); }
+            }
+            return Export(session.Image, game, slot, point);
+        }
+
         public static byte[] Export(ProfileImage image, string game, string? slot = null, string? point = null)
         {
             if (slot == null && point != null)
             { throw new ArgumentException(nameof(slot)); }
             string prefix = slot == null ? "" : "points/" + SaveId.Check(slot) + "/" + (point == null ? "" : SaveId.Check(point) + "/");
+            var summaries = image.Blocks.Keys.Where(k => k.StartsWith("points/", StringComparison.Ordinal) &&
+                k.StartsWith(prefix, StringComparison.Ordinal) && k.EndsWith("/@summary", StringComparison.Ordinal)).ToArray();
+            if (summaries.Length == 0 && (prefix.Length != 0 ||
+                !image.Blocks.Keys.Any(k => k.StartsWith("preference/", StringComparison.Ordinal) || k.StartsWith("shared/", StringComparison.Ordinal))))
+            { throw new InvalidDataException("No content in requested scope."); }
+            foreach (string summary in summaries)
+            {
+                string key = summary.Substring(0, summary.Length - "@summary".Length) + "@structure";
+                if (!image.Blocks.TryGetValue(key, out var structure) || !image.Blocks.TryGetValue("@schema", out var schema)
+                    || structure.Version != schema.Version)
+                { throw new InvalidDataException("Use ExportCurrentAsync to migrate " + key); }
+            }
             using var stream = new MemoryStream();
             using (var w = new Utf8JsonWriter(stream))
             {
@@ -111,7 +157,10 @@ namespace AiNative.Save.Tools
                 Validate(key, block, registry.StructureVersion, modules, points);
                 imported.Add(key, block);
             }
-            if (points.Count == 0 || points.Any(p => !imported.ContainsKey(p + "@summary") ||
+            if (points.Count == 0 && (prefix.Length > 0 || !imported.Keys.Any(k =>
+                k.StartsWith("preference/", StringComparison.Ordinal) || k.StartsWith("shared/", StringComparison.Ordinal))))
+            { throw new InvalidDataException("Empty package"); }
+            if (points.Any(p => !imported.ContainsKey(p + "@summary") ||
                 !imported.ContainsKey(p + "@structure") || !modules.Values.Any(m => m.Scope == SaveScope.Point && imported.ContainsKey(p + m.Id))))
             { throw new InvalidDataException("Incomplete point"); }
             SaveResult existing = store.Read(SaveId.Check(target));
