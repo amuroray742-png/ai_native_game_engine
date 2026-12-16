@@ -101,7 +101,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Single()
         {
-            if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null) { return; }
+            if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null || Loading) { return; }
             InstallLocal(new LocalArenaMatch((ulong)DateTime.UtcNow.Ticks));
         }
 
@@ -123,6 +123,7 @@ namespace AiNative.Examples.PhysicsPlay
             _display = staged;
             _navigation++;
             Local = candidate;
+            ResetSaveState();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             Local.History = () => Devices.Player.History;
 #endif
@@ -145,7 +146,7 @@ namespace AiNative.Examples.PhysicsPlay
 
         internal void Online(AiNative.UnityCore.Network.IMessageClient client)
         {
-            if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null) { return; }
+            if (_app.State != SandboxLoadState.Ready || OnlineMode || Local != null || Loading) { return; }
             Session = new SandboxRemoteSession(client, _inputResendIntervalSteps, ReadStick, _inputSlackSteps);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             Session.History = () => Devices.Player.History;
@@ -260,6 +261,7 @@ namespace AiNative.Examples.PhysicsPlay
 #endif
             Local?.Dispose();
             Local = null;
+            ResetSaveState();
             if (_app != null && !_app.Controls.Devices.IsDisposed)
             {
                 Devices.Player.Reclaim();
@@ -320,6 +322,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal void Update()
         {
             if (_app == null || Devices.IsDisposed) { return; }
+            if (_leaving || (Loading && Local != null)) { return; }
             SampleArenaControls();
             if (Local != null)
             {
@@ -327,6 +330,8 @@ namespace AiNative.Examples.PhysicsPlay
                 Local.Update(Time.deltaTime, Stick?.Sample ?? Vector2Int.zero);
                 if (Local.State.Tick > before) { Devices.Player.Buffer.EndSteps(Local.State.Tick - before); }
                 Local.Draw(_display!);
+                PumpSaveRequests();
+                if (Local == null) { return; }
             }
             else if (OnlineMode)
             {

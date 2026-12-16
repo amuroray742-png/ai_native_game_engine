@@ -4,6 +4,7 @@
     "PhysicsSandbox.Play",
     "AiNative.Unity",
     "AiNative.UnityCore",
+    "AiNative.UnityCore.Save",
     "UnityEngine.UI",
     "AiNative.UnityCore.UI",
     "AiNative.UnityCore.Assets",
@@ -21,6 +22,7 @@
   "overrideReferences": true,
   "precompiledReferences": [
     "nunit.framework.dll",
+    "AiNative.Save.dll",
     "AiNative.Core.dll",
     "AiNative.Hosting.dll",
     "AiNative.Physics.dll",

@@ -21,7 +21,23 @@ namespace AiNative.Examples.PhysicsPlay
 
     public sealed class SandboxApplication : MonoBehaviour
     {
-        internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService("physics-sandbox");
+        internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService(StoreName());
+
+        internal static string StoreName()
+        {
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") >= 0) { return "physics-sandbox-tests"; }
+#endif
+            return "physics-sandbox";
+        }
+
+        internal Task<AiNative.Save.SaveStatus> RetryOpenAsync() =>
+            Saves.OpenAsync("default", SandboxFrontend.SaveModules, createIfMissing: false);
+
+        private void RequestSave() => _owner?.RequestAutoSave();
+
+        private Task<AiNative.Save.SaveStatus> BeforeExitAsync() =>
+            _owner == null ? Task.FromResult(AiNative.Save.SaveStatus.Success) : _owner.SaveBeforeExitAsync();
         private readonly AssetsModule _assets = new AssetsModule();
         private UIModule _ui = null!;
         private AppCore _core = null!;
@@ -106,6 +122,10 @@ namespace AiNative.Examples.PhysicsPlay
                 { await _core.RestartAsync(token); }
                 else if (!_core.IsRunning) { await _core.RunAsync(token); }
                 token.ThrowIfCancellationRequested();
+                Saves.SaveRequested -= RequestSave;
+                Saves.SaveBeforeExit -= BeforeExitAsync;
+                Saves.SaveRequested += RequestSave;
+                Saves.SaveBeforeExit += BeforeExitAsync;
                 var status = await Saves.OpenAsync("default", SandboxFrontend.SaveModules);
                 token.ThrowIfCancellationRequested();
                 if (status != AiNative.Save.SaveStatus.Success) { Debug.LogWarning("Local saves unavailable: " + status); }
