@@ -78,8 +78,9 @@ namespace AiNative.Examples.PhysicsPlay
         {
             var input = gameObject.AddComponent<EventSystem>();
             Controls = new GameInput(input, GameActions.All, "PhysicsSandbox");
+            // The 492-unit lobby needs the full reference height even in an ultrawide Game view.
             _ui = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(1000, 510),
-                matchWidthOrHeight: .55f), input);
+                matchWidthOrHeight: 1f), input);
             _ui.Register(new UIWindowDefinition<SandboxFrontView>("Assets/Presentation/SandboxFrontView", UIRole.Page,
                 (view, _) => new SandboxFrontPresenter(view, _owner!, this)));
             Language = new GameLanguage("PhysicsSandbox");
