@@ -43,7 +43,8 @@ namespace AiNative.Save
         private Pending? _unknown;
         private Task _drain = Task.CompletedTask;
         private bool _draining;
-        private bool _closing;
+        private volatile bool _closing;
+        private readonly Dictionary<string, SaveStatus> _failed = new Dictionary<string, SaveStatus>();
         private const int Capacity = 16;
         public int ConsecutiveFailures { get; private set; }
         public DateTimeOffset? LastSavedUtc { get; private set; }
@@ -57,7 +58,7 @@ namespace AiNative.Save
                 lock (_versions)
                 {
                     return _versions.Where(p => !_saved.TryGetValue(p.Key, out long v) || v != p.Value)
-                        .Select(p => p.Key).ToArray();
+                        .Select(p => p.Key).Union(_failed.Keys).ToArray();
                 }
             }
         }
@@ -153,6 +154,16 @@ namespace AiNative.Save
                 try
                 {
                     SaveResult result = Publish(next);
+                    if (!result.Succeeded && result.Status != SaveStatus.OutcomeUnknown)
+                    {
+                        lock (_versions)
+                        {
+                            foreach (string key in next.Change.PendingKeys())
+                            {
+                                _failed[key] = result.Status;
+                            }
+                        }
+                    }
                     LastStatus = result.Status;
                     if (!result.Succeeded && result.Status != SaveStatus.Cancelled)
                     {
@@ -208,6 +219,10 @@ namespace AiNative.Save
                 foreach (var capture in next.Change.Captured)
                 {
                     _saved[capture.Key] = capture.Value;
+                }
+                foreach (string key in next.Change.PendingKeys())
+                {
+                    _failed.Remove(key);
                 }
                 _image = next.Image;
                 LastSavedUtc = DateTimeOffset.UtcNow;
@@ -287,10 +302,17 @@ namespace AiNative.Save
             {
                 return LastStatus.Value;
             }
-            return DirtyKeys.Count > 0 ? SaveStatus.Busy : SaveStatus.Success;
+            lock (_versions)
+            {
+                if (_failed.Count != 0)
+                {
+                    return _failed.Values.First();
+                }
+                return DirtyKeys.Count > 0 ? SaveStatus.Busy : SaveStatus.Success;
+            }
         }
 
-        public async Task<SaveStatus> CloseAsync(bool discardUnsaved = false)
+        public async Task<SaveStatus> CloseAsync(bool discardUnsaved = false, Action? beforeClose = null)
         {
             lock (_queue)
             {
@@ -300,13 +322,22 @@ namespace AiNative.Save
                 }
                 _closing = true;
             }
-            SaveStatus status = await FlushAsync().ConfigureAwait(false);
-            lock (_queue)
+            try
             {
-                _closed = status == SaveStatus.Success || (discardUnsaved && status != SaveStatus.OutcomeUnknown);
-                _closing = false;
+                // The host installs an already prepared replacement on its own context.
+                // A failed installation must leave this session open for another attempt.
+                SaveStatus status = await FlushAsync();
+                if (status == SaveStatus.Success || (discardUnsaved && status != SaveStatus.OutcomeUnknown))
+                {
+                    beforeClose?.Invoke();
+                    _closed = true;
+                }
+                return status;
             }
-            return status;
+            finally
+            {
+                lock (_queue) { _closing = false; }
+            }
         }
     }
 }

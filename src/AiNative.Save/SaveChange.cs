@@ -119,6 +119,22 @@ namespace AiNative.Save
             return image;
         }
 
+        internal IEnumerable<string> PendingKeys()
+        {
+            foreach (string key in Captured.Keys)
+            {
+                yield return key;
+            }
+            if (_continue)
+            {
+                yield return "@continue";
+            }
+            if (Captured.Count == 0 && !_continue)
+            {
+                yield return Point.Prefix + "@transaction";
+            }
+        }
+
         private void EnsureMutable()
         {
             if (Sealed)

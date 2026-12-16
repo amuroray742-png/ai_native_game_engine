@@ -30,7 +30,9 @@ namespace AiNative.Save
         private readonly Dictionary<string, SaveBlock> _blocks;
         private readonly SavePoint _point;
         public SavePoint Point => !_profileOnly ? _point : throw new InvalidOperationException("Profile candidate has no point.");
-        public bool IsCurrent => _owner.Image == _source && !_owner.IsClosed;
+        public bool IsCurrent => _owner.Matches(_source);
+        public Task<bool> IsCurrentAsync(CancellationToken cancellation = default) =>
+            _owner.CheckBaselineAsync(_source, cancellation);
         public Guid Baseline => _source.CommitId;
         public bool Migrated { get; }
 
