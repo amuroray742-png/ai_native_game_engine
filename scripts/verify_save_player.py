@@ -76,5 +76,30 @@ def run_checks(folder, output):
         print("SAVE_OK", phase)
 
 
+def archive(project, destination):
+    destination.mkdir(parents=True, exist_ok=False)
+    if (project / "Framework/.git").exists():
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project / "Framework")
+        (destination / "framework.txt").write_bytes(sha)
+    folder = project / "TestResults"
+    for name in ("editor.xml", "timing.json", "upgrade.log", "restart.log", "timing.log",
+                 "ordinary/assemblies.txt", "acceptance/assemblies.txt"):
+        if (folder / name).is_file():
+            (destination / name).parent.mkdir(exist_ok=True)
+            shutil.copyfile(folder / name, destination / name)
+
+
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]).resolve())
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--archive", type=Path)
+    args = parser.parse_args()
+    project = args.project.resolve()
+    if project.exists():
+        parser.error("An unused workspace is required")
+    try:
+        verify(project)
+    finally:
+        if args.archive:
+            archive(project, args.archive.resolve())

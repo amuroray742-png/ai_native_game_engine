@@ -45,7 +45,7 @@ internal static class SaveTiming
 
     public static IEnumerator Measure(bool incremental)
     {
-        string root = Path.Combine(Application.persistentDataPath, "saves-benchmark", Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Application.dataPath, "..", "timing-data", Guid.NewGuid().ToString("N"));
         var store = new FileSaveStore(root);
         var modules = Enumerable.Range(0, 10).Select(i =>
             new SaveModule<byte[]>("m" + i, 1, SaveScope.Point, b => b, b => b, b => b.Length == Size)).ToArray();

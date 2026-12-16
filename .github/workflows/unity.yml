@@ -84,6 +84,11 @@ jobs:
       - run: python scripts/verify_unity_ui.py TestResults/unity-ci/ui
       - run: python scripts/verify_unity_network.py TestResults/unity-ci/network
       - run: python scripts/verify_unity_assets.py TestResults/unity-ci/assets --baseline-fixture
+      - name: Verify player saves in Editor, ordinary and acceptance IL2CPP builds
+        if: env.PLAYERS == 'true'
+        run: |
+          $project = Join-Path $env:AINATIVE_CI_WORKSPACE "Save-$env:RUN_SUFFIX"
+          python scripts/verify_save_player.py "$project" --archive TestResults/unity-ci/saves
       - name: Verify both IL2CPP games
         if: env.PLAYERS == 'true'
         run: python scripts/verify_unity_players.py TestResults/unity-ci/players --examples both --backends Il2Cpp
@@ -116,6 +121,7 @@ jobs:
         with:
           name: unity-windows-${{ env.RUN_SUFFIX }}
           path: |
+            TestResults/unity-ci/saves/**
             TestResults/unity-ci/**/summary.json
             TestResults/unity-ci/**/*.xml
             TestResults/unity-ci/**/*.log

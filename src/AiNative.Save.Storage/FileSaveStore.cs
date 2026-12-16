@@ -24,7 +24,8 @@ namespace AiNative.Save.Storage
 
         private static long? FreeSpace(string directory)
         {
-            try { return new DriveInfo(directory).AvailableFreeSpace; }
+            try
+            { return new DriveInfo(directory).AvailableFreeSpace; }
             catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
             {
                 // Some Unity platforms cannot report the free space. Actual write errors still take precedence.
