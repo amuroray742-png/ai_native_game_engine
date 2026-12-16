@@ -111,6 +111,10 @@ namespace AiNative.Save
 
         private ProfileImage CheckFinalImage()
         {
+            if (!_management && Baseline.Revision % 10 == 0)
+            {
+                RemoveExpired(DateTimeOffset.UtcNow);
+            }
             ProfileImage image = Baseline.Next(_blocks, _backup);
             if (Status == SaveStatus.Success && _plan != null)
             {

@@ -156,13 +156,7 @@ namespace AiNative.Save
                     SaveResult result = Publish(next);
                     if (!result.Succeeded && result.Status != SaveStatus.OutcomeUnknown)
                     {
-                        lock (_versions)
-                        {
-                            foreach (string key in next.Change.PendingKeys())
-                            {
-                                _failed[key] = result.Status;
-                            }
-                        }
+                        RememberFailure(next, result.Status);
                     }
                     LastStatus = result.Status;
                     if (!result.Succeeded && result.Status != SaveStatus.Cancelled)
@@ -181,6 +175,17 @@ namespace AiNative.Save
                 finally
                 {
                     _writer.Release();
+                }
+            }
+        }
+
+        private void RememberFailure(Pending pending, SaveStatus status)
+        {
+            lock (_versions)
+            {
+                foreach (string key in pending.Change.PendingKeys())
+                {
+                    _failed[key] = status;
                 }
             }
         }
@@ -256,6 +261,7 @@ namespace AiNative.Save
                 }
                 else
                 {
+                    RememberFailure(pending, SaveStatus.NotFound);
                     LastStatus = SaveStatus.NotFound;
                 }
                 lock (_queue)
