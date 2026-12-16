@@ -6,5 +6,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" PrivateAssets="all" />
     <ProjectReference Include="../../src/AiNative.Save/AiNative.Save.csproj" />
     <ProjectReference Include="../../src/AiNative.Save.Storage/AiNative.Save.Storage.csproj" />
+    <Compile Include="../../templates/features/save/Unity/Assets/PlayerSave/ScoreProgress.cs" Link="ScoreProgress.cs" />
   </ItemGroup>
 </Project>

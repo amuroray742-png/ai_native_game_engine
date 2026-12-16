@@ -1,0 +1,4 @@
+{
+  "name": "Game.PlayerSave",
+  "references": ["Game.Play", "UnityEngine.UI", "AiNative.Unity", "AiNative.UnityCore", "AiNative.UnityCore.Save", "UniTask"]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AiNative.UnityCore.Save",
+  "references": ["AiNative.UnityCore", "UniTask"],
+  "overrideReferences": true,
+  "precompiledReferences": ["AiNative.Save.dll", "AiNative.Save.Storage.dll"]
+}

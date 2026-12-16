@@ -28,6 +28,7 @@ PROJECTS = {
     "PhysicsSandbox": ("Core", "Physics"),
 }
 RUNTIME = {
+    "UnityCore.Save": ("AiNative.UnityCore", "UniTask", "AiNative.Save.dll", "AiNative.Save.Storage.dll"),
     "UnityCore.Localization.Assets": ("AiNative.Unity.Localization", "AiNative.UnityCore.Assets", "UniTask", "AiNative.Localization.dll"),
     "Unity.Localization.TMP": ("AiNative.Unity.Localization", "Unity.TextMeshPro"),
     "Unity.Localization.Toolkit": ("AiNative.Unity.Localization",),

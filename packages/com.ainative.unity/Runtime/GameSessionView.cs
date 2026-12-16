@@ -34,7 +34,41 @@ namespace AiNative.Unity
         public void StartLocal()
         {
             StopGame();
-            local = CreateLocalGame();
+            InstallLocal(CreateLocalGame());
+        }
+
+        public bool IsLocal => local != null;
+
+        /// <summary>Capture only between completed simulation steps, with no pending input.</summary>
+        public bool TryCaptureLocal(out JsonElement state)
+        {
+            state = default;
+            if (local == null || local.Pending != 0) { return false; }
+            state = local.CaptureGameState();
+            return true;
+        }
+
+        public bool ReplaceLocal(IHostedGame candidate)
+        {
+            if (local == null || candidate == local || candidate == null) { return false; }
+            IHostedGame previous = local;
+            local = null;
+            try { previous.Dispose(); }
+            catch
+            {
+                candidate.Dispose();
+                SetPlaying(false);
+                throw;
+            }
+            pendingSteps = 0;
+            LocalFinished = false;
+            InstallLocal(candidate);
+            return true;
+        }
+
+        private void InstallLocal(IHostedGame game)
+        {
+            local = game;
             SetPlaying(true);
             SetInputEnabled(true);
             Present(LocalObservation(), EmptyEvents);
