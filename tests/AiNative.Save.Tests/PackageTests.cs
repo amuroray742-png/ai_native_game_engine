@@ -90,6 +90,12 @@ namespace AiNative.Save.Tests
                 pack = JsonSerializer.SerializeToUtf8Bytes(new { digest = "changed", body });
                 Assert.Equal("Checksum", Assert.Throws<InvalidDataException>(() => Preview()).Message);
                 Assert.Equal(baseline, store.Read("target").CommitId);
+                foreach (string invalid in new[] { "{", "{\"digest\":\"\\a\"}", "{}", "{\"body\":\"!\"}", "[]" })
+                {
+                    pack = Encoding.UTF8.GetBytes(invalid);
+                    Assert.Throws<InvalidDataException>(() => Preview());
+                    Assert.Equal(baseline, store.Read("target").CommitId);
+                }
             }
             finally { if (Directory.Exists(directory)) { Directory.Delete(directory, true); } }
         }
