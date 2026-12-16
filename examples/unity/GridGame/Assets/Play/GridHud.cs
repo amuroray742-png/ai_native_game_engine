@@ -38,7 +38,7 @@ namespace AiNative.Examples.GridGame.Play
         {
             bool available = ready && !board.SaveBusy;
             Save.interactable = available;
-            Load.interactable = available && (!board.PositionPending || board.CanDiscard);
+            Load.interactable = available && (board.CanDiscard || (!board.PositionPending && !board.SaveFailed));
             if (board.SaveBusy) { back.interactable = restart.interactable = endTurn.interactable = false; }
             Save.GetComponentInChildren<Text>().text = board.PositionPending || board.SaveFailed ?
                 (en ? "Retry" : "重试") : (en ? "Save" : "保存");

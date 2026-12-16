@@ -18,9 +18,10 @@ namespace AiNative.Examples.GridGame.Play
         private LoadCandidate? _pendingPosition;
         private ProfileSession? _positionOwner;
         private SavePoint? _lastSave;
+        private ProfileSession? _lastOwner;
         internal bool ExitBlocked { get; private set; }
         internal bool CanDiscard => ExitBlocked && TurnStatus != SaveStatus.OutcomeUnknown &&
-            UiApplication.Player?.UnresolvedCommit == null;
+            (_lastOwner ?? _positionOwner ?? UiApplication.Player)?.UnresolvedCommit == null;
         internal bool Unsaved => Session != null && Session.Tick != _savedTick;
         internal bool SaveBusy { get; private set; }
         internal bool SaveFailed => _lastSave != null;
@@ -53,6 +54,7 @@ namespace AiNative.Examples.GridGame.Play
             _positionOwner = null;
             _requested = false;
             _lastSave = null;
+            _lastOwner = null;
             SaveNote = "";
             TurnStatus = SaveStatus.Success;
         }
@@ -63,7 +65,7 @@ namespace AiNative.Examples.GridGame.Play
         {
             if (!_requested || SaveBusy || !Settled) { return; }
             _requested = false;
-            if (_savedTick != Session.Tick && !PositionPending)
+            if ((_savedTick != Session.Tick || SaveFailed) && !PositionPending)
             {
                 RunAsync(SaveLatestAsync).AsUniTask().Forget(Debug.LogException);
             }
@@ -109,10 +111,13 @@ namespace AiNative.Examples.GridGame.Play
             return status;
         }
 
-        private async Task<SaveStatus> CaptureAsync(ProfileSession? session, SavePoint target, bool automatic)
+        private async Task<SaveStatus> CaptureAsync(ProfileSession? session, SavePoint target, bool automatic,
+            bool continueHere = true)
         {
             if (session == null) { return SaveStatus.Unavailable; }
-            if (!Settled) { return SaveStatus.Busy; }
+            if (!Settled || PositionPending) { return SaveStatus.Busy; }
+            if (_lastSave != null && (_lastOwner != session || _lastSave.Prefix != target.Prefix))
+            { return SaveStatus.Busy; }
             GridHost board = Session;
             if (session == UiApplication.Player)
             {
@@ -128,8 +133,10 @@ namespace AiNative.Examples.GridGame.Play
             long tick = board.Tick;
             var snapshot = StateCodec.Encode(Module, Configuration, board, SaveEnvironment());
             SaveChange change = session.Begin(target).Set(GridUiApplication.Turn, JsonData.CanonicalBytes(snapshot))
-                .Describe("Tick " + tick).ContinueHere();
+                .Describe("Tick " + tick);
+            if (continueHere) { change.ContinueHere(); }
             _lastSave = target;
+            _lastOwner = session;
             SaveResult result = automatic ? await session.RequestAutoSave(change).Completion : await session.CommitAsync(change);
             if (result.Status == SaveStatus.OutcomeUnknown) { result = await session.ResolveCommitAsync(result.CommitId); }
             if (this == null || board != Session) { return SaveStatus.Closed; }
@@ -140,6 +147,7 @@ namespace AiNative.Examples.GridGame.Play
                 _pendingPosition = null;
                 _positionOwner = null;
                 _lastSave = null;
+                _lastOwner = null;
                 SaveNote = "saved";
             }
             return result.Status;
@@ -148,26 +156,34 @@ namespace AiNative.Examples.GridGame.Play
         private async Task<SaveStatus> LoadAsync(ProfileSession? session, SavePoint point)
         {
             if (session == null) { return SaveStatus.Unavailable; }
-            if (!Settled || PositionPending) { return SaveStatus.Busy; }
+            if (!Settled || PositionPending || SaveFailed) { return SaveStatus.Busy; }
             ProfileSession? active = UiApplication.Player;
             GridHost previous = Session;
             long tick = previous.Tick;
-            if (session == active && tick != _savedTick)
+            bool protect = tick != _savedTick;
+            LoadCandidate? candidate;
+            SnapshotData snapshot;
+            do
             {
-                // Protect the current turn without overwriting the requested manual save.
-                string other = point.Id == "auto" ? "auto-previous" : "auto";
-                var saved = await CaptureAsync(session, new SavePoint("story", other), automatic: false);
-                if (saved != SaveStatus.Success) { return saved; }
-            }
-            PreparedLoad result = await new MigrationPlan().PrepareLoadAsync(session, point);
-            LoadCandidate? candidate = result.Candidate;
-            if (candidate == null) { return result.Status; }
-            if (!await candidate.IsCurrentAsync() || this == null || !Settled || Session != previous ||
-                tick != previous.Tick || !candidate.IsCurrent || UiApplication.Player != active)
-            { return SaveStatus.Conflict; }
+                PreparedLoad result = await new MigrationPlan().PrepareLoadAsync(session, point);
+                candidate = result.Candidate;
+                if (candidate == null) { return result.Status; }
+                if (!await candidate.IsCurrentAsync() || this == null || !Settled || Session != previous ||
+                    tick != previous.Tick || !candidate.IsCurrent || UiApplication.Player != active)
+                { return SaveStatus.Conflict; }
 
-            SnapshotData snapshot = StateCodec.Read(JsonData.Parse(candidate.Get(GridUiApplication.Turn)), new GameRegistry(Module));
-            if (JsonData.Hash(Configuration) != JsonData.Hash(snapshot.Configuration)) { return SaveStatus.Incompatible; }
+                snapshot = StateCodec.Read(JsonData.Parse(candidate.Get(GridUiApplication.Turn)), new GameRegistry(Module));
+                if (JsonData.Hash(Configuration) != JsonData.Hash(snapshot.Configuration)) { return SaveStatus.Incompatible; }
+                if (!protect) { break; }
+
+                // Validate the actual restore before touching any point. The safety copy changes
+                // the commit, so prepare the requested point again against that new baseline.
+                StateCodec.Restore(snapshot, SaveEnvironment()).Dispose();
+                var target = SafetyPoint(point, session.ContinuePoint);
+                var saved = await CaptureAsync(session, target, automatic: false, continueHere: false);
+                if (saved != SaveStatus.Success) { return saved; }
+                protect = false;
+            } while (true);
             Install(snapshot.Configuration, () => (GridHost)StateCodec.Restore(snapshot, SaveEnvironment()));
 #if UNITY_EDITOR
             BindTrialControls(snapshot.Configuration);
@@ -183,6 +199,16 @@ namespace AiNative.Examples.GridGame.Play
                 TurnStatus = SaveStatus.Unavailable;
             }
             return SaveStatus.Success;
+        }
+
+        private static SavePoint SafetyPoint(SavePoint requested, SavePoint? previous)
+        {
+            foreach (string id in new[] { "auto", "auto-previous" })
+            {
+                var point = new SavePoint("story", id);
+                if (point.Prefix != requested.Prefix && point.Prefix != previous?.Prefix) { return point; }
+            }
+            return new SavePoint("story", "auto-safe");
         }
 
         public Task<SaveStatus> RetryPositionAsync() => RunAsync(WritePositionAsync);
@@ -217,12 +243,14 @@ namespace AiNative.Examples.GridGame.Play
         internal Task<SaveStatus> SaveOrRetryAsync()
         {
             if (PositionPending) { return RetryPositionAsync(); }
-            return _lastSave == null ? SaveTurnAsync() : SaveTurnAsync(_lastSave.Slot, _lastSave.Id);
+            return _lastSave == null ? SaveTurnAsync() : SaveTurnAsync(_lastOwner, _lastSave.Slot, _lastSave.Id);
         }
 
         private async Task<SaveStatus> SaveLatestAsync()
         {
             if (Session == null) { return SaveStatus.Success; }
+            if (!Settled) { return SaveStatus.Busy; }
+            if (_lastSave != null) { return await CaptureAsync(_lastOwner, _lastSave, automatic: false); }
             if (PositionPending)
             {
                 var status = await WritePositionAsync();
@@ -242,13 +270,18 @@ namespace AiNative.Examples.GridGame.Play
         private void RestartSafely()
         {
             if (SaveBusy) { return; }
-            if (Session == null || Frames.Presented.State.Winner.HasValue) { Restart(); return; }
+            if (Session == null || (Frames.Presented.State.Winner.HasValue && !SaveFailed && !PositionPending))
+            { Restart(); return; }
             LeaveAsync(restart: true).Forget(Debug.LogException);
         }
 
         internal void DiscardAndLeave()
         {
-            if (!SaveBusy && CanDiscard) { UiApplication.Navigate("GridGame"); }
+            if (SaveBusy || !CanDiscard) { return; }
+            if (_lastSave != null && _lastOwner?.DiscardFailed(_lastSave) != true) { return; }
+            if (_pendingPosition != null && _positionOwner?.DiscardFailed(_pendingPosition.Point) != true) { return; }
+            ResetSaveState();
+            UiApplication.Navigate("GridGame");
         }
 
         internal void ReturnToMenu()

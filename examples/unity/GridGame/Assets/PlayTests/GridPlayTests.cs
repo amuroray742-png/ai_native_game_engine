@@ -59,16 +59,29 @@ namespace AiNative.Examples.GridGame.PlayTests
             var save = _game.SaveTurnAsync(session, "play", "one");
             yield return new WaitUntil(() => save.IsCompleted);
             Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.GetAwaiter().GetResult());
+            save = _game.SaveTurnAsync(session, "story", "auto");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.GetAwaiter().GetResult());
+            var before = session!.Image;
             _game.Submit(new EndTurn(_game.Frames.Presented.State.ActiveSide));
             Assert.AreEqual(AiNative.Save.SaveStatus.Busy, _game.LoadTurnAsync(session, "play", "one").GetAwaiter().GetResult());
             _game.SecondsPerEvent = 0;
             _game.Advance();
             yield return new WaitUntil(() => _game.Frames.Presented.Tick == 1);
-            store.BeforePublish = _ => AiNative.Save.SaveStatus.InsufficientSpace;
+            var missing = _game.LoadTurnAsync(session, "play", "missing");
+            yield return new WaitUntil(() => missing.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.NotFound, missing.GetAwaiter().GetResult());
+            Assert.AreSame(before, session.Image);
+            store.BeforePublish = image => image.ParentId == before.CommitId ?
+                AiNative.Save.SaveStatus.Success : AiNative.Save.SaveStatus.InsufficientSpace;
             var load = _game.LoadTurnAsync(session, "play", "one");
             yield return new WaitUntil(() => load.IsCompleted);
             Assert.AreEqual(AiNative.Save.SaveStatus.Success, load.GetAwaiter().GetResult());
             Assert.IsTrue(_game.PositionPending);
+            Assert.AreEqual("auto", session.ContinuePoint!.Id);
+            const string last = "points/story/auto/turn";
+            Assert.IsTrue(before.Blocks[last].SameContent(session.Image.Blocks[last]));
+            Assert.IsTrue(session.Image.Blocks.ContainsKey("points/story/auto-previous/turn"));
             var installed = _game.Session;
             var retry = _game.RetryPositionAsync();
             yield return new WaitUntil(() => retry.IsCompleted);
@@ -79,7 +92,35 @@ namespace AiNative.Examples.GridGame.PlayTests
             yield return new WaitUntil(() => retry.IsCompleted);
             Assert.AreEqual(AiNative.Save.SaveStatus.Success, retry.GetAwaiter().GetResult());
             Assert.IsFalse(_game.PositionPending);
+            Assert.AreEqual("one", session.ContinuePoint!.Id);
             Assert.AreSame(installed, _game.Session);
+        }
+
+        [UnityTest]
+        public IEnumerator ExitRetriesTheOriginalFailedPointEvenWithoutAnotherTurn()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var opening = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "retry");
+            yield return new WaitUntil(() => opening.IsCompleted);
+            var session = opening.GetAwaiter().GetResult().Session!;
+            store.BeforePublish = _ => AiNative.Save.SaveStatus.InsufficientSpace;
+            var save = _game.SaveTurnAsync(session, "story", "manual");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.InsufficientSpace, save.GetAwaiter().GetResult());
+            Assert.IsTrue(_game.SaveFailed);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Busy,
+                _game.SaveTurnAsync(session, "story", "auto").GetAwaiter().GetResult());
+            store.BeforePublish = null;
+            var exit = _game.SaveBeforeExitAsync();
+            yield return new WaitUntil(() => exit.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, exit.GetAwaiter().GetResult());
+            Assert.IsFalse(_game.SaveFailed);
+            Assert.AreEqual("manual", session.ContinuePoint!.Id);
+            CollectionAssert.IsEmpty(session.DirtyKeys);
+            var close = session.CloseAsync();
+            yield return new WaitUntil(() => close.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, close.GetAwaiter().GetResult());
         }
 
         [UnitySetUp]
