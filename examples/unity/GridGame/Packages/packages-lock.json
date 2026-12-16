@@ -29,6 +29,7 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
+        "com.unity.modules.imgui": "1.0.0",
         "com.unity.modules.jsonserialize": "1.0.0",
         "com.unity.ugui": "2.0.0"
       }
@@ -67,6 +68,16 @@
       "source": "local",
       "dependencies": {
         "com.ainative.unitycore": "0.1.0",
+        "com.ainative.unitycore.assets": "0.1.0",
+        "com.cysharp.unitask": "2.5.11"
+      }
+    },
+    "com.ainative.unitycore.localization.assets": {
+      "version": "file:../../../../packages/com.ainative.unitycore.localization.assets",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.ainative.unity.localization": "0.1.0",
         "com.ainative.unitycore.assets": "0.1.0",
         "com.cysharp.unitask": "2.5.11"
       }
@@ -340,16 +351,6 @@
       "depth": 1,
       "source": "builtin",
       "dependencies": {}
-    },
-    "com.ainative.unitycore.localization.assets": {
-      "version": "file:../../../../packages/com.ainative.unitycore.localization.assets",
-      "depth": 0,
-      "source": "local",
-      "dependencies": {
-        "com.ainative.unity.localization": "0.1.0",
-        "com.ainative.unitycore.assets": "0.1.0",
-        "com.cysharp.unitask": "2.5.11"
-      }
     }
   }
 }
