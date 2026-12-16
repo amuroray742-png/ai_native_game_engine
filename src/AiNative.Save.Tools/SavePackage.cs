@@ -54,23 +54,27 @@ namespace AiNative.Save.Tools
             var opened = await ProfileSession.OpenProfileAsync(sandbox, registry, source.ProfileId).ConfigureAwait(false);
             ProfileSession session = opened.Session ?? throw new InvalidDataException(opened.Status.ToString());
             var points = session.ListPoints().OrderBy(p => p.Point.Prefix, StringComparer.Ordinal).ToArray();
-            foreach (PointSummary entry in points)
+            Task<PreparedLoad> Prepare(PointSummary? entry) =>
+                entry == null ? migration.PrepareProfileAsync(session) : migration.PrepareLoadAsync(session, entry.Point);
+            // A profile with preferences or shared progress may have no points at all.
+            PointSummary?[] scopes = points.Length == 0 ? new PointSummary?[] { null } : points;
+            foreach (PointSummary? entry in scopes)
             {
-                var check = await migration.PrepareLoadAsync(session, entry.Point).ConfigureAwait(false);
+                var check = await Prepare(entry).ConfigureAwait(false);
                 if (check.Candidate == null)
-                { throw new InvalidDataException(entry.Point.Prefix + check.Status); }
+                { throw new InvalidDataException(entry?.Point.Prefix + check.Status); }
                 if (check.Candidate.Migrated)
                 {
                     var result = await session.CommitAsync(check.Candidate.Accept()).ConfigureAwait(false);
                     if (!result.Succeeded)
-                    { throw new InvalidDataException(entry.Point.Prefix + result.Status); }
+                    { throw new InvalidDataException(entry?.Point.Prefix + result.Status); }
                 }
             }
-            foreach (PointSummary entry in points)
+            foreach (PointSummary? entry in scopes)
             {
-                var final = await migration.PrepareLoadAsync(session, entry.Point).ConfigureAwait(false);
+                var final = await Prepare(entry).ConfigureAwait(false);
                 if (final.Candidate == null || final.Candidate.Migrated)
-                { throw new InvalidDataException("Unstable migration at " + entry.Point.Prefix); }
+                { throw new InvalidDataException("Unstable migration at " + (entry?.Point.Prefix ?? "profile")); }
             }
             return Export(session.Image, game, slot, point);
         }
@@ -167,20 +171,8 @@ namespace AiNative.Save.Tools
             if (!existing.Succeeded && existing.Status != SaveStatus.NotFound)
             { throw new IOException(existing.Status.ToString()); }
             var previous = existing.Image;
-            if (previous != null)
-            {
-                foreach (var old in previous.Blocks)
-                {
-                    if (old.Key == "@schema" && old.Value.Version > registry.StructureVersion)
-                    { throw new InvalidDataException("Newer target profile"); }
-                    if (!old.Key.StartsWith(prefix, StringComparison.Ordinal) || old.Key.StartsWith("trash/", StringComparison.Ordinal))
-                    { continue; }
-                    string name = old.Key.Substring(old.Key.LastIndexOf('/') + 1);
-                    if (name == "@structure" && old.Value.Version > registry.StructureVersion ||
-                        modules.TryGetValue(name, out var module) && old.Value.Version > module.Version)
-                    { throw new InvalidDataException("Newer target data"); }
-                }
-            }
+            if (previous != null && !registry.CanOpen(previous))
+            { throw new InvalidDataException("Newer target profile"); }
             var blocks = new Dictionary<string, SaveBlock>(imported);
             if (prefix.Length > 0 && previous != null)
             {

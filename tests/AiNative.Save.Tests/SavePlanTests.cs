@@ -66,6 +66,40 @@ public class SavePlanTests
     }
 
     [Fact]
+    public async Task ScopedImportRejectsAFutureModuleInAnotherPoint()
+    {
+        var old = SaveModule<int>.Json("score", 1, SaveScope.Point, x => x >= 0);
+        var future = SaveModule<int>.Json("score", 2, SaveScope.Point, x => x >= 0);
+        var registry = new SaveRegistry(old);
+        var source = (await ProfileSession.CreateProfileAsync(_store, registry, "source")).Session!;
+        var target = (await ProfileSession.CreateProfileAsync(_store, new SaveRegistry(future), "target")).Session!;
+        Assert.True((await source.CommitAsync(source.Begin(new SavePoint("story", "a")).Set(old, 1))).Succeeded);
+        Assert.True((await target.CommitAsync(target.Begin(new SavePoint("story", "b")).Set(future, 2))).Succeeded);
+        byte[] pack = SavePackage.Export(source.Image, "game", "story", "a");
+        Assert.Throws<InvalidDataException>(() => SavePackage.Preview(pack, "game", _store, "target", registry, _ => true));
+        Assert.Equal(target.Image.CommitId, _store.Read("target").CommitId);
+    }
+
+    [Fact]
+    public async Task PreferenceOnlyExportMigratesWithoutAddingAPoint()
+    {
+        var old = SaveModule<int>.Json("language", 1, SaveScope.Preference, x => x > 0);
+        var next = SaveModule<int>.Json("language", 2, SaveScope.Preference, x => x > 0);
+        var registry = new SaveRegistry(next);
+        var source = (await ProfileSession.CreateProfileAsync(_store, new SaveRegistry(old), "source")).Session!;
+        var scope = new SavePoint("unused", "unused");
+        Assert.True((await source.CommitAsync(source.Begin(scope).Set(old, 1))).Succeeded);
+        var plan = new MigrationPlan().Upgrade(next, 1, _ => next.Encode(2).CopyBytes());
+        byte[] pack = await SavePackage.ExportCurrentAsync(source.Image, "game", registry, plan);
+        Assert.True(SavePackage.Preview(pack, "game", _store, "copy", registry, _ => true).Apply().Succeeded);
+        var copy = (await ProfileSession.OpenProfileAsync(_store, registry, "copy")).Session!;
+        Assert.Empty(copy.ListPoints());
+        Assert.Equal(2, copy.Read(scope, next));
+        Assert.Equal(1, source.Read(scope, old));
+        Assert.Equal(source.Image.CommitId, _store.Read("source").CommitId);
+    }
+
+    [Fact]
     public async Task MixedHistoryRoundTripsFromAnIsolatedCopy()
     {
         var first = new SavePoint("story", "a");
