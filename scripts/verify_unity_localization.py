@@ -38,7 +38,7 @@ def verify(output, benchmark=False):
     project = copy_verification_project(ROOT / 'examples/unity/AssetsDemo', workspace)
     manifest = project / 'Packages/manifest.json'
     data = json.loads(manifest.read_bytes())
-    packages = ['com.ainative.unity.localization', 'com.ainative.unitycore.localization',
+    packages = ['com.ainative.unity.localization', 'com.ainative.unitycore.localization.assets',
                 'com.ainative.unity.input', 'com.ainative.unity.input.ui', 'com.ainative.unity.localization.tmp',
                 'com.ainative.unity.localization.toolkit', 'com.ainative.unity.localization.input']
     for name in packages:
@@ -78,7 +78,7 @@ def verify(output, benchmark=False):
         name='LocalizationAcceptance', overrideReferences=True,
         precompiledReferences=['AiNative.Localization.dll', 'nunit.framework.dll'], includePlatforms=['Editor'], optionalUnityReferences=['TestAssemblies'],
         references=['AiNative.Unity.Localization', 'AiNative.Unity.Localization.Editor', 'AiNative.UnityCore',
-                    'AiNative.UnityCore.Assets', 'AiNative.UnityCore.Assets.Editor', 'AiNative.UnityCore.Localization',
+                    'AiNative.UnityCore.Assets', 'AiNative.UnityCore.Assets.Editor', 'AiNative.UnityCore.Localization.Assets',
                     'UnityEngine.UI', 'UniTask']))
     write_json(project / 'Assets/LocProbe.json', dict(FormatVersion=2, Languages=['zh-CN', 'en'], Rows=[
         dict(Key='StartupRetry', Values=['重试', 'Retry']),

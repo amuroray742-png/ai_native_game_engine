@@ -7,7 +7,7 @@ using AiNative.Unity.Localization.Editor;
 using AiNative.UnityCore;
 using AiNative.UnityCore.Assets;
 using AiNative.UnityCore.Assets.Editor;
-using AiNative.UnityCore.Localization;
+using AiNative.UnityCore.Localization.Assets;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;

@@ -8,7 +8,7 @@ using AiNative.Unity.Localization;
 using AiNative.UnityCore.Assets;
 using UnityEngine;
 
-namespace AiNative.UnityCore.Localization
+namespace AiNative.UnityCore.Localization.Assets
 {
     /// <summary>由应用提供作用域。语言服务归还租约后，应用再关闭作用域。</summary>
     public static class LanguageAssets

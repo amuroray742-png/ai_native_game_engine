@@ -16,7 +16,7 @@ flowchart TD
     Tool --> Model["可选模型服务"]
     Config --> Text["纯 C# 词表与选句规则"]
     Game["游戏应用"] --> Language["Unity 语言服务"]
-    Game --> Adapter["可选 UnityCore 适配"]
+    Game --> Adapter["可选 UnityCore 本地化资源适配"]
     Adapter --> Assets["UnityCore 与 Assets"]
     Adapter --> Language
     Views["文本、字体和布局组件"] --> Language
@@ -30,7 +30,7 @@ flowchart TD
 | [AiNative.Config.Tool](../src/AiNative.Config.Tool/LocalizationBuild.cs) | 统一读取 Excel、生成模板、定位单元格、校验并写回。复用已有 Open XML 依赖。保留 [Python 准备入口](../scripts/localization.py)，从同一份签名描述生成 C#。 |
 | 拟新增的本地化开发工具 | 管理候选、记忆、审核、质量报告和模型预算。通过配置工具操作工作簿。命令行和 Unity 窗口共享行为，模型适配和凭据仅在开发机使用。 |
 | [Unity 语言服务](../packages/com.ainative.unity.localization/Runtime/GameLanguage.cs) | 每个游戏应用各持有一个实例，负责当前语言、显示版本、绑定通知与偏好。应用可在 Core 启动前直接创建。 |
-| 可选 UnityCore 适配 | 连接 [Assets](unitycore-assets.md) 和语言服务，管理业务资源租约。复用已有实例，Core 重启只重新绑定业务资源。未接入 UnityCore 的宿主可显式提供已读入的业务词表。 |
+| [可选的 UnityCore 本地化资源适配包](../packages/com.ainative.unitycore.localization.assets/package.json) | [LanguageAssets](../packages/com.ainative.unitycore.localization.assets/Runtime/LanguageAssets.cs) 连接 [Assets](unitycore-assets.md) 和语言服务，管理业务资源租约。复用已有语言实例，Core 重启只重新绑定业务资源。未接入 UnityCore 的宿主可显式提供已读入的业务词表。 |
 | UI 与 Input 适配 | uGUI、TMP、UI Toolkit 及自定义组件分别处理显示。独立的按键提示适配器监听设备与绑定变化。基础库不反向引用这些模块。 |
 
 组件接管的静态标签由组件刷新。动态标签由程序提供值和键，同一标签只有一个最终写入者。界面首次绑定和缓存恢复时主动显示最新内容，暂停、释放时分别解除订阅。窗口关闭后不保留已销毁控件。文案变化只影响表现，服务器、输入命令、快照、回放和对局配置摘要保持原有契约。

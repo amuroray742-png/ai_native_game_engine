@@ -124,8 +124,10 @@ python3 scripts/server/verify_physics_clients.py --arena --run-id localization-a
 
 1. 创建带 StartupWindow 的预制体。在 Resources 中用 Create → Localization → Startup Resources 登记预制体、内置词表、语言顺序和可选字体、图片。字体按语言顺序配置。BusinessFolders 声明只能由业务资源提供的目录。构建检查会沿 Unity 资源依赖阻止从内置窗口引用这些目录。
 2. 应用先以 `settings.CreateLanguage(game, policy)` 创建唯一实例，再以 `settings.Show(language, retry)` 打开窗口。StartupLanguage 依次检查指定值、保存值、宿主提供的系统语言及其地区映射、可用父语言和默认语言。加载中调用 Progress，失败调用 Fail。配置自身损坏时用 `StartupResources.Emergency(code, retry)` 显示独立提示。
-3. 可选包 [UnityCore 本地化](../packages/com.ainative.unitycore.localization/package.json) 使用 IAssets 实例加载，例如 `await language.LoadAsync(language.Current, LanguageAssets.From(assets, "Assets/Localization/AiNativeBusiness"))`。棋盘与球赛的业务词表是完整快照。它们传入 releaseCatalogAfterRead，复制数据后立即归还 TextAsset，字体与布局的租约仍随语言包释放。可另传字体、布局地址，地址中的 `{language}` 表示目标语言。独立宿主也可自行返回 LanguagePack。候选必须覆盖内置键及参数签名。业务键变更另由代码生成和引用检查约束。
+3. 使用 UnityCore Assets 的项目可安装 [`com.ainative.unitycore.localization.assets`](../packages/com.ainative.unitycore.localization.assets/package.json)。等 `IAssets` 就绪后，在原有语言实例上调用 `await language.LoadAsync(language.Current, LanguageAssets.From(assets, "Assets/Localization/AiNativeBusiness"))`。棋盘与球赛的业务词表是完整快照。它们传入 `releaseCatalogAfterRead: true`，复制数据后立即归还 TextAsset，字体与布局的租约仍随语言包释放。可另传字体、布局地址，地址中的 `{language}` 表示目标语言。独立宿主也可自行返回 LanguagePack。候选必须覆盖内置键及参数签名。业务键变更另由代码生成和引用检查约束。
 4. 加载成功才关闭窗口。缓存容量 CacheCapacity 默认 0。取消、过期或验证失败会释放候选。旧包在 Changed 通知后归还。先解绑业务界面，再调用 ReturnToStartup 并关闭 Assets 作用域。应用退出时 Dispose。没有更新服务器或独立客户端热更新。
+
+已有项目升级这个适配包时，在 [manifest.json](../examples/unity/GridGame/Packages/manifest.json) 中将包名和本地目录名都改为 `com.ainative.unitycore.localization.assets`，让 Unity 刷新 `packages-lock.json`。按名称引用程序集的 [.asmdef](../examples/unity/GridGame/Assets/Play/GridGame.Play.asmdef) 和 C# 的 `using` 都改用 `AiNative.UnityCore.Localization.Assets`。程序集 GUID 保持不变。只使用基础包 `com.ainative.unity.localization` 的项目无需迁移。
 
 可用 `python3 scripts/verify_unity_localization.py --output TestResults/localization-boot` 在新目录运行隔离验收。包含真实预制体构建检查、Assets 编辑器模式下失败后重试，以及两种 Domain Reload 设置下的启动、乱序完成和资源释放测试。
 
