@@ -38,6 +38,8 @@ namespace AiNative.Unity
         }
 
         public bool IsLocal => local != null;
+        public long LocalGeneration { get; private set; }
+        public long LocalRevision { get; private set; }
 
         /// <summary>Capture only between completed simulation steps, with no pending input.</summary>
         public bool TryCaptureLocal(out JsonElement state)
@@ -68,6 +70,8 @@ namespace AiNative.Unity
 
         private void InstallLocal(IHostedGame game)
         {
+            LocalGeneration++;
+            LocalRevision = 0;
             local = game;
             SetPlaying(true);
             SetInputEnabled(true);
@@ -126,6 +130,7 @@ namespace AiNative.Unity
         private void Step()
         {
             var events = local.Advance().GetProperty("events");
+            LocalRevision++;
             if (local is IPlayerGameView view) { events = view.EventsFor(0, events); }
             Present(LocalObservation(), events);
             CheckCompletion();

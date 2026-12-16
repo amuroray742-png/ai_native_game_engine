@@ -18,6 +18,10 @@ namespace GameClient
         private Text message;
         private Canvas panel;
         private bool busy;
+        private long savedRevision;
+        private long generation;
+        private SaveChange pendingPosition;
+        private Guid? pendingId;
         private static readonly SavePoint A = new SavePoint("story", "a");
         private static readonly SavePoint B = new SavePoint("story", "b");
         private static readonly SavePoint Auto = new SavePoint("story", "auto");
@@ -53,7 +57,8 @@ namespace GameClient
             AddButton("Save B", 2, () => Save(B));
             AddButton("Load B", 3, () => Load(B));
             AddButton("Continue", 4, () => Load(service.Current?.ContinuePoint));
-            message = Label(root.transform, "Save status", 5, 470);
+            AddButton("Retry", 5, Retry);
+            message = Label(root.transform, "Save status", 6, 370);
             service.SaveRequested += AutoSave;
             Run(Open).Forget(Debug.LogException);
         }
@@ -100,22 +105,36 @@ namespace GameClient
                 ? "Best " + ScoreProgress.Highest(service.Current, A) : status.ToString();
         }
 
-        private void Update() => panel.enabled = game.IsLocal;
+        private void Update()
+        {
+            panel.enabled = game.IsLocal;
+            if (generation != game.LocalGeneration)
+            {
+                generation = game.LocalGeneration;
+                savedRevision = 0;
+                pendingPosition = null;
+            }
+        }
         private void AutoSave()
         {
-            if (game.IsLocal && !busy) { Run(() => Save(Auto)).Forget(Debug.LogException); }
+            if (game.IsLocal && generation == game.LocalGeneration && game.LocalRevision > savedRevision && !busy) { Run(() => Save(Auto)).Forget(Debug.LogException); }
         }
 
         private async Task<string> Save(SavePoint point)
         {
             ProfileSession session = service.Current;
             if (session == null || !game.TryCaptureLocal(out var state)) { return "Not ready"; }
+            long sessionGeneration = game.LocalGeneration;
+            long revision = game.LocalRevision;
             int value = state.GetInt32();
             SaveChange change = ScoreProgress.Capture(session, point, value);
             SaveResult result = point == Auto ? await session.RequestAutoSave(change).Completion : await session.CommitAsync(change);
-            if (result.Status == SaveStatus.OutcomeUnknown)
+            result = await Resolve(session, result);
+            if (this == null || game.LocalGeneration != sessionGeneration) { return "Session changed"; }
+            if (result.Succeeded)
             {
-                result = await session.ResolveCommitAsync(result.CommitId);
+                savedRevision = revision;
+                pendingPosition = null;
             }
             return result.Succeeded ? "Saved " + value + "    Best " + ScoreProgress.Highest(session, point) : result.Status.ToString();
         }
@@ -124,10 +143,13 @@ namespace GameClient
         {
             ProfileSession session = service.Current;
             if (session == null || point == null || !game.IsLocal) { return "No save"; }
+            long sessionGeneration = game.LocalGeneration;
+            long revision = game.LocalRevision;
             PreparedLoad result = await ScoreProgress.Migration.PrepareLoadAsync(session, point);
             LoadCandidate candidate = result.Candidate;
             if (candidate == null) { return result.Status.ToString(); }
-            if (this == null || service.Current != session || !game.IsLocal || !candidate.IsCurrent) { return "Session changed"; }
+            if (this == null || service.Current != session || !game.IsLocal || !candidate.IsCurrent ||
+                sessionGeneration != game.LocalGeneration || revision != game.LocalRevision) { return "Session changed"; }
             int score = candidate.Get(ScoreProgress.Score);
             var config = JsonData.Write(w =>
             {
@@ -141,10 +163,43 @@ namespace GameClient
                 local.Dispose();
                 return "Session changed";
             }
-            SaveChange position = candidate.Accept().Describe(score.ToString(CultureInfo.InvariantCulture)).ContinueHere();
-            SaveResult receipt = await session.CommitAsync(position);
+            generation = game.LocalGeneration;
+            savedRevision = 0;
+            pendingPosition = candidate.Accept().Describe(score.ToString(CultureInfo.InvariantCulture)).ContinueHere();
+            SaveResult receipt = await Resolve(session, await session.CommitAsync(pendingPosition));
+            if (!receipt.Succeeded && candidate.IsCurrent)
+            {
+                pendingPosition = candidate.Accept().Describe(score.ToString(CultureInfo.InvariantCulture)).ContinueHere();
+            }
+            else { pendingPosition = null; }
             return receipt.Succeeded ? "Loaded " + score + "    Best " + candidate.Get(ScoreProgress.Best)
                 : "Loaded, continue position pending: " + receipt.Status;
+        }
+
+        private async Task<SaveResult> Resolve(ProfileSession session, SaveResult result)
+        {
+            if (result.Status == SaveStatus.OutcomeUnknown)
+            {
+                result = await session.ResolveCommitAsync(result.CommitId);
+            }
+            pendingId = session.UnresolvedCommit;
+            return result;
+        }
+
+        private async Task<string> Retry()
+        {
+            ProfileSession session = service.Current;
+            if (session == null) { return await Open(); }
+            if (pendingId.HasValue)
+            {
+                SaveResult resolved = await Resolve(session, await session.ResolveCommitAsync(pendingId.Value));
+                if (resolved.Succeeded) { pendingPosition = null; }
+                return resolved.Status.ToString();
+            }
+            if (pendingPosition == null) { return "No pending operation"; }
+            SaveResult result = await Resolve(session, await session.CommitAsync(pendingPosition));
+            pendingPosition = null;
+            return result.Status.ToString();
         }
 
         private void OnDestroy()
