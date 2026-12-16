@@ -101,6 +101,12 @@ public sealed partial class StorageTests : IDisposable
         ProfileSession after = reopened.Session!;
         Assert.Equal(expected, after.Read(Point, Score));
         Assert.Null(store.PendingCommit("p"));
+        if (stop == PublishStage.BeforePublish)
+        {
+            var stale = new ProfileImage("p", interruptedId.Value, after.Image.CommitId, after.Image.Revision + 1, after.Image.Blocks);
+            Assert.Equal(SaveStatus.Conflict, store.Publish(stale, Durability.Normal, default).Status);
+            Assert.Equal(SaveStatus.NotFound, store.ResolveCommit("p", interruptedId.Value).Status);
+        }
         Assert.True((await after.CommitAsync(after.Begin(Point).Set(Score, 10))).Succeeded);
         SaveResult verified = await after.ResolveCommitAsync(interruptedId.Value);
         Assert.Equal(stop == PublishStage.Published ? SaveStatus.Success : SaveStatus.NotFound, verified.Status);

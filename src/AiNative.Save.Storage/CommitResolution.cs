@@ -107,6 +107,12 @@ namespace AiNative.Save.Storage
             }
         }
 
+        private static bool WasUnpublished(string dir, Guid id)
+        {
+            string failed = Path.Combine(dir, "unpublished");
+            return File.Exists(failed) && ReadIntent(failed).Id == id;
+        }
+
         /// <summary>独占租约中按提交身份核对。未查到历史不会被当成未发布。</summary>
         public SaveResult ResolveCommit(string profileId, Guid commitId)
         {
@@ -128,8 +134,7 @@ namespace AiNative.Save.Storage
                         return new SaveResult(VerifiedCandidate(dir, profileId, saved.Id, saved.Hash).Open(dir));
                     }
                 }
-                string failed = Path.Combine(dir, "unpublished");
-                if (File.Exists(failed) && ReadIntent(failed).Id == commitId)
+                if (WasUnpublished(dir, commitId))
                 {
                     return new SaveResult(SaveStatus.NotFound, commitId);
                 }

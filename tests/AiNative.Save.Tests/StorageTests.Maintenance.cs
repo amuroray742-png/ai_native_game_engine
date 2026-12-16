@@ -93,6 +93,53 @@ public sealed partial class StorageTests
     }
 
     [Fact]
+    public async Task CollectionPreservesLiveObjectsWithCaseInsensitiveNames()
+    {
+        var store = new FileSaveStore(_root);
+        await WriteScores(store, 7, 8, 9);
+        string original = Block(9);
+        string lower = Path.Combine(Folder, Path.GetFileName(original).ToLowerInvariant());
+        File.Move(original, original + ".temp");
+        File.Move(original + ".temp", lower);
+        if (!File.Exists(original))
+        {
+            // On case-sensitive volumes the original reference really is missing.
+            Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+            Assert.ThrowsAny<IOException>(() => store.Collect("p"));
+            Assert.True(File.Exists(lower));
+            return;
+        }
+        Assert.True(store.Read("p").Succeeded);
+        store.Collect("p");
+        var read = store.Read("p");
+        Assert.Equal(SaveStatus.Success, read.Status);
+        Assert.Equal(9, Score.Decode(read.Image!.Blocks[Score.Key(Point)]));
+    }
+
+    [Fact]
+    public async Task RepeatedBackupExtendsExpiryAndNeverShortensPermanentProtection()
+    {
+        DateTimeOffset now = DateTimeOffset.UnixEpoch;
+        var store = new FileSaveStore(_root, policy: new StoragePolicy(backupRetention: TimeSpan.FromDays(1)),
+            utcNow: () => now);
+        await WriteScores(store, 7);
+        store.CreateBackup("p");
+        now = now.AddDays(2);
+        store.CreateBackup("p");
+        store.Collect("p");
+        Assert.Single(store.InspectRecovery("p"), option => option.Independent);
+        now = now.AddDays(1);
+        store.Collect("p");
+        Assert.DoesNotContain(store.InspectRecovery("p"), option => option.Independent);
+        store.CreateBackup("p");
+        new FileSaveStore(_root).CreateBackup("p");
+        store.CreateBackup("p");
+        now = now.AddDays(2);
+        store.Collect("p");
+        Assert.Single(store.InspectRecovery("p"), option => option.Independent);
+    }
+
+    [Fact]
     public async Task HeldLeaseOrDamagedEvidenceProtectsObjectsAndDoesNotUndoANewCommit()
     {
         var store = new FileSaveStore(_root, policy: new StoragePolicy(1));

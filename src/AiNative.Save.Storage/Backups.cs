@@ -42,7 +42,9 @@ namespace AiNative.Save.Storage
             }
             SaveManifest current = Current(dir, profileId) ?? throw new FileNotFoundException();
             current.Open(dir);
-            if (!EnsureSpace(dir, 0, current, current))
+            long renewalBytes = _policy.BackupRetention.HasValue &&
+                File.Exists(Path.Combine(BackupDirectory(dir, current), "expires")) ? 128 : 0;
+            if (!EnsureSpace(dir, renewalBytes, current, current))
             {
                 throw new IOException("Insufficient space for an independent backup.", unchecked((int)0x80070070));
             }
@@ -55,18 +57,14 @@ namespace AiNative.Save.Storage
             Directory.CreateDirectory(path);
             string head = Path.Combine(path, "head-0");
             string expires = Path.Combine(path, "expires");
-            if (!File.Exists(head))
+            bool creating = !File.Exists(head);
+            if (creating)
             {
                 foreach (string key in current.References.Distinct())
                 {
                     WriteObject(path, key, File.ReadAllBytes(Path.Combine(dir, key)));
                 }
                 ReplaceHead(path, current.Hash, 0);
-                if (!protect && _policy.BackupRetention.HasValue)
-                {
-                    long deadline = _utcNow().Add(_policy.BackupRetention.Value).ToUnixTimeMilliseconds();
-                    File.Move(WriteTemp(path, ExpiryRecord(current, deadline)), expires);
-                }
             }
             SaveManifest copy = ReadHead(head, path, current.ProfileId);
             if (copy.Hash != current.Hash)
@@ -74,10 +72,18 @@ namespace AiNative.Save.Storage
                 throw new InvalidDataException("Backup identity mismatch.");
             }
             copy.Open(path);
-            if (protect)
+            if (protect || !_policy.BackupRetention.HasValue)
             {
-                // 同一份手动备份在升级保护后不再随原期限淘汰。旧版没有期限的备份也保留。
                 File.Delete(expires);
+            }
+            else if (creating || File.Exists(expires))
+            {
+                // 续期只延长已有期限。没有到期标记的永久副本不能降级为限时副本。
+                long deadline = _utcNow().Add(_policy.BackupRetention.Value).ToUnixTimeMilliseconds();
+                if (creating || deadline > ReadExpiry(current, expires))
+                {
+                    InstallFile(WriteTemp(dir, ExpiryRecord(current, deadline)), expires);
+                }
             }
         }
 
@@ -86,6 +92,18 @@ namespace AiNative.Save.Storage
             string value = deadline.ToString(CultureInfo.InvariantCulture);
             string check = SaveManifest.Digest(Encoding.ASCII.GetBytes(backup.Hash + "/" + value));
             return Encoding.ASCII.GetBytes(value + "/" + check);
+        }
+
+        private static long ReadExpiry(SaveManifest backup, string expires)
+        {
+            byte[] record = File.ReadAllBytes(expires);
+            string text = Encoding.ASCII.GetString(record).Split('/')[0];
+            if (!long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long deadline) ||
+                !record.SequenceEqual(ExpiryRecord(backup, deadline)))
+            {
+                throw new InvalidDataException("Backup retention could not be verified.");
+            }
+            return deadline;
         }
 
         private IEnumerable<string> ExpiredBackups(string dir, string profileId, SaveManifest? protect)
@@ -103,14 +121,11 @@ namespace AiNative.Save.Storage
                     throw new InvalidDataException("Cannot retire a linked backup.");
                 }
                 SaveManifest backup = ReadHead(Path.Combine(path, "head-0"), path, profileId);
-                byte[] record = File.ReadAllBytes(expires);
-                string text = Encoding.ASCII.GetString(record).Split('/')[0];
-                if (BackupDirectory(dir, backup) != path ||
-                    !long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long deadline) ||
-                    !record.SequenceEqual(ExpiryRecord(backup, deadline)))
+                if (BackupDirectory(dir, backup) != path)
                 {
-                    throw new InvalidDataException("Backup retention could not be verified.");
+                    throw new InvalidDataException("Backup identity mismatch.");
                 }
+                long deadline = ReadExpiry(backup, expires);
                 now ??= _utcNow().ToUnixTimeMilliseconds();
                 if (deadline > now.Value)
                 {

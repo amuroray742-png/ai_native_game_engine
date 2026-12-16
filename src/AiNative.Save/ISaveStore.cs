@@ -88,6 +88,10 @@ namespace AiNative.Save
                 {
                     return new SaveResult(SaveStatus.Busy, candidate.CommitId);
                 }
+                if (_unpublished.TryGetValue(candidate.ProfileId, out Guid failed) && failed == candidate.CommitId)
+                {
+                    return new SaveResult(SaveStatus.Conflict, candidate.CommitId);
+                }
                 if (status == SaveStatus.OutcomeUnknown)
                 {
                     _pending.Add(candidate.ProfileId, candidate.CommitId);

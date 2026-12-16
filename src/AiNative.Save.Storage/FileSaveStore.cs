@@ -170,7 +170,8 @@ namespace AiNative.Save.Storage
                     return new SaveResult(SaveStatus.Busy, candidate.CommitId);
                 }
                 SaveManifest? parent = Current(dir, candidate.ProfileId);
-                if ((parent?.CommitId ?? Guid.Empty) != candidate.ParentId ||
+                if (WasUnpublished(dir, candidate.CommitId) ||
+                    (parent?.CommitId ?? Guid.Empty) != candidate.ParentId ||
                     (parent?.Revision ?? 0) != candidate.Revision - 1)
                 {
                     return new SaveResult(SaveStatus.Conflict);

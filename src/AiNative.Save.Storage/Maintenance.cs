@@ -111,7 +111,8 @@ namespace AiNative.Save.Storage
 
         private static HashSet<string> LiveObjects(string dir, SaveManifest latest)
         {
-            var live = new HashSet<string>(StringComparer.Ordinal);
+            // 文件系统可能保留文件名大小写，却允许同一散列以不同大小写打开。
+            var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (SaveManifest manifest in History(dir, latest))
             {
                 manifest.Open(dir);
