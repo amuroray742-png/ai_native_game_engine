@@ -1,0 +1,188 @@
+"""Validate stored release evidence against one source commit and selected platforms."""
+import hashlib
+import json
+import math
+import re
+import subprocess
+import uuid
+import xml.etree.ElementTree as ET
+
+from verify_save_history import FIXTURES
+
+
+TARGETS = ("windows-x64", "macos-arm64", "linux-x64", "android", "ios")
+REQUIRED = ("framework.txt", "editor.xml", "timing.json", "upgrade.log", "restart.log", "timing.log",
+            "ordinary/assemblies.txt", "acceptance/assemblies.txt", "ordinary/launch.log",
+            "ordinary/manifest.json", "ordinary/head-1", "ordinary/build.json", "acceptance/build.json")
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def revision(folder):
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=folder, text=True).strip()
+
+
+def timing_report(folder):
+    timing = json.loads((folder / "timing.json").read_bytes())
+    measured = [json.loads(line[10:]) for line in (folder / "timing.log").read_text(errors="replace").splitlines()
+                if line.startswith("SAVE_PERF ")]
+    if not isinstance(timing, list) or any(not isinstance(item, dict) for item in timing) or measured != timing:
+        raise ValueError("Timing rows must match Player output")
+    if [item["mode"] for item in timing] != ["full", "incremental"] or any(item["samples"] != 200 for item in timing):
+        raise ValueError("Invalid timings")
+    for item in timing:
+        for key in ("captureMs", "endToEndMs", "applyMs", "captureAllocationBytes"):
+            values = item[key]
+            if (not isinstance(values, list) or len(values) != 3 or
+                    any(type(x) not in (float, int) or not math.isfinite(x) for x in values) or sorted(values) != values):
+                raise ValueError("Invalid percentiles for " + key)
+            if key == "captureAllocationBytes" and values[0] <= 0:
+                item[key] = None
+            elif values[0] < 0 or values[1] == 0:
+                raise ValueError("Invalid timing for " + key)
+        for key in ("queueDepth", "writeBytes", "sampledManagedPeakBytes"):
+            if type(item[key]) is not int or item[key] < 0 or (key != "queueDepth" and not item[key]):
+                raise ValueError("Invalid counter " + key)
+        item["withinObservationTargets"] = (item["captureMs"][1] <= 2 and item["applyMs"][1] <= 2
+                                            and item["endToEndMs"][1] <= 250)
+    return timing
+
+
+def player_report(project):
+    archived = (project / "framework.txt").is_file()
+    folder = project if archived else project / "TestResults"
+    if archived:
+        index = json.loads((folder / "archive.json").read_bytes())
+        for name in REQUIRED:
+            if index.get(name) != digest(folder / name):
+                raise ValueError("Missing or changed Player evidence " + name)
+    cases = ET.parse(folder / "editor.xml").findall(".//test-case")
+    if not {"LaunchWithReload", "LaunchWithoutReload"} <= {c.get("name") for c in cases if c.get("result") == "Passed"}:
+        raise ValueError("Missing Editor launch evidence")
+    identities = {}
+    for build in ("ordinary", "acceptance"):
+        inventory = folder / build / "assemblies.txt"
+        names = inventory.read_text().splitlines()
+        if "AiNative.Save.dll" not in names or any(n.endswith((".Tools.dll", ".Editor.dll")) for n in names if "Save" in n):
+            raise ValueError("Player assembly isolation")
+        result = json.loads((folder / build / "build.json").read_bytes())
+        if (result["kind"] != build or result["target"] != "windows-x64" or result["probe"] is not (build == "acceptance")
+                or result["inventory"] != digest(inventory) or not re.fullmatch("[0-9a-f]{64}", result["assembly"])
+                or not re.fullmatch("[0-9a-f]{64}", result["executable"])):
+            raise ValueError("Wrong build identity for " + build)
+        if not archived and (result["assembly"] != digest(folder / build / "GameAssembly.dll")
+                             or result["executable"] != digest(folder / build / "Game.exe")):
+            raise ValueError("Changed Player binaries")
+        identities[build] = result["assembly"]
+    if identities["ordinary"] == identities["acceptance"]:
+        raise ValueError("The ordinary and acceptance builds must be distinct")
+    ordinary = folder / "ordinary"
+    launch = (ordinary / "launch.log").read_text(errors="replace")
+    manifest = ordinary / "manifest.json"
+    commit = json.loads(manifest.read_bytes())
+    key = digest(manifest).upper().encode()
+    if ("Initialize engine version" not in launch or "SAVE_CODEC_OK" in launch or "Unhandled Exception" in launch
+            or commit["profile"] != "player" or commit["revision"] != 1 or not uuid.UUID(commit["id"]).int
+            or (ordinary / "head-1").read_bytes() != key + hashlib.sha256(key).hexdigest().upper().encode()):
+        raise ValueError("Ordinary Player startup or initial profile failed")
+    hits = {"upgrade": ["Load A", "Add point", "Save A"], "restart": ["Continue", "Load B"], "timing": []}
+    for phase, expected in hits.items():
+        text = (folder / f"{phase}.log").read_text(errors="replace")
+        if ("SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text or
+                [line[9:] for line in text.splitlines() if line.startswith("SAVE_HIT ")] != expected):
+            raise ValueError("Missing Player evidence for " + phase)
+        if phase == "upgrade" and "SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json") not in text:
+            raise ValueError("Player used a different historical sample")
+    sha = (project / "framework.txt").read_text().strip() if archived else revision(project / "Framework")
+    return {"revision": sha, "modes": ["reload-on", "reload-off"], "builds": list(identities),
+            "assemblies": identities, "ordinaryCommit": commit["id"], "timing": timing_report(folder)}
+
+
+def check_observation(name, record):
+    if name in ("suspend", "terminate", "power-loss"):
+        if (not uuid.UUID(record["acknowledged"]).int or record["reopened"] != record["acknowledged"]
+                or record["awards"] != 1 or type(record["awards"]) is not int):
+            raise ValueError("Progress or reward mismatch for " + name)
+        if name == "power-loss" and record["durability"] != "Strong":
+            raise ValueError("Power-loss evidence must use Strong")
+    elif name == "disk-full":
+        if (record["status"] != "InsufficientSpace" or record["injected"] is not False
+                or not uuid.UUID(record["before"]).int or record["reopened"] != record["before"]
+                or not uuid.UUID(record["retry"]).int or record["retry"] == record["before"]):
+            raise ValueError("Expected a real full volume, intact original and successful retry")
+    elif name == "player":
+        if (record["ordinaryStarted"] is not True or record["toolsPresent"] is not False
+                or record["probePresent"] is not False or record["restart"] != {"a": 8, "b": 12, "best": 12, "continue": "story/a"}):
+            raise ValueError("Incomplete Player round trip")
+    elif name == "allocation":
+        for mode in ("full", "incremental"):
+            values = record[mode]
+            if (not isinstance(values, list) or len(values) != 200 or not any(values)
+                    or any(type(x) is not int or x < 0 for x in values)):
+                raise ValueError("Expected 200 measured allocation samples for " + mode)
+
+
+def device_records(folder, report, target, checks, expected_build):
+    results = {}
+    build = expected_build
+    for name in checks:
+        if not folder or not (folder / target / (name + ".json")).is_file():
+            report["unverified"].append(f"{target}/{name}")
+            continue
+        directory = folder / target
+        path = directory / (name + ".json")
+        info = json.loads(path.read_bytes())
+        if (info["target"] != target or info["check"] != name or info["revision"] != report["commit"]
+                or not isinstance(info["device"], str) or not info["device"].strip()
+                or not re.fullmatch("[0-9a-f]{64}", info["assembly"])):
+            raise ValueError(f"Mismatched device or revision in {path}")
+        artifact = directory / (name + ".log")
+        if not artifact.stat().st_size or digest(artifact) != info["logSha256"]:
+            raise ValueError(f"Changed device log {artifact}")
+        if name != "allocation":
+            build = build or info["assembly"]
+            if info["assembly"] != build:
+                raise ValueError("Inconsistent release build for " + target)
+        elif info["assembly"] != report["windowsPlayer"]["assemblies"]["acceptance"]:
+            raise ValueError("Allocation trace is not from the measured build")
+        check_observation(name, info["observed"])
+        results[name] = dict(info, recordSha256=digest(path))
+    return results
+
+
+def assess(report, project, targets, durability, devices):
+    report["targets"] = list(dict.fromkeys(targets or ["windows-x64"]))
+    report["durability"] = durability
+    report["deviceEvidence"] = {}
+    if project:
+        evidence = player_report(project.resolve())
+        report["windowsPlayer"] = evidence
+        if evidence["revision"] != report["commit"]:
+            report["unverified"].append("Windows Player tested at a different revision")
+        for row in evidence["timing"]:
+            if not row["withinObservationTargets"]:
+                report.setdefault("performanceWarnings", []).append("Windows P95 observation target exceeded for " + row["mode"])
+        if any(row["captureAllocationBytes"] is None for row in evidence["timing"]):
+            report["deviceEvidence"]["windows-benchmark"] = device_records(
+                devices, report, "windows-x64", ["allocation"], None)
+    else:
+        report["unverified"].append("Windows Editor and Windows IL2CPP baseline require --player-project")
+    if durability == "strong":
+        # The two current store implementations reject Strong before publishing.
+        report["unverified"].append("The current stores reject Durability.Strong")
+    else:
+        report["skipped"].append("Strong durability and controlled power loss are outside this normal-save claim")
+    for target in report["targets"]:
+        checks = ["disk-full", "suspend", "terminate"]
+        if durability == "strong":
+            checks.append("power-loss")
+        build = None
+        if target != "windows-x64":
+            checks.append("player")
+        elif project:
+            build = report["windowsPlayer"]["assemblies"]["ordinary"]
+        report["deviceEvidence"][target] = device_records(devices, report, target, checks, build)
+    report["skipped"].extend("Not targeted: " + target for target in TARGETS if target not in report["targets"])

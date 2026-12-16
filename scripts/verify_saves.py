@@ -1,7 +1,6 @@
 """Create an auditable save regression report. Release exits 2 when platform evidence is incomplete."""
 import argparse
 import json
-import math
 from pathlib import Path
 import platform
 import subprocess
@@ -9,6 +8,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 from verify_save_history import verify as verify_history
+from save_release import TARGETS, assess, revision
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,47 +17,6 @@ RUNNER = ROOT / "examples/AiNative.Examples.Runner/bin/Debug/net10.0/AiNative.Ex
 
 def dump(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-
-def revision(folder):
-    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=folder, text=True).strip()
-
-
-def player_report(project):
-    archived = (project / "framework.txt").is_file()
-    folder = project if archived else project / "TestResults"
-    cases = ET.parse(folder / "editor.xml").findall(".//test-case")
-    if not {"LaunchWithReload", "LaunchWithoutReload"} <= {c.get("name") for c in cases if c.get("result") == "Passed"}:
-        raise ValueError("Missing Editor launch evidence")
-    for build in ("ordinary", "acceptance"):
-        inventory = (folder / build / "assemblies.txt").read_text().splitlines()
-        if "AiNative.Save.dll" not in inventory or any(n.endswith((".Tools.dll", ".Editor.dll")) for n in inventory if "Save" in n):
-            raise ValueError("Player assembly isolation")
-    for phase in ("upgrade", "restart", "timing"):
-        text = (folder / f"{phase}.log").read_text(errors="replace")
-        if "SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text:
-            raise ValueError("Missing Player evidence for " + phase)
-    timing = json.loads((folder / "timing.json").read_bytes())
-    if not isinstance(timing, list) or any(not isinstance(item, dict) for item in timing):
-        raise ValueError("Expected timing rows")
-    if [item["mode"] for item in timing] != ["full", "incremental"] or any(item["samples"] != 200 for item in timing):
-        raise ValueError("Invalid timings")
-    for item in timing:
-        for key in ("captureMs", "endToEndMs", "applyMs", "captureAllocationBytes"):
-            values = item[key]
-            if (not isinstance(values, list) or len(values) != 3 or
-                    any(type(x) not in (float, int) or not math.isfinite(x) for x in values) or sorted(values) != values):
-                raise ValueError("Invalid percentiles for " + key)
-            if key == "captureAllocationBytes" and values[0] <= 0:
-                item[key] = None
-            elif values[0] < 0:
-                raise ValueError("Negative timing")
-        for key in ("queueDepth", "writeBytes", "sampledManagedPeakBytes"):
-            if type(item[key]) is not int or item[key] < 0 or (key == "writeBytes" and not item[key]):
-                raise ValueError("Invalid counter " + key)
-    sha = (project / "framework.txt").read_text().strip() if archived else revision(project / "Framework")
-    return {"revision": sha, "modes": ["reload-on", "reload-off"],
-            "builds": ["ordinary", "acceptance"], "timing": timing}
 
 
 def run(args):
@@ -120,22 +79,15 @@ def run(args):
             pairs = sum(s.get("id", "").startswith("pair-") for s in extra)
             mutations = sum(s.get("id", "").startswith("mutation-") for s in extra)
             report["tests"]["samples"].update({"fixed": len(original), "pairwise": pairs, "mutations": mutations})
-            if samples[:len(original)] != original or len(original) != 7 or pairs != 14 or mutations != 32:
+            fixed_ids = {sample["id"] for sample in original}
+            required = {"v1-a", "v1-b", "played", "future", "broken", "negative", "max"}
+            if (samples[:len(original)] != original or len(fixed_ids) != len(original) or not required <= fixed_ids
+                    or pairs != 14 or mutations != 32):
                 report["failures"].append("Incomplete batch")
         if args.level in ("Full", "Release"):
             report["tests"]["history"] = verify_history(output / "history", RUNNER)
         if args.level == "Release":
-            if args.player_project:
-                evidence = player_report(args.player_project.resolve())
-                report["windowsPlayer"] = evidence
-                if evidence["revision"] != report["commit"]:
-                    report["unverified"].append("Windows Player tested at a different revision")
-                if any(r["captureAllocationBytes"] is None for r in evidence["timing"]):
-                    report["unverified"].append("IL2CPP managed allocation counter unavailable")
-            else:
-                report["unverified"].append("Windows Editor and Windows x64 IL2CPP need --player-project")
-            report["unverified"] += ["Physical full volume and controlled power loss", "Target device suspension and termination",
-                                     "Android and iOS devices", "macOS and Linux Players", "Strong durability unsupported"]
+            assess(report, args.player_project, args.target, args.durability, args.device_evidence)
         else:
             report["skipped"].append("Release platform evidence")
         if report["failures"]:
@@ -146,7 +98,7 @@ def run(args):
         report["result"] = "passed"
         report["releaseReady"] = args.level == "Release" and not args.replay
         return 0
-    except (OSError, ValueError, KeyError, TypeError, OverflowError, ET.ParseError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError, ET.ParseError, subprocess.SubprocessError) as error:
         report["failures"].append(str(error))
         return 1
     finally:
@@ -163,7 +115,12 @@ if __name__ == "__main__":
     parser.add_argument("--no-build", action="store_true")
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--player-project", type=Path)
+    parser.add_argument("--target", action="append", choices=TARGETS)
+    parser.add_argument("--durability", default="normal", choices=("normal", "strong"))
+    parser.add_argument("--device-evidence", type=Path)
     args = parser.parse_args()
+    if args.level != "Release" and (args.target or args.device_evidence or args.player_project or args.durability != "normal"):
+        parser.error("Platform and durability evidence is only evaluated for Release")
     if args.level != "Quick" and (args.replay or args.cases.resolve() != ROOT / "examples/data/save-cases.jsonl"):
         parser.error("Only Quick allows targeted replay or custom cases")
     sys.exit(run(args))

@@ -46,7 +46,7 @@ jobs:
         run: python scripts/check_architecture.py
       - name: Check reference boundaries and reject invalid Unity bridges
         working-directory: scripts
-        run: python -m unittest -v test_check_architecture test_unity_physics test_unity_packages test_player_baseline test_input_agent
+        run: python -m unittest -v test_check_architecture test_unity_physics test_unity_packages test_player_baseline test_input_agent test_save_release
       - name: Reject masked AssetsDemo cleanup failures
         working-directory: scripts
         run: python -m unittest -v test_verify_unity_assets.InjectedFailureTests.test_inner_injection_does_not_mask_cleanup_failure
