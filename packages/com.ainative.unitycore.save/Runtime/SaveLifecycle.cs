@@ -9,6 +9,17 @@ namespace AiNative.UnityCore.Save
         private Action? _request;
         private float _interval;
         private float _next;
+        private float _earliest;
+        private bool _requested;
+
+        private void Request()
+        {
+            _requested = true;
+            if (Time.unscaledTime < _earliest) { return; }
+            _earliest = Time.unscaledTime + 1;
+            _requested = false;
+            _request?.Invoke();
+        }
 
         internal void Bind(float interval, Action request)
         {
@@ -19,21 +30,21 @@ namespace AiNative.UnityCore.Save
 
         private void Update()
         {
-            if (_interval > 0 && Time.unscaledTime >= _next)
+            if (_requested || (_interval > 0 && Time.unscaledTime >= _next))
             {
                 _next = Time.unscaledTime + _interval;
-                _request?.Invoke();
+                Request();
             }
         }
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && isActiveAndEnabled) { _request?.Invoke(); }
+            if (paused && isActiveAndEnabled) { Request(); }
         }
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused && isActiveAndEnabled) { _request?.Invoke(); }
+            if (!focused && isActiveAndEnabled) { Request(); }
         }
     }
 }

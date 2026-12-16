@@ -91,6 +91,8 @@ public sealed class QueueTests
         await other.CommitAsync(other.Begin(Point).Set(Score, 8));
         Assert.False(await loaded.IsCurrentAsync());
         Assert.False(loaded.IsCurrent);
+        Assert.Equal(SaveStatus.Conflict, await other.CloseAsync(
+            beforeClose: () => throw new InvalidOperationException(), validateReplacement: () => first.IsCurrentAsync()));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             other.CloseAsync(beforeClose: () => throw new InvalidOperationException()));
         Assert.True((await other.CommitAsync(other.Begin(Point).Set(Score, 9))).Succeeded);

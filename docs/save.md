@@ -18,6 +18,12 @@
 
 入队的失败按目标和模块保留，其他目标成功无法清除它。即使没有提前标记变化，`DirtyKeys` 和 `FlushAsync` 仍报告未写完的内容。冲突时在安全边界重新采集，不重放旧镜像。安装候选前先等待 `IsCurrentAsync()` 复查磁盘基线，返回主线程再核对本局身份。切换档案可在 `CloseAsync` 的 `beforeClose` 中同步安装候选，抛出异常会保留旧会话。
 
+## 20 主动退出与切档
+
+在 Unity 主线程订阅 `SaveBeforeExit`，由玩法在安全边界导出最后变化。主动离场可先调用 `FlushBeforeExitAsync`，失败时保留现场。支持取消退出的 Player 使用 `Application.wantsToQuit` 等待采集和落盘，失败发出 `ExitBlocked`，玩家明确放弃才能调用 `DiscardAndQuit`。平台强制终止、Editor 停止和系统挂起仍依靠已发布进度。定时与失焦通知合并，最小间隔一秒。
+
+切档使用 `OpenAsync` 的 prepare 异步准备数据，在旧会话完成写入后调用 install 同步安装。失败由玩法撤回界面修改，旧会话仍可用。同 ID 重试也要检查注册表与验证器。普通档案无法打开时可先检查恢复来源，玩家确认回退影响后才使用 `RestoreConfirmedAsync`。
+
 ## 01 档案与内存存储
 
 游戏显式声明模块的稳定标识、数据版本和归属。普通 JSON 支持公开字段与属性。裁剪环境优先使用显式编解码器。标识使用小写 ASCII 字母、数字、短横线和下划线，最长 80 字符。下列示例从空内存创建档案，已有档案用 `OpenProfileAsync`，只在明确返回 `NotFound` 时创建。

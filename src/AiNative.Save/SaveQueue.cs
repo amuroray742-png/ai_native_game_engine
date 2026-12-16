@@ -318,7 +318,8 @@ namespace AiNative.Save
             }
         }
 
-        public async Task<SaveStatus> CloseAsync(bool discardUnsaved = false, Action? beforeClose = null)
+        public async Task<SaveStatus> CloseAsync(bool discardUnsaved = false, Action? beforeClose = null,
+            Func<Task<bool>>? validateReplacement = null)
         {
             lock (_queue)
             {
@@ -335,6 +336,10 @@ namespace AiNative.Save
                 SaveStatus status = await FlushAsync();
                 if (status == SaveStatus.Success || (discardUnsaved && status != SaveStatus.OutcomeUnknown))
                 {
+                    if (validateReplacement != null && !await validateReplacement())
+                    {
+                        return SaveStatus.Conflict;
+                    }
                     beforeClose?.Invoke();
                     _closed = true;
                 }

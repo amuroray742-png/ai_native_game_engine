@@ -14,6 +14,16 @@ public sealed class ProfileTests
     private static readonly SaveRegistry Registry = new(Score, Unlock);
 
     [Fact]
+    public async Task SameProfileIdRequiresTheSameCodecs()
+    {
+        var session = (await ProfileSession.CreateProfileAsync(new MemorySaveStore(), Registry, "p")).Session!;
+        Assert.True(session.Uses(new SaveRegistry(Unlock, Score)));
+        Assert.False(session.Uses(new SaveRegistry(2, Score, Unlock)));
+        var impostor = SaveModule<int>.Json("score", 1, SaveScope.Point, i => i < 0);
+        Assert.False(session.Uses(new SaveRegistry(impostor, Unlock)));
+    }
+
+    [Fact]
     public async Task FailureDoesNotPublishRewardsOrSummary()
     {
         var store = new MemorySaveStore();
