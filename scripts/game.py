@@ -46,6 +46,9 @@ def configure(root, requested):
             return
         changes = Changes(root)
         if additions:
+            if additions.intersection({"multiplayer", "save"}):
+                from game_features import stage_entry
+                stage_entry(changes)
             install_features(changes, additions)
         features = current | additions
         if "physics" in current:

@@ -218,7 +218,7 @@ def update_play_assembly(changes, additions):
             meta = root / "Framework/packages" / package / "Runtime" / (name + ".asmdef.meta")
             name = "GUID:" + re.search(r"^guid: (\w+)", meta.read_text(), re.MULTILINE)[1]
         names.append(name)
-    if "multiplayer" in additions:
+    if "multiplayer" in additions or (root / "Unity/Assets/Game/GameApplication.cs").exists() or "save" in additions:
         # UniTask 的运行时 .asmdef GUID 由包版本锁定。
         names.append("GUID:f51ebe6a0ceec4240a699833d6309b23" if use_guids else "UniTask")
     refs.extend(name for name in names if name not in refs)
@@ -230,3 +230,28 @@ def update_play_assembly(changes, additions):
             dlls.extend(n for n in ("AiNative.Multiplayer.Protocol.dll", "Google.Protobuf.dll") if n not in dlls)
     if asm != read_json(root, ASSEMBLY):
         changes.json(ASSEMBLY, asm)
+
+def stage_entry(changes):
+    """Upgrade the known room bootstrap only on explicit upgrade or feature install."""
+    root = changes.root
+    templates = root / "Framework/templates"
+    entry = "Unity/Assets/Game/GameApplication.cs"
+    room = "Unity/Assets/Multiplayer/RoomApplication.cs"
+    if not (templates / "singleplayer" / entry).is_file():
+        return
+    if (root / entry).exists():
+        if (root / entry).read_bytes().replace(b"\r\n", b"\n") != (templates / "singleplayer" / entry).read_bytes().replace(b"\r\n", b"\n"):
+            raise ValueError(f"Custom {entry}. Compare with Framework/templates/singleplayer/{entry} before migrating.")
+        return
+    if (root / room).exists():
+        data = (root / room).read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(data).hexdigest() != "d314b2e56b73b2bbfa2633a9a572d7a47172ff283bcc334fd00bdfa6f659986a":
+            raise ValueError(f"Custom {room}. Preserve the menu and migrate Core startup before adding GameApplication.")
+        changes.write(room, (templates / "features/multiplayer" / room).read_bytes())
+        asm = "Unity/Assets/Multiplayer/Game.Rooms.asmdef"
+        settings = read_json(root, asm)
+        if "Game.Play" not in settings["references"]:
+            settings["references"].append("Game.Play")
+            changes.json(asm, settings)
+    for suffix in ("", ".meta"):
+        changes.write(entry + suffix, (templates / "singleplayer" / (entry + suffix)).read_bytes(), new=True)

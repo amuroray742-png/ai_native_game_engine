@@ -33,6 +33,8 @@ def check_unitycore(test, game):
                         for r in manifest["scopedRegistries"]))
     assembly = json.loads((game / "Unity/Assets/Game/Game.Play.asmdef").read_bytes())
     test.assertEqual(assembly["references"].count("AiNative.UnityCore"), 1)
+    if (game / "Unity/Assets/Game/GameApplication.cs").exists():
+        test.assertEqual(assembly["references"].count("UniTask"), 1)
 
 
 class StarterTests(unittest.TestCase):
