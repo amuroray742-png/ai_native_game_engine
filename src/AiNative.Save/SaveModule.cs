@@ -96,6 +96,34 @@ namespace AiNative.Save
 
         public IEnumerable<SaveModule> Modules => _modules.Values;
 
+        // Admission covers the whole profile. A client that cannot interpret a newer
+        // point must not update shared progress through a different, older point.
+        internal bool CanOpen(ProfileImage image)
+        {
+            foreach (var pair in image.Blocks)
+            {
+                string key = pair.Key;
+                if (key == "@schema" || key.EndsWith("/@structure", StringComparison.Ordinal))
+                {
+                    if (pair.Value.Version > StructureVersion)
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+                string name = key.Substring(key.LastIndexOf('/') + 1);
+                if (_modules.TryGetValue(name, out SaveModule module) && pair.Value.Version > module.Version &&
+                    (key.StartsWith("points/", StringComparison.Ordinal) ||
+                     key.StartsWith("trash/", StringComparison.Ordinal) ||
+                     key.StartsWith("shared/", StringComparison.Ordinal) ||
+                     key.StartsWith("preference/", StringComparison.Ordinal)))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         public void Require(SaveModule module)
         {
             if (!_modules.TryGetValue(module.Id, out SaveModule registered) || registered != module)
