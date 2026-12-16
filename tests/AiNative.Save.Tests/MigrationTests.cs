@@ -118,6 +118,38 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task RestoringOldDataCannotMixInNewFields()
+    {
+        var store = await Seed();
+        var old = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(Old), "p")).Session!;
+        await old.CommitAsync(old.Begin(A).Recycle(DateTimeOffset.UnixEpoch));
+        var current = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Score), "p")).Session!;
+        var mixed = current.Begin(A).RestoreRecycled(604800).Set(Score, 8).ContinueHere();
+        Assert.Equal(SaveStatus.Invalid, (await current.CommitAsync(mixed)).Status);
+        Assert.True((await current.CommitAsync(current.Begin(A).RestoreRecycled(604800))).Succeeded);
+        var plan = new MigrationPlan(2).Restructure(1, d => { d.Set(Score, d.Get(Old)); d.Remove(Old); });
+        var candidate = (await plan.PrepareLoadAsync(current, A)).Candidate!;
+        Assert.Equal(7, candidate.Get(Score));
+        Assert.True((await current.CommitAsync(candidate.Accept().Set(Score, 8))).Succeeded);
+        Assert.Equal(8, (await plan.PrepareLoadAsync(current, A)).Candidate!.Get(Score));
+    }
+
+    [Fact]
+    public async Task VerifyActualAwardAndBalanceTogetherAfterLastEdit()
+    {
+        var store = await Seed();
+        var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Old, Wallet), "p")).Session!;
+        var plan = new MigrationPlan(2, d => d.Get(Wallet) == 22)
+            .Restructure(1, d => d.CompensateOnce("gift", w => w.Set(Wallet, 22)));
+        var candidate = (await plan.PrepareLoadAsync(session, A)).Candidate!;
+        var invalid = await session.CommitAsync(candidate.Accept().Set(Wallet, 12));
+        Assert.Equal(SaveStatus.Incompatible, invalid.Status);
+        Assert.DoesNotContain("@awards/gift", store.Read("p").Image!.Blocks.Keys);
+        Assert.True((await session.CommitAsync(candidate.Accept())).Succeeded);
+        Assert.Equal(22, session.Read(A, Wallet));
+    }
+
+    [Fact]
     public async Task JumpVersionsAndRejectMissingConfigWithoutPublishing()
     {
         MemorySaveStore store = await Seed();
