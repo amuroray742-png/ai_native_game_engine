@@ -101,3 +101,35 @@ Basic 模板的 `Tools > AI Native > Player Saves` 使用 saves-test/game，独�
 将 preview 改成 apply 并加入返回的 baseline 字符串才会提交。仅迁移时省略 field 和 value。undo 需要 profile 与最近一次提交后的 baseline，同一操作实例支持撤销一次。copy 使用 profile、target，目标必须不存在。inspect 和 validate 使用 profile、slot、point，diff 另给 otherSlot、otherPoint。迁移在候选副本执行，不确认推测的变化原因。敏感和未知字段不输出，派生的 best 只随游戏规则变化。当前内置配方仅演示 Basic 的整数字段，其他游戏自行实现 ISaveRecipe。
 
 `python scripts/verify_save_player.py <新目录>` 会在隔离工程中验证开关 Domain Reload、构建普通与验收 Windows IL2CPP，并核对托管程序集和生成的 C++。测试脚本和启动参数不随普通发行工程安装。编解码器生成源码的验证在模板脚本中显式接入。
+
+## 12 回归与发布报告
+
+在仓库根目录使用独立的新输出目录。Quick 和 Full 遇到失败返回 1。Release 在检查成功但平台证据不足时返回 2。下列路径仅为本地示例。
+
+```powershell
+python scripts/verify_saves.py Quick --output TestResults/save-quick
+python scripts/verify_saves.py Full --seed 42 --output TestResults/save-full
+python scripts/verify_save_player.py C:/temp/SaveWindowsUnique --archive TestResults/save-player
+python scripts/verify_saves.py Release --player-project TestResults/save-player --output TestResults/save-release
+```
+
+Quick 包括架构检查、非文件存档测试和[七个固定样本](../examples/data/save-cases.jsonl)。Full 同时运行文件存储、杀进程、升级保护、回收、低空间和写盘报满注入测试，加入 14 个两两组合和 32 个固定种子变异。Gameplay 实际推进模拟，Constructed 直接构造历史字段，不证明可通过实玩达到。Invalid 明确标记违反的条件和拒绝结果。每行记录输入、期望、实际及原档是否保持。预期由样本指定。
+
+取证文件为 report.json、cases.jsonl 和测试结果。报告包含提交、种子、宿主、跳过项和未验证项。失败时保存 failed.jsonl，按 reproduce 参数执行。仅 Quick 接受局部重放。也可把单条原始样本送给 Examples.Runner 的 save-batch 命令。单独将旧档的预期 7 改为 8 后已验证首次失败与重放逐字节一致。
+
+### Windows 首轮基线
+
+2026-12-16，Windows x64，Unity 6000.3.23f1，IL2CPP，提交 `6d18f0a`。开关 Domain Reload 均从隔离测试点启动到 23 分。普通和验收构建核对托管程序集与生成的 C++，排除工具和编辑器程序集，仅验收版包含驱动。旧版 7 分读入后加分保存，第二次启动继续到 8 分，另一存档点和共享最高分保持 12。
+
+十个模块各 104858 字节，同一台机器，每组预热 10 次、串行记录 200 次，关闭截图及压缩。下表耗时单位为毫秒，依次为 P50、P95、P99。
+
+| 场景 | 主线程采集 | 提交端到端 | 主线程解码应用 | 逻辑写入字节 | 读档期间采样托管内存峰值 |
+| --- | --- | --- | --- | --- | --- |
+| 全部模块 | 0.46 / 0.80 / 2.06 | 47.49 / 60.39 / 63.10 | 0.42 / 0.75 / 1.34 | 210080112 | 7241728 |
+| 单模块变化 | 0.08 / 0.18 / 0.21 | 42.96 / 71.14 / 75.66 | 0.48 / 0.91 / 1.35 | 21335712 | 6307840 |
+
+采集计至调用提交前，端到端从开始采集计至提交返回。应用测量读取并核对十个模块，不含场景和资源重建。逻辑写入量按新增不可变内容及替换的提交记录折算。两组队列采样峰值均为 1。托管分配计数器全零，报告记为不可用。增量节约了写入量，此次端到端 P95 较高，仍需分析校验与存储延迟。上述数字仅作观察。
+
+### 发布边界
+
+当前 Release 仍缺少真实磁盘耗尽、受控断电、目标设备挂起和终止、移动真机及其他桌面 Player 的证据。强持久化请求继续返回 UnsupportedDurability。报告明确保留这些缺项，尚不能据此批准商业发行。Windows 专项验收使用[现有授权工作流](../.github/workflows/unity.yml)的 Player 开关，托管无头 CI 只运行 Full。

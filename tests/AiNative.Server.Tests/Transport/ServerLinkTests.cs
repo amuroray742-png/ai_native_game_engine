@@ -133,6 +133,17 @@ namespace AiNative.Server.Tests.Transport
         }
 
         [Fact]
+        public async Task CompleteSendingCanInterruptAnIdleRead()
+        {
+            using Pair pair = await Pair.Create();
+            using var worker = new ServerLink(pair.Client, new ServerReceiveContext(pair.Worker, pair.Lobby, pair.Epoch), new ServerBudgets());
+            Task run = worker.RunAsync(_ => throw new InvalidOperationException(), (_, _) => { });
+            worker.CompleteSending();
+            await run.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(pair.Client.Stream.CanRead);
+        }
+
+        [Fact]
         public async Task InvalidProtocolClosesAuthenticatedConnection()
         {
             using Pair pair = await Pair.Create();

@@ -32,7 +32,7 @@ def verify(folder):
     (assets / "Editor").mkdir(exist_ok=True)
     shutil.copy(root / "tests/scaffold/SavePlayerProbe.cs", assets / "PlayerSave")
     shutil.copy(root / "tests/scaffold/SaveAcceptanceBuild.cs", assets / "Editor")
-    for name in ("SaveSample.cs", "SaveSampleCodec.cs"):
+    for name in ("SaveSample.cs", "SaveSampleCodec.cs", "SaveTiming.cs"):
         shutil.copy(root / "tests/scaffold" / name, assets / "PlayerSave")
     output = folder / "TestResults"
     output.mkdir(exist_ok=True)
@@ -59,15 +59,47 @@ def run_checks(folder, output):
                        check=True, env=dict(os.environ, AINATIVE_SAVE_BUILD=kind))
         audit_player(player, kind)
     player = output / "acceptance/Game.exe"
-    for phase in ("upgrade", "restart"):
+    for phase in ("upgrade", "restart", "timing"):
         log = output / f"{phase}.log"
-        subprocess.run([str(player), "-batchmode", "-logFile", str(log)], timeout=100, check=True,
+        subprocess.run([str(player), "-batchmode", "-logFile", str(log)], timeout=660 if phase == "timing" else 100, check=True,
                        env=dict(os.environ, AINATIVE_SAVE_PHASE=phase))
         text = log.read_text(errors="replace")
         if "SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text:
             raise RuntimeError(f"Missing success marker in {log}")
+        if phase == "timing":
+            import json
+            measurements = [json.loads(line.removeprefix("SAVE_PERF ")) for line in text.splitlines()
+                            if line.startswith("SAVE_PERF ")]
+            if [r["mode"] for r in measurements] != ["full", "incremental"] or any(r["samples"] != 200 for r in measurements):
+                raise RuntimeError("Missing timing samples")
+            (output / "timing.json").write_text(json.dumps(measurements, indent=2) + "\n", encoding="utf-8")
         print("SAVE_OK", phase)
 
 
+def archive(project, destination):
+    destination.mkdir(parents=True, exist_ok=False)
+    if (project / "Framework/.git").exists():
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project / "Framework")
+        (destination / "framework.txt").write_bytes(sha)
+    folder = project / "TestResults"
+    for name in ("editor.xml", "timing.json", "upgrade.log", "restart.log", "timing.log",
+                 "ordinary/assemblies.txt", "acceptance/assemblies.txt"):
+        if (folder / name).is_file():
+            (destination / name).parent.mkdir(exist_ok=True)
+            shutil.copyfile(folder / name, destination / name)
+
+
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]).resolve())
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--archive", type=Path)
+    args = parser.parse_args()
+    project = args.project.resolve()
+    if project.exists():
+        parser.error("An unused workspace is required")
+    try:
+        verify(project)
+    finally:
+        if args.archive:
+            archive(project, args.archive.resolve())

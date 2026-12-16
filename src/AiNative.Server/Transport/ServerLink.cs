@@ -164,8 +164,18 @@ namespace AiNative.Server.Transport
             int turnBytes = 0;
             while (true)
             {
-                ReceivedFrame? frame = await _frames.ReadAsync(cancellationToken,
-                    TimeSpan.FromSeconds(_budgets.ReadSeconds), TimeSpan.FromSeconds(_budgets.FrameSeconds)).ConfigureAwait(false);
+                ReceivedFrame? frame;
+                try
+                {
+                    frame = await _frames.ReadAsync(cancellationToken,
+                        TimeSpan.FromSeconds(_budgets.ReadSeconds), TimeSpan.FromSeconds(_budgets.FrameSeconds)).ConfigureAwait(false);
+                }
+                catch (IOException error) when (error.InnerException is ObjectDisposedException &&
+                    cancellationToken.IsCancellationRequested && Volatile.Read(ref _disposed) != 0)
+                {
+                    // Local teardown can dispose the TLS stream while a cancelled read is still unwinding.
+                    throw new OperationCanceledException("Connection closed during read.", error, cancellationToken);
+                }
                 if (frame == null)
                 { return; }
                 try

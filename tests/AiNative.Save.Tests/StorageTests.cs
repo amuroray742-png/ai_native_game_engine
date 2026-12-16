@@ -109,6 +109,30 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public async Task LowSpaceAndMidWriteDiskFullKeepTheLastCommit()
+    {
+        var store = new FileSaveStore(_root);
+        var session = (await ProfileSession.CreateProfileAsync(store, Registry, "p")).Session!;
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 7))).Succeeded);
+        var full = new FileSaveStore(_root, availableBytes: _ => 0);
+        var interrupted = new FileSaveStore(_root, stage =>
+        {
+            if (stage == PublishStage.BlocksWritten)
+            {
+                throw new IOException("Disk full", unchecked((int)0x80070070));
+            }
+        });
+        foreach (var fault in new[] { full, interrupted })
+        {
+            var writer = (await ProfileSession.OpenProfileAsync(fault, Registry, "p")).Session!;
+            Assert.Equal(SaveStatus.InsufficientSpace, (await writer.CommitAsync(writer.Begin(Point).Set(Score, 10))).Status);
+            Assert.Equal(session.Image.CommitId, store.Read("p").CommitId);
+        }
+        Assert.True(store.Collect("p") > 0);
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 8))).Succeeded);
+    }
+
+    [Fact]
     public async Task RejectsCompetingWriterAndStrongRequests()
     {
         var store = new FileSaveStore(_root);

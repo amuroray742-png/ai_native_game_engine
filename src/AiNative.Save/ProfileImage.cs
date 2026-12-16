@@ -49,6 +49,9 @@ namespace AiNative.Save
             _bytes = (byte[])bytes.Clone();
         }
 
+        public bool SameContent(SaveBlock other) =>
+            Version == other.Version && _bytes.AsSpan().SequenceEqual(other._bytes);
+
         public byte[] CopyBytes() => (byte[])_bytes.Clone();
     }
 
