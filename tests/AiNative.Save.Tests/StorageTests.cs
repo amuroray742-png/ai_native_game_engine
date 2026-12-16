@@ -9,7 +9,7 @@ using Xunit;
 
 namespace AiNative.Save.Tests;
 
-public sealed class StorageTests : IDisposable
+public sealed partial class StorageTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "save-test-" + Guid.NewGuid().ToString("N"));
     private static readonly SavePoint Point = new("run", "auto");

@@ -1,0 +1,116 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using AiNative.Save.Storage;
+using Xunit;
+
+namespace AiNative.Save.Tests;
+
+public sealed partial class StorageTests
+{
+    private string Folder => Path.Combine(_root, "profile-p");
+
+    [Theory]
+    [InlineData(PublishStage.BlocksWritten)]
+    [InlineData(PublishStage.BeforePublish)]
+    public async Task InterruptedFirstCreationCanBeRetriedWithoutAdoptingAnUnpublishedCandidate(PublishStage stop)
+    {
+        var fault = new FileSaveStore(_root, stage =>
+        {
+            if (stage == stop)
+            {
+                throw new IOException();
+            }
+        });
+        Assert.Equal(SaveStatus.Unavailable, (await ProfileSession.CreateProfileAsync(fault, Registry, "p")).Status);
+        var store = new FileSaveStore(_root);
+        Assert.Equal(SaveStatus.NotFound, store.Read("p").Status);
+        Assert.Empty(store.InspectRecovery("p"));
+        Assert.Equal(SaveStatus.Success, (await ProfileSession.CreateProfileAsync(store, Registry, "p")).Status);
+        Assert.False(File.Exists(Path.Combine(Folder, "creating")));
+        File.Delete(Path.Combine(Folder, "head-1"));
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+    }
+
+    private async Task<ProfileSession> WriteScores(FileSaveStore store, params int[] scores)
+    {
+        ProfileSession session = (await ProfileSession.CreateProfileAsync(store, Registry, "p")).Session!;
+        foreach (int score in scores)
+        {
+            Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, score))).Succeeded);
+        }
+        return session;
+    }
+
+    private string Block(int score) =>
+        Path.Combine(Folder, Convert.ToHexString(SHA256.HashData(Score.Encode(score).CopyBytes())));
+
+    [Fact]
+    public async Task SharedBodyDamageDoesNotHideAnIntactGrandparent()
+    {
+        var store = new FileSaveStore(_root);
+        ProfileSession session = await WriteScores(store, 7, 8, 8);
+        store.Collect("p");
+        File.WriteAllText(Block(8), "bad");
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        Assert.Equal(SaveStatus.Corrupt, (await session.CommitAsync(session.Begin(Point).Set(Score, 9))).Status);
+        RecoveryOption previous = Assert.Single(store.InspectRecovery("p"));
+        Assert.Equal(2, previous.Image.Revision);
+        Assert.Equal(SaveStatus.Incompatible, store.RestoreConfirmed(previous, _ => false).Status);
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        Assert.True(store.RestoreConfirmed(previous).Succeeded);
+        Assert.Equal(7, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
+        Assert.Single(Directory.GetDirectories(Folder, "damage-*"));
+    }
+
+    [Fact]
+    public async Task DamageToOnlyThePreviousBodyDoesNotPreventUsingTheLatestRevision()
+    {
+        var store = new FileSaveStore(_root);
+        ProfileSession session = await WriteScores(store, 7, 8);
+        File.Delete(Block(7));
+        Assert.Equal(session.Image.CommitId, store.Read("p").CommitId);
+        Assert.Equal(8, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 9))).Succeeded);
+        Assert.DoesNotContain(store.InspectRecovery("p"), x => x.Image.Revision == 2);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MatchingBrokenHeadsDoNotAuthorizeCrossRootOrChangedBackupRestore(bool removeHeads)
+    {
+        var left = new FileSaveStore(Path.Combine(_root, "left"));
+        var right = new FileSaveStore(Path.Combine(_root, "right"));
+        await WriteScores(left, 7);
+        await WriteScores(right, 99);
+        left.CreateBackup("p");
+        right.CreateBackup("p");
+        string target = Path.Combine(_root, "right", "profile-p");
+        foreach (string side in new[] { "left", "right" })
+        {
+            foreach (string head in Directory.GetFiles(Path.Combine(_root, side, "profile-p"), "head-*"))
+            {
+                if (removeHeads)
+                {
+                    File.Delete(head);
+                }
+                else
+                {
+                    File.WriteAllBytes(head, Array.Empty<byte>());
+                }
+            }
+        }
+        RecoveryOption foreign = Assert.Single(left.InspectRecovery("p"));
+        Assert.Equal(SaveStatus.Conflict, right.RestoreConfirmed(foreign).Status);
+        RecoveryOption local = Assert.Single(right.InspectRecovery("p"));
+        Assert.Equal(99, Score.Decode(local.Image.Blocks[Score.Key(Point)]));
+        string backup = Directory.GetDirectories(target, "backup-*").Single();
+        File.Delete(Path.Combine(backup, "head-0"));
+        Assert.Equal(SaveStatus.Conflict, right.RestoreConfirmed(local).Status);
+        Assert.Equal(SaveStatus.Corrupt, right.Read("p").Status);
+        Assert.Empty(Directory.GetDirectories(target, "damage-*"));
+    }
+}
