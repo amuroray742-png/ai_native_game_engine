@@ -95,6 +95,12 @@
       },
       "ainative.save": {
         "type": "Project"
+      },
+      "ainative.save.storage": {
+        "type": "Project",
+        "dependencies": {
+          "AiNative.Save": "[1.0.0, )"
+        }
       }
     }
   }
