@@ -52,10 +52,10 @@ def verify(output, runner):
     script = ["dotnet", str(runner.resolve()), "save-history"]
     events = []
 
-    def observe(profile, action, score):
+    def observe(profile, action, score, *arguments):
         # Windows may retain the child file lease briefly after process exit.
         for attempt in range(20):
-            process = subprocess.run([*script, profile, action], cwd=output, capture_output=True, timeout=30)
+            process = subprocess.run([*script, profile, action, *arguments], cwd=output, capture_output=True, timeout=30)
             if action != "inspect" or b"Unavailable" not in process.stderr or attempt == 19:
                 break
             time.sleep(0.05)
@@ -87,6 +87,11 @@ def verify(output, runner):
                     raise ValueError("Incorrect post-crash commit lineage")
                 if actual != observe(sandbox, "inspect", "after" if published else "before"):
                     raise ValueError("Second restart changed outcome")
+                retried = observe(sandbox, "retry", "after", commit)
+                if (retried["parent"] != loaded["id"] or retried["revision"] != loaded["revision"] + 1 or
+                        (retried["id"] == commit) != published or
+                        retried != observe(sandbox, "inspect", "after")):
+                    raise ValueError("Retry must apply the action exactly once")
         saved = observe(name, "save", "after")
         if saved["parent"] != loaded["id"] or saved != observe(name, "inspect", "after"):
             raise ValueError("Upgrade failed to survive restart")

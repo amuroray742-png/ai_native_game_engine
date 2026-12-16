@@ -45,11 +45,24 @@ namespace AiNative.Examples.Runner
 
         public static async Task<int> Run(string[] args)
         {
-            if (args.Length != 3 || args[2] is not ("load" or "save" or "inspect" or "BeforePublish" or "Published"))
+            bool retry = args.Length == 4 && args[2] == "retry";
+            if (!retry && (args.Length != 3 || args[2] is not ("load" or "save" or "inspect" or "BeforePublish" or "Published")))
             { return 2; }
             string root = Path.Combine("TestResults", "save-history", SaveId.Check(args[1]));
             ISaveStore store = Enum.TryParse(args[2], out PublishStage stop)
                 ? new PausingWriter(root, stop) : new FileSaveStore(root);
+            bool apply = args[2] != "inspect";
+            if (retry)
+            {
+                Guid interrupted = Guid.Parse(args[3]);
+                var files = (FileSaveStore)store;
+                if (files.PendingCommit("player") != interrupted)
+                { throw new InvalidDataException("Expected the interrupted commit receipt."); }
+                SaveResult resolved = files.ResolveCommit("player", interrupted);
+                if (resolved.CommitId != interrupted || resolved.Status is not (SaveStatus.Success or SaveStatus.NotFound))
+                { throw new InvalidDataException("Unresolved commit: " + resolved.Status); }
+                apply = resolved.Status == SaveStatus.NotFound;
+            }
             var opened = await ProfileSession.OpenProfileAsync(store, ScoreProgress.Registry, "player");
             ProfileSession session = opened.Session ?? throw new InvalidDataException(opened.Status.ToString());
             var current = await Load(session, A);
@@ -59,7 +72,7 @@ namespace AiNative.Examples.Runner
                 { throw new InvalidDataException("Expected a V1 save point."); }
                 await Commit(session, current.Accept().ContinueHere());
             }
-            else if (args[2] != "inspect")
+            else if (apply)
             {
                 if (current.Migrated || session.ContinuePoint?.Prefix != A.Prefix)
                 { throw new InvalidDataException("Expected the migrated A baseline."); }
