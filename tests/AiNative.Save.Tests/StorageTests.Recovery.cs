@@ -127,6 +127,27 @@ public sealed partial class StorageTests
         Assert.Equal(22, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
     }
 
+    [Theory]
+    [InlineData("@continue")]
+    [InlineData("@display")]
+    [InlineData("@awards/first")]
+    [InlineData("points/run/auto/@summary")]
+    [InlineData("points/run/auto/@updated")]
+    [InlineData("trash/1/points/run/auto/@created")]
+    public async Task FutureMetadataCannotBeSilentlyRewritten(string key)
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, 7);
+        var blocks = session.Image.Blocks.ToDictionary(p => p.Key, p => p.Value);
+        blocks[key] = new SaveBlock(2, new byte[] { 9 });
+        var future = session.Image.Next(blocks);
+        Assert.True(store.Publish(future, Durability.Normal, default).Succeeded);
+        Assert.Equal(SaveStatus.Incompatible, (await ProfileSession.OpenProfileAsync(store, Registry, "p")).Status);
+        Assert.Equal(SaveStatus.Conflict, (await session.CommitAsync(session.Begin(Point).Set(Score, 8))).Status);
+        Assert.Equal(future.CommitId, store.Read("p").CommitId);
+        Assert.Equal(2, store.Read("p").Image!.Blocks[key].Version);
+    }
+
     [Fact]
     public async Task PreferVerifiedFirstSaveOverEmptyInitialization()
     {

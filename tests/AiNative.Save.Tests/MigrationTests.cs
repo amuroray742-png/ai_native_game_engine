@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using System.Threading.Tasks;
+using AiNative.Save.Tools;
 using Xunit;
 
 namespace AiNative.Save.Tests;
@@ -12,6 +13,43 @@ public sealed class MigrationTests
     private static readonly SaveModule<int> Old = SaveModule<int>.Json("points", 1, SaveScope.Point, n => n >= 0);
     private static readonly SaveModule<int> Score = SaveModule<int>.Json("score", 1, SaveScope.Point, n => n >= 0);
     private static readonly SaveModule<int> Wallet = SaveModule<int>.Json("wallet", 1, SaveScope.Shared, n => n >= 0);
+
+    [Fact]
+    public async Task RenameDoesNotQualifyFreshProfilesForOldPlayerRewards()
+    {
+        var store = new MemorySaveStore();
+        var registry = new SaveRegistry(2, Score, Wallet);
+        var plan = new MigrationPlan(2).KeepPoints(1).RestructureProfile(1,
+            d => d.CompensateOnce("v1", x => x.Set(Wallet, 100)));
+        var fresh = (await ProfileSession.CreateProfileAsync(store, registry, "new")).Session!;
+        Assert.Equal(2, fresh.Image.Blocks["@schema"].Version);
+        Assert.True((await fresh.RenameAsync("Player")).Succeeded);
+        var reopened = (await ProfileSession.OpenProfileAsync(store, registry, "new")).Session!;
+        Assert.False((await plan.PrepareProfileAsync(reopened)).Candidate!.Migrated);
+        Assert.False(reopened.Image.Blocks.ContainsKey(Wallet.Key(A)));
+        var blocks = new System.Collections.Generic.Dictionary<string, SaveBlock> { ["@display"] = fresh.Image.Blocks["@display"] };
+        async Task<ProfileSession> Legacy(string id)
+        {
+            var image = new ProfileImage(id, Guid.NewGuid(), Guid.Empty, 1, blocks);
+            Assert.True(store.Publish(image, Durability.Normal, default).Succeeded);
+            return (await ProfileSession.OpenProfileAsync(store, registry, id)).Session!;
+        }
+        var named = await Legacy("named");
+        Assert.False((await plan.PrepareProfileAsync(named)).Candidate!.Migrated);
+        Assert.True((await named.CommitAsync(named.Begin(A).Set(Score, 3))).Succeeded);
+        blocks[Wallet.Key(A)] = Wallet.Encode(1);
+        var old = await Legacy("old");
+        var pack = SavePackage.Export(named.Image, "game", "a", "p");
+        Assert.Throws<System.IO.InvalidDataException>(() => SavePackage.Preview(pack, "game", store, "old", registry, _ => true));
+        Assert.Equal(old.Image.CommitId, store.Read("old").CommitId);
+        var candidate = (await plan.PrepareProfileAsync(old)).Candidate!;
+        Assert.True(candidate.Migrated);
+        Assert.True((await old.CommitAsync(candidate.Accept())).Succeeded);
+        Assert.Equal(100, old.Read(A, Wallet));
+        Assert.True(SavePackage.Preview(pack, "game", store, "old", registry, _ => true).Apply(true).Succeeded);
+        Assert.Equal(100, Wallet.Decode(store.Read("old").Image!.Blocks[Wallet.Key(A)]));
+        Assert.False((await plan.PrepareProfileAsync(old)).Candidate!.Migrated);
+    }
 
     private static async Task<MemorySaveStore> Seed()
     {
