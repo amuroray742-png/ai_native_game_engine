@@ -151,7 +151,8 @@ namespace AiNative.Save
                     return Incompatible("structure");
                 }
                 draft.EnterProfile();
-                int version = source.Blocks.TryGetValue("@schema", out SaveBlock schema) ? schema.Version : 1;
+                int version = source.Blocks.Count == 0 ? _target :
+                    source.Blocks.TryGetValue("@schema", out SaveBlock schema) ? schema.Version : 1;
                 for (int v = version; v < _target; v++)
                 {
                     cancellation.ThrowIfCancellationRequested();

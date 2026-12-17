@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AiNative.Hosting;
 using AiNative.Save;
 using AiNative.Save.Storage;
 using Cysharp.Threading.Tasks;
@@ -62,11 +63,45 @@ namespace GameClient
 
         private async Task<string> InspectDamage()
         {
-            recovery = await service.InspectRecoveryAsync(profile);
+            var verified = new List<RecoveryOption>();
+            foreach (var option in await service.InspectRecoveryAsync(profile))
+            {
+                if (!option.Empty && !option.CopyOnly &&
+                    await option.PreviewAsync(registry, Basic ? ScoreProgress.Migration : roundMigration) == SaveStatus.Success &&
+                    this != null && (Basic || CanRestoreRounds(option)))
+                { verified.Add(option); }
+            }
+            recovery = verified;
             if (this == null) { return null; }
             previous.GetComponent<Text>().text = "Backups";
             loadSelected.GetComponent<Text>().text = "Restore";
             return recovery.Count == 0 ? "Damaged save. No verified backup." : await Browse();
+        }
+
+        private bool CanRestoreRounds(RecoveryOption option)
+        {
+            try
+            {
+                foreach (string id in option.Points)
+                {
+                    var data = JsonData.Parse(option.Image.Blocks["points/" + id + "/" + progress.Id].CopyBytes());
+                    var config = game.LocalConfiguration;
+                    if (Checkpoint)
+                    {
+                        if (JsonData.Hash(data) != JsonData.Hash(config)) { return false; }
+                        using var round = game.Module.Create(config, 0);
+                    }
+                    else
+                    {
+                        var snapshot = StateCodec.Read(data, new GameRegistry(game.Module));
+                        if (JsonData.Hash(snapshot.Configuration) != JsonData.Hash(config)) { return false; }
+                        using var round = StateCodec.Restore(snapshot, Identity());
+                    }
+                }
+                return true;
+            }
+            catch (Exception error) when (error is ProtocolException or ArgumentException or System.Text.Json.JsonException or InvalidOperationException)
+            { return false; }
         }
 
         private Task<string> Browse()
@@ -77,8 +112,8 @@ namespace GameClient
                 index = index % recovery.Count;
                 var item = recovery[index++];
                 loadSelected.gameObject.SetActive(true);
-                return Task.FromResult("Rollback to revision " + item.Image.Revision +
-                    (item.Independent ? " (backup)" : "") + " including shared progress");
+                return Task.FromResult("Revision " + item.Image.Revision + (item.Independent ? " backup" : "") +
+                    " • " + string.Join(", ", item.Points) + " • " + string.Join(", ", item.Shared.Concat(item.Preferences)));
             }
             var points = service.Current?.ListPoints();
             if (points == null || points.Count == 0) { return Task.FromResult("No saves"); }
@@ -95,7 +130,7 @@ namespace GameClient
         {
             if (recovery == null) { return await Load(selected); }
             var target = recovery[index - 1];
-            Decision result = await Ask("Roll back ALL shared progress?", true);
+            Decision result = await Ask("Replace ALL progress with revision " + target.Image.Revision + "?", true);
             if (result != Decision.Save || this == null) { return "Restore cancelled"; }
             SaveResult restored = await service.RestoreConfirmedAsync(target, registry);
             if (!restored.Succeeded) { return restored.Status.ToString(); }
