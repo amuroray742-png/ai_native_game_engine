@@ -50,6 +50,7 @@ namespace AiNative.Save
         // Retain intent and versions only. Keeping failed images would pin the entire profile.
         private sealed class FailedWrite
         {
+            internal readonly bool PositionOnly;
             internal readonly string Target;
             private readonly Durability _durability;
             internal readonly long Sequence;
@@ -58,6 +59,7 @@ namespace AiNative.Save
 
             internal FailedWrite(Pending request, SaveStatus status)
             {
+                PositionOnly = request.Change.PositionOnly;
                 Target = request.Change.Target;
                 _durability = request.Durability;
                 Sequence = request.Sequence;
@@ -117,6 +119,37 @@ namespace AiNative.Save
                     }
                 }
                 return true;
+            }
+        }
+
+        /// <summary>After explicit consent, abandon only the pointer update and adopt the latest disk baseline.</summary>
+        public async Task<SaveStatus> SkipPositionAsync(SavePoint point)
+        {
+            if (_unknown != null)
+            { return SaveStatus.OutcomeUnknown; }
+            ProfileImage baseline = Image;
+            var read = await Task.Run(() => _store.Read(baseline.ProfileId)).ConfigureAwait(false);
+            if (!read.Succeeded || read.Image == null)
+            { return read.Status; }
+            if (!Registry.CanOpen(read.Image))
+            { return SaveStatus.Incompatible; }
+            lock (_queue)
+            {
+                if (_unknown != null)
+                { return SaveStatus.OutcomeUnknown; }
+                if (IsClosed || _draining || baseline != Image)
+                { return SaveStatus.Busy; }
+                lock (_versions)
+                {
+                    if (_failed.Any(f => !f.PositionOnly || f.Target != point.Prefix) ||
+                        _versions.Any(v => !_saved.TryGetValue(v.Key, out long n) || v.Value != n))
+                    { return SaveStatus.Busy; }
+                    _failed.Clear();
+                    LastStatus = null;
+                    ConsecutiveFailures = 0;
+                    _image = read.Image;
+                    return SaveStatus.Success;
+                }
             }
         }
 

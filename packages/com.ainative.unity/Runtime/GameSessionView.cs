@@ -47,7 +47,13 @@ namespace AiNative.Unity
         {
             StopGame();
             var created = CreateLocalGame();
-            InstallLocal(created, PrepareLocal(created));
+            try { InstallLocal(created, PrepareLocal(created)); }
+            catch
+            {
+                try { ClearLocal(); }
+                finally { created.Dispose(); }
+                throw;
+            }
         }
 
         public bool IsLocal => local != null;
@@ -88,37 +94,32 @@ namespace AiNative.Unity
             return true;
         }
 
+        /// <summary>The caller owns the candidate until this returns true.</summary>
         public bool ReplaceLocal(IHostedGame candidate)
         {
             if (local == null || candidate == local || candidate == null) { return false; }
             JsonElement first = PrepareLocal(candidate);
             IHostedGame previous = local;
             local = null;
-            try { previous.Dispose(); }
+            try
+            {
+                previous.Dispose();
+                pendingSteps = 0;
+                LocalFinished = false;
+                InstallLocal(candidate, first);
+                return true;
+            }
             catch
             {
-                candidate.Dispose();
-                SetPlaying(false);
+                ClearLocal();
                 throw;
             }
-            pendingSteps = 0;
-            LocalFinished = false;
-            InstallLocal(candidate, first);
-            return true;
         }
 
         private JsonElement PrepareLocal(IHostedGame game)
         {
-            try
-            {
-                ConfigureLocal(game);
-                return game is IPlayerGameView view ? view.ObserveFor(0) : game.Observe();
-            }
-            catch
-            {
-                game.Dispose();
-                throw;
-            }
+            ConfigureLocal(game);
+            return game is IPlayerGameView view ? view.ObserveFor(0) : game.Observe();
         }
 
         private void InstallLocal(IHostedGame game, JsonElement first)
@@ -211,8 +212,14 @@ namespace AiNative.Unity
         public void StopGame()
         {
             remoteInput = null;
+            IHostedGame previous = local;
+            try { ClearLocal(); }
+            finally { previous?.Dispose(); }
+        }
+
+        private void ClearLocal()
+        {
             loading = false;
-            local?.Dispose();
             local = null;
             LocalFinished = false;
             pendingSteps = 0;

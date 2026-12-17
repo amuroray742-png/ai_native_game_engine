@@ -154,6 +154,33 @@ public sealed class QueueTests
         Assert.Equal(SaveStatus.UnsupportedDurability, await p.CloseAsync());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExplicitSkipAdoptsLatestBaselineWithoutReplayingTheLoadedPoint(bool samePoint)
+    {
+        var store = new MemorySaveStore();
+        var registry = new SaveRegistry(Score);
+        var owner = (await ProfileSession.CreateProfileAsync(store, registry, "p")).Session!;
+        await owner.CommitAsync(owner.Begin(Point).Set(Score, 7));
+        var loaded = (await new MigrationPlan().PrepareLoadAsync(owner, Point)).Candidate!;
+        var other = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+        var target = samePoint ? Point : new SavePoint("run", "b");
+        await other.CommitAsync(other.Begin(target).Set(Score, 12).ContinueHere());
+        Assert.Equal(SaveStatus.Conflict, (await owner.CommitAsync(loaded.Accept().ContinueHere())).Status);
+        await owner.FlushAsync();
+        Assert.Equal(SaveStatus.Success, await owner.SkipPositionAsync(Point));
+        Assert.Equal(other.Image.CommitId, owner.Image.CommitId);
+        Assert.Equal(12, owner.Read(target, Score));
+        Assert.True((await owner.CommitAsync(owner.Begin(new SavePoint("run", "c")).Set(Score, 8))).Succeeded);
+        Assert.Equal(target.Prefix, owner.ContinuePoint!.Prefix);
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        await owner.CommitAsync(owner.Begin(Point).Set(Score, 13).ContinueHere());
+        await owner.FlushAsync();
+        Assert.Equal(SaveStatus.Busy, await owner.SkipPositionAsync(Point));
+        Assert.Equal(SaveStatus.InsufficientSpace, await owner.FlushAsync());
+    }
+
     [Fact]
     public async Task LostReceiptBlocksWritesUntilVerified()
     {
