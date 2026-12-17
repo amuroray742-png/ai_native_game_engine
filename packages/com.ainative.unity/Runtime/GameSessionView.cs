@@ -33,6 +33,7 @@ namespace AiNative.Unity
 
         public Action<Action> BeforeLeavingLocal { get; set; }
         public bool HasLocalInput { get; private set; }
+        public bool HasPendingLocalInput => local != null && local.Pending != 0;
 
         public void LeaveLocal(Action leave)
         {

@@ -40,6 +40,21 @@ namespace Challenge.Tests
             save.GetComponent<Button>().onClick.Invoke();
             while (!status.text.StartsWith("Saved ") && Time.realtimeSinceStartup < deadline) { yield return null; }
             Assert.IsTrue(status.text.StartsWith("Saved "), status.text);
+            if (Round.Id == "relay-run")
+            {
+                // Queue an input and deliver loss of focus before the next simulation step.
+                var view = Object.FindFirstObjectByType<ChallengeScreen>();
+                long revision = view.LocalRevision;
+                status.text = "Waiting for autosave";
+                GameObject.Find(Round.Left).GetComponent<Button>().onClick.Invoke();
+                Assert.IsTrue(view.HasPendingLocalInput);
+                GameObject.Find("Player saves").SendMessage("OnApplicationFocus", false);
+                Assert.AreEqual(revision, view.LocalRevision);
+                Assert.IsFalse(status.text.StartsWith("Saved "));
+                while (!status.text.StartsWith("Saved ") && Time.realtimeSinceStartup < deadline) { yield return null; }
+                Assert.IsTrue(status.text.StartsWith("Saved "), status.text);
+                Assert.Greater(view.LocalRevision, revision);
+            }
 
             yield return SceneManager.LoadSceneAsync("Main");
             do

@@ -132,7 +132,7 @@ namespace GameClient
 
         private async Task<bool> AllowLeave(SavePoint target = null)
         {
-            if (pendingPosition != null || pendingId.HasValue)
+            if (unresolvedOpen || pendingPosition != null || pendingId.HasValue)
             {
                 message.text = "Retry pending save first";
                 return false;

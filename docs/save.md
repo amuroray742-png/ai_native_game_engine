@@ -36,7 +36,7 @@
 
 ## 20 主动退出与切档
 
-在 Unity 主线程订阅 `SaveBeforeExit`，由玩法在安全边界导出最后变化。主动离场可先调用 `FlushBeforeExitAsync`，失败时保留现场。支持取消退出的 Player 使用 `Application.wantsToQuit` 等待采集和落盘，失败发出 `ExitBlocked`，玩家明确放弃才能调用 `DiscardAndQuit`。平台强制终止、Editor 停止和系统挂起仍依靠已发布进度。定时与失焦通知合并，最小间隔一秒。开档期间的通知保留到可以采集时。没有当前档案时仍会询问退出回调，等待期间若服务、档案或订阅者变化，本次退出失败。
+在 Unity 主线程订阅 `SaveBeforeExit`，由玩法在安全边界导出最后变化。主动离场可先调用 `FlushBeforeExitAsync`，失败时保留现场。支持取消退出的 Player 使用 `Application.wantsToQuit` 等待采集和落盘，失败发出 `ExitBlocked`，玩家明确放弃才能调用 `DiscardAndQuit`。平台强制终止、Editor 停止和系统挂起仍依靠已发布进度。定时与失焦通知合并，最小间隔一秒。开档期间或实时输入尚未消费时，通知保留到可以采集时。`HasPendingLocalInput` 只读取队列状态。开档提交结果未明时，先重试同一档案，核对前禁止放弃退出和切档。没有当前档案时仍会询问退出回调，等待期间若服务、档案或订阅者变化，本次退出失败。
 
 切档使用 `OpenAsync` 的 prepare 异步准备数据，在旧会话完成写入后调用 install 同步安装。失败由玩法撤回界面修改，旧会话仍可用。同 ID 重试也要检查注册表与验证器。普通档案无法打开时可先检查恢复来源，玩家确认回退影响后才使用 `RestoreConfirmedAsync`。
 

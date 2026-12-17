@@ -75,7 +75,10 @@ public sealed class SavePlayerProbe : MonoBehaviour
         EventSystem.current.RaycastAll(pointer, hits);
         if (hits.Count == 0 || !button.IsInteractable() ||
             ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) != button.gameObject)
-        { throw new InvalidOperationException("Button not reachable: " + name); }
+        {
+            string top = hits.Count == 0 ? "no hit" : hits[0].gameObject.name;
+            throw new InvalidOperationException($"Button not reachable: {name} at {pointer.position}, top={top}, size={Screen.width}x{Screen.height}");
+        }
         pointer.pointerCurrentRaycast = hits[0];
         pointer.pointerPressRaycast = hits[0];
         ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerDownHandler);
@@ -93,6 +96,8 @@ public sealed class SavePlayerProbe : MonoBehaviour
             Click("Add point");
             Application.Quit();
             yield return new WaitUntil(() => Status().StartsWith("Exit paused"));
+            // Newly enabled graphics enter the raycaster after the canvas update.
+            yield return null;
             Click("Cancel exit");
             if (GameObject.Find("Score").GetComponent<Text>().text != "1") { throw new InvalidOperationException("Lost score"); }
             lease.Dispose();

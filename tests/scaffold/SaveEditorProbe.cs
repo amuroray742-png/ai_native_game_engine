@@ -31,6 +31,13 @@ public sealed class SaveEditorProbe
             service.SaveBeforeExit += () => { attempts++; return Task.FromResult(SaveStatus.Unavailable); };
             Assert.AreEqual(SaveStatus.Unavailable, await service.FlushBeforeExitAsync());
             Assert.AreEqual(1, attempts);
+            var registry = new SaveRegistry();
+            Assert.AreEqual(SaveStatus.OutcomeUnknown, await service.OpenAsync("player", registry,
+                prepare: _ => Task.FromResult(SaveStatus.OutcomeUnknown)));
+            Assert.AreEqual(SaveStatus.OutcomeUnknown, await service.FlushBeforeExitAsync());
+            Assert.AreEqual(SaveStatus.OutcomeUnknown, await service.OpenAsync("other", registry));
+            Assert.AreEqual(SaveStatus.Success, await service.OpenAsync("player", registry));
+            Assert.AreEqual(SaveStatus.Unavailable, await service.FlushBeforeExitAsync());
         }
         finally { service.Shut(null); }
     }

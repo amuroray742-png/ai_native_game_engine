@@ -26,6 +26,7 @@ namespace GameClient
         private SavePoint start;
 #endif
         private bool busy;
+        private bool unresolvedOpen;
         private long savedRevision;
         private long generation;
         private LoadCandidate pendingPosition;
@@ -183,6 +184,7 @@ namespace GameClient
             else { registry = ScoreProgress.Registry; }
             SaveStatus status = await service.OpenAsync(profile, registry, prepare: PrepareProfile);
             if (this == null) { return "Closed"; }
+            if (status == SaveStatus.OutcomeUnknown) { unresolvedOpen = true; }
             if (status != SaveStatus.Success)
             {
 #if UNITY_EDITOR
@@ -191,6 +193,7 @@ namespace GameClient
                 string reason = status == SaveStatus.Corrupt ? await InspectDamage() : status.ToString();
                 return "Temporary game. Retry save. " + reason;
             }
+            unresolvedOpen = false;
             ClearRecovery();
             BeginAdventure();
             if (!Basic) { return status.ToString(); }
@@ -243,7 +246,7 @@ namespace GameClient
             panel.enabled = game.IsLocal;
             if (!game.IsLocal) { return; }
             if (generation != game.LocalGeneration) { BeginAdventure(); }
-            if (requested && !busy && pendingPosition == null && retryPoint == null && slot != null)
+            if (requested && !busy && !game.HasPendingLocalInput && pendingPosition == null && retryPoint == null && slot != null)
             {
                 requested = false;
                 if (Dirty) { Run(() => Save(slot.NextAuto(), true)).Forget(Debug.LogException); }
