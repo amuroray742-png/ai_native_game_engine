@@ -132,7 +132,7 @@ namespace GameClient
             var target = recovery[index - 1];
             Decision result = await Ask("Replace ALL progress with revision " + target.Image.Revision + "?", true);
             if (result != Decision.Save || this == null) { return "Restore cancelled"; }
-            SaveResult restored = await service.RestoreConfirmedAsync(target, registry);
+            SaveResult restored = await service.RestoreConfirmedAsync(target, registry, Basic ? ScoreProgress.Migration : roundMigration);
             if (!restored.Succeeded) { return restored.Status.ToString(); }
             ClearRecovery();
             return await Open();

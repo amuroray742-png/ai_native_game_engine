@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace AiNative.Save.Storage
 {
@@ -23,7 +24,7 @@ namespace AiNative.Save.Storage
         public bool Empty => Points.Count + Shared.Count + Preferences.Count == 0;
 
         // Validate all playable points on an isolated image before asking for confirmation.
-        public async System.Threading.Tasks.Task<SaveStatus> PreviewAsync(SaveRegistry registry, MigrationPlan plan)
+        public async Task<SaveStatus> PreviewAsync(SaveRegistry registry, MigrationPlan plan)
         {
             var memory = new MemorySaveStore();
             var copy = new ProfileImage(Image.ProfileId, Guid.NewGuid(), Guid.Empty, 1, Image.Blocks);
@@ -210,8 +211,22 @@ namespace AiNative.Save.Storage
             catch (Exception error) when (IsStorageError(error)) { return new SaveResult(Classify(error)); }
         }
 
-        /// <summary>确认回退前重新验证来源。游戏可用 compatible 拒绝无法装配的版本。</summary>
-        public SaveResult RestoreConfirmed(RecoveryOption option, Func<ProfileImage, bool>? compatible = null)
+        /// <summary>Check current game rules, then recheck the selected revision under the lease.</summary>
+        public async Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan)
+        {
+            if (option.CopyOnly)
+            { return new SaveResult(SaveStatus.Incompatible); }
+            var status = await option.PreviewAsync(registry, plan).ConfigureAwait(false);
+            if (status != SaveStatus.Success)
+            { return new SaveResult(status); }
+            return await Task.Run(() => Restore(option, registry.CanOpen, registry)).ConfigureAwait(false);
+        }
+
+        /// <summary>Storage-only recovery. Games should use RestoreConfirmedAsync for migration and validation.</summary>
+        public SaveResult RestoreConfirmed(RecoveryOption option, Func<ProfileImage, bool>? compatible = null) =>
+            Restore(option, compatible, null);
+
+        private SaveResult Restore(RecoveryOption option, Func<ProfileImage, bool>? compatible, SaveRegistry? registry)
         {
             string id = option.Image.ProfileId;
             string dir = Folder(id);
@@ -242,6 +257,9 @@ namespace AiNative.Save.Storage
                 }
                 List<SaveManifest> heads = ReadableManifests(dir, id);
                 SaveManifest? parent = heads.FirstOrDefault();
+                // Don't overwrite an intact newer-format destination with an older backup.
+                if (registry != null && options.Any(o => !o.Independent && o.ManifestHash == parent?.Hash && !registry.CanOpen(o.Image)))
+                { return new SaveResult(SaveStatus.Incompatible); }
                 var candidate = new ProfileImage(id, commit, parent?.CommitId ?? Guid.Empty,
                     checked((parent?.Revision ?? 0) + 1), source.Image.Blocks);
                 var intact = new HashSet<string>(options.Where(o => !o.Independent && !o.CopyOnly).Select(o => o.ManifestHash));

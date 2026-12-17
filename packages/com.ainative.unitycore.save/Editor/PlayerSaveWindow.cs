@@ -83,19 +83,27 @@ namespace AiNative.UnityCore.Save.Editor
             finally { running = false; if (this != null) { Repaint(); } }
         }
 
-        private void Restore()
+        private async void Restore()
         {
+            if (running) { return; }
+            running = true;
+            var rules = recipe;
             try
             {
-                var last = store.InspectRecovery("player").Where(x => x.Independent)
+                var last = store.InspectRecovery("player").Where(x => x.Independent && !x.CopyOnly)
                     .OrderByDescending(x => x.Image.Revision).FirstOrDefault();
                 if (last == null) { response = "No backup"; return; }
+                var preview = await last.PreviewAsync(rules.Registry, rules.Migration);
+                if (this == null || rules != recipe || EditorApplication.isPlayingOrWillChangePlaymode) { return; }
+                if (preview != SaveStatus.Success) { response = preview.ToString(); return; }
                 if (EditorUtility.DisplayDialog("Restore test player", "Replace with revision " + last.Image.Revision + "?", "Restore", "Cancel"))
                 {
-                    response = store.RestoreConfirmed(last).Status.ToString();
+                    response = (await store.RestoreConfirmedAsync(last, rules.Registry, rules.Migration)).Status.ToString();
                 }
             }
             catch (IOException) { response = "No accessible backup"; }
+            catch (Exception error) { response = error.GetType().Name; }
+            finally { running = false; if (this != null) { Repaint(); } }
         }
     }
 }

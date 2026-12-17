@@ -57,6 +57,12 @@ namespace AiNative.Save.Tests
             Assert.True((await session.CommitAsync(ScoreProgress.Capture(session, new SavePoint("s", "a"), 7))).Succeeded);
             Assert.True((await session.CommitAsync(session.Begin(new SavePoint("s", "b")).Set(ScoreProgress.Score, 99))).Succeeded);
             Guid baseline = session.Image.CommitId;
+            var current = (await ProfileSession.OpenProfileAsync(store, ScoreProgress.Registry, "player")).Session!;
+            Assert.Equal(SaveStatus.Incompatible, (await ScoreProgress.Migration.PrepareProfileAsync(current)).Status);
+            var point = await ScoreProgress.Migration.PrepareLoadAsync(current, new SavePoint("s", "a"));
+            Assert.Equal(SaveStatus.Incompatible, point.Status);
+            Assert.Null(point.Candidate);
+            Assert.Equal(baseline, current.Image.CommitId);
             foreach (string op in new[] { "preview", "apply" })
             {
                 string command = JsonSerializer.Serialize(new { op, profile = "player", slot = "s", point = "a", field = "score", value = 8, baseline });

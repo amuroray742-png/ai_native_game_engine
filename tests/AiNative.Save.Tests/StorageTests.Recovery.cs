@@ -145,7 +145,29 @@ public sealed partial class StorageTests
         Assert.Equal(SaveStatus.Incompatible, (await ProfileSession.OpenProfileAsync(store, Registry, "p")).Status);
         Assert.Equal(SaveStatus.Conflict, (await session.CommitAsync(session.Begin(Point).Set(Score, 8))).Status);
         Assert.Equal(future.CommitId, store.Read("p").CommitId);
+        var previous = store.InspectRecovery("p").First(o => o.Image.CommitId == session.Image.CommitId);
+        Assert.Equal(SaveStatus.Incompatible, (await store.RestoreConfirmedAsync(previous, Registry, new MigrationPlan())).Status);
         Assert.Equal(2, store.Read("p").Image!.Blocks[key].Version);
+    }
+
+    [Fact]
+    public async Task RecoveryAppliesCurrentGameRulesEvenWhenNothingMigrates()
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, 12);
+        store.CreateBackup("p");
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 7))).Succeeded);
+        var option = store.InspectRecovery("p").Single(x => x.Independent);
+        var rules = new SaveRegistry(1, image => !image.Blocks.TryGetValue(Score.Key(Point), out var block) || Score.Decode(block) <= 10, Score);
+        var plan = new MigrationPlan();
+        Assert.True(rules.CanOpen(option.Image));
+        Assert.Equal(SaveStatus.Incompatible, await option.PreviewAsync(rules, plan));
+        Assert.Equal(SaveStatus.Incompatible, (await store.RestoreConfirmedAsync(option, rules, plan)).Status);
+        Assert.Equal(session.Image.CommitId, store.Read("p").CommitId);
+        Assert.Equal(7, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
+        Assert.Equal(SaveStatus.Success, await option.PreviewAsync(Registry, plan));
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 8))).Succeeded);
+        Assert.Equal(SaveStatus.Conflict, (await store.RestoreConfirmedAsync(option, Registry, plan)).Status);
     }
 
     [Fact]
@@ -161,7 +183,7 @@ public sealed partial class StorageTests
         Assert.Equal("run/auto", Assert.Single(first.Points));
         Assert.Equal(SaveStatus.Incompatible, await first.PreviewAsync(Registry, new MigrationPlan(validate: _ => false)));
         Assert.Equal(SaveStatus.Success, await first.PreviewAsync(Registry, new MigrationPlan()));
-        Assert.True(store.RestoreConfirmed(first).Succeeded);
+        Assert.True((await store.RestoreConfirmedAsync(first, Registry, new MigrationPlan())).Succeeded);
         Assert.Equal(7, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
     }
 

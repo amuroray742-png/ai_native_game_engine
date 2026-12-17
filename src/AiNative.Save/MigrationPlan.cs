@@ -219,6 +219,13 @@ namespace AiNative.Save
                 {
                     draft.Blocks[point.Prefix + "@summary"] = PointSummary.Encode(_describePoint?.Invoke(draft) ?? string.Empty);
                 }
+                // A readable point may share a profile with data that invalidates the entire next save.
+                var final = draft.Changed ? new ProfileImage(source.ProfileId, source.CommitId,
+                    source.ParentId, source.Revision, draft.Blocks) : source;
+                if (!session.Registry.ValidSubmission(final))
+                {
+                    return Incompatible("profile validation");
+                }
                 var candidate = new LoadCandidate(session, source, point, draft, profileOnly, this);
                 return new PreparedLoad(SaveStatus.Success, string.Empty, candidate);
             }

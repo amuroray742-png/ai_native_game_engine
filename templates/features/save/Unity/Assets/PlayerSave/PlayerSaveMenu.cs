@@ -190,7 +190,14 @@ namespace GameClient
                 registry = new SaveRegistry(progress);
             }
             else { registry = ScoreProgress.Registry; }
-            SaveStatus status = await service.OpenAsync(profile, registry, prepare: PrepareProfile);
+            bool rejectedByRules = false;
+            async Task<SaveStatus> PrepareForOpen(ProfileSession session)
+            {
+                SaveStatus prepared = await PrepareProfile(session);
+                rejectedByRules = prepared is SaveStatus.Incompatible or SaveStatus.Invalid;
+                return prepared;
+            }
+            SaveStatus status = await service.OpenAsync(profile, registry, prepare: PrepareForOpen);
             if (this == null) { return "Closed"; }
             if (status == SaveStatus.OutcomeUnknown) { unresolvedOpen = true; }
             if (status != SaveStatus.Success)
@@ -198,7 +205,7 @@ namespace GameClient
 #if UNITY_EDITOR
                 start = null;
 #endif
-                string reason = status == SaveStatus.Corrupt ? await InspectDamage() : status.ToString();
+                string reason = status == SaveStatus.Corrupt || rejectedByRules ? await InspectDamage() : status.ToString();
                 return "Temporary game. Retry save. " + reason;
             }
             unresolvedOpen = false;

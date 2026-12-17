@@ -23,7 +23,7 @@ namespace AiNative.UnityCore.Save
         void DiscardAndQuit();
         Task<IReadOnlyList<ProfileSummary>> ListProfilesAsync();
         Task<IReadOnlyList<RecoveryOption>> InspectRecoveryAsync(string id);
-        Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry);
+        Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan);
         Task<SaveStatus> OpenAsync(string id, SaveRegistry registry, bool createIfMissing = true, Func<ProfileSession, bool>? validate = null,
             Func<ProfileSession, Task<SaveStatus>>? prepare = null, Action<ProfileSession>? install = null);
     }
@@ -175,14 +175,17 @@ namespace AiNative.UnityCore.Save
             return Task.Run(() => store.InspectRecovery(id));
         }
 
-        public Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry)
+        public async Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan)
         {
             var store = _store ?? throw new InvalidOperationException("Service unavailable.");
-            if (_opening || Current?.Image.ProfileId == option.Image.ProfileId)
+            if (_opening || _quitting || _quitApproved || Current?.Image.ProfileId == option.Image.ProfileId)
             {
-                return Task.FromResult(new SaveResult(SaveStatus.Busy));
+                return new SaveResult(SaveStatus.Busy);
             }
-            return Task.Run(() => store.RestoreConfirmed(option, registry.CanOpen));
+            _opening = true;
+            int generation = _generation;
+            try { return await store.RestoreConfirmedAsync(option, registry, plan); }
+            finally { if (generation == _generation) { _opening = false; } }
         }
 
         public async Task<SaveStatus> FlushBeforeExitAsync()
