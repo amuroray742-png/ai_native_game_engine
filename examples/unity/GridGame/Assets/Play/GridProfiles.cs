@@ -22,7 +22,8 @@ namespace AiNative.Examples.GridGame.Play
         private static readonly SaveRegistry Registry = new SaveRegistry(Turn, Locale, Bindings, Imported);
         private readonly SaveService _saves = new SaveService(StoreName());
         private Task<SaveStatus> _preferenceWrite = Task.FromResult(SaveStatus.Success);
-        private (string Language, string Bindings)? _pendingPreferences;
+        private (long Sequence, string Language, string Bindings)? _pendingPreferences;
+        private long _preferenceSequence;
         private string? _retryProfile;
         private SavePoint? _resume;
         internal ProfileSession? Player => _saves.Current;
@@ -152,13 +153,13 @@ namespace AiNative.Examples.GridGame.Play
                 ProfileChanged?.Invoke();
                 return false;
             }
-            var pending = (language, JsonUtility.ToJson(input));
+            var pending = (++_preferenceSequence, language, JsonUtility.ToJson(input));
             _pendingPreferences = pending;
             _preferenceWrite = SaveLatestAsync(_preferenceWrite, Player, pending);
             return await _preferenceWrite == SaveStatus.Success;
         }
 
-        private async Task<SaveStatus> SaveLatestAsync(Task previous, ProfileSession session, (string Language, string Bindings) pending)
+        private async Task<SaveStatus> SaveLatestAsync(Task previous, ProfileSession session, (long Sequence, string Language, string Bindings) pending)
         {
             await previous;
             if (session != Player) { return SaveStatus.Closed; }
