@@ -1,13 +1,13 @@
 using System;
-using System.IO;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
 
 namespace AiNative.Save.Storage
 {
-    public enum PublishStage { BlocksWritten, BeforePublish, Published }
+    public enum PublishStage { BlocksWritten, BeforePublish, Published, BothHeadsInstalled }
 
     public sealed partial class FileSaveStore : ISaveStore
     {
@@ -223,9 +223,23 @@ namespace AiNative.Save.Storage
                 {
                     var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     long required = AdditionalBytes(dir, candidate, keep);
-                    ReclaimCreation(dir, candidate.ProfileId, keep);
+                    string creating = Path.Combine(dir, "creating");
+                    string? original = File.Exists(creating) ? ReadRecord(creating) : null;
+                    ReclaimCreation(dir, candidate.ProfileId, keep, retry: true);
                     if (!HasSpace(dir, required, null))
                     { return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId); }
+                    // Preserve the old list until its replacement can account for all reused blocks.
+                    byte[] first = SaveManifest.Encode(candidate, string.Empty, null);
+                    string firstHash = SaveManifest.Digest(first);
+                    if (original == null)
+                    { InstallRecord(dir, creating, firstHash); }
+                    WriteObject(dir, firstHash, first);
+                    if (original != null && original != firstHash)
+                    {
+                        InstallRecord(dir, creating, firstHash);
+                        if (!keep.Contains(original))
+                        { File.Delete(Path.Combine(dir, original)); }
+                    }
                 }
                 else if (!EnsureSpace(dir, Estimate(candidate, parent.Open(dir)), backup, parent))
                 {
@@ -234,16 +248,6 @@ namespace AiNative.Save.Storage
                 if (backup != null)
                 {
                     Backup(dir, backup, protect: true);
-                }
-                // 首个记录先写到 creating。原子改名同时完成发布和清除创建凭据。
-                string creating = Path.Combine(dir, "creating");
-                if (parent == null)
-                {
-                    byte[] first = SaveManifest.Encode(candidate, string.Empty, null);
-                    string firstHash = SaveManifest.Digest(first);
-                    InstallRecord(dir, creating, firstHash);
-                    // Persist the reference list before the first block, so interrupted candidates are identifiable.
-                    WriteObject(dir, firstHash, first);
                 }
                 byte[] manifest = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty, (key, bytes) =>
                 {

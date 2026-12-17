@@ -197,6 +197,10 @@ namespace AiNative.Save.Storage
                 .ThenByDescending(x => x.Image.Revision).ThenBy(x => x.CopyOnly).ThenBy(x => x.Independent).ToList();
         }
 
+        /// <summary>Portable, fixed-length namespace for copies of one source profile.</summary>
+        public static string RescuePrefix(string profileId) => "rescue-" +
+            SaveManifest.Digest(Encoding.ASCII.GetBytes(SaveId.Check(profileId))).Substring(0, 32).ToLowerInvariant() + "-";
+
         public async Task<SaveResult> RescueConfirmedAsync(RecoveryOption option, string destination, SaveRegistry registry, MigrationPlan plan)
         {
             var status = await option.PreviewAsync(registry, plan, destination).ConfigureAwait(false);

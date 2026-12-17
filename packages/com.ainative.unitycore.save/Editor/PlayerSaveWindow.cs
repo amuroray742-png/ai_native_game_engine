@@ -99,14 +99,14 @@ namespace AiNative.UnityCore.Save.Editor
                 if (preview != SaveStatus.Success) { response = preview.ToString(); return; }
                 if (copy)
                 {
-                    string destination = "rescue-" + Guid.NewGuid().ToString("N");
+                    string destination = FileSaveStore.RescuePrefix(last.Image.ProfileId) + Guid.NewGuid().ToString("N");
                     string detail = "Create " + destination + " from revision " + last.Image.Revision +
                         " without the following recycle bin entries?\n" + string.Join("\n", last.OmittedKeys);
                     if (!EditorUtility.DisplayDialog("Copy test player", detail, "Create copy", "Cancel")) { return; }
                     var result = await store.RescueConfirmedAsync(last, destination, rules.Registry, rules.Migration);
                     response = result.Status + " " + destination;
                 }
-                else if (EditorUtility.DisplayDialog("Restore test player", "Replace with revision " + last.Image.Revision + "?", "Restore", "Cancel"))
+                else if (EditorUtility.DisplayDialog("Restore test player", "Replace with revision " + last.Image.Revision + " (" + last.Image.CommitId + ")?", "Restore", "Cancel"))
                 {
                     response = (await store.RestoreConfirmedAsync(last, rules.Registry, rules.Migration)).Status.ToString();
                 }

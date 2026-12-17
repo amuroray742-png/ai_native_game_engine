@@ -11,19 +11,20 @@ namespace AiNative.Save.Tests;
 public sealed partial class StorageTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RestoreSeparatesDamagedProofFromLiveCollection(bool loseRestore)
+    [InlineData(null)]
+    [InlineData(PublishStage.BothHeadsInstalled)]
+    [InlineData(PublishStage.Published)]
+    public async Task RestoreSeparatesDamagedProofFromLiveCollection(PublishStage? loseRestore)
     {
-        bool lose = false;
+        PublishStage? lose = null;
         var store = new FileSaveStore(_root, stage =>
         {
-            if (lose && stage == PublishStage.Published)
+            if (lose == stage)
             { throw new IOException(); }
         });
         var session = await WriteScores(store, 7);
         var good = session.Image.CommitId;
-        lose = true;
+        lose = PublishStage.Published;
         var lost = await session.CommitAsync(session.Begin(Point).Set(Score, 8));
         Assert.Equal(SaveStatus.OutcomeUnknown, lost.Status);
         Assert.True((await session.ResolveCommitAsync(lost.CommitId)).Succeeded);
@@ -33,14 +34,14 @@ public sealed partial class StorageTests
         var option = store.InspectRecovery("p").First(o => o.Image.CommitId == good);
         lose = loseRestore;
         var result = store.RestoreConfirmed(option);
-        if (loseRestore)
+        if (loseRestore.HasValue)
         {
             Assert.Equal(SaveStatus.OutcomeUnknown, result.Status);
             Assert.Equal(0, store.Collect("p"));
             result = store.ResolveCommit("p", result.CommitId);
         }
         Assert.True(result.Succeeded);
-        string archived = Path.Combine(Directory.GetDirectories(Folder, "damage-*").Single(), "verified");
+        string archived = Path.Combine(Directory.GetDirectories(Folder, "damage-*").Single(), "verified-" + lost.CommitId.ToString("N"));
         Assert.Equal(verified, File.ReadAllBytes(archived));
         var limited = new FileSaveStore(_root, policy: new StoragePolicy(maximumBytes: 24000));
         var next = (await ProfileSession.OpenProfileAsync(limited, Registry, "p")).Session!;
@@ -57,6 +58,9 @@ public sealed partial class StorageTests
         var reused = new ProfileImage("p", lost.CommitId, next.Image.CommitId, next.Image.Revision + 1, next.Image.Blocks);
         Assert.Equal(SaveStatus.Conflict, limited.Publish(reused, Durability.Normal, default).Status);
         Assert.Equal(verified, File.ReadAllBytes(archived));
+        File.WriteAllText(archived, "damaged archive");
+        Assert.True((await next.CommitAsync(next.Begin(Point).Set(Score, 51))).Succeeded);
+        Assert.Equal(SaveStatus.OutcomeUnknown, limited.ResolveCommit("p", lost.CommitId).Status);
     }
 
     [Theory]
@@ -84,6 +88,29 @@ public sealed partial class StorageTests
         Assert.True(store.Publish(changed, Durability.Normal, default).Succeeded);
         Assert.Equal(changed.CommitId, store.Read("p").CommitId);
         Assert.Equal("unrelated", File.ReadAllText(other));
+    }
+
+    [Fact]
+    public void RejectedLargerRetryAndAnotherInterruptionKeepTheOriginalReferenceList()
+    {
+        var policy = new StoragePolicy(maximumBytes: 1572864);
+        var fault = new FileSaveStore(_root, stage =>
+        {
+            if (stage == PublishStage.BlocksWritten)
+            { throw new IOException(); }
+        }, policy: policy);
+        var store = new FileSaveStore(_root, policy: policy);
+        var data = new byte[1048576];
+        var blocks = new System.Collections.Generic.Dictionary<string, SaveBlock> { ["shared/a"] = new SaveBlock(1, data) };
+        ProfileImage Image() => new("p", Guid.NewGuid(), Guid.Empty, 1, blocks);
+        Assert.Equal(SaveStatus.Unavailable, fault.Publish(Image(), Durability.Normal, default).Status);
+        data[0] = 1;
+        blocks["shared/b"] = new SaveBlock(1, data);
+        Assert.Equal(SaveStatus.InsufficientSpace, store.Publish(Image(), Durability.Normal, default).Status);
+        blocks.Remove("shared/a");
+        Assert.Equal(SaveStatus.Unavailable, fault.Publish(Image(), Durability.Normal, default).Status);
+        Assert.True(store.Publish(Image(), Durability.Normal, default).Succeeded);
+        Assert.Equal(data, store.Read("p").Image!.Blocks["shared/b"].CopyBytes());
     }
 
     [Fact]

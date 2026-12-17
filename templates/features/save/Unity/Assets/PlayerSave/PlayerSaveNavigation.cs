@@ -73,7 +73,8 @@ namespace GameClient
                 { verified.Add(option); }
             }
             // Rescued saves remain selectable after restarting with the original still damaged.
-            copies = (await service.ListProfilesAsync()).Where(p => p.Id.StartsWith("rescue-", StringComparison.Ordinal) &&
+            string prefix = FileSaveStore.RescuePrefix(profile);
+            copies = (await service.ListProfilesAsync()).Where(p => p.Id.StartsWith(prefix, StringComparison.Ordinal) &&
                 p.Id != profile && p.Status == SaveStatus.Success).ToArray();
             index = 0;
             recovery = verified;
@@ -122,13 +123,14 @@ namespace GameClient
                 {
                     var copy = copies[index++];
                     loadSelected.GetComponent<Text>().text = "Open copy";
-                    return Task.FromResult(copy.Id + " • " + copy.Points.Count + " saves");
+                    return Task.FromResult("Copy " + copy.Id.Substring(copy.Id.Length - 8) + " • " + copy.Points.Count + " saves");
                 }
-                var item = recovery[index++ - copies.Length];
+                var item = recovery[index - copies.Length];
+                index++;
                 loadSelected.GetComponent<Text>().text = item.CopyOnly ? "Rescue copy" : "Restore";
                 if (item.CopyOnly)
-                { return Task.FromResult("Revision " + item.Image.Revision + " • copy only • excludes recycle bin"); }
-                return Task.FromResult("Revision " + item.Image.Revision + (item.Independent ? " backup" : "") +
+                { return Task.FromResult(Revision(item) + " • copy only • excludes recycle bin"); }
+                return Task.FromResult(Revision(item) + (item.Independent ? " backup" : "") +
                     " • " + string.Join(", ", item.Points) + " • " + string.Join(", ", item.Shared.Concat(item.Preferences)));
             }
             var points = service.Current?.ListPoints();
@@ -144,22 +146,26 @@ namespace GameClient
         private SavePoint selected;
         private async Task<string> Selected()
         {
+            if (service.UnresolvedProfile != null) { return "Retry pending recovery first"; }
             if (recovery == null) { return await Load(selected); }
             if (index <= copies.Length)
             {
-                profile = copies[index - 1].Id;
-                ClearRecovery();
-                return await Open();
+                string destination = copies[index - 1].Id;
+                if (!destination.StartsWith(FileSaveStore.RescuePrefix(profile), StringComparison.Ordinal)) { return "Wrong profile"; }
+                return await OpenProfile(destination);
             }
             var target = recovery[index - 1 - copies.Length];
             if (target.CopyOnly) { return await Rescue(target); }
-            Decision result = await Ask("Replace ALL progress with revision " + target.Image.Revision + "?", true);
+            Decision result = await Ask("Replace ALL progress with " + Revision(target) + "?", true);
             if (result != Decision.Save || this == null) { return "Restore cancelled"; }
             SaveResult restored = await service.RestoreConfirmedAsync(target, registry, Basic ? ScoreProgress.Migration : roundMigration);
             if (!restored.Succeeded) { return restored.Status.ToString(); }
             ClearRecovery();
             return await Open();
         }
+
+        private static string Revision(RecoveryOption target) =>
+            "Rev " + target.Image.Revision + " • " + target.Image.CommitId.ToString("N").Substring(0, 8);
 
         private async Task<string> Rescue(RecoveryOption target)
         {
@@ -175,18 +181,16 @@ namespace GameClient
                     bool last = offset + pageSize >= target.OmittedKeys.Count;
                     details.text = "The original stays unchanged. The copy excludes these recycle bin entries.\n" +
                         string.Join("\n", target.OmittedKeys.Skip(offset).Take(pageSize));
-                    if (await Ask("Copy revision " + target.Image.Revision + " without recycle bin?", true,
+                    if (await Ask("Copy " + Revision(target) + " without recycle bin?", true,
                         confirmText: last ? "Create copy" : "Next page") != Decision.Save || this == null)
                     { return "Copy cancelled"; }
                 }
             }
             finally { if (details != null) { Destroy(details.gameObject); } }
-            string destination = "rescue-" + Guid.NewGuid().ToString("N");
+            string destination = FileSaveStore.RescuePrefix(profile) + Guid.NewGuid().ToString("N");
             var result = await service.RescueConfirmedAsync(target, destination, registry, Basic ? ScoreProgress.Migration : roundMigration);
             if (this == null || (!result.Succeeded && result.Status != SaveStatus.OutcomeUnknown)) { return result.Status.ToString(); }
-            profile = destination;
-            ClearRecovery();
-            return await Open();
+            return await OpenProfile(destination);
         }
 
         private void ClearRecovery()
@@ -218,7 +222,7 @@ namespace GameClient
 
         private async Task<bool> AllowLeave(SavePoint target = null)
         {
-            if (unresolvedOpen || pendingPosition != null || pendingId.HasValue)
+            if (service.UnresolvedProfile != null || pendingPosition != null || pendingId.HasValue)
             {
                 message.text = "Retry pending save first";
                 return false;

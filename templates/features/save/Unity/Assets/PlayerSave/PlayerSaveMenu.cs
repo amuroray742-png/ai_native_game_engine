@@ -28,7 +28,6 @@ namespace GameClient
         private bool rebuild;
         private Button skipPosition;
         private bool busy;
-        private bool unresolvedOpen;
         private long savedRevision;
         private long generation;
         private LoadCandidate pendingPosition;
@@ -80,6 +79,7 @@ namespace GameClient
         private void Bind(GameSessionView view, ISaveService saves)
         {
             service = saves;
+            profile = saves.Current?.Image.ProfileId ?? profile;
             game = view;
             var root = new GameObject("Player save menu", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             root.transform.SetParent(transform, false);
@@ -176,7 +176,9 @@ namespace GameClient
                 }));
         }
 
-        private async Task<string> Open()
+        private Task<string> Open() => OpenProfile(service.UnresolvedProfile ?? profile);
+
+        private async Task<string> OpenProfile(string requestedProfile)
         {
             if (!Basic)
             {
@@ -196,18 +198,22 @@ namespace GameClient
                 rejectedByRules = prepared is SaveStatus.Incompatible or SaveStatus.Invalid;
                 return prepared;
             }
-            SaveStatus status = await service.OpenAsync(profile, registry, createIfMissing: !profile.StartsWith("rescue-", StringComparison.Ordinal), prepare: PrepareForOpen);
+            SaveStatus status = await service.OpenAsync(requestedProfile, registry, createIfMissing: requestedProfile == profile && !profile.StartsWith("rescue-", StringComparison.Ordinal), prepare: PrepareForOpen);
             if (this == null) { return "Closed"; }
-            if (status == SaveStatus.OutcomeUnknown) { unresolvedOpen = true; }
             if (status != SaveStatus.Success)
             {
 #if UNITY_EDITOR
                 start = null;
 #endif
+                if (requestedProfile != profile)
+                {
+                    if (service.UnresolvedProfile != null) { return "Copy pending. Retry to verify."; }
+                    return "Copy unavailable. " + await InspectDamage();
+                }
                 string reason = status == SaveStatus.Corrupt || rejectedByRules ? await InspectDamage() : status.ToString();
                 return "Temporary game. Retry save. " + reason;
             }
-            unresolvedOpen = false;
+            profile = requestedProfile;
             ClearRecovery();
             BeginAdventure();
             if (!Basic) { return status.ToString(); }

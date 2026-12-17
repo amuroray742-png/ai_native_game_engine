@@ -92,6 +92,7 @@ namespace AiNative.Save.Storage
                 if (restore)
                 {
                     ReplaceHead(dir, hash, 1 - index);
+                    _checkpoint?.Invoke(PublishStage.BothHeadsInstalled);
                     ArchiveDamagedProof(dir, candidate);
                 }
                 if (candidate.Revision == 2)
@@ -145,15 +146,15 @@ namespace AiNative.Save.Storage
             if (!DamagedProof(dir, restored.ProfileId))
             { return; }
             string folder = Path.Combine(dir, "damage-" + restored.CommitId.ToString("N"));
-            File.Move(Path.Combine(dir, "verified"), Path.Combine(folder, "verified"));
+            string proof = Path.Combine(dir, "verified");
+            File.Move(proof, Path.Combine(folder, "verified-" + ReadIntent(proof).Id.ToString("N")));
         }
 
         private static bool ArchivedCommit(string dir, Guid id)
         {
             foreach (string folder in Directory.EnumerateDirectories(dir, "damage-*"))
             {
-                string proof = Path.Combine(folder, "verified");
-                if (File.Exists(proof) && ReadIntent(proof).Id == id)
+                if (File.Exists(Path.Combine(folder, "verified-" + id.ToString("N"))))
                 { return true; }
             }
             return false;

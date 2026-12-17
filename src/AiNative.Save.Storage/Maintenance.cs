@@ -105,7 +105,7 @@ namespace AiNative.Save.Storage
         }
 
         // Caller holds the exclusive lease and has checked that no published head or unresolved receipt exists.
-        private long ReclaimCreation(string dir, string id, HashSet<string> keep)
+        private long ReclaimCreation(string dir, string id, HashSet<string> keep, bool retry = false)
         {
             string creating = Path.Combine(dir, "creating");
             if (!File.Exists(creating))
@@ -123,7 +123,7 @@ namespace AiNative.Save.Storage
             foreach (string key in abandoned.References.Distinct().OrderBy(key => key == hash))
             {
                 string path = Path.Combine(dir, key);
-                if (keep.Contains(key) || !File.Exists(path))
+                if ((retry && key == hash) || keep.Contains(key) || !File.Exists(path))
                 { continue; }
                 SaveManifest.VerifyFile(path, key);
                 released += new FileInfo(path).Length;
