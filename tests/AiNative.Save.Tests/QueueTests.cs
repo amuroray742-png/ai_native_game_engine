@@ -40,7 +40,8 @@ public sealed class QueueTests
             lose = true;
             SaveRequest Submit(int score)
             {
-                if (mark) { session.MarkChanged(Point, ScoreProgress.Score); }
+                if (mark)
+                { session.MarkChanged(Point, ScoreProgress.Score); }
                 return session.RequestAutoSave(ScoreProgress.Capture(session, Point, score));
             }
             var seven = Submit(7);
