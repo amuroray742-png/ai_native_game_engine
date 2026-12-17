@@ -16,6 +16,7 @@ namespace AiNative.UnityCore.Save
     public interface ISaveService
     {
         ProfileSession? Current { get; }
+        string? UnresolvedProfile { get; }
         event Action? SaveRequested;
         event Func<Task<SaveStatus>>? SaveBeforeExit;
         event Action<SaveStatus>? ExitBlocked;
@@ -23,6 +24,7 @@ namespace AiNative.UnityCore.Save
         void DiscardAndQuit();
         Task<IReadOnlyList<ProfileSummary>> ListProfilesAsync();
         Task<IReadOnlyList<RecoveryOption>> InspectRecoveryAsync(string id);
+        Task<SaveResult> RescueConfirmedAsync(RecoveryOption option, string destination, SaveRegistry registry, MigrationPlan plan);
         Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan);
         Task<SaveStatus> OpenAsync(string id, SaveRegistry registry, bool createIfMissing = true, Func<ProfileSession, bool>? validate = null,
             Func<ProfileSession, Task<SaveStatus>>? prepare = null, Action<ProfileSession>? install = null);
@@ -35,7 +37,8 @@ namespace AiNative.UnityCore.Save
         private FileSaveStore? _store;
         private SaveLifecycle? _events;
         private bool _opening;
-        private string? _unresolvedOpen;
+        public string? UnresolvedProfile { get; private set; }
+        private Guid? _recoveryCommit;
         private int _generation;
         public ProfileSession? Current { get; private set; }
         public event Action? SaveRequested;
@@ -96,13 +99,13 @@ namespace AiNative.UnityCore.Save
         {
             if (_store == null) { return SaveStatus.Closed; }
             if (_opening || _quitting || _quitApproved) { return SaveStatus.Busy; }
-            if (_unresolvedOpen != null && _unresolvedOpen != id) { return SaveStatus.OutcomeUnknown; }
+            if (UnresolvedProfile != null && UnresolvedProfile != id) { return SaveStatus.OutcomeUnknown; }
             _opening = true;
             int generation = _generation;
             FileSaveStore store = _store;
             SaveStatus FailedOpen(SaveStatus status)
             {
-                if (generation == _generation && status == SaveStatus.OutcomeUnknown) { _unresolvedOpen = id; }
+                if (generation == _generation && status == SaveStatus.OutcomeUnknown) { UnresolvedProfile = id; }
                 return status;
             }
             try
@@ -110,9 +113,11 @@ namespace AiNative.UnityCore.Save
                 ProfileSession? next = Current;
                 if (next == null || next.Image.ProfileId != id)
                 {
-                    SaveStatus previous = await Task.Run(() => Reconcile(store, id));
+                    Guid? expected = _recoveryCommit;
+                    SaveStatus previous = await Task.Run(() => Reconcile(store, id, expected));
                     if (generation != _generation) { return SaveStatus.Closed; }
                     if (previous != SaveStatus.Success) { return FailedOpen(previous); }
+                    UnresolvedProfile = null; _recoveryCommit = null;
                     ProfileOpen result = await ProfileSession.OpenProfileAsync(store, registry, id);
                     if (generation != _generation) { return SaveStatus.Closed; }
                     if (result.Status == SaveStatus.NotFound && createIfMissing)
@@ -135,7 +140,7 @@ namespace AiNative.UnityCore.Save
                     if (generation != _generation) { throw new OperationCanceledException(); }
                     install?.Invoke(next);
                     Current = next;
-                    _unresolvedOpen = null;
+                    UnresolvedProfile = null; _recoveryCommit = null;
                 }
                 if (Current != null && Current != next)
                 {
@@ -151,11 +156,12 @@ namespace AiNative.UnityCore.Save
             }
         }
 
-        private static SaveStatus Reconcile(FileSaveStore store, string id)
+        private static SaveStatus Reconcile(FileSaveStore store, string id, Guid? expected)
         {
             try
             {
-                if (!(store.PendingCommit(id) is Guid receipt)) { return SaveStatus.Success; }
+                // A missing directory cannot establish whether a recovery was published.
+                if (!((expected ?? store.PendingCommit(id)) is Guid receipt)) { return SaveStatus.Success; }
                 SaveResult result = store.ResolveCommit(id, receipt);
                 return result.Status == SaveStatus.NotFound ? SaveStatus.Success : result.Status;
             }
@@ -175,23 +181,40 @@ namespace AiNative.UnityCore.Save
             return Task.Run(() => store.InspectRecovery(id));
         }
 
-        public async Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan)
+        public Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan) =>
+            Recover(option, registry, plan, null);
+
+        public Task<SaveResult> RescueConfirmedAsync(RecoveryOption option, string destination, SaveRegistry registry, MigrationPlan plan) =>
+            Recover(option, registry, plan, SaveId.Check(destination));
+
+        private async Task<SaveResult> Recover(RecoveryOption option, SaveRegistry registry, MigrationPlan plan, string? destination)
         {
             var store = _store ?? throw new InvalidOperationException("Service unavailable.");
-            if (_opening || _quitting || _quitApproved || Current?.Image.ProfileId == option.Image.ProfileId)
+            if (_opening || _quitting || _quitApproved || UnresolvedProfile != null ||
+                Current?.Image.ProfileId == option.Image.ProfileId || (destination != null && Current?.Image.ProfileId == destination))
             {
                 return new SaveResult(SaveStatus.Busy);
             }
             _opening = true;
             int generation = _generation;
-            try { return await store.RestoreConfirmedAsync(option, registry, plan); }
+            try
+            {
+                var result = destination == null ? await store.RestoreConfirmedAsync(option, registry, plan) :
+                    await store.RescueConfirmedAsync(option, destination, registry, plan);
+                if (generation == _generation && result.Status == SaveStatus.OutcomeUnknown)
+                {
+                    UnresolvedProfile = destination ?? option.Image.ProfileId;
+                    _recoveryCommit = result.CommitId;
+                }
+                return result;
+            }
             finally { if (generation == _generation) { _opening = false; } }
         }
 
         public async Task<SaveStatus> FlushBeforeExitAsync()
         {
             if (_opening) { return SaveStatus.Busy; }
-            if (_unresolvedOpen != null) { return SaveStatus.OutcomeUnknown; }
+            if (UnresolvedProfile != null) { return SaveStatus.OutcomeUnknown; }
             int generation = _generation;
             ProfileSession? session = Current;
             var owners = SaveBeforeExit;
@@ -212,7 +235,7 @@ namespace AiNative.UnityCore.Save
 
         private bool WantsToQuit()
         {
-            if (_quitApproved || (Current == null && !_opening && _unresolvedOpen == null && SaveBeforeExit == null)) { return true; }
+            if (_quitApproved || (Current == null && !_opening && UnresolvedProfile == null && SaveBeforeExit == null)) { return true; }
             if (!_quitting) { RequestQuitAsync().Forget(Debug.LogException); }
             return false;
         }
@@ -245,7 +268,7 @@ namespace AiNative.UnityCore.Save
 
         public void DiscardAndQuit()
         {
-            if (_opening || _quitting || _unresolvedOpen != null || Current?.UnresolvedCommit != null) { return; }
+            if (_opening || _quitting || UnresolvedProfile != null || Current?.UnresolvedCommit != null) { return; }
             _quitApproved = true;
             Application.Quit();
         }
@@ -279,7 +302,7 @@ namespace AiNative.UnityCore.Save
                 UnityEngine.Object.Destroy(_events.gameObject);
             }
             _events = null;
-            _unresolvedOpen = null;
+            UnresolvedProfile = null; _recoveryCommit = null;
             _store = null;
             Current = null;
             SaveRequested = null;

@@ -18,6 +18,44 @@ using UnityEngine.UI;
 public sealed class SaveEditorProbe
 {
     [Test]
+    public async Task MissingRecoveryDirectoryCannotUnlockExit()
+    {
+        string root = Path.Combine(Application.persistentDataPath, "saves-test", "probe-" + Guid.NewGuid().ToString("N"));
+        var service = new SaveService("probe-" + Guid.NewGuid().ToString("N")) { UseTestStore = true };
+        await service.Initialize(null, default);
+        try
+        {
+            bool interrupt = false;
+            var files = new FileSaveStore(root, stage =>
+            {
+                if (interrupt && stage == PublishStage.BothHeadsInstalled) { throw new IOException(); }
+            });
+            // Swap only the isolated probe's store to simulate a temporarily unavailable volume.
+            var field = typeof(SaveService).GetField("_store", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            field.SetValue(service, files);
+            var registry = ScoreProgress.Registry;
+            var session = (await ProfileSession.CreateProfileAsync(files, registry, "player")).Session;
+            var point = new SavePoint("story", "a");
+            Assert.IsTrue((await session.CommitAsync(ScoreProgress.Capture(session, point, 7))).Succeeded);
+            var saved = session.Image.CommitId;
+            Assert.IsTrue((await session.CommitAsync(ScoreProgress.Capture(session, point, 12))).Succeeded);
+            interrupt = true;
+            var option = files.InspectRecovery("player").Single(o => o.Image.CommitId == saved);
+            var result = await service.RestoreConfirmedAsync(option, registry, ScoreProgress.Migration);
+            Assert.AreEqual(SaveStatus.OutcomeUnknown, result.Status);
+            field.SetValue(service, new FileSaveStore(root + "-missing"));
+            Assert.AreEqual(SaveStatus.OutcomeUnknown, await service.OpenAsync("player", registry));
+            Assert.AreEqual(SaveStatus.OutcomeUnknown, await service.FlushBeforeExitAsync());
+            Assert.IsFalse(Directory.Exists(root + "-missing"));
+            field.SetValue(service, files);
+            Assert.AreEqual(SaveStatus.Success, await service.OpenAsync("player", registry));
+            Assert.AreEqual(7, service.Current.Read(point, ScoreProgress.Score));
+            Assert.AreEqual(SaveStatus.Success, await service.FlushBeforeExitAsync());
+        }
+        finally { service.Shut(null); }
+    }
+
+    [Test]
     public async Task FailedOpenStillConsultsExitOwner()
     {
         var service = new SaveService("probe-" + Guid.NewGuid().ToString("N")) { UseTestStore = true };

@@ -92,6 +92,8 @@ namespace AiNative.Save.Storage
                 if (restore)
                 {
                     ReplaceHead(dir, hash, 1 - index);
+                    _checkpoint?.Invoke(PublishStage.BothHeadsInstalled);
+                    ArchiveDamagedProof(dir, candidate);
                 }
                 if (candidate.Revision == 2)
                 {
@@ -124,6 +126,40 @@ namespace AiNative.Save.Storage
             }
         }
 
+        private static bool DamagedProof(string dir, string id)
+        {
+            string path = Path.Combine(dir, "verified");
+            if (!File.Exists(path))
+            { return false; }
+            var proof = ReadIntent(path);
+            try
+            {
+                VerifiedCandidate(dir, id, proof.Id, proof.Hash).VerifyBlocks(dir);
+                return false;
+            }
+            catch (Exception error) when (Classify(error) == SaveStatus.Corrupt) { return true; }
+        }
+
+        // Only after both restored heads are installed. A crash before the move resumes in Reconcile.
+        private static void ArchiveDamagedProof(string dir, ProfileImage restored)
+        {
+            if (!DamagedProof(dir, restored.ProfileId))
+            { return; }
+            string folder = Path.Combine(dir, "damage-" + restored.CommitId.ToString("N"));
+            string proof = Path.Combine(dir, "verified");
+            File.Move(proof, Path.Combine(folder, "verified-" + ReadIntent(proof).Id.ToString("N")));
+        }
+
+        private static bool ArchivedCommit(string dir, Guid id)
+        {
+            foreach (string folder in Directory.EnumerateDirectories(dir, "damage-*"))
+            {
+                if (File.Exists(Path.Combine(folder, "verified-" + id.ToString("N"))))
+                { return true; }
+            }
+            return false;
+        }
+
         private static bool WasUnpublished(string dir, Guid id)
         {
             string failed = Path.Combine(dir, "unpublished");
@@ -151,6 +187,8 @@ namespace AiNative.Save.Storage
                         return new SaveResult(VerifiedCandidate(dir, profileId, saved.Id, saved.Hash).Open(dir));
                     }
                 }
+                if (ArchivedCommit(dir, commitId))
+                { return new SaveResult(SaveStatus.OutcomeUnknown, commitId); }
                 if (WasUnpublished(dir, commitId))
                 {
                     return new SaveResult(SaveStatus.NotFound, commitId);
@@ -215,6 +253,7 @@ namespace AiNative.Save.Storage
             if (record.Restore)
             {
                 ReplaceHead(dir, record.Hash, 1 - index);
+                ArchiveDamagedProof(dir, image);
             }
             if (candidate.Revision == 2)
             {

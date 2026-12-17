@@ -1,7 +1,7 @@
 {
   "name": "SaveEditorProbe",
   "includePlatforms": ["Editor"],
-  "references": ["Game.PlayerSave.Editor", "AiNative.UnityCore.Save", "AiNative.UnityCore", "UniTask", "UnityEngine.UI"],
+  "references": ["Game.PlayerSave.Editor", "Game.PlayerSave", "AiNative.UnityCore.Save", "AiNative.UnityCore", "UniTask", "UnityEngine.UI"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll", "AiNative.Save.dll", "AiNative.Save.Storage.dll", "AiNative.Save.Tools.dll", "System.Text.Json.dll"],
   "optionalUnityReferences": ["TestAssemblies"]

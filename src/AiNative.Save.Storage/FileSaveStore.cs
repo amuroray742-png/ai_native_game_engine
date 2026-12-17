@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -6,7 +7,7 @@ using System.Threading;
 
 namespace AiNative.Save.Storage
 {
-    public enum PublishStage { BlocksWritten, BeforePublish, Published }
+    public enum PublishStage { BlocksWritten, BeforePublish, Published, BothHeadsInstalled }
 
     public sealed partial class FileSaveStore : ISaveStore
     {
@@ -51,6 +52,28 @@ namespace AiNative.Save.Storage
                 if (baseline == null || !baseline.Blocks.TryGetValue(entry.Key, out var old) ||
                     !entry.Value.SameContent(old))
                 { bytes += entry.Value.Size; }
+            }
+            return bytes;
+        }
+
+        // On restore or first creation the reusable data can come from multiple revisions.
+        private static long AdditionalBytes(string dir, ProfileImage candidate, HashSet<string> keep)
+        {
+            long bytes = Estimate(candidate, null);
+            foreach (var block in candidate.Blocks.Values)
+            {
+                string hash = SaveManifest.Digest(block.CopyBytes());
+                if (!keep.Add(hash))
+                { bytes -= block.Size; continue; }
+                string path = Path.Combine(dir, hash);
+                if (!File.Exists(path))
+                { continue; }
+                try
+                {
+                    SaveManifest.VerifyFile(path, hash);
+                    bytes -= block.Size;
+                }
+                catch (InvalidDataException) { /* A damaged block still needs a replacement. */ }
             }
             return bytes;
         }
@@ -188,40 +211,43 @@ namespace AiNative.Save.Storage
                     return new SaveResult(SaveStatus.Busy, candidate.CommitId);
                 }
                 SaveManifest? parent = Current(dir, candidate.ProfileId);
-                if (WasUnpublished(dir, candidate.CommitId) ||
+                if (WasUnpublished(dir, candidate.CommitId) || ArchivedCommit(dir, candidate.CommitId) ||
                     (parent?.CommitId ?? Guid.Empty) != candidate.ParentId ||
                     (parent?.Revision ?? 0) != candidate.Revision - 1)
                 {
                     return new SaveResult(SaveStatus.Conflict);
                 }
                 cancellation.ThrowIfCancellationRequested();
-                long required = Estimate(candidate, parent?.Open(dir));
-                if (parent == null && File.Exists(Path.Combine(dir, "creating")))
+                SaveManifest? backup = candidate.RequiresBackup ? parent : null;
+                if (parent == null)
                 {
-                    // Under the exclusive lease, count only verified reusable content from an interrupted creation.
-                    foreach (var block in candidate.Blocks.Values)
+                    var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    long required = AdditionalBytes(dir, candidate, keep);
+                    string creating = Path.Combine(dir, "creating");
+                    string? original = File.Exists(creating) ? ReadRecord(creating) : null;
+                    ReclaimCreation(dir, candidate.ProfileId, keep, retry: true);
+                    if (!HasSpace(dir, required, null))
+                    { return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId); }
+                    // Preserve the old list until its replacement can account for all reused blocks.
+                    byte[] first = SaveManifest.Encode(candidate, string.Empty, null);
+                    string firstHash = SaveManifest.Digest(first);
+                    if (original == null)
+                    { InstallRecord(dir, creating, firstHash); }
+                    WriteObject(dir, firstHash, first);
+                    if (original != null && original != firstHash)
                     {
-                        string blockHash = SaveManifest.Digest(block.CopyBytes());
-                        string path = Path.Combine(dir, blockHash);
-                        if (File.Exists(path) && SaveManifest.Digest(File.ReadAllBytes(path)) == blockHash)
-                        { required -= block.Size; }
+                        InstallRecord(dir, creating, firstHash);
+                        if (!keep.Contains(original))
+                        { File.Delete(Path.Combine(dir, original)); }
                     }
                 }
-                SaveManifest? backup = candidate.RequiresBackup ? parent : null;
-                if (!EnsureSpace(dir, required, backup, parent))
+                else if (!EnsureSpace(dir, Estimate(candidate, parent.Open(dir)), backup, parent))
                 {
                     return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId);
                 }
                 if (backup != null)
                 {
                     Backup(dir, backup, protect: true);
-                }
-                // 首个记录先写到 creating。原子改名同时完成发布和清除创建凭据。
-                string creating = Path.Combine(dir, "creating");
-                if (parent == null)
-                {
-                    byte[] first = SaveManifest.Encode(candidate, string.Empty, null);
-                    InstallRecord(dir, creating, SaveManifest.Digest(first));
                 }
                 byte[] manifest = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty, (key, bytes) =>
                 {

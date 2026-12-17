@@ -10,6 +10,129 @@ namespace AiNative.Save.Tests;
 
 public sealed partial class StorageTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData(PublishStage.BothHeadsInstalled)]
+    [InlineData(PublishStage.Published)]
+    public async Task RestoreSeparatesDamagedProofFromLiveCollection(PublishStage? loseRestore)
+    {
+        PublishStage? lose = null;
+        var store = new FileSaveStore(_root, stage =>
+        {
+            if (lose == stage)
+            { throw new IOException(); }
+        });
+        var session = await WriteScores(store, 7);
+        var good = session.Image.CommitId;
+        lose = PublishStage.Published;
+        var lost = await session.CommitAsync(session.Begin(Point).Set(Score, 8));
+        Assert.Equal(SaveStatus.OutcomeUnknown, lost.Status);
+        Assert.True((await session.ResolveCommitAsync(lost.CommitId)).Succeeded);
+        string proof = Path.Combine(Folder, "verified");
+        byte[] verified = File.ReadAllBytes(proof);
+        File.WriteAllText(Block(8), "bad");
+        var option = store.InspectRecovery("p").First(o => o.Image.CommitId == good);
+        lose = loseRestore;
+        var result = store.RestoreConfirmed(option);
+        if (loseRestore.HasValue)
+        {
+            Assert.Equal(SaveStatus.OutcomeUnknown, result.Status);
+            Assert.Equal(0, store.Collect("p"));
+            result = store.ResolveCommit("p", result.CommitId);
+        }
+        Assert.True(result.Succeeded);
+        string archived = Path.Combine(Directory.GetDirectories(Folder, "damage-*").Single(), "verified-" + lost.CommitId.ToString("N"));
+        Assert.Equal(verified, File.ReadAllBytes(archived));
+        var limited = new FileSaveStore(_root, policy: new StoragePolicy(maximumBytes: 24000));
+        var next = (await ProfileSession.OpenProfileAsync(limited, Registry, "p")).Session!;
+        Assert.Equal(7, next.Read(Point, Score));
+        for (int n = 9; n <= 50; n++)
+        {
+            Assert.True((await next.CommitAsync(next.Begin(Point).Set(Score, n))).Succeeded);
+            if (n == 20)
+            { Assert.True(limited.Collect("p") >= 0); }
+        }
+        Assert.Equal(SaveStatus.Success, limited.LastMaintenanceStatus);
+        Assert.Equal(50, (await ProfileSession.OpenProfileAsync(limited, Registry, "p")).Session!.Read(Point, Score));
+        Assert.Equal(SaveStatus.OutcomeUnknown, limited.ResolveCommit("p", lost.CommitId).Status);
+        var reused = new ProfileImage("p", lost.CommitId, next.Image.CommitId, next.Image.Revision + 1, next.Image.Blocks);
+        Assert.Equal(SaveStatus.Conflict, limited.Publish(reused, Durability.Normal, default).Status);
+        Assert.Equal(verified, File.ReadAllBytes(archived));
+        File.WriteAllText(archived, "damaged archive");
+        Assert.True((await next.CommitAsync(next.Begin(Point).Set(Score, 51))).Succeeded);
+        Assert.Equal(SaveStatus.OutcomeUnknown, limited.ResolveCommit("p", lost.CommitId).Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InterruptedCreationCanChangeItsPayloadWithoutRemovingUnrelatedFiles(bool collect)
+    {
+        var policy = new StoragePolicy(maximumBytes: 1572864);
+        var first = new FileSaveStore(_root, stage =>
+        {
+            if (stage == PublishStage.BlocksWritten)
+            { throw new IOException(); }
+        }, policy: policy);
+        var data = new byte[1048576];
+        ProfileImage Payload() => new("p", Guid.NewGuid(), Guid.Empty, 1,
+            new System.Collections.Generic.Dictionary<string, SaveBlock> { ["shared/data"] = new SaveBlock(1, data) });
+        Assert.Equal(SaveStatus.Unavailable, first.Publish(Payload(), Durability.Normal, default).Status);
+        var other = Path.Combine(Folder, new string('A', 64));
+        File.WriteAllText(other, "unrelated");
+        var store = new FileSaveStore(_root, policy: policy);
+        if (collect)
+        { Assert.True(store.Collect("p") >= data.Length); }
+        data[0] = 1;
+        var changed = Payload();
+        Assert.True(store.Publish(changed, Durability.Normal, default).Succeeded);
+        Assert.Equal(changed.CommitId, store.Read("p").CommitId);
+        Assert.Equal("unrelated", File.ReadAllText(other));
+    }
+
+    [Fact]
+    public void RejectedLargerRetryAndAnotherInterruptionKeepTheOriginalReferenceList()
+    {
+        var policy = new StoragePolicy(maximumBytes: 1572864);
+        var fault = new FileSaveStore(_root, stage =>
+        {
+            if (stage == PublishStage.BlocksWritten)
+            { throw new IOException(); }
+        }, policy: policy);
+        var store = new FileSaveStore(_root, policy: policy);
+        var data = new byte[1048576];
+        var blocks = new System.Collections.Generic.Dictionary<string, SaveBlock> { ["shared/a"] = new SaveBlock(1, data) };
+        ProfileImage Image() => new("p", Guid.NewGuid(), Guid.Empty, 1, blocks);
+        Assert.Equal(SaveStatus.Unavailable, fault.Publish(Image(), Durability.Normal, default).Status);
+        data[0] = 1;
+        blocks["shared/b"] = new SaveBlock(1, data);
+        Assert.Equal(SaveStatus.InsufficientSpace, store.Publish(Image(), Durability.Normal, default).Status);
+        blocks.Remove("shared/a");
+        Assert.Equal(SaveStatus.Unavailable, fault.Publish(Image(), Durability.Normal, default).Status);
+        Assert.True(store.Publish(Image(), Durability.Normal, default).Succeeded);
+        Assert.Equal(data, store.Read("p").Image!.Blocks["shared/b"].CopyBytes());
+    }
+
+    [Fact]
+    public async Task RestoreReusesExistingBlocksButStillBudgetsAnIndependentBackup()
+    {
+        var files = new FileSaveStore(_root);
+        var big = new SaveModule<byte[]>("large", 1, SaveScope.Point, b => b, b => b, b => b.Length == 1048576);
+        var session = (await ProfileSession.CreateProfileAsync(files, new SaveRegistry(big), "p")).Session!;
+        var data = new byte[1048576];
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(big, data))).Succeeded);
+        var old = session.Image.CommitId;
+        data[0] = 1;
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(big, data))).Succeeded);
+        var target = files.InspectRecovery("p").Single(o => o.Image.CommitId == old);
+        var shortfall = new FileSaveStore(_root, policy: new StoragePolicy(maximumBytes: 3000000));
+        Assert.Equal(SaveStatus.InsufficientSpace, shortfall.RestoreConfirmed(target).Status);
+        var limited = new FileSaveStore(_root, policy: new StoragePolicy(maximumBytes: 3670016));
+        Assert.True(limited.RestoreConfirmed(target).Succeeded);
+        Assert.Equal(0, limited.Read("p").Image!.Blocks[big.Key(Point)].CopyBytes()[0]);
+        Assert.Contains(limited.InspectRecovery("p"), o => o.Independent && o.Image.CommitId == session.Image.CommitId);
+    }
+
     private string Folder => Path.Combine(_root, "profile-p");
 
     [Theory]
@@ -214,6 +337,37 @@ public sealed partial class StorageTests
         var option = store.InspectRecovery("p")[0];
         Assert.Equal(SaveStatus.Invalid, await option.PreviewAsync(new SaveRegistry(2, Score, wallet), plan));
         Assert.Equal(session.Image.CommitId, store.Read("p").CommitId);
+    }
+
+    [Fact]
+    public async Task IndependentBackupCanRescueLivePointsWhenBothHeadsAndRecycleDataAreDamaged()
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, 7);
+        var other = new SavePoint("run", "retired");
+        await session.CommitAsync(session.Begin(other).Set(Score, 26));
+        await session.CommitAsync(session.Begin(other).Recycle(DateTimeOffset.UtcNow));
+        store.CreateBackup("p");
+        string folder = Directory.GetDirectories(Folder, "backup-*").Single();
+        File.WriteAllText(Path.Combine(folder, Path.GetFileName(Block(26))), "bad");
+        foreach (string head in Directory.GetFiles(Folder, "head-*"))
+        { File.WriteAllText(head, "bad"); }
+        var option = Assert.Single(store.InspectRecovery("p"));
+        Assert.True(option.Independent && option.CopyOnly);
+        Assert.NotEmpty(option.OmittedKeys);
+        Assert.All(option.OmittedKeys, key => Assert.StartsWith("trash/", key));
+        Assert.Equal(SaveStatus.Incompatible, (await store.RestoreConfirmedAsync(option, Registry, new MigrationPlan())).Status);
+        string destination = FileSaveStore.RescuePrefix("p") + Guid.NewGuid().ToString("N");
+        Assert.NotEqual(FileSaveStore.RescuePrefix("q"), FileSaveStore.RescuePrefix("p"));
+        var reject = new SaveRegistry(1, image => image.ProfileId != destination, Score);
+        Assert.Equal(SaveStatus.Incompatible, (await store.RescueConfirmedAsync(option, destination, reject, new MigrationPlan())).Status);
+        Assert.True((await store.RescueConfirmedAsync(option, destination, Registry, new MigrationPlan())).Succeeded);
+        Assert.Equal(SaveStatus.Conflict, (await store.RescueConfirmedAsync(option, destination, Registry, new MigrationPlan())).Status);
+        Assert.Equal(7, (await ProfileSession.OpenProfileAsync(store, Registry, destination)).Session!.Read(Point, Score));
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        File.WriteAllText(Path.Combine(folder, Path.GetFileName(Block(7))), "bad");
+        Assert.Equal(SaveStatus.Conflict, (await store.RescueConfirmedAsync(option, "stale", Registry, new MigrationPlan())).Status);
+        Assert.Empty(store.InspectRecovery("p"));
     }
 
     [Fact]

@@ -10,7 +10,8 @@ import xml.etree.ElementTree as ET
 from verify_save_history import FIXTURES
 
 
-EDITOR_CASES = {"LaunchWithReload", "LaunchWithoutReload", "FailedOpenStillConsultsExitOwner", "PlayWhileLockedAndRecover"}
+EDITOR_CASES = {"LaunchWithReload", "LaunchWithoutReload", "FailedOpenStillConsultsExitOwner",
+                "PlayWhileLockedAndRecover", "MissingRecoveryDirectoryCannotUnlockExit"}
 PLAYER_HITS = {"upgrade": ["Load A", "Add point", "Save A"], "restart": ["Continue", "Load B"],
                "locked": ["Add point", "Cancel exit", "Retry"], "timing": []}
 TARGETS = ("windows-x64", "macos-arm64", "linux-x64", "android", "ios")
