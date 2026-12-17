@@ -48,15 +48,19 @@ namespace AiNative.Save.Storage
         }
 
         // 父链的可信度由清单摘要和提交身份决定。只在读取该代时校验它的正文。
-        internal ProfileImage Open(string directory)
+        internal ProfileImage Open(string directory, bool omitTrash = false)
         {
             var blocks = new Dictionary<string, SaveBlock>();
             foreach (var member in _blocks)
             {
+                if (omitTrash && member.Key.StartsWith("trash/", StringComparison.Ordinal))
+                { continue; }
                 blocks.Add(member.Key, new SaveBlock(member.Value.Version, VerifiedBytes(directory, member.Value.Hash)));
             }
             return new ProfileImage(ProfileId, CommitId, ParentId, Revision, blocks);
         }
+
+        internal string[] Trash => _blocks.Keys.Where(k => k.StartsWith("trash/", StringComparison.Ordinal)).ToArray();
 
         internal ProfileSummary Summary(string directory)
         {

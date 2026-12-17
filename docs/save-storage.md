@@ -56,3 +56,9 @@ var store = new FileSaveStore(root, policy: policy);
 - `LastMaintenanceStatus` 报告此存储实例最近一次维护的结果。自动回收失败时，已生效的保存仍返回成功。`WrittenBytes` 累计实例已完成的逻辑文件内容写入量，包括新对象、提交记录、核对证据、备份与隔离副本。统计某段操作时用前后读数相减。删除不会减少计数，文件系统元数据和设备写放大不在此列。
 
 [维护测试](../tests/AiNative.Save.Tests/StorageTests.Maintenance.cs)覆盖连续百次写入、空间不足后提前回收、备份限额与到期、升级保护、读租约、损坏历史及待核对阻止清理。
+
+## 恢复预览与另存救援
+
+`InspectRecovery` 按是否有进度点、是否有共享或偏好、修订号排序。`Points`、`Shared`、`Preferences` 列出恢复后的范围。确认整档回退前使用 `PreviewAsync` 在内存副本上运行游戏的迁移和校验。仅初始化的空档不在模板中推荐。
+
+若损坏局限于回收站，`CopyOnly` 项列出全部不随副本保留的 `OmittedKeys`。必须明确接受该范围，再调用 `RescueConfirmed(option, 新档案ID, 校验器)`。它重验来源、拒绝覆盖目标，不改原档、不消除原待核对回执，也适用于另存完整的独立备份。普通打开、提交和原地恢复仍要求完整数据。

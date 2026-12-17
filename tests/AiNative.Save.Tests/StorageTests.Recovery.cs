@@ -48,6 +48,63 @@ public sealed partial class StorageTests
         Path.Combine(Folder, Convert.ToHexString(SHA256.HashData(Score.Encode(score).CopyBytes())));
 
     [Fact]
+    public async Task PreferVerifiedFirstSaveOverEmptyInitialization()
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, 7);
+        store.CreateBackup("p");
+        File.WriteAllText(Path.Combine(Folder, "head-0"), "bad");
+        var first = store.InspectRecovery("p")[0];
+        Assert.True(first.Independent);
+        Assert.Equal(session.Image.CommitId, first.Image.CommitId);
+        Assert.Equal("run/auto", Assert.Single(first.Points));
+        Assert.Equal(SaveStatus.Incompatible, await first.PreviewAsync(Registry, new MigrationPlan(validate: _ => false)));
+        Assert.Equal(SaveStatus.Success, await first.PreviewAsync(Registry, new MigrationPlan()));
+        Assert.True(store.RestoreConfirmed(first).Succeeded);
+        Assert.Equal(7, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
+    }
+
+    [Fact]
+    public async Task EmptyInitializationDoesNotMigrateAndPreferencesAreRecoverable()
+    {
+        var store = new FileSaveStore(_root);
+        var pref = SaveModule<int>.Json("lang", 1, SaveScope.Preference, i => i > 0);
+        var registry = new SaveRegistry(2, pref);
+        var session = (await ProfileSession.CreateProfileAsync(store, registry, "p")).Session!;
+        Assert.False((await new MigrationPlan(2).PrepareProfileAsync(session)).Candidate!.Migrated);
+        Assert.True((await session.CommitAsync(session.Begin(Point).Set(pref, 1))).Succeeded);
+        var candidate = store.InspectRecovery("p")[0];
+        Assert.False(candidate.Empty);
+        Assert.Single(candidate.Preferences);
+        Assert.Empty(candidate.Points);
+    }
+
+    [Fact]
+    public async Task DamagedTrashAllowsOnlyAnExplicitCopyOfVerifiedLiveData()
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, 7);
+        for (int i = 1; i < 8; i++)
+        {
+            await session.CommitAsync(session.Begin(new SavePoint("run", "p" + i)).Set(Score, 100 + i));
+        }
+        await session.CommitAsync(session.Begin(Point).Recycle(DateTimeOffset.UtcNow));
+        File.WriteAllText(Block(7), "damaged");
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        var option = store.InspectRecovery("p")[0];
+        Assert.True(option.CopyOnly);
+        Assert.NotEmpty(option.OmittedKeys);
+        Assert.Equal(7, option.Points.Count);
+        Assert.Equal(SaveStatus.Incompatible, store.RestoreConfirmed(option).Status);
+        Assert.Equal(SaveStatus.Incompatible, store.RescueConfirmed(option, "copy", _ => false).Status);
+        Assert.True(store.RescueConfirmed(option, "copy", Registry.CanOpen).Succeeded);
+        Assert.Equal(SaveStatus.Conflict, store.RescueConfirmed(option, "copy", Registry.CanOpen).Status);
+        Assert.Equal(7, (await ProfileSession.OpenProfileAsync(store, Registry, "copy")).Session!.ListPoints().Count);
+        Assert.Equal("damaged", File.ReadAllText(Block(7)));
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+    }
+
+    [Fact]
     public async Task SharedBodyDamageDoesNotHideAnIntactGrandparent()
     {
         var store = new FileSaveStore(_root);

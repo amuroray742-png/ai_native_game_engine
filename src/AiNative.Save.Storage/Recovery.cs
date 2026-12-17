@@ -15,14 +15,48 @@ namespace AiNative.Save.Storage
         internal string Fingerprint { get; }
         public ProfileImage Image { get; }
         public bool Independent { get; }
+        public IReadOnlyList<string> OmittedKeys { get; }
+        public bool CopyOnly => OmittedKeys.Count != 0;
+        public IReadOnlyList<string> Points { get; }
+        public IReadOnlyList<string> Shared { get; }
+        public IReadOnlyList<string> Preferences { get; }
+        public bool Empty => Points.Count + Shared.Count + Preferences.Count == 0;
 
-        internal RecoveryOption(string directory, string source, string fingerprint, SaveManifest manifest)
+        // Validate all playable points on an isolated image before asking for confirmation.
+        public async System.Threading.Tasks.Task<SaveStatus> PreviewAsync(SaveRegistry registry, MigrationPlan plan)
+        {
+            var memory = new MemorySaveStore();
+            var copy = new ProfileImage(Image.ProfileId, Guid.NewGuid(), Guid.Empty, 1, Image.Blocks);
+            var saved = memory.Publish(copy, Durability.Normal, default);
+            if (!saved.Succeeded)
+            { return saved.Status; }
+            var opened = await ProfileSession.OpenProfileAsync(memory, registry, Image.ProfileId).ConfigureAwait(false);
+            if (opened.Session == null)
+            { return opened.Status; }
+            var profile = await plan.PrepareProfileAsync(opened.Session).ConfigureAwait(false);
+            if (profile.Candidate == null)
+            { return profile.Status; }
+            foreach (var point in opened.Session.ListPoints())
+            {
+                var prepared = await plan.PrepareLoadAsync(opened.Session, point.Point).ConfigureAwait(false);
+                if (prepared.Candidate == null)
+                { return prepared.Status; }
+            }
+            return SaveStatus.Success;
+        }
+
+        internal RecoveryOption(string directory, string source, string fingerprint, SaveManifest manifest, bool omitTrash = false)
         {
             Directory = directory;
             Source = source;
             ManifestHash = manifest.Hash;
             Fingerprint = fingerprint;
-            Image = manifest.Open(source);
+            Image = manifest.Open(source, omitTrash);
+            OmittedKeys = Array.AsReadOnly(omitTrash ? manifest.Trash : Array.Empty<string>());
+            Points = Array.AsReadOnly(Image.Blocks.Keys.Where(k => k.StartsWith("points/", StringComparison.Ordinal) &&
+                k.EndsWith("/@summary", StringComparison.Ordinal)).Select(k => k.Substring(7, k.Length - 16)).ToArray());
+            Shared = Array.AsReadOnly(Image.Blocks.Keys.Where(k => k.StartsWith("shared/", StringComparison.Ordinal)).ToArray());
+            Preferences = Array.AsReadOnly(Image.Blocks.Keys.Where(k => k.StartsWith("preference/", StringComparison.Ordinal)).ToArray());
             Independent = source != directory;
         }
     }
@@ -99,7 +133,15 @@ namespace AiNative.Save.Storage
                         }
                         catch (Exception error) when (Classify(error) == SaveStatus.Corrupt)
                         {
-                            // 本代正文损坏，已验证的父清单引用仍可用于寻找旧进度。
+                            if (entry.Trash.Length == 0)
+                            { continue; }
+                            try
+                            { options.Add(new RecoveryOption(dir, dir, fingerprint, entry, omitTrash: true)); }
+                            catch (Exception active) when (Classify(active) == SaveStatus.Corrupt)
+                            {
+                                // Damage outside the recycle bin disqualifies this revision even for rescue.
+                                continue;
+                            }
                         }
                     }
                 }
@@ -120,7 +162,30 @@ namespace AiNative.Save.Storage
                     // Never offer a damaged backup.
                 }
             }
-            return options;
+            return options.OrderByDescending(x => x.Points.Count > 0).ThenBy(x => x.Empty)
+                .ThenByDescending(x => x.Image.Revision).ThenBy(x => x.CopyOnly).ThenBy(x => x.Independent).ToList();
+        }
+
+        /// <summary>Copy a verified revision to a fresh profile without publishing or resolving anything in the source.</summary>
+        public SaveResult RescueConfirmed(RecoveryOption option, string destination, Func<ProfileImage, bool> validate)
+        {
+            string id = option.Image.ProfileId;
+            string dir = Folder(id);
+            if (destination == id || dir != option.Directory)
+            { return new SaveResult(SaveStatus.Conflict); }
+            try
+            {
+                using var lease = Acquire(dir, false);
+                var source = Inspect(dir, id).FirstOrDefault(o => o.Source == option.Source && o.ManifestHash == option.ManifestHash &&
+                    o.Fingerprint == option.Fingerprint && o.CopyOnly == option.CopyOnly);
+                if (source == null)
+                { return new SaveResult(SaveStatus.Conflict); }
+                var copy = new ProfileImage(destination, Guid.NewGuid(), Guid.Empty, 1, source.Image.Blocks);
+                if (!validate(copy))
+                { return new SaveResult(SaveStatus.Incompatible); }
+                return Publish(copy, Durability.Normal, default);
+            }
+            catch (Exception error) when (IsStorageError(error)) { return new SaveResult(Classify(error)); }
         }
 
         /// <summary>确认回退前重新验证来源。游戏可用 compatible 拒绝无法装配的版本。</summary>
@@ -128,6 +193,8 @@ namespace AiNative.Save.Storage
         {
             string id = option.Image.ProfileId;
             string dir = Folder(id);
+            if (option.CopyOnly)
+            { return new SaveResult(SaveStatus.Incompatible); }
             if (dir != option.Directory)
             {
                 return new SaveResult(SaveStatus.Conflict);
@@ -142,7 +209,7 @@ namespace AiNative.Save.Storage
                 }
                 List<RecoveryOption> options = Inspect(dir, id);
                 RecoveryOption? source = options.FirstOrDefault(entry => entry.Fingerprint == option.Fingerprint &&
-                    entry.Source == option.Source && entry.ManifestHash == option.ManifestHash);
+                    !entry.CopyOnly && entry.Source == option.Source && entry.ManifestHash == option.ManifestHash);
                 if (source == null)
                 {
                     return new SaveResult(SaveStatus.Conflict);
@@ -155,7 +222,7 @@ namespace AiNative.Save.Storage
                 SaveManifest? parent = heads.FirstOrDefault();
                 var candidate = new ProfileImage(id, commit, parent?.CommitId ?? Guid.Empty,
                     checked((parent?.Revision ?? 0) + 1), source.Image.Blocks);
-                var intact = new HashSet<string>(options.Where(o => !o.Independent).Select(o => o.ManifestHash));
+                var intact = new HashSet<string>(options.Where(o => !o.Independent && !o.CopyOnly).Select(o => o.ManifestHash));
                 SaveManifest? backup = parent != null && intact.Contains(parent.Hash) ? parent : null;
                 bool quarantineObjects = heads.Count < 2 || heads.Any(h => !intact.Contains(h.Hash));
                 string[] originals = Directory.EnumerateFiles(dir).Where(path =>
