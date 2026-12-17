@@ -115,6 +115,7 @@ public class SavePlanTests
         var current = (await ProfileSession.OpenProfileAsync(_store, registry, "p")).Session!;
         var load = await ScoreProgress.Migration.PrepareLoadAsync(current, first);
         Assert.True((await current.CommitAsync(load.Candidate!.Accept().ContinueHere())).Succeeded);
+        Assert.Contains(current.ListPoints(), entry => entry.Point.Id == "a" && entry.Text == "7");
         var image = current.Image;
         Assert.Throws<InvalidDataException>(() => SavePackage.Export(image, "score"));
         byte[] package = await SavePackage.ExportCurrentAsync(image, "score", registry, ScoreProgress.Migration);
@@ -127,5 +128,87 @@ public class SavePlanTests
         Assert.Equal("a", copy.ContinuePoint!.Id);
         Assert.Equal(image.CommitId, _store.Read("p").CommitId);
         Assert.Contains(ScoreProgress.Legacy.Key(second), image.Blocks.Keys);
+    }
+
+    [Fact]
+    public async Task AddPointToV1WithoutFirstOpeningAnExistingPoint()
+    {
+        var original = (await ProfileSession.CreateProfileAsync(_store,
+            new SaveRegistry(ScoreProgress.Legacy, ScoreProgress.Best), "player")).Session!;
+        foreach (string id in new[] { "a", "b" })
+        {
+            Assert.True((await original.CommitAsync(original.Begin(new SavePoint("story", id))
+                .Set(ScoreProgress.Legacy, id == "a" ? 7 : 12).Set(ScoreProgress.Best, 12))).Succeeded);
+        }
+        Guid baseline = original.Image.CommitId;
+        var tools = new SaveConsole(_store, new ScoreRecipe());
+        async Task<JsonElement> Send(string op, int value) => JsonSerializer.Deserialize<JsonElement>(
+            await tools.ExecuteAsync(JsonSerializer.Serialize(new { op, profile = "player", baseline, slot = "story", point = "c", field = "score", value })));
+        Assert.False((await Send("apply", -1)).GetProperty("ok").GetBoolean());
+        var preview = (await Send("preview", 5)).GetProperty("data");
+        Assert.True(preview.GetProperty("migrated").GetBoolean());
+        Assert.Equal(baseline, _store.Read("player").CommitId);
+        var applied = (await Send("apply", 5)).GetProperty("data");
+        Assert.Equal(preview.GetProperty("after").ToString(), applied.GetProperty("after").ToString());
+        var current = (await ProfileSession.OpenProfileAsync(_store, ScoreProgress.Registry, "player")).Session!;
+        Assert.Equal(baseline, current.Image.ParentId);
+        foreach (var (id, score) in new[] { ("a", 7), ("b", 12), ("c", 5) })
+        {
+            var data = (await ScoreProgress.Migration.PrepareLoadAsync(current, new SavePoint("story", id))).Candidate!;
+            Assert.Equal(score, data.Get(ScoreProgress.Score));
+            Assert.Equal(12, data.Get(ScoreProgress.Best));
+        }
+    }
+
+    [Fact]
+    public void ArrayObjectsIgnoreKeyOrderButRetainIndicesAndDeltas()
+    {
+        var left = new Dictionary<string, object> { ["a/b"] = new[] { new { id = 1, count = 2 } } };
+        var right = new Dictionary<string, object> { ["a/b"] = new[] { new { count = 2, id = 1 } } };
+        Assert.Empty(SaveDifference.Compare(left, right));
+        right["a/b"] = new[] { new { count = 5, id = 1 }, new { count = 6, id = 2 } };
+        var diff = JsonSerializer.SerializeToElement(SaveDifference.Compare(left, right));
+        Assert.Equal(2, diff.GetArrayLength());
+        Assert.Equal("/a~1b/0/count", diff[0].GetProperty("path").GetString());
+        Assert.Equal(3, diff[0].GetProperty("delta").GetInt32());
+        Assert.Equal("added", diff[1].GetProperty("kind").GetString());
+        Assert.Contains("removed", JsonSerializer.Serialize(SaveDifference.Compare(right, left)));
+    }
+
+    [Fact]
+    public async Task SummaryBudgetIsSharedByCaptureExportAndImport()
+    {
+        var registry = ScoreProgress.Registry;
+        var source = (await ProfileSession.CreateProfileAsync(_store, registry, "p")).Session!;
+        var a = new SavePoint("story", "a");
+        foreach (string suffix in new[] { "", "a" })
+        {
+            string text = new string('分', 1365) + suffix;
+            Assert.True((await source.CommitAsync(ScoreProgress.Capture(source, a, 7).Describe(text))).Succeeded);
+            var package = SavePackage.Export(source.Image, "game");
+            var copy = SavePackage.Preview(package, "game", _store, "copy" + suffix, registry, _ => true);
+            Assert.True(copy.Apply().Succeeded);
+            Assert.Equal(package, SavePackage.Export(copy.Candidate, "game"));
+        }
+        var change = ScoreProgress.Capture(source, a, 8);
+        Assert.Throws<ArgumentException>(() => change.Describe(new string('x', 4097)));
+        Assert.Throws<ArgumentException>(() => change.Describe(new string('分', 1366)));
+        foreach (var oversized in new[] { new byte[4097], new byte[] { 0xff } })
+        {
+            const string key = "points/story/a/@summary";
+            var invalid = new Dictionary<string, SaveBlock>(source.Image.Blocks) { [key] = new SaveBlock(1, oversized) };
+            Assert.Contains("UTF-8", Assert.Throws<InvalidDataException>(() => SavePackage.Export(source.Image.Next(invalid), "game")).Message);
+            byte[] body = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                format = 1,
+                game = "game",
+                prefix = "",
+                blocks = new Dictionary<string, object> { [key] = new { version = 1, data = oversized } }
+            });
+            string digest = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(body));
+            byte[] legacy = JsonSerializer.SerializeToUtf8Bytes(new { body, digest });
+            Assert.Contains("UTF-8", Assert.Throws<InvalidDataException>(() => SavePackage.Preview(legacy, "game", _store, "p", registry, _ => true)).Message);
+        }
+        Assert.Equal(source.Image.CommitId, _store.Read("p").CommitId);
     }
 }

@@ -91,6 +91,7 @@ namespace AiNative.Save.Tools
             { throw new InvalidDataException("No content in requested scope."); }
             foreach (string summary in summaries)
             {
+                CheckSummary(image.Blocks[summary]);
                 string key = summary.Substring(0, summary.Length - "@summary".Length) + "@structure";
                 if (!image.Blocks.TryGetValue(key, out var structure) || !image.Blocks.TryGetValue("@schema", out var schema)
                     || structure.Version != schema.Version)
@@ -216,6 +217,17 @@ namespace AiNative.Save.Tools
             return (prefix, imported);
         }
 
+        private static void CheckSummary(SaveBlock value)
+        {
+            if (value.Version != 1)
+            { throw new InvalidDataException("Unsupported point summary version"); }
+            if (value.Size > PointSummary.MaxUtf8Bytes)
+            { throw new InvalidDataException("Point summary exceeds the UTF-8 byte limit."); }
+            try
+            { new UTF8Encoding(false, true).GetCharCount(value.CopyBytes()); }
+            catch (DecoderFallbackException error) { throw new InvalidDataException("Invalid UTF-8 point summary.", error); }
+        }
+
         private static void Validate(string key, SaveBlock value, int version, Dictionary<string, SaveModule> modules, HashSet<string> points)
         {
             string[] parts = key.Split('/');
@@ -235,8 +247,8 @@ namespace AiNative.Save.Tools
             {
                 var point = new SavePoint(parts[1], parts[2]);
                 points.Add(point.Prefix);
-                if (parts[3] == "@summary" && value.Version == 1 && value.Size <= 4096)
-                { return; }
+                if (parts[3] == "@summary")
+                { CheckSummary(value); return; }
                 if (parts[3] is "@created" or "@updated" && value.Version == 1 && value.Size <= 16 &&
                     long.TryParse(Encoding.ASCII.GetString(value.CopyBytes()), NumberStyles.None, CultureInfo.InvariantCulture, out long time)
                     && time <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds())

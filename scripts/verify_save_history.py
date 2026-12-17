@@ -107,6 +107,11 @@ def verify(output, runner):
         saved = observe(name, "save", "after")
         if saved["parent"] != loaded["id"] or saved != observe(name, "inspect", "after"):
             raise ValueError("Upgrade failed to survive restart")
+        copy = observe(name, "roundtrip", "after")
+        if (copy["summaries"] != {"a": str(expected["after"]), "b": str(expected["other"])} or
+                copy["id"] == saved["id"] or copy != observe(name + "-copy", "inspect", "after") or
+                saved != observe(name, "inspect", "after")):
+            raise ValueError("Package round trip changed the source or failed to survive restart")
     if hashlib.sha256((FIXTURES / "basic-v1.json").read_bytes()).hexdigest() != expected["sha256"]:
         raise ValueError("Original fixture modified")
-    return {"archive": expected["sha256"], "updates": 2, "kills": 3, "events": len(events)}
+    return {"archive": expected["sha256"], "updates": 2, "kills": 3, "roundtrips": 2, "events": len(events)}

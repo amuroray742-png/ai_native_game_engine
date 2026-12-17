@@ -80,7 +80,7 @@ if (opened.Session is ProfileSession session)
 
 ## 03 迁移与配置校验
 
-以 `new SaveRegistry(2, score, wallet)` 声明结构版本，使用相同目标版本的 `MigrationPlan`。每个 Restructure 步骤负责一次结构升级，声明要读取、移除和写入的模块。Upgrade 每次只提高一个模块版本。转换后统一校验当前点、共享模块和游戏提供的引用约束。旧摘要在迁移后清空，由游戏重新提供。
+以 `new SaveRegistry(2, score, wallet)` 声明结构版本，使用相同目标版本的 `MigrationPlan`。每个 Restructure 步骤负责一次结构升级，声明要读取、移除和写入的模块。Upgrade 每次只提高一个模块版本。转换后统一校验当前点、共享模块和游戏提供的引用约束。迁移后的点摘要由 `MigrationPlan` 的可选 `describePoint` 规则从校验通过的只读候选重建。没有规则时清空旧值，`PointSummary.HasText` 为假，菜单显示未提供摘要。`Describe`、迁移重建、包导出和导入统一按 UTF-8 编码计算，上限为 `PointSummary.MaxUtf8Bytes`（4096 字节）。
 
 `PrepareLoadAsync` 只在副本上执行。游戏准备资源后调用候选的 IsCurrentAsync 核对磁盘，再用 IsCurrent 复核内存，成功安装后通过 Accept 生成待提交变化。旧版不能写入曾被更高结构版本更新的档案。补偿使用稳定的业务标识和 CompensateOnce。批量处理不同点时，每次从最新提交重新准备。参见[跨点补偿及跳版本测试](../tests/AiNative.Save.Tests/MigrationTests.cs)。
 

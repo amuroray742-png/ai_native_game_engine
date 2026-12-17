@@ -32,6 +32,16 @@ namespace AiNative.Save.Tools
                 }
                 return;
             }
+            if (before.ValueKind == JsonValueKind.Array && after.ValueKind == JsonValueKind.Array)
+            {
+                int left = before.GetArrayLength(), right = after.GetArrayLength();
+                for (int i = 0; i < Math.Max(left, right); i++)
+                {
+                    Walk(changes, path + "/" + i.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        i < left ? before[i] : default, i < right ? after[i] : default);
+                }
+                return;
+            }
             string? old = before.ValueKind == JsonValueKind.Undefined ? null : before.GetRawText();
             string? now = after.ValueKind == JsonValueKind.Undefined ? null : after.GetRawText();
             if (old == now)

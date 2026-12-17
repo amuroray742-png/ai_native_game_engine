@@ -32,7 +32,16 @@ namespace AiNative.Save
     public sealed class PointSummary
     {
         public SavePoint Point { get; }
+        public const int MaxUtf8Bytes = 4096;
         public string Text { get; }
+        public bool HasText => Text.Length != 0;
+
+        internal static SaveBlock Encode(string text)
+        {
+            if (Encoding.UTF8.GetByteCount(text) > MaxUtf8Bytes)
+            { throw new ArgumentException("Point summary exceeds the UTF-8 byte limit.", nameof(text)); }
+            return new SaveBlock(1, Encoding.UTF8.GetBytes(text));
+        }
         public int StructureVersion { get; }
         public DateTimeOffset? CreatedUtc { get; }
         public DateTimeOffset? UpdatedUtc { get; }
