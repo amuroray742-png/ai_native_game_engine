@@ -39,7 +39,8 @@ def source_inputs(root, *, unity_import=False):
         # Unity creates this sidecar when importing the local package.
         if change and not (unity_import and change == b"?? packages/com.ainative.unitycore.save/package.json.meta"):
             raise ValueError("Clean checkout required for release evidence: " + change.decode(errors="replace"))
-    paths = ["src", "packages", "templates", "tests/scaffold", "scripts", "examples/data/save-history",
+    paths = ["src", "packages", "templates", "tests/scaffold", "examples/data/save-history",
+             "scripts/*save*.py", "scripts/game*.py", "scripts/new_game.py", "scripts/prepare_game.py",
              "examples/data/save-cases.jsonl", "examples/AiNative.Examples.Runner", "tests/AiNative.Save.Tests",
              "global.json", "Directory.Build.props", "Directory.Packages.props"]
     names = subprocess.check_output(["git", "ls-files", "-z", "--", *paths], cwd=root).decode().split("\0")
