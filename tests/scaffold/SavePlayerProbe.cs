@@ -31,15 +31,16 @@ public sealed class SavePlayerProbe : MonoBehaviour
             return;
         }
         Debug.Log("SAVE_CODEC_OK");
+        string target = Path.Combine(Application.persistentDataPath, "saves", "acceptance", "profile-player");
+        Debug.Log("SAVE_ROOT " + Application.productName + " saves/acceptance");
         if (mode == "locked")
         {
-            string path = Path.Combine(Application.persistentDataPath, "saves", "game", "profile-player", "lease");
+            string path = Path.Combine(target, "lease");
             probe.lease = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             return;
         }
         if (mode != "upgrade") { return; }
         string fixture = Environment.GetEnvironmentVariable("AINATIVE_SAVE_FIXTURE");
-        string target = Path.Combine(Application.persistentDataPath, "saves", "game", "profile-player");
         if (Directory.Exists(target)) { throw new IOException("Use a new isolated project name."); }
         Directory.CreateDirectory(target);
         foreach (string file in Directory.GetFiles(fixture))
@@ -111,6 +112,8 @@ public sealed class SavePlayerProbe : MonoBehaviour
         {
             yield return SaveTiming.Measure(false);
             yield return SaveTiming.Measure(true);
+            foreach (int points in new[] { 1, 8, 32, 64 })
+            { yield return SaveTiming.MeasurePoints(points); }
             Debug.Log("SAVE_OK timing");
             Application.Quit(0);
             yield break;

@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import patch
 import uuid
 
-from save_release import FIXTURES, REQUIRED, assess, digest, player_report
+from save_release import (FIXTURES, REQUIRED, PROBES, assess, digest, player_report, check_observation,
+                          source_inputs, input_digest)
 
 
 class ReleaseTests(unittest.TestCase):
@@ -30,12 +31,20 @@ class ReleaseTests(unittest.TestCase):
                                          '<test-case result="Passed" name="PlayWhileLockedAndRecover"/>'
                                          '<test-case result="Passed" name="FailedOpenStillConsultsExitOwner"/>'
                                          '<test-case result="Passed" name="LaunchWithoutReload"/></cases>')
+        inputs = {"project": {path: "d" * 64 for path in PROBES},
+                  "source": {"tests/scaffold/" + Path(path).name: "d" * 64 for path in PROBES}}
+        self.report["inputs"] = input_digest(inputs["source"])
+        (root / "inputs.json").write_text(json.dumps(inputs))
+        isolation = {"ordinary": "SaveSmoke-" + uuid.uuid4().hex, "acceptance": "SaveProbe-" + uuid.uuid4().hex,
+                     "protectedPhases": ["upgrade", "restart", "locked", "timing"]}
+        (root / "isolation.json").write_text(json.dumps(isolation))
         for build in ("ordinary", "acceptance"):
             folder = root / build
             folder.mkdir()
             inventory = folder / "assemblies.txt"
             inventory.write_text("AiNative.Save.dll\n")
             identity = {"revision": self.commit, "kind": build, "target": "windows-x64", "probe": build == "acceptance",
+                        "inputs": digest(root / "inputs.json"), "product": isolation[build],
                         "assembly": self.assembly if build == "ordinary" else "b" * 64,
                         "executable": "c" * 64, "inventory": digest(inventory)}
             (folder / "build.json").write_text(json.dumps(identity))
@@ -55,7 +64,12 @@ class ReleaseTests(unittest.TestCase):
                   "restart": "SAVE_HIT Continue\nSAVE_HIT Load B",
                   "locked": "SAVE_HIT Add point\nSAVE_HIT Cancel exit\nSAVE_HIT Retry",
                   "timing": "\n".join("SAVE_PERF " + json.dumps(item) for item in timing)}
+        for points in (1, 8, 32, 64):
+            row = dict(points=points, bytesPerPoint=262144, samples=40, captureMs=[1, 2, 3], publishMs=[1, 2, 3],
+                       captureAllocationBytes=[0, 0, 0], queueDepth=1, writeBytes=10500000, sampledManagedPeakBytes=12000000)
+            traces["timing"] += "\nSAVE_SCALE " + json.dumps(row)
         for phase, log in traces.items():
+            log += "\nSAVE_ROOT " + isolation["acceptance"] + " saves/acceptance"
             (root / (phase + ".log")).write_text(log + "\nSAVE_CODEC_OK\nSAVE_OK " + phase)
         self.reindex()
 
@@ -70,6 +84,47 @@ class ReleaseTests(unittest.TestCase):
         (root / (name + ".json")).write_text(json.dumps(dict(
             target="windows-x64", check=name, revision=self.commit, assembly=assembly or self.assembly,
             device="test", observed=observed, logSha256=digest(log))))
+
+    def test_equivalent_uuids_do_not_prove_a_new_commit(self):
+        before = uuid.uuid4()
+        record = dict(before=str(before), reopened=before.hex.upper(), retry=str(uuid.uuid4()),
+                      injected=False, status="InsufficientSpace")
+        check_observation("disk-full", record)
+        for retry in (before.hex, str(before).upper(), str(uuid.UUID(int=0))):
+            with self.assertRaises(ValueError):
+                check_observation("disk-full", dict(record, retry=retry))
+        for check in ("suspend", "terminate", "power-loss"):
+            data = dict(acknowledged=str(before), reopened=before.hex.upper(), awards=1, durability="Strong")
+            check_observation(check, data)
+            with self.assertRaises(ValueError):
+                check_observation(check, dict(data, reopened=str(uuid.uuid4())))
+
+    def test_dirty_inputs_and_replaced_probe_are_rejected(self):
+        self.fixture()
+        with patch("save_release.subprocess.check_output", return_value=b" M tests/scaffold/SaveTiming.cs\0"):
+            with self.assertRaisesRegex(ValueError, "Clean checkout"):
+                source_inputs(self.root)
+        self.report["inputs"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "source inputs"):
+            assess(self.report, self.player, None, "normal", None)
+        path = self.player / "inputs.json"
+        manifest = json.loads(path.read_bytes())
+        manifest["project"]["PlayerSave/SaveTiming.cs"] = "c" * 64
+        path.write_text(json.dumps(manifest))
+        self.reindex()
+        with self.assertRaisesRegex(ValueError, "Wrong probe"):
+            player_report(self.player)
+
+    def test_reused_player_root_and_missing_point_scale_are_rejected(self):
+        self.fixture()
+        path = self.player / "timing.log"
+        text = path.read_text()
+        for invalid, message in ((text.replace("saves/acceptance", "saves/game"), "Missing Player"),
+                                 (text.replace("SAVE_SCALE ", ""), "point scale")):
+            path.write_text(invalid)
+            self.reindex()
+            with self.assertRaisesRegex(ValueError, message):
+                player_report(self.player)
 
     def test_release_must_not_reuse_previous_build_outputs(self):
         output = self.root / "verification"

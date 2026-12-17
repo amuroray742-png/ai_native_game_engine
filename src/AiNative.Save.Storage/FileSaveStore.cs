@@ -232,7 +232,7 @@ namespace AiNative.Save.Storage
                 string hash = SaveManifest.Digest(manifest);
                 WriteObject(dir, hash, manifest);
                 SaveManifest next = SaveManifest.Load(dir, candidate.ProfileId, hash);
-                next.Open(dir);
+                next.VerifyBlocks(dir);
                 SaveResult result = PublishHeads(dir, candidate, hash, restore: false, cancellation);
                 if (result.Succeeded && next.Revision > 1 && (next.Revision - 1) % _policy.MaintenanceInterval == 0)
                 {
@@ -255,10 +255,7 @@ namespace AiNative.Save.Storage
             string path = Path.Combine(dir, key);
             if (File.Exists(path))
             {
-                if (SaveManifest.Digest(File.ReadAllBytes(path)) != key)
-                {
-                    throw new InvalidDataException();
-                }
+                SaveManifest.VerifyFile(path, key);
                 return;
             }
             File.Move(WriteTemp(dir, bytes), path);
