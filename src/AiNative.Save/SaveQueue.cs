@@ -149,9 +149,11 @@ namespace AiNative.Save
         {
             if (_unknown != null)
             { return SaveStatus.OutcomeUnknown; }
-            if (point == null) { return SaveStatus.Invalid; }
+            if (point == null)
+            { return SaveStatus.Invalid; }
             long sequence;
-            lock (_queue) { sequence = _sequence; }
+            lock (_queue)
+            { sequence = _sequence; }
             ProfileImage baseline = Image;
             var read = await Task.Run(() => _store.Read(baseline.ProfileId)).ConfigureAwait(false);
             if (!read.Succeeded || read.Image == null)
