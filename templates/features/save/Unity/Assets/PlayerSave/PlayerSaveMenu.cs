@@ -32,7 +32,6 @@ namespace GameClient
         private long savedRevision;
         private long generation;
         private LoadCandidate pendingPosition;
-        private string positionLabel;
         private SavePoint retryPoint;
         private Guid? pendingId;
         private SaveSlot slot;
@@ -405,7 +404,6 @@ namespace GameClient
             slot = session.SelectSlot(point.Slot);
             chosen = true;
             pendingPosition = candidate;
-            positionLabel = label;
             string status = await RecordPosition(session);
             if (status != null) { return status; }
             return "Loaded " + label + (Basic ? "    Best " + candidate.Get(ScoreProgress.Best) : "");
@@ -437,7 +435,7 @@ namespace GameClient
             LoadCandidate candidate = pendingPosition;
             if (candidate == null || !await candidate.IsCurrentAsync()) { return "Position conflict"; }
             if (this == null || session != service.Current || candidate != pendingPosition) { return "Session changed"; }
-            var change = candidate.Accept().Describe(positionLabel).ContinueHere();
+            var change = candidate.Accept().ContinueHere();
             SaveResult receipt = await Resolve(session, await session.CommitAsync(change));
             if (this == null || session != service.Current || candidate != pendingPosition) { return "Session changed"; }
             if (!receipt.Succeeded) { return "Loaded, continue position pending: " + receipt.Status; }
