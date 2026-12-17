@@ -281,11 +281,10 @@ namespace AiNative.Examples.GridGame.Play
             return this == null ? SaveStatus.Closed : await RunAsync(SaveLatestAsync);
         }
 
-        private void RestartSafely()
+        public void Restart()
         {
             if (SaveBusy) { return; }
-            if (Session == null || (Frames.Presented.State.Winner.HasValue && !SaveFailed && !PositionPending))
-            { Restart(); return; }
+            if (Session == null) { StartMatch(); return; }
             LeaveAsync(restart: true).Forget(Debug.LogException);
         }
 
@@ -310,10 +309,10 @@ namespace AiNative.Examples.GridGame.Play
             if (this == null || !owner.Connected || owner != _hud) { return; }
             if (status != SaveStatus.Success)
             {
-                ExitBlocked = status != SaveStatus.Busy;
+                ReportBlockedExit(status);
                 return;
             }
-            if (restart) { Restart(); }
+            if (restart) { StartMatch(); }
             else { UiApplication.Navigate("GridGame"); }
         }
     }

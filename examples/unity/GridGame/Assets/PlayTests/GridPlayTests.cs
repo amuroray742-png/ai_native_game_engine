@@ -204,7 +204,7 @@ namespace AiNative.Examples.GridGame.PlayTests
                 yield return null;
                 Assert.IsNull(_game.Selected, "A canceled contact is not a click");
                 yield return Down(0);
-                _game.Restart();
+                _game.StartMatch();
                 yield return Up(0);
                 Assert.IsNull(_game.Selected, "Old board contact survived restart");
                 InputSystem.QueueStateEvent(touch, new TouchState { touchId = 1, position = Cell(0),
@@ -306,7 +306,7 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.AreEqual(3, record.GetProperty("segments").GetArrayLength());
             controls.Verify(record);
             File.WriteAllText(Path.Combine(_output, "damage.trials.json"), record.GetRawText());
-            _game.Restart();
+            _game.StartMatch();
             Assert.IsNull(_game.TrialControls!.Active);
         }
 #endif
@@ -337,7 +337,7 @@ namespace AiNative.Examples.GridGame.PlayTests
                 Assert.AreNotEqual(originalVersion, _game.NextVersion);
                 Assert.AreEqual(originalVersion, _game.MatchVersion);
                 Assert.AreEqual(2, _game.Configuration.GetProperty("attackDamage").GetInt32());
-                _game.Restart();
+                _game.StartMatch();
                 Assert.AreEqual(4, _game.Configuration.GetProperty("attackDamage").GetInt32());
                 Assert.AreEqual(_game.NextVersion, _game.MatchVersion);
             }
@@ -789,6 +789,9 @@ namespace AiNative.Examples.GridGame.PlayTests
                 camera.orthographic = true;
             }
             Press(hud.Restart);
+            Assert.AreSame(old, _game.Session, "An unsettled presentation cannot be saved and restarted.");
+            // Exercise the low-level teardown with a deliberately outstanding presentation.
+            _game.StartMatch();
             Assert.AreEqual(0, _game.Frames.Presented.Tick);
             Assert.False(queue.Complete(stale));
             Assert.Throws<ObjectDisposedException>(() => old.CaptureObservation());
