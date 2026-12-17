@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from save_release import REQUIRED, digest, revision
+from save_release import EDITOR_CASES, PLAYER_HITS, REQUIRED, digest, revision
 from verify_save_history import prepare_fixture
 
 
@@ -101,9 +101,9 @@ def run_checks(folder, output):
                     "--output", str(output / "editor.xml"), "--format", "json"], check=True)
     import xml.etree.ElementTree as ET
     cases = ET.parse(output / "editor.xml").findall(".//test-case")
-    if not {"LaunchWithReload", "LaunchWithoutReload"}.issubset(
+    if not EDITOR_CASES.issubset(
             {c.get("name") for c in cases if c.get("result") == "Passed"}):
-        raise RuntimeError("Missing Domain Reload evidence")
+        raise RuntimeError("Missing reload or temporary save evidence")
     for kind in ("ordinary", "acceptance"):
         player = output / kind / "Game.exe"
         subprocess.run(["unity", "build", str(folder / "Unity"), "--target", "StandaloneWindows64",
@@ -117,7 +117,7 @@ def run_checks(folder, output):
     player = output / "acceptance/Game.exe"
     fixture = output / "frozen-v1"
     expected = prepare_fixture(fixture)
-    for phase in ("upgrade", "restart", "timing"):
+    for phase, expected_hits in PLAYER_HITS.items():
         log = output / f"{phase}.log"
         subprocess.run([str(player), "-batchmode", "-logFile", str(log)], timeout=660 if phase == "timing" else 100, check=True,
                        env=dict(os.environ, AINATIVE_SAVE_PHASE=phase, AINATIVE_SAVE_FIXTURE=str(fixture.resolve()),
@@ -125,8 +125,7 @@ def run_checks(folder, output):
         text = log.read_text(errors="replace")
         if "SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text:
             raise RuntimeError(f"Missing success marker in {log}")
-        hits = {"upgrade": ["Load A", "Add point", "Save A"], "restart": ["Continue", "Load B"], "timing": []}
-        if [line[9:] for line in text.splitlines() if line.startswith("SAVE_HIT ")] != hits[phase]:
+        if [line[9:] for line in text.splitlines() if line.startswith("SAVE_HIT ")] != expected_hits:
             raise RuntimeError(f"Missing UI input evidence for {phase}")
         if phase == "upgrade" and "SAVE_FROZEN_V1 " + expected["sha256"] not in text:
             raise RuntimeError("Missing historical file evidence")

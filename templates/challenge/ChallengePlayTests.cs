@@ -28,7 +28,12 @@ namespace Challenge.Tests
             { yield return null; }
             Assert.That(marker.anchoredPosition.x, Is.GreaterThan(-200f));
             var save = GameObject.Find("Save A");
-            if (save == null) { yield break; }
+            if (save == null)
+            {
+                Assert.IsFalse(System.IO.Directory.Exists(System.IO.Path.Combine(Application.dataPath, "PlayerSave")),
+                    "The installed save feature must expose Save A.");
+                yield break;
+            }
             var status = GameObject.Find("Save status").GetComponent<Text>();
             while (status.text == "Save status" && Time.realtimeSinceStartup < deadline) { yield return null; }
             Assert.AreEqual("Success", status.text);

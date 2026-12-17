@@ -10,8 +10,11 @@ import xml.etree.ElementTree as ET
 from verify_save_history import FIXTURES
 
 
+EDITOR_CASES = {"LaunchWithReload", "LaunchWithoutReload", "FailedOpenStillConsultsExitOwner", "PlayWhileLockedAndRecover"}
+PLAYER_HITS = {"upgrade": ["Load A", "Add point", "Save A"], "restart": ["Continue", "Load B"],
+               "locked": ["Add point", "Cancel exit", "Retry"], "timing": []}
 TARGETS = ("windows-x64", "macos-arm64", "linux-x64", "android", "ios")
-REQUIRED = ("framework.txt", "editor.xml", "timing.json", "upgrade.log", "restart.log", "timing.log",
+REQUIRED = ("framework.txt", "editor.xml", "timing.json", "upgrade.log", "restart.log", "locked.log", "timing.log",
             "ordinary/assemblies.txt", "acceptance/assemblies.txt", "ordinary/launch.log",
             "ordinary/manifest.json", "ordinary/head-1", "ordinary/build.json", "acceptance/build.json")
 
@@ -63,7 +66,7 @@ def player_report(project):
     if not re.fullmatch("[a-f0-9]{40}", sha) or (not archived and revision(project / "Framework") != sha):
         raise ValueError("Framework revision does not match the tested source")
     cases = ET.parse(folder / "editor.xml").findall(".//test-case")
-    if not {"LaunchWithReload", "LaunchWithoutReload"} <= {c.get("name") for c in cases if c.get("result") == "Passed"}:
+    if not EDITOR_CASES <= {c.get("name") for c in cases if c.get("result") == "Passed"}:
         raise ValueError("Missing Editor launch evidence")
     identities = {}
     for build in ("ordinary", "acceptance"):
@@ -92,8 +95,7 @@ def player_report(project):
             or commit["profile"] != "player" or commit["revision"] != 1 or not uuid.UUID(commit["id"]).int
             or (ordinary / "head-1").read_bytes() != key + hashlib.sha256(key).hexdigest().upper().encode()):
         raise ValueError("Ordinary Player startup or initial profile failed")
-    hits = {"upgrade": ["Load A", "Add point", "Save A"], "restart": ["Continue", "Load B"], "timing": []}
-    for phase, expected in hits.items():
+    for phase, expected in PLAYER_HITS.items():
         text = (folder / f"{phase}.log").read_text(errors="replace")
         if ("SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text or
                 [line[9:] for line in text.splitlines() if line.startswith("SAVE_HIT ")] != expected):

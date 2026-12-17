@@ -18,6 +18,7 @@ namespace GameClient
         private Button previous;
         private Button loadSelected;
         private Button confirm;
+        private Button cancelExit;
         private IReadOnlyList<RecoveryOption> recovery;
         private int index;
 
@@ -45,6 +46,17 @@ namespace GameClient
                 button.gameObject.SetActive(false);
             }
             confirm = Navigation("Discard & quit", 6, () => service.DiscardAndQuit());
+            cancelExit = Navigation("Cancel exit", 5, () =>
+            {
+                HideExitActions();
+                message.text = "Kept current game";
+            });
+            HideExitActions();
+        }
+
+        private void HideExitActions()
+        {
+            cancelExit.gameObject.SetActive(false);
             confirm.gameObject.SetActive(false);
         }
 
@@ -139,7 +151,13 @@ namespace GameClient
                 retryPoint = null;
                 return true;
             }
-            if (slot == null) { message.text = "Profile unavailable"; return false; }
+            if (slot == null)
+            {
+                string status = await Retry();
+                if (this == null) { return false; }
+                message.text = status;
+                return service.Current != null && !Dirty && lastWrite == SaveStatus.Success;
+            }
             if (target != null && retryPoint?.Prefix == target.Prefix)
             {
                 message.text = "Retry would replace the selected save. Cancelled.";
@@ -163,8 +181,9 @@ namespace GameClient
                     if (await AllowLeave() && this != null && owner == game.LocalGeneration)
                     {
                         leave();
-                        if (game.IsLocal && service.Current != null) { BeginAdventure(); chosen = true; }
-                        return "New adventure";
+                        requested = false;
+                        if (game.IsLocal) { BeginAdventure(); chosen = true; }
+                        return service.Current == null ? "Temporary game. Retry save." : "New adventure";
                     }
                     return null;
                 }
@@ -174,7 +193,9 @@ namespace GameClient
 
         private void ShowBlocked(SaveStatus status)
         {
+            if (busy) { return; }
             message.text = "Exit paused. Retry: " + status;
+            cancelExit.gameObject.SetActive(true);
             confirm.gameObject.SetActive(status != SaveStatus.OutcomeUnknown && !pendingId.HasValue);
         }
 
@@ -182,7 +203,7 @@ namespace GameClient
         {
             while (busy && this != null && choice == null) { await UniTask.Yield(); }
             if (this == null || game == null || !game.IsLocal) { return SaveStatus.Success; }
-            if (busy || slot == null) { return SaveStatus.Busy; }
+            if (busy) { return SaveStatus.Busy; }
             busy = true;
             long owner = game.LocalGeneration;
             try
@@ -195,6 +216,7 @@ namespace GameClient
                 }
                 if (!game.TryPauseForLoad()) { return SaveStatus.Busy; }
                 if (!Dirty && retryPoint == null) { return SaveStatus.Success; }
+                if (slot == null) { return SaveStatus.Unavailable; }
                 await Save(retryPoint ?? slot.NextAuto());
                 return lastWrite;
             }

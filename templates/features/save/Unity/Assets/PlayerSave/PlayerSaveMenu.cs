@@ -129,7 +129,7 @@ namespace GameClient
                 return;
             }
             busy = true;
-            confirm.gameObject.SetActive(false);
+            HideExitActions();
             try
             {
                 string text = await action();
@@ -183,8 +183,14 @@ namespace GameClient
             else { registry = ScoreProgress.Registry; }
             SaveStatus status = await service.OpenAsync(profile, registry, prepare: PrepareProfile);
             if (this == null) { return "Closed"; }
-            if (status == SaveStatus.Corrupt) { return await InspectDamage(); }
-            if (status != SaveStatus.Success) { return status.ToString(); }
+            if (status != SaveStatus.Success)
+            {
+#if UNITY_EDITOR
+                start = null;
+#endif
+                string reason = status == SaveStatus.Corrupt ? await InspectDamage() : status.ToString();
+                return "Temporary game. Retry save. " + reason;
+            }
             ClearRecovery();
             BeginAdventure();
             if (!Basic) { return status.ToString(); }
@@ -212,11 +218,10 @@ namespace GameClient
 
         private void BeginAdventure()
         {
-            slot = service.Current.NewSlot();
-            chosen = service.Current.ListPoints().Count == 0;
+            slot = service.Current?.NewSlot();
+            chosen = service.Current != null && service.Current.ListPoints().Count == 0;
             generation = game.LocalGeneration;
             savedRevision = 0;
-            requested = false;
             pendingPosition = null;
             retryPoint = null;
             lastWrite = SaveStatus.Success;
@@ -229,13 +234,14 @@ namespace GameClient
             return service.Current.ListPoints().FirstOrDefault(p => p.Point.Id == id)?.Point;
         }
 
-        private bool Dirty => game.IsLocal && game.LocalGeneration == generation &&
-            game.LocalRevision > savedRevision && (chosen || game.HasLocalInput);
+        private bool Dirty => game.IsLocal && (game.LocalGeneration == generation
+            ? game.LocalRevision > savedRevision && (chosen || game.HasLocalInput)
+            : game.HasLocalInput);
 
         private void Update()
         {
             panel.enabled = game.IsLocal;
-            if (!game.IsLocal || service.Current == null) { return; }
+            if (!game.IsLocal) { return; }
             if (generation != game.LocalGeneration) { BeginAdventure(); }
             if (requested && !busy && pendingPosition == null && retryPoint == null && slot != null)
             {
@@ -249,10 +255,10 @@ namespace GameClient
         private async Task<string> Save(SavePoint point, bool automatic = false, bool updateContinue = true)
         {
             ProfileSession session = service.Current;
-            if (point == null || session == null || !game.IsLocal) { return "Not ready"; }
+            lastWrite = SaveStatus.Busy;
+            if (point == null || session == null || !game.IsLocal) { return "Temporary game. Retry save."; }
             if (pendingPosition != null || pendingId.HasValue) { return "Retry pending save first"; }
             if (retryPoint != null && point.Prefix != retryPoint.Prefix) { return "Retry or discard the failed save"; }
-            lastWrite = SaveStatus.Busy;
             long sessionGeneration = game.LocalGeneration;
             long revision = game.LocalRevision;
             SaveChange change;
@@ -405,7 +411,13 @@ namespace GameClient
         private async Task<string> Retry()
         {
             ProfileSession session = service.Current;
-            if (session == null) { return await Open(); }
+            if (session == null)
+            {
+                string result = await Open();
+                if (this == null || service.Current == null || !Dirty) { return result; }
+                requested = false;
+                return await Save(slot.NextAuto());
+            }
             if (pendingId.HasValue)
             {
                 SaveResult resolved = await Resolve(session, await session.ResolveCommitAsync(pendingId.Value));

@@ -199,6 +199,8 @@ namespace AiNative.Unity
         {
             if (local is IGameCompletion completed && completed.IsFinished)
             {
+                // Terminal games never consume accumulated time. Pending input still blocks capture.
+                pendingSteps = 0;
                 LocalFinished = true;
                 SetInputEnabled(false);
                 LocalEnded?.Invoke();

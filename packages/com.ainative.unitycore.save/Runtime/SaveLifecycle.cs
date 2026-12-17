@@ -6,7 +6,7 @@ namespace AiNative.UnityCore.Save
 {
     public sealed class SaveLifecycle : MonoBehaviour
     {
-        private Action? _request;
+        private Func<bool>? _request;
         private float _interval;
         private float _next;
         private float _earliest;
@@ -16,12 +16,12 @@ namespace AiNative.UnityCore.Save
         {
             _requested = true;
             if (Time.unscaledTime < _earliest) { return; }
+            if (_request == null || !_request()) { return; }
             _earliest = Time.unscaledTime + 1;
             _requested = false;
-            _request?.Invoke();
         }
 
-        internal void Bind(float interval, Action request)
+        internal void Bind(float interval, Func<bool> request)
         {
             _request = request;
             _interval = interval;

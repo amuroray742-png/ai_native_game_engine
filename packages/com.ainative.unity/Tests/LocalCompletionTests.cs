@@ -9,6 +9,7 @@ namespace AiNative.Unity.Tests
     public sealed class LocalCompletionTests
     {
         [TestCase(0)]
+        [TestCase(20)]
         [TestCase(60)]
         public void StopsInputAndAdvancementAtTheWinningStep(int frequency)
         {
@@ -21,9 +22,9 @@ namespace AiNative.Unity.Tests
                 view.LocalEnded += () => completions++;
                 view.StartLocal();
                 view.Click();
-                view.Pump(1);
+                view.Pump(frequency > 0 ? 2.1 / frequency : 0);
                 view.Click();
-                view.Pump(1);
+                view.Pump(frequency > 0 ? 2.1 / frequency : 0);
 
                 Assert.That(view.Game.Submitted, Is.EqualTo(1));
                 Assert.That(view.Game.Tick, Is.EqualTo(1));
@@ -31,6 +32,14 @@ namespace AiNative.Unity.Tests
                 Assert.That(view.InputEnabled, Is.False);
                 Assert.That(view.LocalFinished, Is.True);
                 Assert.That(completions, Is.EqualTo(1));
+                view.Game.Pending = 1;
+                Assert.IsFalse(view.TryPauseForLoad());
+                Assert.IsFalse(view.TryCaptureSnapshot(null, out _));
+                view.Game.Pending = 0;
+                Assert.IsTrue(view.TryPauseForLoad());
+                Assert.AreEqual(1, view.Game.Tick);
+                view.EndLoad(view.LocalGeneration);
+                Assert.IsFalse(view.InputEnabled);
             }
             finally { Object.DestroyImmediate(owner); }
         }
@@ -59,7 +68,7 @@ namespace AiNative.Unity.Tests
         public long Submitted { get; private set; }
         public long Processed => Tick;
         public ulong RandomState => 0;
-        public int Pending => 0;
+        public int Pending { get; set; }
         public long Submit(JsonElement input) => ++Submitted;
         public JsonElement Advance()
         {
