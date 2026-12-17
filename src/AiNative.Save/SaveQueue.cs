@@ -50,7 +50,7 @@ namespace AiNative.Save
         // Retain intent and versions only. Keeping failed images would pin the entire profile.
         private sealed class FailedWrite
         {
-            internal readonly bool PositionOnly;
+            internal bool PositionOnly => Keys.Count == 1 && Keys.ContainsKey("@continue");
             internal readonly string Target;
             private readonly Durability _durability;
             internal readonly long Sequence;
@@ -59,7 +59,6 @@ namespace AiNative.Save
 
             internal FailedWrite(Pending request, SaveStatus status)
             {
-                PositionOnly = request.Change.PositionOnly;
                 Target = request.Change.Target;
                 _durability = request.Durability;
                 Sequence = request.Sequence;
@@ -67,9 +66,32 @@ namespace AiNative.Save
                 Keys = request.Change.PendingKeys();
             }
 
-            internal bool CoveredBy(Pending request, Dictionary<string, long> keys) =>
-                Sequence < request.Sequence && Target == request.Change.Target && _durability <= request.Durability &&
+            private bool CanSupersede(Pending request) => Sequence < request.Sequence && _durability <= request.Durability;
+
+            internal bool ReplacedByFailure(Pending request, Dictionary<string, long> keys) =>
+                CanSupersede(request) && (PositionOnly || Target == request.Change.Target) &&
                 Keys.All(pair => keys.TryGetValue(pair.Key, out long version) && version >= pair.Value);
+
+            internal bool Confirm(Pending request, Dictionary<string, long> keys)
+            {
+                if (!CanSupersede(request))
+                { return false; }
+                // One profile has one continue pointer. A later selection supersedes the old destination.
+                if (keys.ContainsKey("@continue"))
+                { Keys.Remove("@continue"); }
+                if (Keys.Count == 0)
+                { return true; }
+                // All non-position data must still be covered together by a single write to this target.
+                if (Target != request.Change.Target || Keys.Any(pair => pair.Key != "@continue" &&
+                    !(request.Change.HasSummary && pair.Key == Target + "@summary") &&
+                    (!keys.TryGetValue(pair.Key, out long version) || version < pair.Value)))
+                { return false; }
+                if (!Keys.ContainsKey("@continue"))
+                { return true; }
+                Keys.Clear();
+                Keys.Add("@continue", 0);
+                return false;
+            }
         }
 
         private readonly List<FailedWrite> _failed = new List<FailedWrite>();
@@ -127,21 +149,28 @@ namespace AiNative.Save
         {
             if (_unknown != null)
             { return SaveStatus.OutcomeUnknown; }
+            if (point == null)
+            { return SaveStatus.Invalid; }
+            long sequence;
+            lock (_queue)
+            { sequence = _sequence; }
             ProfileImage baseline = Image;
             var read = await Task.Run(() => _store.Read(baseline.ProfileId)).ConfigureAwait(false);
             if (!read.Succeeded || read.Image == null)
             { return read.Status; }
-            if (!Registry.CanOpen(read.Image))
+            if (!Registry.ValidSubmission(read.Image))
             { return SaveStatus.Incompatible; }
             lock (_queue)
             {
                 if (_unknown != null)
                 { return SaveStatus.OutcomeUnknown; }
-                if (IsClosed || _draining || baseline != Image)
+                if (IsClosed || _draining || baseline != Image || sequence != _sequence)
                 { return SaveStatus.Busy; }
                 lock (_versions)
                 {
-                    if (_failed.Any(f => !f.PositionOnly || f.Target != point.Prefix) ||
+                    // The newly loaded point may have conflicted before its request could be queued.
+                    // Explicitly skipping the profile pointer also supersedes its previous destination.
+                    if (_failed.Any(f => !f.PositionOnly) ||
                         _versions.Any(v => !_saved.TryGetValue(v.Key, out long n) || v.Value != n))
                     { return SaveStatus.Busy; }
                     _failed.Clear();
@@ -283,7 +312,7 @@ namespace AiNative.Save
             lock (_versions)
             {
                 var failure = new FailedWrite(pending, status);
-                _failed.RemoveAll(f => f.CoveredBy(pending, failure.Keys));
+                _failed.RemoveAll(f => f.ReplacedByFailure(pending, failure.Keys));
                 _failed.Add(failure);
                 LastStatus = LatestFailure()!.Status;
             }
@@ -327,7 +356,7 @@ namespace AiNative.Save
                 if (_failed.Count != 0)
                 {
                     var keys = next.Change.PendingKeys();
-                    _failed.RemoveAll(f => f.CoveredBy(next, keys));
+                    _failed.RemoveAll(f => f.Confirm(next, keys));
                 }
                 _image = next.Image;
                 LastSavedUtc = DateTimeOffset.UtcNow;

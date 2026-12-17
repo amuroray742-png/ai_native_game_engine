@@ -82,6 +82,91 @@ public sealed class QueueTests
         }
     }
 
+    [Theory]
+    [InlineData(SaveStatus.Success)]
+    [InlineData(SaveStatus.InsufficientSpace)]
+    [InlineData(SaveStatus.OutcomeUnknown)]
+    public async Task ProtectiveSaveAndSelectingAnotherPointSettleTheOriginalFailure(SaveStatus position)
+    {
+        var store = new MemorySaveStore();
+        var session = (await ProfileSession.CreateProfileAsync(store, ScoreProgress.Registry, "p")).Session!;
+        var other = new SavePoint("run", "b");
+        Assert.True((await session.CommitAsync(ScoreProgress.Capture(session, other, 12))).Succeeded);
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        Assert.Equal(SaveStatus.InsufficientSpace, (await session.CommitAsync(ScoreProgress.Capture(session, Point, 8))).Status);
+        store.BeforePublish = null;
+        Assert.True((await session.CommitAsync(ScoreProgress.Capture(session, Point, 8, updateContinue: false))).Succeeded);
+        Assert.Equal("@continue", Assert.Single(session.DirtyKeys));
+        var load = (await ScoreProgress.Migration.PrepareLoadAsync(session, other)).Candidate!;
+        store.BeforePublish = _ => position;
+        var receipt = await session.CommitAsync(load.Accept().ContinueHere());
+        Assert.Equal(position, receipt.Status);
+        Assert.Equal(position, await session.FlushAsync());
+        if (position == SaveStatus.OutcomeUnknown)
+        {
+            Assert.Equal(position, await session.SkipPositionAsync(other));
+            Assert.Equal(SaveStatus.NotFound, (await session.ResolveCommitAsync(receipt.CommitId)).Status);
+            store.BeforePublish = null;
+            Assert.True((await session.CommitAsync(load.Accept().ContinueHere())).Succeeded);
+        }
+        if (position == SaveStatus.InsufficientSpace)
+        {
+            Assert.Equal(SaveStatus.Success, await session.SkipPositionAsync(other));
+        }
+        Assert.Equal(SaveStatus.Success, await session.CloseAsync());
+        var reopened = (await ProfileSession.OpenProfileAsync(store, ScoreProgress.Registry, "p")).Session!;
+        Assert.Equal(8, reopened.Read(Point, ScoreProgress.Score));
+        Assert.Equal(12, reopened.Read(other, ScoreProgress.Score));
+        Assert.Equal(other.Prefix, reopened.ContinuePoint!.Prefix);
+    }
+
+    [Fact]
+    public async Task SkipAfterExternalChangeBeforeTheNewPositionWasQueued()
+    {
+        var store = new MemorySaveStore();
+        var registry = ScoreProgress.Registry;
+        var owner = (await ProfileSession.CreateProfileAsync(store, registry, "p")).Session!;
+        var other = new SavePoint("run", "b");
+        await owner.CommitAsync(ScoreProgress.Capture(owner, other, 12));
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        await owner.CommitAsync(ScoreProgress.Capture(owner, Point, 8));
+        store.BeforePublish = null;
+        await owner.CommitAsync(ScoreProgress.Capture(owner, Point, 8, updateContinue: false));
+        var selected = (await ScoreProgress.Migration.PrepareLoadAsync(owner, other)).Candidate!;
+        var external = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+        await external.CommitAsync(ScoreProgress.Capture(external, Point, 13));
+        Assert.False(await selected.IsCurrentAsync());
+        Assert.Equal(SaveStatus.InsufficientSpace, await owner.FlushAsync());
+        Assert.Equal(SaveStatus.Success, await owner.SkipPositionAsync(other));
+        Assert.Equal(13, owner.Read(Point, ScoreProgress.Score));
+        Assert.Equal(Point.Prefix, owner.ContinuePoint!.Prefix);
+        Assert.Equal(SaveStatus.Success, await owner.CloseAsync());
+    }
+
+    [Theory]
+    [InlineData("changed", SaveStatus.Busy)]
+    [InlineData("original", SaveStatus.Success)]
+    public async Task ExplicitSkipCannotDiscardAnEditedSummary(string text, SaveStatus expected)
+    {
+        var store = new MemorySaveStore();
+        var session = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(Score), "p")).Session!;
+        await session.CommitAsync(session.Begin(Point).Set(Score, 7).Describe("original"));
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        await session.CommitAsync(session.Begin(Point).Describe(text).ContinueHere());
+        Assert.Equal(SaveStatus.InsufficientSpace, await session.FlushAsync());
+        Assert.Equal(expected, await session.SkipPositionAsync(Point));
+        if (expected == SaveStatus.Busy)
+        {
+            Assert.Contains(Point.Prefix + "@summary", session.DirtyKeys);
+            store.BeforePublish = null;
+            Assert.True((await session.CommitAsync(session.Begin(Point).ContinueHere())).Succeeded);
+            Assert.Equal(SaveStatus.InsufficientSpace, await session.FlushAsync());
+            Assert.True((await session.CommitAsync(session.Begin(Point).Describe(text))).Succeeded);
+        }
+        Assert.Equal(SaveStatus.Success, await session.CloseAsync());
+        Assert.Equal(text, Assert.Single(session.ListPoints()).Text);
+    }
+
     [Fact]
     public async Task MigrationAtAnotherPointDoesNotCompleteTheFailedTransaction()
     {

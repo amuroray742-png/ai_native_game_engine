@@ -22,7 +22,6 @@ namespace AiNative.Save
         internal bool Sealed { get; private set; }
         internal SaveStatus Status { get; private set; } = SaveStatus.Success;
         private bool _described;
-        internal bool PositionOnly => !_backup && _continue && Captured.Count == 0 && !Management;
         internal bool HasSummary => _described;
         private bool _continue;
 
@@ -157,9 +156,11 @@ namespace AiNative.Save
             {
                 keys.Add("@continue", 0);
             }
-            if (_described && !Captured.Keys.Any(k => k.StartsWith(Point.Prefix, StringComparison.Ordinal)))
+            string summary = Point.Prefix + "@summary";
+            if (_described && !Captured.Keys.Any(k => k.StartsWith(Point.Prefix, StringComparison.Ordinal)) &&
+                (!_continue || !Baseline.Blocks.TryGetValue(summary, out var previous) || !previous.SameContent(_blocks[summary])))
             {
-                keys.Add(Point.Prefix + "@summary", 0);
+                keys.Add(summary, 0);
             }
             if (keys.Count == 0)
             {
