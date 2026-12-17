@@ -90,9 +90,10 @@ public sealed class MigrationTests
     {
         MemorySaveStore store = await Seed();
         ProfileSession current = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Score, Wallet), "p")).Session!;
-        var incomplete = new MigrationPlan(2).Restructure(1, d => d.Remove(Old));
+        Assert.Equal(SaveStatus.Incompatible, (await new MigrationPlan(2).PrepareProfileAsync(current)).Status);
+        var incomplete = new MigrationPlan(2).KeepProfile(1).Restructure(1, d => d.Remove(Old));
         Assert.Equal(SaveStatus.Incompatible, (await incomplete.PrepareLoadAsync(current, A)).Status);
-        var plan = new MigrationPlan(2, draft => draft.Get(Score) <= 12).Restructure(1, draft =>
+        var plan = new MigrationPlan(2, draft => draft.Get(Score) <= 12).KeepProfile(1).Restructure(1, draft =>
         {
             draft.Set(Score, draft.Get(Old));
             draft.Remove(Old);
@@ -202,7 +203,7 @@ public sealed class MigrationTests
     {
         var store = await Seed();
         var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Old, Wallet), "p")).Session!;
-        var plan = new MigrationPlan(2, d => d.Get(Wallet) == 22)
+        var plan = new MigrationPlan(2, d => d.Get(Wallet) == 22).KeepProfile(1)
             .Restructure(1, d => d.CompensateOnce("gift", w => w.Set(Wallet, 22)));
         var candidate = (await plan.PrepareLoadAsync(session, A)).Candidate!;
         var invalid = await session.CommitAsync(candidate.Accept().Set(Wallet, 12));

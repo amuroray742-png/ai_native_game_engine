@@ -159,7 +159,8 @@ namespace AiNative.Save
                     {
                         step(draft);
                     }
-                    else if (draft.Blocks.Keys.Any(SaveRegistry.IsProfileData))
+                    else if (draft.Blocks.Keys.Any(SaveRegistry.IsProfileData) ||
+                        session.Registry.Modules.Any(m => m.Scope != SaveScope.Point))
                     {
                         return Incompatible("profile structure " + v);
                     }
