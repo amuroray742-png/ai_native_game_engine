@@ -57,8 +57,10 @@ namespace AiNative.Save
             {
                 throw new InvalidOperationException("Expected distinct profile keys.");
             }
-            if (!Has(previous)) { return; }
-            if (Has(current)) { throw new InvalidOperationException("Conflicting profile values: " + current.Id); }
+            if (!Has(previous))
+            { return; }
+            if (Has(current))
+            { throw new InvalidOperationException("Conflicting profile values: " + current.Id); }
             Set(current, Get(previous));
             Remove(previous);
         }

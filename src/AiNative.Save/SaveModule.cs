@@ -113,26 +113,31 @@ namespace AiNative.Save
                 string key = pair.Key;
                 if (key == "@schema" || key.EndsWith("/@structure", StringComparison.Ordinal))
                 {
-                    if (pair.Value.Version > StructureVersion) { return false; }
+                    if (pair.Value.Version > StructureVersion)
+                    { return false; }
                     continue;
                 }
                 bool profile = IsProfileData(key);
                 if (!profile && !key.StartsWith("points/", StringComparison.Ordinal) &&
-                    !key.StartsWith("trash/", StringComparison.Ordinal)) { continue; }
+                    !key.StartsWith("trash/", StringComparison.Ordinal))
+                { continue; }
                 int separator = key.LastIndexOf('/') + 1;
                 string name = key.Substring(separator);
-                if (name.StartsWith("@", StringComparison.Ordinal)) { continue; }
+                if (name.StartsWith("@", StringComparison.Ordinal))
+                { continue; }
                 SaveScope scope = !profile ? SaveScope.Point :
                     key.StartsWith("shared/", StringComparison.Ordinal) ? SaveScope.Shared : SaveScope.Preference;
                 if (_modules.TryGetValue(name, out var module) && module.Scope == scope)
                 {
-                    if (pair.Value.Version > module.Version) { return false; }
+                    if (pair.Value.Version > module.Version)
+                    { return false; }
                     continue;
                 }
                 // Each point (including a recycled one) can still be at a previous version.
                 string versionKey = profile ? "@schema" : key.Substring(0, separator) + "@structure";
                 int version = blocks.TryGetValue(versionKey, out var versionBlock) ? versionBlock.Version : 1;
-                if (version >= StructureVersion) { return false; }
+                if (version >= StructureVersion)
+                { return false; }
             }
             return true;
         }

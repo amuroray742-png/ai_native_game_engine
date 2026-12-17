@@ -75,7 +75,8 @@ public sealed class MigrationTests
         var raw = new ProfileImage("p", Guid.NewGuid(), Guid.Empty, 1,
             new System.Collections.Generic.Dictionary<string, SaveBlock>
             {
-                [old.Key(A)] = old.Encode(50), [volume.Key(A)] = volume.Encode(7)
+                [old.Key(A)] = old.Encode(50),
+                [volume.Key(A)] = volume.Encode(7)
             });
         Assert.True(store.Publish(raw, Durability.Normal, default).Succeeded);
         var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Wallet, volume), "p")).Session!;
