@@ -67,3 +67,7 @@ Release 要求重新构建当前提交，拒绝 `--no-build`，并在完成时�
 计时归档和 Player 输出必须一致。写入量按存储实例实际完成的文件内容写入累计，包含维护期间已清理的旧对象，不计底层设备写放大。采集和应用 P95 各 2 毫秒、端到端 P95 250 毫秒沿用观察目标。超出时报告 performanceWarnings，基线不代表实际场景重建、图形资源或移动设备表现。
 
 退出码 0 表示所选等级的要求均满足，1 表示失败或证据错误，2 表示缺证。Release 只有当前目标检查完整且未失败才会写入 releaseReady。可运行 `python -m unittest discover -s scripts -p test_save_release.py` 检查判定逻辑。测试使用临时构造材料，不充当设备验收。
+
+## 待核对的工具写入
+
+写入失败返回 `profile`、`commit`、`baseline` 和 `targets`。调用 `{"op":"status","profile":"p"}` 只查询待核对标识。用 `{"op":"resolve","profile":"p","commit":"原提交的 GUID"}` 核对实际发布结果。检查 `data.status`，结果未明时继续保留现场。核对不重放加分或其他编辑。

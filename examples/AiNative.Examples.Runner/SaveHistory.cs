@@ -20,10 +20,14 @@ namespace AiNative.Examples.Runner
         private sealed class PausingWriter : ISaveStore
         {
             private Guid _candidate;
+            private readonly string _root;
+            private readonly Guid? _retry;
             private readonly FileSaveStore _store;
 
-            internal PausingWriter(string root, PublishStage stop)
+            internal PausingWriter(string root, PublishStage? stop, Guid? retry = null)
             {
+                _root = root;
+                _retry = retry;
                 _store = new FileSaveStore(root, stage =>
                 {
                     if (stage != stop)
@@ -39,33 +43,56 @@ namespace AiNative.Examples.Runner
             public SaveResult Publish(ProfileImage candidate, Durability durability, CancellationToken cancellation)
             {
                 _candidate = candidate.CommitId;
-                return _store.Publish(candidate, durability, cancellation);
+                Guid operation = _retry ?? _candidate;
+                if (!_retry.HasValue)
+                {
+                    File.WriteAllBytes(Intent(_root, operation), candidate.ParentId.ToByteArray());
+                }
+                var blocks = new System.Collections.Generic.Dictionary<string, SaveBlock>(candidate.Blocks)
+                {
+                    [Receipt(operation)] = new SaveBlock(1, candidate.ParentId.ToByteArray())
+                };
+                var recorded = new ProfileImage(candidate.ProfileId, candidate.CommitId, candidate.ParentId, candidate.Revision, blocks);
+                return _store.Publish(recorded, durability, cancellation);
             }
         }
 
+        // This isolated scenario has a single action (add one to A). Its ID survives a new publication attempt.
+        private static string Intent(string root, Guid id) => Path.Combine(root, "add-" + id.ToString("N"));
+        private static string Receipt(Guid id) => "@history/add-" + id.ToString("N");
+
         public static async Task<int> Run(string[] args)
         {
-            bool retry = args.Length == 4 && args[2] == "retry";
+            bool retry = args.Length == 4 && args[2] is "retry" or "retry-published";
             if (!retry && (args.Length != 3 || args[2] is not ("load" or "save" or "inspect" or "BeforePublish" or "Published")))
             { return 2; }
             string root = Path.Combine("TestResults", "save-history", SaveId.Check(args[1]));
-            ISaveStore store = Enum.TryParse(args[2], out PublishStage stop)
-                ? new PausingWriter(root, stop) : new FileSaveStore(root);
+            var files = new FileSaveStore(root);
+            Guid? operation = retry ? Guid.Parse(args[3]) : null;
+            PublishStage? pause = args[2] == "retry-published" ? PublishStage.Published :
+                Enum.TryParse(args[2], out PublishStage stop) ? stop : null;
+            ISaveStore store = pause.HasValue || retry ? new PausingWriter(root, pause, operation) : files;
             bool apply = args[2] != "inspect";
-            if (retry)
+            if (retry && files.PendingCommit("player") is Guid pending)
             {
-                Guid interrupted = Guid.Parse(args[3]);
-                var files = (FileSaveStore)store;
-                // Opening the save for inspection can already have reconciled the receipt.
-                if (files.PendingCommit("player") is Guid pending && pending != interrupted)
-                { throw new InvalidDataException("Unexpected pending commit."); }
-                SaveResult resolved = files.ResolveCommit("player", interrupted);
-                if (resolved.CommitId != interrupted || resolved.Status is not (SaveStatus.Success or SaveStatus.NotFound))
-                { throw new InvalidDataException("Unresolved commit: " + resolved.Status); }
-                apply = resolved.Status == SaveStatus.NotFound;
+                SaveResult result = files.ResolveCommit("player", pending);
+                if (!result.Succeeded && result.Status != SaveStatus.NotFound)
+                { throw new InvalidDataException("Unresolved commit: " + result.Status); }
             }
             var opened = await ProfileSession.OpenProfileAsync(store, ScoreProgress.Registry, "player");
             ProfileSession session = opened.Session ?? throw new InvalidDataException(opened.Status.ToString());
+            if (operation is Guid id)
+            {
+                Guid baseline = new Guid(File.ReadAllBytes(Intent(root, id)));
+                if (session.Image.Blocks.TryGetValue(Receipt(id), out var marker))
+                {
+                    if (new Guid(marker.CopyBytes()) != baseline)
+                    { throw new InvalidDataException("Wrong operation baseline."); }
+                    apply = false;
+                }
+                else if (session.Image.CommitId != baseline || files.ResolveCommit("player", id).Status != SaveStatus.NotFound)
+                { throw new InvalidDataException("Retry requires the original unpublished baseline."); }
+            }
             var current = await Load(session, A);
             if (args[2] == "load")
             {

@@ -85,6 +85,16 @@ namespace AiNative.Save.Tools
                 return Reply(new { schema.StructureVersion, modules, operations = _game.Operations });
             }
             string profile = SaveId.Check(Text(input, "profile"));
+            if (op is "status" or "resolve")
+            {
+                if (_sandbox is not ICommitResolutionStore receipts)
+                { return Error("Unsupported"); }
+                if (op == "status")
+                { return Reply(new { profile, pending = receipts.PendingCommit(profile) }); }
+                Guid id = input.GetProperty("commit").GetGuid();
+                var receipt = receipts.ResolveCommit(profile, id);
+                return Reply(new { profile, commit = id, status = receipt.Status.ToString(), pending = receipts.PendingCommit(profile) });
+            }
             var result = _sandbox.Read(profile);
             bool creating = op is "construct" or "preview" or "apply" && result.Status == SaveStatus.NotFound;
             if (op == "construct" && !creating)
@@ -104,10 +114,11 @@ namespace AiNative.Save.Tools
             {
                 if (_before?.ProfileId != profile || baseline != _after || input.GetProperty("baseline").GetGuid() != baseline)
                 { return Error("Conflict"); }
-                var undo = _sandbox.Publish(source.Next(_before.Blocks, true), Durability.Normal, CancellationToken.None);
+                var restored = source.Next(_before.Blocks, true);
+                var undo = _sandbox.Publish(restored, Durability.Normal, CancellationToken.None);
                 if (undo.Succeeded)
                 { _before = null; }
-                return undo.Succeeded ? Reply(new { baseline = undo.CommitId }) : Error(undo.Status.ToString());
+                return undo.Succeeded ? Reply(new { baseline = undo.CommitId }) : Failure(undo, restored, Array.Empty<JsonElement>());
             }
             if (op == "copy")
             {
@@ -198,11 +209,22 @@ namespace AiNative.Save.Tools
                 : source.Next(session.Image.Blocks, true);
             var saved = _sandbox.Publish(image, Durability.Normal, CancellationToken.None);
             if (!saved.Succeeded)
-            { return Error(saved.Status.ToString()); }
+            { return Failure(saved, image, edits); }
             _before = source;
             _after = saved.CommitId;
             return Reply(new { baseline = saved.CommitId, before, after, differences });
         }
+
+        private static string Failure(SaveResult result, ProfileImage image, JsonElement[] edits) =>
+            JsonSerializer.Serialize(new
+            {
+                ok = false,
+                code = result.Status.ToString(),
+                profile = image.ProfileId,
+                commit = image.CommitId,
+                baseline = image.ParentId,
+                targets = edits.Select(e => new { slot = Text(e, "slot"), point = Text(e, "point") })
+            });
 
         private string? ApplyStep(JsonElement input, ProfileSession session, SaveChange change, LoadCandidate? current)
         {

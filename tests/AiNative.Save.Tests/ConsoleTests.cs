@@ -10,6 +10,38 @@ namespace AiNative.Save.Tests
     public class ConsoleTests
     {
         [Fact]
+        public async Task ResolveLostResponseAfterToolRestartWithoutReplayingAction()
+        {
+            string root = System.IO.Directory.CreateTempSubdirectory().FullName;
+            try
+            {
+                var files = new Storage.FileSaveStore(root, stage =>
+                {
+                    if (stage == Storage.PublishStage.Published)
+                    { throw new System.IO.IOException(); }
+                });
+                var tools = new SaveConsole(files, new ScoreRecipe());
+                async Task<JsonElement> Send(object input) => JsonSerializer.Deserialize<JsonElement>(
+                    await tools.ExecuteAsync(JsonSerializer.Serialize(input)));
+                var result = await Send(new { op = "construct", profile = "p", slot = "s", point = "a", field = "score", value = 8 });
+                Assert.Equal("OutcomeUnknown", result.GetProperty("code").GetString());
+                Assert.Equal("a", result.GetProperty("targets")[0].GetProperty("point").GetString());
+                Guid commit = result.GetProperty("commit").GetGuid();
+                tools = new SaveConsole(new Storage.FileSaveStore(root), new ScoreRecipe());
+                Assert.Equal(commit, (await Send(new { op = "status", profile = "p" })).GetProperty("data").GetProperty("pending").GetGuid());
+                Assert.Equal(commit, files.PendingCommit("p"));
+                for (int i = 0; i < 2; i++)
+                {
+                    var resolved = await Send(new { op = "resolve", profile = "p", commit });
+                    Assert.Equal("Success", resolved.GetProperty("data").GetProperty("status").GetString());
+                }
+                Assert.Null(files.PendingCommit("p"));
+                Assert.Equal(commit, files.Read("p").CommitId);
+            }
+            finally { System.IO.Directory.Delete(root, true); }
+        }
+
+        [Fact]
         public async Task PreviewAndApplyBothRejectAnotherIncompatiblePoint()
         {
             var store = new MemorySaveStore();
