@@ -213,7 +213,8 @@ namespace AiNative.Examples.GridGame.PlayTests
                 {
                     await GridSmokeInput.PressAsync(hud.Restart);
                     await UniTask.WaitUntil(() => !game.SaveBusy).Timeout(TimeSpan.FromSeconds(8));
-                    Assert.IsTrue(game.ExitBlocked && game.Unsaved && game.SaveFailed);
+                    await UniTask.Delay(TimeSpan.FromSeconds(GridUiApplication.ResultDisplaySeconds + .2f), ignoreTimeScale: true);
+                    Assert.IsTrue(game != null && game.ExitBlocked && game.Unsaved && game.SaveFailed);
                     Assert.AreEqual(8, game.Session.Tick);
                     Assert.AreEqual(original, player.Image.CommitId);
                 }
@@ -230,6 +231,10 @@ namespace AiNative.Examples.GridGame.PlayTests
             Assert.AreEqual(1, player.ListPoints().Count);
             Assert.AreEqual("Tick 8", player.ListPoints()[0].Text);
             Assert.AreEqual(player.ListPoints()[0].Point.Prefix, player.ContinuePoint.Prefix);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("default"));
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync(id));
+            Assert.AreEqual(player.Image.CommitId, app.Player.Image.CommitId);
+            Assert.AreEqual("Tick 8", app.Player.ListPoints()[0].Text);
             Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("default"));
         }
 

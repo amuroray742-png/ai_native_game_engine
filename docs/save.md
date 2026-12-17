@@ -116,7 +116,7 @@ Windows 运行 `python scripts/verify_save_player.py C:/temp/UniqueSaveTest`，�
 
 GridGameBootstrap.SaveTurnAsync 在本地回合、输入队列及表现队列允许时保存，LoadTurnAsync 核对档案、会话、配置和构建环境，通过 StateCodec.Restore 二次验证，再由原有棋盘预装流程接管。此处保存 v2 精确快照，不能跨不兼容的玩法版本恢复。运行 `python scripts/unity_grid.py verify --output TestResults/grid-save`，使用新输出目录。
 
-GridGame 的终局重开与自动返回共用离场保存。提交失败保留当前棋盘，允许重试或明确放弃。结果未明时先核对原提交。
+GridGame 的终局重开与自动返回共用离场保存。调用 Restart 后等待 SaveBusy 解除，并核对 TurnStatus。提交失败保留当前棋盘，允许重试或明确放弃。结果未明时先核对原提交。
 
 GridGame 在 Windows Editor 6000.3.23f1 上按上述命令复验 `9bf3074`。两种 Domain Reload 各通过 23 个 PlayMode 用例，联网网关用例各跳过 1 个。两项编辑器循环通过，四组速度与重载组合均匹配 CLI 的 16 个检查点。图形输入用例依赖窗口焦点，验收时应独占交互桌面。
 
