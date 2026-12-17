@@ -206,8 +206,10 @@ public sealed partial class StorageTests : IDisposable
         var after = SaveModule<int>.Json("balance", 1, SaveScope.Shared, n => n >= 0);
         var old = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(2, before, after), "p")).Session!;
         var capture = old.Begin(Point);
-        if (legacy) { capture.Set(before, 50); }
-        if (current) { capture.Set(after, 37); }
+        if (legacy)
+        { capture.Set(before, 50); }
+        if (current)
+        { capture.Set(after, 37); }
         Assert.True((await old.CommitAsync(capture)).Succeeded);
         var registry = new SaveRegistry(3, after);
         var session = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
@@ -226,8 +228,10 @@ public sealed partial class StorageTests : IDisposable
         var reopened = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
         Assert.False((await plan.PrepareProfileAsync(reopened)).Candidate!.Migrated);
         Assert.DoesNotContain(before.Key(Point), reopened.Image.Blocks.Keys);
-        if (legacy || current) { Assert.Equal(legacy ? 50 : 37, reopened.Read(Point, after)); }
-        else { Assert.DoesNotContain(after.Key(Point), reopened.Image.Blocks.Keys); }
+        if (legacy || current)
+        { Assert.Equal(legacy ? 50 : 37, reopened.Read(Point, after)); }
+        else
+        { Assert.DoesNotContain(after.Key(Point), reopened.Image.Blocks.Keys); }
     }
 
     [Fact]
