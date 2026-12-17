@@ -223,6 +223,8 @@ namespace AiNative.Save.Tools
             { throw new InvalidDataException("Unsupported point summary version"); }
             if (value.Size > PointSummary.MaxUtf8Bytes)
             { throw new InvalidDataException("Point summary exceeds the UTF-8 byte limit."); }
+            try { new UTF8Encoding(false, true).GetCharCount(value.CopyBytes()); }
+            catch (DecoderFallbackException error) { throw new InvalidDataException("Invalid UTF-8 point summary.", error); }
         }
 
         private static void Validate(string key, SaveBlock value, int version, Dictionary<string, SaveModule> modules, HashSet<string> points)

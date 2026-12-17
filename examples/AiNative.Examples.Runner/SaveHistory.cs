@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -135,6 +136,7 @@ namespace AiNative.Examples.Runner
                 id = session.Image.CommitId,
                 parent = session.Image.ParentId,
                 revision = session.Image.Revision,
+                summaries = session.ListPoints().ToDictionary(p => p.Point.Id, p => p.Text),
                 score = a.Get(ScoreProgress.Score),
                 best = a.Get(ScoreProgress.Best),
                 other = b.Get(ScoreProgress.Score),

@@ -193,20 +193,22 @@ public class SavePlanTests
         var change = ScoreProgress.Capture(source, a, 8);
         Assert.Throws<ArgumentException>(() => change.Describe(new string('x', 4097)));
         Assert.Throws<ArgumentException>(() => change.Describe(new string('分', 1366)));
-        var oversized = new byte[4097];
-        const string key = "points/story/a/@summary";
-        var invalid = new Dictionary<string, SaveBlock>(source.Image.Blocks) { [key] = new SaveBlock(1, oversized) };
-        Assert.Contains("UTF-8", Assert.Throws<InvalidDataException>(() => SavePackage.Export(source.Image.Next(invalid), "game")).Message);
-        byte[] body = JsonSerializer.SerializeToUtf8Bytes(new
+        foreach (var oversized in new[] { new byte[4097], new byte[] { 0xff } })
         {
-            format = 1,
-            game = "game",
-            prefix = "",
-            blocks = new Dictionary<string, object> { [key] = new { version = 1, data = oversized } }
-        });
-        string digest = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(body));
-        byte[] legacy = JsonSerializer.SerializeToUtf8Bytes(new { body, digest });
-        Assert.Contains("UTF-8", Assert.Throws<InvalidDataException>(() => SavePackage.Preview(legacy, "game", _store, "p", registry, _ => true)).Message);
+            const string key = "points/story/a/@summary";
+            var invalid = new Dictionary<string, SaveBlock>(source.Image.Blocks) { [key] = new SaveBlock(1, oversized) };
+            Assert.Contains("UTF-8", Assert.Throws<InvalidDataException>(() => SavePackage.Export(source.Image.Next(invalid), "game")).Message);
+            byte[] body = JsonSerializer.SerializeToUtf8Bytes(new
+            {
+                format = 1,
+                game = "game",
+                prefix = "",
+                blocks = new Dictionary<string, object> { [key] = new { version = 1, data = oversized } }
+            });
+            string digest = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(body));
+            byte[] legacy = JsonSerializer.SerializeToUtf8Bytes(new { body, digest });
+            Assert.Contains("UTF-8", Assert.Throws<InvalidDataException>(() => SavePackage.Preview(legacy, "game", _store, "p", registry, _ => true)).Message);
+        }
         Assert.Equal(source.Image.CommitId, _store.Read("p").CommitId);
     }
 }

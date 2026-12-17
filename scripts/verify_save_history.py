@@ -108,7 +108,8 @@ def verify(output, runner):
         if saved["parent"] != loaded["id"] or saved != observe(name, "inspect", "after"):
             raise ValueError("Upgrade failed to survive restart")
         copy = observe(name, "roundtrip", "after")
-        if (copy["id"] == saved["id"] or copy != observe(name + "-copy", "inspect", "after") or
+        if (copy["summaries"] != {"a": str(expected["after"]), "b": str(expected["other"])} or
+                copy["id"] == saved["id"] or copy != observe(name + "-copy", "inspect", "after") or
                 saved != observe(name, "inspect", "after")):
             raise ValueError("Package round trip changed the source or failed to survive restart")
     if hashlib.sha256((FIXTURES / "basic-v1.json").read_bytes()).hexdigest() != expected["sha256"]:
