@@ -148,7 +148,7 @@ namespace AiNative.Save.Storage
                         {
                             var option = new RecoveryOption(dir, dir, fingerprint, entry);
                             // 有正式进度后不把空的建档记录显示为可恢复进度。
-                            if (entry.Revision != 1 || latest.Revision == 1 || option.Image.Blocks.Count != 0)
+                            if (entry.Revision != 1 || latest.Revision == 1 || !option.Empty)
                             {
                                 options.Add(option);
                             }

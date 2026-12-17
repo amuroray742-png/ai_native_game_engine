@@ -74,7 +74,10 @@ namespace AiNative.Save
             }
             if (create && result.Status == SaveStatus.NotFound)
             {
-                var empty = new ProfileImage(id, Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>());
+                var empty = new ProfileImage(id, Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>
+                {
+                    ["@schema"] = new SaveBlock(registry.StructureVersion, Array.Empty<byte>())
+                });
                 result = store.Publish(empty, Durability.Normal, CancellationToken.None);
             }
             if (result.Image != null && !registry.CanOpen(result.Image))

@@ -87,9 +87,8 @@ namespace AiNative.Save
             {
                 return CheckFinalImage();
             }
-            if (_blocks.TryGetValue("@schema", out SaveBlock schema)
-                ? schema.Version != Owner.Registry.StructureVersion
-                : Owner.Registry.StructureVersion > 1 && Baseline.Blocks.Keys.Any(k => k != "@display"))
+            IReadOnlyDictionary<string, SaveBlock> versionSource = _blocks.ContainsKey("@schema") ? _blocks : Baseline.Blocks;
+            if (Owner.Registry.ProfileVersion(versionSource) != Owner.Registry.StructureVersion)
             {
                 Status = SaveStatus.Incompatible;
             }

@@ -46,7 +46,7 @@ public sealed class ProfileTests
         Assert.Equal("8", session.ListPoints().Single(x => x.Point.Slot == A.Slot).Text);
         Assert.Equal(A.Id, session.ContinuePoint!.Id);
         ProfileSession other = (await ProfileSession.CreateProfileAsync(store, Registry, "q")).Session!;
-        Assert.Empty(other.Image.Blocks);
+        Assert.Equal("@schema", Assert.Single(other.Image.Blocks).Key);
         Assert.Equal(SaveStatus.Invalid, (await other.CommitAsync(FirstWin())).Status);
     }
 
