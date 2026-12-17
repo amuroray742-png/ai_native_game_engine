@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 import uuid
 
-from save_release import (FIXTURES, REQUIRED, PROBES, assess, digest, player_report, check_observation,
+from save_release import (FIXTURES, REQUIRED, PROBES, PROJECT_FILES, assess, digest, player_report, check_observation,
                           source_inputs, input_digest)
 
 
@@ -33,6 +33,7 @@ class ReleaseTests(unittest.TestCase):
                                          '<test-case result="Passed" name="LaunchWithoutReload"/></cases>')
         inputs = {"project": {path: "d" * 64 for path in PROBES},
                   "source": {"tests/scaffold/" + Path(path).name: "d" * 64 for path in PROBES}}
+        inputs["project"].update({"Unity/" + name: "f" * 64 for name in PROJECT_FILES})
         self.report["inputs"] = input_digest(inputs["source"])
         (root / "inputs.json").write_text(json.dumps(inputs))
         isolation = {"ordinary": "SaveSmoke-" + uuid.uuid4().hex, "acceptance": "SaveProbe-" + uuid.uuid4().hex,
@@ -113,6 +114,16 @@ class ReleaseTests(unittest.TestCase):
         path.write_text(json.dumps(manifest))
         self.reindex()
         with self.assertRaisesRegex(ValueError, "Wrong probe"):
+            player_report(self.player)
+
+    def test_archived_project_requires_dependency_lock(self):
+        self.fixture()
+        path = self.player / "inputs.json"
+        inputs = json.loads(path.read_bytes())
+        del inputs["project"]["Unity/Packages/packages-lock.json"]
+        path.write_text(json.dumps(inputs))
+        self.reindex()
+        with self.assertRaisesRegex(ValueError, "project input fingerprints"):
             player_report(self.player)
 
     def test_mixed_editor_results_and_partial_markers_do_not_pass(self):

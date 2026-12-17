@@ -33,6 +33,10 @@ PROBES = {"Editor/SaveAcceptanceBuild.cs", "Editor/SaveEditorProbe/SaveEditorPro
           "PlayerSave/SaveSampleCodec.cs", "PlayerSave/SavePlayerProbe.cs"}
 
 
+PROJECT_FILES = ("Packages/manifest.json", "Packages/packages-lock.json", "ProjectSettings/ProjectVersion.txt",
+                 "ProjectSettings/EditorBuildSettings.asset")
+
+
 def source_inputs(root, *, unity_import=False):
     changes = subprocess.check_output(["git", "status", "--porcelain", "-z", "--untracked-files=all"], cwd=root)
     for change in changes.split(b"\0"):
@@ -51,8 +55,7 @@ def project_inputs(project):
     assets = project / "Unity/Assets"
     files = {path.relative_to(assets).as_posix(): digest(path) for path in sorted(assets.rglob("*"))
              if path.suffix in (".asmdef", ".cs", ".dll", ".unity", ".rsp")}
-    for name in ("Packages/manifest.json", "Packages/packages-lock.json", "ProjectSettings/ProjectVersion.txt",
-                 "ProjectSettings/EditorBuildSettings.asset"):
+    for name in PROJECT_FILES:
         files["Unity/" + name] = digest(project / "Unity" / name)
     return files
 
@@ -110,6 +113,10 @@ def player_report(project):
     if not archived and (source_inputs(project / "Framework", unity_import=True) != inputs["source"] or
                          project_inputs(project) != inputs["project"]):
         raise ValueError("Changed Framework or generated Player inputs")
+    if (any("Unity/" + name not in inputs["project"] for name in PROJECT_FILES) or
+            any(not re.fullmatch("[0-9a-f]{64}", value) for files in (inputs["source"], inputs["project"])
+                for value in files.values())):
+        raise ValueError("Incomplete or malformed project input fingerprints")
     for path in PROBES:
         if inputs["project"][path] != inputs["source"]["tests/scaffold/" + path.split("/")[-1]]:
             raise ValueError("Wrong probe source: " + path)
