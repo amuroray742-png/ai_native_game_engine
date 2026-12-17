@@ -27,6 +27,8 @@ class ReleaseTests(unittest.TestCase):
         root = self.player
         (root / "framework.txt").write_text(self.commit)
         (root / "editor.xml").write_text('<cases><test-case result="Passed" name="LaunchWithReload"/>'
+                                         '<test-case result="Passed" name="PlayWhileLockedAndRecover"/>'
+                                         '<test-case result="Passed" name="FailedOpenStillConsultsExitOwner"/>'
                                          '<test-case result="Passed" name="LaunchWithoutReload"/></cases>')
         for build in ("ordinary", "acceptance"):
             folder = root / build
@@ -51,6 +53,7 @@ class ReleaseTests(unittest.TestCase):
         traces = {"upgrade": "SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json") +
                              "\nSAVE_HIT Load A\nSAVE_HIT Add point\nSAVE_HIT Save A",
                   "restart": "SAVE_HIT Continue\nSAVE_HIT Load B",
+                  "locked": "SAVE_HIT Add point\nSAVE_HIT Cancel exit\nSAVE_HIT Retry",
                   "timing": "\n".join("SAVE_PERF " + json.dumps(item) for item in timing)}
         for phase, log in traces.items():
             (root / (phase + ".log")).write_text(log + "\nSAVE_CODEC_OK\nSAVE_OK " + phase)

@@ -35,6 +35,7 @@ namespace AiNative.UnityCore.Save
         private FileSaveStore? _store;
         private SaveLifecycle? _events;
         private bool _opening;
+        private string? _unresolvedOpen;
         private int _generation;
         public ProfileSession? Current { get; private set; }
         public event Action? SaveRequested;
@@ -76,7 +77,9 @@ namespace AiNative.UnityCore.Save
             _events = root.AddComponent<SaveLifecycle>();
             _events.Bind(_interval, () =>
             {
-                if (!_opening && !_quitting && !_quitApproved) { SaveRequested?.Invoke(); }
+                if (_opening || _quitting || _quitApproved) { return false; }
+                SaveRequested?.Invoke();
+                return true;
             });
             _quitting = _quitApproved = false;
 #if !UNITY_EDITOR
@@ -93,9 +96,15 @@ namespace AiNative.UnityCore.Save
         {
             if (_store == null) { return SaveStatus.Closed; }
             if (_opening || _quitting || _quitApproved) { return SaveStatus.Busy; }
+            if (_unresolvedOpen != null && _unresolvedOpen != id) { return SaveStatus.OutcomeUnknown; }
             _opening = true;
             int generation = _generation;
             FileSaveStore store = _store;
+            SaveStatus FailedOpen(SaveStatus status)
+            {
+                if (generation == _generation && status == SaveStatus.OutcomeUnknown) { _unresolvedOpen = id; }
+                return status;
+            }
             try
             {
                 ProfileSession? next = Current;
@@ -103,7 +112,7 @@ namespace AiNative.UnityCore.Save
                 {
                     SaveStatus previous = await Task.Run(() => Reconcile(store, id));
                     if (generation != _generation) { return SaveStatus.Closed; }
-                    if (previous != SaveStatus.Success) { return previous; }
+                    if (previous != SaveStatus.Success) { return FailedOpen(previous); }
                     ProfileOpen result = await ProfileSession.OpenProfileAsync(store, registry, id);
                     if (generation != _generation) { return SaveStatus.Closed; }
                     if (result.Status == SaveStatus.NotFound && createIfMissing)
@@ -111,14 +120,14 @@ namespace AiNative.UnityCore.Save
                         result = await ProfileSession.CreateProfileAsync(store, registry, id);
                     }
                     if (generation != _generation) { return SaveStatus.Closed; }
-                    if (result.Session == null) { return result.Status; }
+                    if (result.Session == null) { return FailedOpen(result.Status); }
                     next = result.Session;
                 }
                 if (!next.Uses(registry) || (validate != null && !validate(next))) { return SaveStatus.Incompatible; }
                 if (prepare != null)
                 {
                     SaveStatus prepared = await prepare(next);
-                    if (prepared != SaveStatus.Success) { return prepared; }
+                    if (prepared != SaveStatus.Success) { return FailedOpen(prepared); }
                 }
                 if (generation != _generation) { return SaveStatus.Closed; }
                 void Install()
@@ -126,6 +135,7 @@ namespace AiNative.UnityCore.Save
                     if (generation != _generation) { throw new OperationCanceledException(); }
                     install?.Invoke(next);
                     Current = next;
+                    _unresolvedOpen = null;
                 }
                 if (Current != null && Current != next)
                 {
@@ -178,23 +188,28 @@ namespace AiNative.UnityCore.Save
         public async Task<SaveStatus> FlushBeforeExitAsync()
         {
             if (_opening) { return SaveStatus.Busy; }
-            if (Current == null) { return SaveStatus.Success; }
-            ProfileSession session = Current;
-            if (SaveBeforeExit != null)
+            if (_unresolvedOpen != null) { return SaveStatus.OutcomeUnknown; }
+            int generation = _generation;
+            ProfileSession? session = Current;
+            var owners = SaveBeforeExit;
+            bool StillCurrent() => generation == _generation && !_opening && session == Current && owners == SaveBeforeExit;
+            if (owners != null)
             {
-                foreach (Func<Task<SaveStatus>> capture in SaveBeforeExit.GetInvocationList())
+                foreach (Func<Task<SaveStatus>> capture in owners.GetInvocationList())
                 {
                     SaveStatus status = await capture();
                     if (status != SaveStatus.Success) { return status; }
-                    if (session != Current) { return SaveStatus.Conflict; }
+                    if (!StillCurrent()) { return SaveStatus.Conflict; }
                 }
             }
-            return await session.FlushAsync();
+            if (session == null) { return SaveStatus.Success; }
+            SaveStatus flushed = await session.FlushAsync();
+            return StillCurrent() ? flushed : SaveStatus.Conflict;
         }
 
         private bool WantsToQuit()
         {
-            if (_quitApproved || (Current == null && !_opening)) { return true; }
+            if (_quitApproved || (Current == null && !_opening && _unresolvedOpen == null && SaveBeforeExit == null)) { return true; }
             if (!_quitting) { RequestQuitAsync().Forget(Debug.LogException); }
             return false;
         }
@@ -227,7 +242,7 @@ namespace AiNative.UnityCore.Save
 
         public void DiscardAndQuit()
         {
-            if (_quitting || Current?.UnresolvedCommit != null) { return; }
+            if (_opening || _quitting || _unresolvedOpen != null || Current?.UnresolvedCommit != null) { return; }
             _quitApproved = true;
             Application.Quit();
         }
@@ -236,9 +251,9 @@ namespace AiNative.UnityCore.Save
         {
             _generation++;
             if (_events != null) { _events.enabled = false; }
-            if (Current == null || forcedExit.IsCancellationRequested) { return; }
+            if (forcedExit.IsCancellationRequested || _quitApproved) { return; }
             SaveStatus status = await FlushBeforeExitAsync().AsUniTask().AttachExternalCancellation(forcedExit);
-            if (status == SaveStatus.Success)
+            if (status == SaveStatus.Success && Current != null)
             {
                 status = await Current.CloseAsync().AsUniTask().AttachExternalCancellation(forcedExit);
             }
@@ -261,6 +276,7 @@ namespace AiNative.UnityCore.Save
                 UnityEngine.Object.Destroy(_events.gameObject);
             }
             _events = null;
+            _unresolvedOpen = null;
             _store = null;
             Current = null;
             SaveRequested = null;

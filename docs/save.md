@@ -36,7 +36,7 @@
 
 ## 20 主动退出与切档
 
-在 Unity 主线程订阅 `SaveBeforeExit`，由玩法在安全边界导出最后变化。主动离场可先调用 `FlushBeforeExitAsync`，失败时保留现场。支持取消退出的 Player 使用 `Application.wantsToQuit` 等待采集和落盘，失败发出 `ExitBlocked`，玩家明确放弃才能调用 `DiscardAndQuit`。平台强制终止、Editor 停止和系统挂起仍依靠已发布进度。定时与失焦通知合并，最小间隔一秒。
+在 Unity 主线程订阅 `SaveBeforeExit`，由玩法在安全边界导出最后变化。主动离场可先调用 `FlushBeforeExitAsync`，失败时保留现场。支持取消退出的 Player 使用 `Application.wantsToQuit` 等待采集和落盘，失败发出 `ExitBlocked`，玩家明确放弃才能调用 `DiscardAndQuit`。平台强制终止、Editor 停止和系统挂起仍依靠已发布进度。定时与失焦通知合并，最小间隔一秒。开档期间或实时输入尚未消费时，通知保留到可以采集时。`HasPendingLocalInput` 只读取队列状态。开档提交结果未明时，先重试同一档案，核对前禁止放弃退出和切档。没有当前档案时仍会询问退出回调，等待期间若服务、档案或订阅者变化，本次退出失败。
 
 切档使用 `OpenAsync` 的 prepare 异步准备数据，在旧会话完成写入后调用 install 同步安装。失败由玩法撤回界面修改，旧会话仍可用。同 ID 重试也要检查注册表与验证器。普通档案无法打开时可先检查恢复来源，玩家确认回退影响后才使用 `RestoreConfirmedAsync`。
 
@@ -102,7 +102,9 @@ if (opened.Session is ProfileSession session)
 
 ## 07 UnityCore.Save 与 Basic
 
-通过 `python scripts/game.py create <空目录> --save --non-interactive` 创建游戏。后装使用游戏根目录下的 `python Framework/scripts/game.py add save`。GameApplication 装配应用级 SaveService，存储位于 persistentDataPath 下的 saves，Editor 使用独立的 saves-dev。服务负责定时、暂停和失焦通知，并在支持拦截退出的平台等待宿主完成退出前采集。GameSessionView 用对局代次及操作版本隔离迟到的加载。计分模板提供两个手动点、三个轮换自动点、继续与重试按钮。启动后未发生变化的初始局不触发自动保存。
+通过 `python scripts/game.py create <空目录> --save --non-interactive` 创建游戏。后装使用游戏根目录下的 `python Framework/scripts/game.py add save`。GameApplication 装配应用级 SaveService，存储位于 persistentDataPath 下的 saves，Editor 使用独立的 saves-dev。服务负责定时、暂停和失焦通知，并在支持拦截退出的平台等待宿主完成退出前采集。GameSessionView 用对局代次及操作版本隔离迟到的加载。计分模板提供两个手动点、三个轮换自动点、继续与重试按钮。启动后未发生变化的初始局不触发自动保存。开档失败时显示 Temporary game，可以继续游玩。Retry 会重新打开原档并为临时局单独保存，重开时可以选择保存、放弃或取消。退出被拦截后可取消退出、重试保存或明确放弃。实时局在终局停止时清掉不能再推进的积压时间，尚未处理的输入仍会阻止存档和切局。
+
+`verify_save_player.py` 会在隔离的 Editor 中占用档案租约并检查重开、失焦补存和原档保留。Windows 验收 Player 在重启验证后再次持有该租约，实际请求退出、取消并重试，归档增加 `locked.log`。旧归档不包含该项证据。
 
 Windows 运行 `python scripts/verify_save_player.py C:/temp/UniqueSaveTest`，目录及项目名必须全新。验收版从冻结的双点 V1 样本启动，使用 EventSystem 射线检测和指针事件加载 A、加一分并保存。重开后从 8 分继续，读取 B 仍为 12 分。普通版另行启动，验证首次建档和程序集隔离。两者的检查都不包括实体鼠标点击。
 

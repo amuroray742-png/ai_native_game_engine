@@ -11,6 +11,7 @@ using UnityEngine.UI;
 
 public sealed class SavePlayerProbe : MonoBehaviour
 {
+    private FileStream lease;
     private string phase;
     private float deadline;
 
@@ -30,6 +31,12 @@ public sealed class SavePlayerProbe : MonoBehaviour
             return;
         }
         Debug.Log("SAVE_CODEC_OK");
+        if (mode == "locked")
+        {
+            string path = Path.Combine(Application.persistentDataPath, "saves", "game", "profile-player", "lease");
+            probe.lease = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return;
+        }
         if (mode != "upgrade") { return; }
         string fixture = Environment.GetEnvironmentVariable("AINATIVE_SAVE_FIXTURE");
         string target = Path.Combine(Application.persistentDataPath, "saves", "game", "profile-player");
@@ -68,7 +75,10 @@ public sealed class SavePlayerProbe : MonoBehaviour
         EventSystem.current.RaycastAll(pointer, hits);
         if (hits.Count == 0 || !button.IsInteractable() ||
             ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) != button.gameObject)
-        { throw new InvalidOperationException("Button not reachable: " + name); }
+        {
+            string top = hits.Count == 0 ? "no hit" : hits[0].gameObject.name;
+            throw new InvalidOperationException($"Button not reachable: {name} at {pointer.position}, top={top}, size={Screen.width}x{Screen.height}");
+        }
         pointer.pointerCurrentRaycast = hits[0];
         pointer.pointerPressRaycast = hits[0];
         ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerDownHandler);
@@ -80,6 +90,23 @@ public sealed class SavePlayerProbe : MonoBehaviour
 
     private IEnumerator Start()
     {
+        if (phase == "locked")
+        {
+            yield return new WaitUntil(() => Status().StartsWith("Temporary game"));
+            Click("Add point");
+            Application.Quit();
+            yield return new WaitUntil(() => Status().StartsWith("Exit paused"));
+            // Newly enabled graphics enter the raycaster after the canvas update.
+            yield return null;
+            Click("Cancel exit");
+            if (GameObject.Find("Score").GetComponent<Text>().text != "1") { throw new InvalidOperationException("Lost score"); }
+            lease.Dispose();
+            Click("Retry");
+            yield return new WaitUntil(() => Status().StartsWith("Saved 1 "));
+            Debug.Log("SAVE_OK locked");
+            Application.Quit();
+            yield break;
+        }
         if (phase == "timing")
         {
             yield return SaveTiming.Measure(false);
