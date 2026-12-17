@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.IO;
+using AiNative.Hosting;
 using Object = UnityEngine.Object;
 using AiNative.Examples.GridGame.Play;
 using Cysharp.Threading.Tasks;
@@ -170,6 +172,65 @@ namespace AiNative.Examples.GridGame.PlayTests
             await GridSmokeInput.PressAsync(menu.Profiles);
             await UniTask.WaitUntil(() => !app.Switching).Timeout(TimeSpan.FromSeconds(15));
             Assert.AreEqual("default", app.Player.Image.ProfileId);
+        }
+
+        [UnityTest]
+        public IEnumerator WinnerRestartSavesBeforeReset() => FinishMatch(true, false).ToCoroutine();
+
+        [UnityTest]
+        public IEnumerator WinnerAutoReturnSavesBeforeLeaving() => FinishMatch(false, false).ToCoroutine();
+
+        [UnityTest]
+        public IEnumerator WinnerFailedRestartRetainsBoardUntilRetry() => FinishMatch(true, true).ToCoroutine();
+
+        private static async UniTask FinishMatch(bool restart, bool lockProfile)
+        {
+            await SceneManager.LoadSceneAsync("GridGame");
+            var menu = await GridSmokeInput.Window<GridMenu>();
+            var app = Object.FindFirstObjectByType<GridUiApplication>();
+            string id = "winner-" + Guid.NewGuid().ToString("N");
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync(id));
+            await GridSmokeInput.PressAsync(menu.single);
+            var hud = await GridSmokeInput.Window<GridHud>();
+            var game = Object.FindFirstObjectByType<GridGameBootstrap>();
+            await UniTask.WaitUntil(() => game.UIReady).Timeout(TimeSpan.FromSeconds(10));
+            game.SecondsPerEvent = 0;
+            var commands = JsonData.Parse(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath, "grid.commands.json")));
+            foreach (var step in commands.GetProperty("operations").EnumerateArray())
+            {
+                if (step.GetProperty("op").GetString() == "advance") { game.Advance(); }
+                else { game.Submit(game.Module.DecodePlayCommand(step.GetProperty("command"))); }
+            }
+            await UniTask.WaitUntil(() => game.Frames.PendingCount == 0).Timeout(TimeSpan.FromSeconds(8));
+            Assert.IsTrue(game.Frames.Presented.State.Winner.HasValue);
+            Assert.IsTrue(game.Unsaved);
+            var player = app.Player;
+            var original = player.Image.CommitId;
+            if (lockProfile)
+            {
+                string lease = Path.Combine(Application.persistentDataPath, "saves-dev", "grid-game-tests", "profile-" + id, "lease");
+                using (File.Open(lease, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    await GridSmokeInput.PressAsync(hud.Restart);
+                    await UniTask.WaitUntil(() => !game.SaveBusy).Timeout(TimeSpan.FromSeconds(8));
+                    Assert.IsTrue(game.ExitBlocked && game.Unsaved && game.SaveFailed);
+                    Assert.AreEqual(8, game.Session.Tick);
+                    Assert.AreEqual(original, player.Image.CommitId);
+                }
+            }
+            if (restart)
+            {
+                await GridSmokeInput.PressAsync(hud.Restart);
+                await UniTask.WaitUntil(() => !game.SaveBusy).Timeout(TimeSpan.FromSeconds(8));
+                Assert.AreEqual(0, game.Session.Tick);
+                await GridSmokeInput.PressAsync(hud.back);
+            }
+            await GridSmokeInput.Window<GridMenu>();
+            Assert.AreNotEqual(original, player.Image.CommitId);
+            Assert.AreEqual(1, player.ListPoints().Count);
+            Assert.AreEqual("Tick 8", player.ListPoints()[0].Text);
+            Assert.AreEqual(player.ListPoints()[0].Point.Prefix, player.ContinuePoint.Prefix);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("default"));
         }
 
         [UnityTest]

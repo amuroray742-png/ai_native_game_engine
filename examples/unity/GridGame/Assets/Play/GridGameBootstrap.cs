@@ -48,11 +48,11 @@ namespace AiNative.Examples.GridGame.Play
             {
                 UiApplication = GridUiApplication.Create();
             }
-            _hud = new GridHudModel(EndTurn, RestartSafely, this);
+            _hud = new GridHudModel(EndTurn, Restart, this);
             UiApplication.Attach(_hud, "Assets/Art/GridBoardArt", art =>
             {
                 _art = art;
-                Restart();
+                StartMatch();
             });
         }
 
@@ -90,7 +90,7 @@ namespace AiNative.Examples.GridGame.Play
             NextVersion = UiApplication.Configs.Reload(directory).Plan.Version;
         }
 
-        public void Restart()
+        internal void StartMatch()
         {
             if (_art == null) { return; }
             try

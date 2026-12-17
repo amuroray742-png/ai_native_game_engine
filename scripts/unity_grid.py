@@ -124,7 +124,8 @@ def run_play_tests(output, gateway_ports=None):
             cases = ET.parse(xml).findall(".//test-case")
             required = {"LanguageSwitchRefreshesVisibleTextAndPreservesTheMatch",
                         "VirtualPointerRespectsHudAndPresentation", "DamageTrialRestoresPositionAndReplaysEachBranch",
-                        "BothModesStartFromMenuAndReleaseTheirWindows", "CatalogRequiresMatchingPlayerPlatform",
+                        "WinnerRestartSavesBeforeReset", "WinnerAutoReturnSavesBeforeLeaving",
+                        "WinnerFailedRestartRetainsBoardUntilRetry", "BothModesStartFromMenuAndReleaseTheirWindows", "CatalogRequiresMatchingPlayerPlatform",
                         "FastPresentationMatchesActualOperations", "SlowPresentationMatchesActualOperations",
                         "BoardAndHudFinishMatchAndReleaseOnRestartAndUnload",
                         "MovementAndHitFeedbackUseRenderedFramesWithoutExtraTicks",
