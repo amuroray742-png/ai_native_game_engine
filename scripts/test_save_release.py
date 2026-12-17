@@ -30,6 +30,7 @@ class ReleaseTests(unittest.TestCase):
         (root / "editor.xml").write_text('<cases result="Passed" failed="0"><test-case result="Passed" name="LaunchWithReload"/>'
                                          '<test-case result="Passed" name="PlayWhileLockedAndRecover"/>'
                                          '<test-case result="Passed" name="FailedOpenStillConsultsExitOwner"/>'
+                                         '<test-case result="Passed" name="MissingRecoveryDirectoryCannotUnlockExit"/>'
                                          '<test-case result="Passed" name="LaunchWithoutReload"/></cases>')
         inputs = {"project": {path: "d" * 64 for path in PROBES},
                   "source": {"tests/scaffold/" + Path(path).name: "d" * 64 for path in PROBES}}

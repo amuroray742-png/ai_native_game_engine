@@ -38,6 +38,7 @@ namespace AiNative.UnityCore.Save
         private SaveLifecycle? _events;
         private bool _opening;
         public string? UnresolvedProfile { get; private set; }
+        private Guid? _recoveryCommit;
         private int _generation;
         public ProfileSession? Current { get; private set; }
         public event Action? SaveRequested;
@@ -112,10 +113,11 @@ namespace AiNative.UnityCore.Save
                 ProfileSession? next = Current;
                 if (next == null || next.Image.ProfileId != id)
                 {
-                    SaveStatus previous = await Task.Run(() => Reconcile(store, id));
+                    Guid? expected = _recoveryCommit;
+                    SaveStatus previous = await Task.Run(() => Reconcile(store, id, expected));
                     if (generation != _generation) { return SaveStatus.Closed; }
                     if (previous != SaveStatus.Success) { return FailedOpen(previous); }
-                    UnresolvedProfile = null;
+                    UnresolvedProfile = null; _recoveryCommit = null;
                     ProfileOpen result = await ProfileSession.OpenProfileAsync(store, registry, id);
                     if (generation != _generation) { return SaveStatus.Closed; }
                     if (result.Status == SaveStatus.NotFound && createIfMissing)
@@ -138,7 +140,7 @@ namespace AiNative.UnityCore.Save
                     if (generation != _generation) { throw new OperationCanceledException(); }
                     install?.Invoke(next);
                     Current = next;
-                    UnresolvedProfile = null;
+                    UnresolvedProfile = null; _recoveryCommit = null;
                 }
                 if (Current != null && Current != next)
                 {
@@ -154,11 +156,12 @@ namespace AiNative.UnityCore.Save
             }
         }
 
-        private static SaveStatus Reconcile(FileSaveStore store, string id)
+        private static SaveStatus Reconcile(FileSaveStore store, string id, Guid? expected)
         {
             try
             {
-                if (!(store.PendingCommit(id) is Guid receipt)) { return SaveStatus.Success; }
+                // A missing directory cannot establish whether a recovery was published.
+                if (!((expected ?? store.PendingCommit(id)) is Guid receipt)) { return SaveStatus.Success; }
                 SaveResult result = store.ResolveCommit(id, receipt);
                 return result.Status == SaveStatus.NotFound ? SaveStatus.Success : result.Status;
             }
@@ -199,7 +202,10 @@ namespace AiNative.UnityCore.Save
                 var result = destination == null ? await store.RestoreConfirmedAsync(option, registry, plan) :
                     await store.RescueConfirmedAsync(option, destination, registry, plan);
                 if (generation == _generation && result.Status == SaveStatus.OutcomeUnknown)
-                { UnresolvedProfile = destination ?? option.Image.ProfileId; }
+                {
+                    UnresolvedProfile = destination ?? option.Image.ProfileId;
+                    _recoveryCommit = result.CommitId;
+                }
                 return result;
             }
             finally { if (generation == _generation) { _opening = false; } }
@@ -296,7 +302,7 @@ namespace AiNative.UnityCore.Save
                 UnityEngine.Object.Destroy(_events.gameObject);
             }
             _events = null;
-            UnresolvedProfile = null;
+            UnresolvedProfile = null; _recoveryCommit = null;
             _store = null;
             Current = null;
             SaveRequested = null;

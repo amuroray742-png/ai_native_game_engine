@@ -357,11 +357,13 @@ public sealed partial class StorageTests
         Assert.NotEmpty(option.OmittedKeys);
         Assert.All(option.OmittedKeys, key => Assert.StartsWith("trash/", key));
         Assert.Equal(SaveStatus.Incompatible, (await store.RestoreConfirmedAsync(option, Registry, new MigrationPlan())).Status);
-        var reject = new SaveRegistry(1, image => image.ProfileId != "copy", Score);
-        Assert.Equal(SaveStatus.Incompatible, (await store.RescueConfirmedAsync(option, "copy", reject, new MigrationPlan())).Status);
-        Assert.True((await store.RescueConfirmedAsync(option, "copy", Registry, new MigrationPlan())).Succeeded);
-        Assert.Equal(SaveStatus.Conflict, (await store.RescueConfirmedAsync(option, "copy", Registry, new MigrationPlan())).Status);
-        Assert.Equal(7, (await ProfileSession.OpenProfileAsync(store, Registry, "copy")).Session!.Read(Point, Score));
+        string destination = FileSaveStore.RescuePrefix("p") + Guid.NewGuid().ToString("N");
+        Assert.NotEqual(FileSaveStore.RescuePrefix("q"), FileSaveStore.RescuePrefix("p"));
+        var reject = new SaveRegistry(1, image => image.ProfileId != destination, Score);
+        Assert.Equal(SaveStatus.Incompatible, (await store.RescueConfirmedAsync(option, destination, reject, new MigrationPlan())).Status);
+        Assert.True((await store.RescueConfirmedAsync(option, destination, Registry, new MigrationPlan())).Succeeded);
+        Assert.Equal(SaveStatus.Conflict, (await store.RescueConfirmedAsync(option, destination, Registry, new MigrationPlan())).Status);
+        Assert.Equal(7, (await ProfileSession.OpenProfileAsync(store, Registry, destination)).Session!.Read(Point, Score));
         Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
         File.WriteAllText(Path.Combine(folder, Path.GetFileName(Block(7))), "bad");
         Assert.Equal(SaveStatus.Conflict, (await store.RescueConfirmedAsync(option, "stale", Registry, new MigrationPlan())).Status);
