@@ -14,7 +14,7 @@
 
 `InspectRecovery` 从可验证的最新提交记录开始，在最近三代内逐代核对父清单摘要、父提交 ID 和序号。正文损坏只排除该代，父链缺证则停止追溯。已有进度后不把最初的空建档记录作为恢复点。两份入口都损坏时只列出可独立验证的备份。
 
-`RestoreConfirmed` 在独占租约中重新核对目录、档案、入口指纹、来源位置和清单摘要，重新读取并校验正文。游戏可传入兼容检查，例如检查目标版本能否读取所有必须模块。来源发生变化返回 `Conflict`，不兼容返回 `Incompatible`。只有用户知晓共享进度可能回退并确认后才能执行恢复。恢复成功后重新打开档案。
+`RestoreConfirmed` 在独占租约中重新核对目录、档案、入口指纹、来源位置和清单摘要，重新读取并校验正文。该同步接口只负责存储层。游戏、Unity 服务和 Editor 统一通过传入注册表和迁移计划的 RestoreConfirmedAsync 恢复。预演和最终确认都在隔离副本上验证档案、逐点迁移和整档规则，即使无须迁移也会校验。合法旧点可延迟升级，游戏的整档规则需要同时理解受支持的新旧格式。来源发生变化返回 `Conflict`，不兼容返回 `Incompatible`。只有用户知晓共享进度可能回退并确认后才能执行恢复。恢复成功后重新打开档案。
 
 验证命令为 `dotnet test tests/AiNative.Save.Tests --filter FullyQualifiedName~StorageTests`。[恢复测试](../tests/AiNative.Save.Tests/StorageTests.Recovery.cs)覆盖首次创建中断、历史独有块损坏、两代共享坏块、异源恢复和备份变更。
 
