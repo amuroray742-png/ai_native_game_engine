@@ -166,8 +166,7 @@ namespace AiNative.Save
                     draft.Advance(v + 1);
                 }
                 if (_validateProfile == null && source.Blocks.Keys.Any(k => SaveRegistry.IsProfileData(k) && !draft.Blocks.ContainsKey(k)) &&
-                    !draft.Blocks.Any(p => SaveRegistry.IsProfileData(p.Key) &&
-                        (!source.Blocks.TryGetValue(p.Key, out var old) || old != p.Value)))
+                    !draft.Blocks.Keys.Any(k => SaveRegistry.IsProfileData(k) && !source.Blocks.ContainsKey(k)))
                 {
                     return Incompatible("profile removal without replacement requires validation");
                 }

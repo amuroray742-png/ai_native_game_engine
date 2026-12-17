@@ -86,7 +86,9 @@ namespace AiNative.Save
             {
                 return CheckFinalImage();
             }
-            if (_blocks.TryGetValue("@schema", out SaveBlock schema) && schema.Version != Owner.Registry.StructureVersion)
+            if (_blocks.TryGetValue("@schema", out SaveBlock schema)
+                ? schema.Version != Owner.Registry.StructureVersion
+                : Owner.Registry.StructureVersion > 1 && Baseline.Blocks.Keys.Any(k => k != "@display"))
             {
                 Status = SaveStatus.Incompatible;
             }
@@ -129,6 +131,10 @@ namespace AiNative.Save
                 RemoveExpired(DateTimeOffset.UtcNow);
             }
             ProfileImage image = Baseline.Next(_blocks, _backup);
+            if (Status == SaveStatus.Success && !Owner.Registry.CanOpen(image))
+            {
+                Status = SaveStatus.Incompatible;
+            }
             if (Status == SaveStatus.Success && _plan != null)
             {
                 Status = _plan.CheckSubmission(image, Point, _profileOnly);

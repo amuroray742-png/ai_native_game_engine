@@ -67,6 +67,25 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public async Task MissingSchemaAndUnrelatedRewritesCannotBypassProfileUpgrade()
+    {
+        var store = new MemorySaveStore();
+        var old = SaveModule<int>.Json("oldbalance", 1, SaveScope.Shared, n => n >= 0);
+        var volume = SaveModule<int>.Json("volume", 1, SaveScope.Preference, n => n >= 0);
+        var raw = new ProfileImage("p", Guid.NewGuid(), Guid.Empty, 1,
+            new System.Collections.Generic.Dictionary<string, SaveBlock>
+            {
+                [old.Key(A)] = old.Encode(50), [volume.Key(A)] = volume.Encode(7)
+            });
+        Assert.True(store.Publish(raw, Durability.Normal, default).Succeeded);
+        var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Wallet, volume), "p")).Session!;
+        Assert.Equal(SaveStatus.Incompatible, (await session.CommitAsync(session.Begin(A).Set(Wallet, 0))).Status);
+        var plan = new MigrationPlan(2).RestructureProfile(1, d => { d.Remove(old); d.Set(volume, d.Get(volume)); });
+        Assert.Equal(SaveStatus.Incompatible, (await plan.PrepareProfileAsync(session)).Status);
+        Assert.Equal(raw.CommitId, store.Read("p").CommitId);
+    }
+
+    [Fact]
     public async Task SplitAcrossTwoPointsCompensatesOnceAndRejectsStaleCopies()
     {
         MemorySaveStore store = await Seed();
