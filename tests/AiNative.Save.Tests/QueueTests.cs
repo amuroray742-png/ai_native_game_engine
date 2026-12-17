@@ -135,6 +135,25 @@ public sealed class QueueTests
     }
 
     [Fact]
+    public async Task DiscardingAPointDoesNotDiscardProfileChangesAndNormalDoesNotConfirmStrong()
+    {
+        var store = new MemorySaveStore();
+        var p = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(Score), "p")).Session!;
+        var point = new SavePoint("profile", "name");
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        await p.RenameAsync("new");
+        await p.CommitAsync(p.Begin(point).Set(Score, 2));
+        await p.FlushAsync();
+        Assert.True(p.DiscardFailed(point));
+        Assert.Equal("@display", Assert.Single(p.DirtyKeys));
+        store.BeforePublish = null;
+        Assert.True((await p.RenameAsync("new")).Succeeded);
+        await p.CommitAsync(p.Begin(point).Set(Score, 2), durability: Durability.Strong);
+        Assert.True((await p.CommitAsync(p.Begin(point).Set(Score, 3))).Succeeded);
+        Assert.Equal(SaveStatus.UnsupportedDurability, await p.CloseAsync());
+    }
+
+    [Fact]
     public async Task LostReceiptBlocksWritesUntilVerified()
     {
         string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

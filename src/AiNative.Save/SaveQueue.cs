@@ -51,20 +51,22 @@ namespace AiNative.Save
         private sealed class FailedWrite
         {
             internal readonly string Target;
+            private readonly Durability _durability;
             internal readonly long Sequence;
             internal readonly SaveStatus Status;
             internal readonly Dictionary<string, long> Keys;
 
             internal FailedWrite(Pending request, SaveStatus status)
             {
-                Target = request.Change.Point.Prefix;
+                Target = request.Change.Target;
+                _durability = request.Durability;
                 Sequence = request.Sequence;
                 Status = status;
                 Keys = request.Change.PendingKeys();
             }
 
             internal bool CoveredBy(Pending request, Dictionary<string, long> keys) =>
-                Sequence < request.Sequence && Target == request.Change.Point.Prefix &&
+                Sequence < request.Sequence && Target == request.Change.Target && _durability <= request.Durability &&
                 Keys.All(pair => keys.TryGetValue(pair.Key, out long version) && version >= pair.Value);
         }
 

@@ -16,6 +16,8 @@ namespace AiNative.Save
         private readonly bool _profileOnly;
         private readonly MigrationPlan? _plan;
         private readonly Dictionary<string, long> _operations = new Dictionary<string, long>();
+        internal string Target => _profileOnly || _operations.ContainsKey("@display") ? "@profile" :
+            _operations.ContainsKey("points/" + Point.Slot + "/@recycle") ? "points/" + Point.Slot + "/" : Point.Prefix;
         private bool Management => _operations.Count != 0;
         internal bool Sealed { get; private set; }
         internal SaveStatus Status { get; private set; } = SaveStatus.Success;
