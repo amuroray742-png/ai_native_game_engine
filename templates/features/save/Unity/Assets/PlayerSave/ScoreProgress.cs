@@ -17,9 +17,12 @@ namespace GameClient
             int best = image.Blocks.TryGetValue("shared/best", out var value) ? Best.Decode(value) : -1;
             foreach (var item in image.Blocks)
             {
-                if (!item.Key.StartsWith("points/", StringComparison.Ordinal)) { continue; }
-                if (item.Key.EndsWith("/score", StringComparison.Ordinal) && Score.Decode(item.Value) > best) { return false; }
-                if (item.Key.EndsWith("/points", StringComparison.Ordinal) && Legacy.Decode(item.Value) > best) { return false; }
+                if (!item.Key.StartsWith("points/", StringComparison.Ordinal))
+                { continue; }
+                if (item.Key.EndsWith("/score", StringComparison.Ordinal) && Score.Decode(item.Value) > best)
+                { return false; }
+                if (item.Key.EndsWith("/points", StringComparison.Ordinal) && Legacy.Decode(item.Value) > best)
+                { return false; }
             }
             return true;
         }
