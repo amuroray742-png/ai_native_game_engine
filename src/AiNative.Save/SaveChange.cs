@@ -61,8 +61,8 @@ namespace AiNative.Save
         public SaveChange Describe(string summary)
         {
             EnsureMutable();
+            _blocks[Point.Prefix + "@summary"] = PointSummary.Encode(summary);
             _described = true;
-            _blocks[Point.Prefix + "@summary"] = new SaveBlock(1, Encoding.UTF8.GetBytes(summary));
             return this;
         }
 

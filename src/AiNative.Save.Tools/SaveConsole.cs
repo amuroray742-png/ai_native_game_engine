@@ -181,6 +181,20 @@ namespace AiNative.Save.Tools
                 var current = await _game.Migration.PrepareLoadAsync(session, point).ConfigureAwait(false);
                 if (current.Status != SaveStatus.NotFound && current.Candidate == null)
                 { return Error(current.Status.ToString()); }
+                if (current.Status == SaveStatus.NotFound)
+                {
+                    // A new point has no point migration to carry its profile upgrade.
+                    var profileLoad = await _game.Migration.PrepareProfileAsync(session).ConfigureAwait(false);
+                    if (profileLoad.Candidate == null)
+                    { return Error(profileLoad.Status.ToString()); }
+                    if (profileLoad.Candidate.Migrated)
+                    {
+                        var upgrade = await session.CommitAsync(profileLoad.Candidate.Accept()).ConfigureAwait(false);
+                        if (!upgrade.Succeeded)
+                        { return Error(upgrade.Status.ToString()); }
+                        migrated = true;
+                    }
+                }
                 before = current.Candidate == null ? new Dictionary<string, object>() : Visible(current.Candidate);
                 migrated |= current.Candidate?.Migrated == true;
                 SaveChange change = current.Candidate?.Accept() ?? session.Begin(point);
@@ -212,7 +226,7 @@ namespace AiNative.Save.Tools
             { return Failure(saved, image, edits); }
             _before = source;
             _after = saved.CommitId;
-            return Reply(new { baseline = saved.CommitId, before, after, differences });
+            return Reply(new { baseline = saved.CommitId, before, after, migrated, differences });
         }
 
         private static string Failure(SaveResult result, ProfileImage image, JsonElement[] edits) =>

@@ -70,13 +70,15 @@ namespace AiNative.Save
         private readonly int _target;
         private readonly Predicate<MigrationDraft>? _validateProfile;
         private readonly Predicate<MigrationDraft> _validate;
+        private readonly Func<MigrationDraft, string>? _describePoint;
 
         public MigrationPlan(int structureVersion = 1, Predicate<MigrationDraft>? validate = null,
-            Predicate<MigrationDraft>? validateProfile = null)
+            Predicate<MigrationDraft>? validateProfile = null, Func<MigrationDraft, string>? describePoint = null)
         {
             _target = structureVersion > 0 ? structureVersion : throw new ArgumentOutOfRangeException(nameof(structureVersion));
             _validate = validate ?? (_ => true);
             _validateProfile = validateProfile;
+            _describePoint = describePoint;
         }
 
         public MigrationPlan RestructureProfile(int from, Action<MigrationDraft> transform)
@@ -195,10 +197,6 @@ namespace AiNative.Save
                     {
                         return Incompatible(missing ?? "missing point data");
                     }
-                    if (draft.Changed)
-                    {
-                        draft.Blocks[point.Prefix + "@summary"] = new SaveBlock(1, Array.Empty<byte>());
-                    }
                 }
                 if (!session.Registry.AcceptsBlocks(draft.Blocks))
                 {
@@ -218,6 +216,10 @@ namespace AiNative.Save
                     return Incompatible("game validation");
                 }
                 cancellation.ThrowIfCancellationRequested();
+                if (!profileOnly && draft.Changed)
+                {
+                    draft.Blocks[point.Prefix + "@summary"] = PointSummary.Encode(_describePoint?.Invoke(draft) ?? string.Empty);
+                }
                 var candidate = new LoadCandidate(session, source, point, draft, profileOnly, this);
                 return new PreparedLoad(SaveStatus.Success, string.Empty, candidate);
             }

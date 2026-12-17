@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using AiNative.Hosting;
 using AiNative.Save;
 using AiNative.Save.Storage;
+using AiNative.Save.Tools;
 using ClickGame;
 using GameClient;
 
@@ -64,7 +65,7 @@ namespace AiNative.Examples.Runner
         public static async Task<int> Run(string[] args)
         {
             bool retry = args.Length == 4 && args[2] is "retry" or "retry-published";
-            if (!retry && (args.Length != 3 || args[2] is not ("load" or "save" or "inspect" or "BeforePublish" or "Published")))
+            if (!retry && (args.Length != 3 || args[2] is not ("load" or "save" or "roundtrip" or "inspect" or "BeforePublish" or "Published")))
             { return 2; }
             string root = Path.Combine("TestResults", "save-history", SaveId.Check(args[1]));
             var files = new FileSaveStore(root);
@@ -99,6 +100,18 @@ namespace AiNative.Examples.Runner
                 if (!current.Migrated)
                 { throw new InvalidDataException("Expected a V1 save point."); }
                 await Commit(session, current.Accept().ContinueHere());
+            }
+            else if (args[2] == "roundtrip")
+            {
+                var registry = ScoreProgress.Registry;
+                byte[] package = await SavePackage.ExportCurrentAsync(session.Image, "basic", registry, ScoreProgress.Migration);
+                var copy = new FileSaveStore(root + "-copy");
+                var result = SavePackage.Preview(package, "basic", copy, "player", registry, _ => true).Apply();
+                if (!result.Succeeded)
+                { throw new InvalidDataException(result.Status.ToString()); }
+                session = (await ProfileSession.OpenProfileAsync(copy, registry, "player")).Session!;
+                if (!package.AsSpan().SequenceEqual(SavePackage.Export(session.Image, "basic")))
+                { throw new InvalidDataException("Package changed after import."); }
             }
             else if (apply)
             {

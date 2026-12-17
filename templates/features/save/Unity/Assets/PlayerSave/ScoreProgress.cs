@@ -24,7 +24,8 @@ namespace GameClient
             return true;
         }
         public static readonly MigrationPlan Migration = new MigrationPlan(2,
-            d => d.Has(Best) && d.Has(Score) && d.Get(Best) >= d.Get(Score)).KeepProfile(1).Restructure(1, d =>
+            d => d.Has(Best) && d.Has(Score) && d.Get(Best) >= d.Get(Score),
+            describePoint: d => d.Get(Score).ToString(CultureInfo.InvariantCulture)).KeepProfile(1).Restructure(1, d =>
             {
                 d.Set(Score, d.Get(Legacy));
                 d.Remove(Legacy);

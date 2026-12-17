@@ -122,7 +122,7 @@ namespace GameClient
             selected = summary.Point;
             loadSelected.gameObject.SetActive(true);
             string time = summary.UpdatedUtc?.ToLocalTime().ToString("MM-dd HH:mm") ?? "legacy";
-            return Task.FromResult(index + "/" + points.Count + "   " + time + "   " + selected.Id + "   " + summary.Text);
+            return Task.FromResult(index + "/" + points.Count + "   " + time + "   " + selected.Id + "   " + (summary.HasText ? summary.Text : "No summary"));
         }
 
         private SavePoint selected;

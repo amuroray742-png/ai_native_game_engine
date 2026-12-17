@@ -1,5 +1,6 @@
 """Create an auditable save regression report. Release exits 2 when platform evidence is incomplete."""
 import argparse
+from itertools import combinations, product
 import json
 from pathlib import Path
 import platform
@@ -17,6 +18,43 @@ RUNNER = ROOT / "examples/AiNative.Examples.Runner/bin/Debug/net10.0/AiNative.Ex
 
 def dump(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def audit_samples(samples, original, seed):
+    required = {"v1-a", "v1-b", "played", "future", "broken", "negative", "max"}
+    ids = [s["id"] for s in samples]
+    start = len(original)
+    if (samples[:start] != original or len(set(ids)) != len(ids) or not required <= set(ids[:start])
+            or len(samples) != start + 14 + 32):
+        raise ValueError("Missing or duplicate save cases")
+
+    def pairs(rows):
+        return {pair for row in rows for pair in combinations(enumerate(row), 2)}
+
+    limit = 2**31 - 1
+    possible = {row for row in product((1, 2), (0, 7, 12, limit), (0, 12, limit)) if row[1] <= row[2]}
+    observed = set()
+    for i, sample in enumerate(samples[start:start + 14], start + 1):
+        row = (sample["version"], sample["score"], sample["best"])
+        if (sample["id"] != f"pair-{i}" or sample["seed"] != seed or sample["source"] != "Constructed"
+                or sample["expected"] != row[1] or row not in possible or row in observed):
+            raise ValueError(f"Invalid pair case {i}")
+        observed.add(row)
+    if pairs(observed) != pairs(possible):
+        raise ValueError("Missing feasible value pairs")
+
+    state = seed or 1
+    for i, sample in enumerate(samples[start + 14:], start + 15):
+        state ^= (state << 13) & 0xffffffff
+        state ^= state >> 17
+        state ^= (state << 5) & 0xffffffff
+        score = state % 100000
+        invalid = score % 2 == 1
+        if (sample["id"] != f"mutation-{i}" or sample["seed"] != seed or sample["version"] != 1 or
+                sample["source"] != ("Invalid" if invalid else "Constructed") or sample["score"] != score or
+                sample["best"] != (score - 1 if invalid else score + 1) or sample["expected"] != (None if invalid else score)):
+            raise ValueError(f"Mutation {i} disagrees with seed {seed}")
+    return {"fixed": start, "pairwise": len(observed), "valuePairs": len(pairs(observed)), "mutations": 32}
 
 
 def run(args):
@@ -78,15 +116,7 @@ def run(args):
         elif args.level != "Quick":
             samples = [r.get("sample", {}) for r in rows]
             original = [json.loads(line) for line in data.splitlines()]
-            extra = samples[len(original):]
-            pairs = sum(s.get("id", "").startswith("pair-") for s in extra)
-            mutations = sum(s.get("id", "").startswith("mutation-") for s in extra)
-            report["tests"]["samples"].update({"fixed": len(original), "pairwise": pairs, "mutations": mutations})
-            fixed_ids = {sample["id"] for sample in original}
-            required = {"v1-a", "v1-b", "played", "future", "broken", "negative", "max"}
-            if (samples[:len(original)] != original or len(fixed_ids) != len(original) or not required <= fixed_ids
-                    or pairs != 14 or mutations != 32):
-                report["failures"].append("Incomplete batch")
+            report["tests"]["samples"].update(audit_samples(samples, original, args.seed))
         if args.level in ("Full", "Release"):
             report["tests"]["history"] = verify_history(output / "history", RUNNER)
         if args.level == "Release":
