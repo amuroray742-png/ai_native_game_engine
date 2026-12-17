@@ -49,8 +49,12 @@ def source_inputs(root, *, unity_import=False):
 
 def project_inputs(project):
     assets = project / "Unity/Assets"
-    return {path.relative_to(assets).as_posix(): digest(path) for path in sorted(assets.rglob("*"))
-            if path.suffix in (".asmdef", ".cs", ".dll", ".unity", ".rsp")}
+    files = {path.relative_to(assets).as_posix(): digest(path) for path in sorted(assets.rglob("*"))
+             if path.suffix in (".asmdef", ".cs", ".dll", ".unity", ".rsp")}
+    for name in ("Packages/manifest.json", "Packages/packages-lock.json", "ProjectSettings/ProjectVersion.txt",
+                 "ProjectSettings/EditorBuildSettings.asset"):
+        files["Unity/" + name] = digest(project / "Unity" / name)
+    return files
 
 
 def input_digest(inputs):
@@ -115,9 +119,12 @@ def player_report(project):
             not re.fullmatch("SaveSmoke-[a-f0-9]{32}", isolation["ordinary"]) or
             isolation["protectedPhases"] != list(PLAYER_HITS)):
         raise ValueError("Incomplete root isolation evidence")
-    cases = ET.parse(folder / "editor.xml").findall(".//test-case")
-    if not EDITOR_CASES <= {c.get("name") for c in cases if c.get("result") == "Passed"}:
-        raise ValueError("Missing Editor launch evidence")
+    editor = ET.parse(folder / "editor.xml").getroot()
+    cases = editor.findall(".//test-case")
+    if (editor.get("result") != "Passed" or editor.get("failed") != "0" or
+            any(c.get("result") != "Passed" for c in cases) or
+            sorted(c.get("name") for c in cases) != sorted(EDITOR_CASES)):
+        raise ValueError("Missing or failed Editor launch evidence")
     identities = {}
     for build in ("ordinary", "acceptance"):
         inventory = folder / build / "assemblies.txt"
@@ -131,6 +138,10 @@ def player_report(project):
                 or result["inventory"] != digest(inventory) or not re.fullmatch("[0-9a-f]{64}", result["assembly"])
                 or not re.fullmatch("[0-9a-f]{64}", result["executable"])):
             raise ValueError("Wrong build identity for " + build)
+        if not re.fullmatch("[0-9a-f]{64}", result["settings"]):
+            raise ValueError("Missing Player settings")
+        if not archived and build == "acceptance" and result["settings"] != digest(project / "Unity/ProjectSettings/ProjectSettings.asset"):
+            raise ValueError("Changed Player settings")
         if not archived and (result["assembly"] != digest(folder / build / "GameAssembly.dll")
                              or result["executable"] != digest(folder / build / "Game.exe")):
             raise ValueError("Changed Player binaries")
@@ -148,11 +159,12 @@ def player_report(project):
         raise ValueError("Ordinary Player startup or initial profile failed")
     for phase, expected in PLAYER_HITS.items():
         text = (folder / f"{phase}.log").read_text(errors="replace")
-        if ("SAVE_ROOT " + product + " saves/acceptance" not in text.splitlines() or
-                "SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text or
-                [line[9:] for line in text.splitlines() if line.startswith("SAVE_HIT ")] != expected):
+        lines = text.splitlines()
+        if (lines.count("SAVE_ROOT " + product + " saves/acceptance") != 1 or
+                lines.count("SAVE_OK " + phase) != 1 or lines.count("SAVE_CODEC_OK") != 1 or
+                [line[9:] for line in lines if line.startswith("SAVE_HIT ")] != expected):
             raise ValueError("Missing Player evidence for " + phase)
-        if phase == "upgrade" and "SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json") not in text:
+        if phase == "upgrade" and "SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json") not in lines:
             raise ValueError("Player used a different historical sample")
     timing, scale = timing_report(folder)
     return {"revision": sha, "modes": ["reload-on", "reload-off"], "builds": list(identities),
@@ -233,6 +245,9 @@ def assess(report, project, targets, durability, devices):
         for row in evidence["timing"]:
             if not row["withinObservationTargets"]:
                 report.setdefault("performanceWarnings", []).append("Windows P95 observation target exceeded for " + row["mode"])
+        for row in evidence["scale"]:
+            if row["captureMs"][1] > 2 or row["publishMs"][1] > 250:
+                report.setdefault("performanceWarnings", []).append(f"Windows P95 observation target exceeded at {row['points']} points")
         if any(row["captureAllocationBytes"] is None for row in evidence["timing"]):
             report["deviceEvidence"]["windows-benchmark"] = device_records(
                 devices, report, "windows-x64", ["allocation"], None)

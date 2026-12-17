@@ -70,6 +70,7 @@ def audit_player(player, kind, framework_revision):
     build = {"kind": kind, "target": "windows-x64", "probe": probe, "revision": framework_revision,
              "product": (player.parent / "product.txt").read_text(encoding="utf-8-sig"),
              "inputs": digest(player.parent.parent / "inputs.json"),
+             "settings": digest(player.parents[2] / "Unity/ProjectSettings/ProjectSettings.asset"),
              "assembly": digest(player.parent / "GameAssembly.dll"),
              "executable": digest(player), "inventory": digest(player.parent / "assemblies.txt")}
     (player.parent / "build.json").write_text(json.dumps(build, indent=2) + "\n", encoding="utf-8")

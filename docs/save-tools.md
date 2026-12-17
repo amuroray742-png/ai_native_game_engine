@@ -50,7 +50,9 @@ python scripts/verify_save_player.py C:/temp/SaveCheckUnique --archive TestResul
 python scripts/verify_saves.py Release --player-project TestResults/save-player --target windows-x64 --durability normal --device-evidence TestResults/save-devices --output TestResults/save-release
 ```
 
-Release 要求重新构建当前提交，拒绝 `--no-build`，并在完成时复核框架提交。Quick 和 Full 仍可使用该参数进行本地复查。
+采集和 Release 要求从干净检出开始，输出目录放在已忽略的 `TestResults` 下或仓库外。Release 重新构建当前提交，拒绝 `--no-build`，并在完成时复核框架提交和输入摘要。`inputs.json` 记录框架、模板、建项和验收脚本、历史样本、探针，以及生成项目中的脚本、场景、程序集、包清单和依赖锁。两份 `build.json` 都绑定这份清单和各自构建结束时的项目设置。归档对照清单和原始日志，完整项目还复核磁盘上的构建输入。Quick 和 Full 仍可使用该参数进行本地复查。
+
+普通包和验收包使用各自随机的 `SaveSmoke-` 和 `SaveProbe-` 产品名。验收包仅在本轮新建的产品目录访问 `saves/acceptance`，升级、重启、锁档、计时共用一次运行身份。脚本在该目录的 `saves/game` 放置只读哨兵，每个阶段核对内容、时间和只读状态，结果记入 `isolation.json`。设备记录按非空 UUID 比较，换大小写或去掉连字符无法证明产生了新提交。
 
 普通 IL2CPP 包以独立产品名启动，检查实际生成的首次档案、清单和头部摘要，进程随后由脚本结束。普通包不装测试控制代码。验收包验证菜单、重启和约 1 MiB 串行基线。两种构建都核对程序集清单、生成 C++ 中探针的有无并记录 GameAssembly 与程序的 SHA-256。测试开始前把 Framework 提交写入 framework.txt，构建后复核并把该提交写进两份 build.json。归档沿用实测提交，archive.json 固定档案内每份证据的摘要。使用完整项目时还会核对当前 Framework 检出提交和可执行文件。跨提交证据不能使当前版本获得发布通过。
 
@@ -69,6 +71,19 @@ Release 要求重新构建当前提交，拒绝 `--no-build`，并在完成时�
 计时归档和 Player 输出必须一致。写入量按存储实例实际完成的文件内容写入累计，包含维护期间已清理的旧对象，不计底层设备写放大。采集和应用 P95 各 2 毫秒、端到端 P95 250 毫秒沿用观察目标。超出时报告 performanceWarnings，基线不代表实际场景重建、图形资源或移动设备表现。
 
 退出码 0 表示所选等级的要求均满足，1 表示失败或证据错误，2 表示缺证。Release 只有当前目标检查完整且未失败才会写入 releaseReady。可运行 `python -m unittest discover -s scripts -p test_save_release.py` 检查判定逻辑。测试使用临时构造材料，不充当设备验收。
+
+## 多存档点基线
+
+2026-12-17 在 Windows x64、Unity 6000.3.23f1、IL2CPP 上以 `18836cd` 运行[计时探针](../tests/scaffold/SaveTiming.cs)。每点一个不同的 256 KiB 模块，只修改第一点。每组预热 3 次、串行测量 40 次，维护间隔设为 100 笔。每次重开核对提交标识和所有点的内容。`timing.log` 的 `SAVE_SCALE` 记录 P50、P95、P99，分别统计主线程采集和提交至回执的耗时，重开校验不计入。队列深度各组最高为 1。
+
+| 点数 | 主线程采集 P95（毫秒） | 发布 P50 / P95（毫秒） | 平均每笔写入（KiB） | 发布期间托管堆采样峰值（MiB） |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.15 | 14.90 / 18.85 | 257.2 | 3.99 |
+| 8 | 0.29 | 69.78 / 79.10 | 261.1 | 12.98 |
+| 32 | 0.38 | 247.97 / 260.29 | 274.7 | 38.96 |
+| 64 | 0.30 | 488.68 / 506.36 | 292.7 | 89.17 |
+
+32 点及以上的发布 P95 超过 250 毫秒观察值。写入量增幅小，父代读取与全量校验仍随档案增长。已存在对象和发布前候选改用流式 SHA-256 核对，保留每块校验。堆峰值是按帧观察到的整个 Player 托管内存，无法由它推算每笔分配。该环境的线程分配计数返回全零，仍需独立跟踪。此负载没有模拟球赛双世界、多个并发请求、满盘或设备挂起。
 
 ## 待核对的工具写入
 

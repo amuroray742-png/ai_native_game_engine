@@ -27,7 +27,7 @@ class ReleaseTests(unittest.TestCase):
     def fixture(self, allocated=True, latency=50):
         root = self.player
         (root / "framework.txt").write_text(self.commit)
-        (root / "editor.xml").write_text('<cases><test-case result="Passed" name="LaunchWithReload"/>'
+        (root / "editor.xml").write_text('<cases result="Passed" failed="0"><test-case result="Passed" name="LaunchWithReload"/>'
                                          '<test-case result="Passed" name="PlayWhileLockedAndRecover"/>'
                                          '<test-case result="Passed" name="FailedOpenStillConsultsExitOwner"/>'
                                          '<test-case result="Passed" name="LaunchWithoutReload"/></cases>')
@@ -44,7 +44,7 @@ class ReleaseTests(unittest.TestCase):
             inventory = folder / "assemblies.txt"
             inventory.write_text("AiNative.Save.dll\n")
             identity = {"revision": self.commit, "kind": build, "target": "windows-x64", "probe": build == "acceptance",
-                        "inputs": digest(root / "inputs.json"), "product": isolation[build],
+                        "inputs": digest(root / "inputs.json"), "product": isolation[build], "settings": "d" * 64,
                         "assembly": self.assembly if build == "ordinary" else "b" * 64,
                         "executable": "c" * 64, "inventory": digest(inventory)}
             (folder / "build.json").write_text(json.dumps(identity))
@@ -113,6 +113,21 @@ class ReleaseTests(unittest.TestCase):
         path.write_text(json.dumps(manifest))
         self.reindex()
         with self.assertRaisesRegex(ValueError, "Wrong probe"):
+            player_report(self.player)
+
+    def test_mixed_editor_results_and_partial_markers_do_not_pass(self):
+        self.fixture()
+        path = self.player / "editor.xml"
+        text = path.read_text()
+        path.write_text(text.replace('</cases>', '<test-case name="LaunchWithReload" result="Failed"/></cases>'))
+        self.reindex()
+        with self.assertRaisesRegex(ValueError, "Editor launch"):
+            player_report(self.player)
+        path.write_text(text)
+        path = self.player / "upgrade.log"
+        path.write_text(path.read_text().replace("SAVE_OK upgrade", "SAVE_OK upgrade-failed"))
+        self.reindex()
+        with self.assertRaisesRegex(ValueError, "Missing Player"):
             player_report(self.player)
 
     def test_reused_player_root_and_missing_point_scale_are_rejected(self):
