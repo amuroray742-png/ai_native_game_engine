@@ -90,13 +90,47 @@ namespace AiNative.Save.Storage
                     Volatile.Write(ref _lastMaintenanceStatus, (int)SaveStatus.Busy);
                     return 0;
                 }
-                return Reclaim(dir, Current(dir, profileId) ?? throw new FileNotFoundException());
+                var current = Current(dir, profileId);
+                if (current != null)
+                { return Reclaim(dir, current); }
+                if (!File.Exists(Path.Combine(dir, "creating")))
+                { throw new FileNotFoundException(); }
+                return ReclaimCreation(dir, profileId, new HashSet<string>());
             }
             catch (Exception error) when (IsStorageError(error))
             {
                 Volatile.Write(ref _lastMaintenanceStatus, (int)Classify(error));
                 throw;
             }
+        }
+
+        // Caller holds the exclusive lease and has checked that no published head or unresolved receipt exists.
+        private long ReclaimCreation(string dir, string id, HashSet<string> keep)
+        {
+            string creating = Path.Combine(dir, "creating");
+            if (!File.Exists(creating))
+            { return 0; }
+            if (File.Exists(Path.Combine(dir, "verified")) || Directory.EnumerateDirectories(dir).Any())
+            { throw new InvalidDataException("Unexpected evidence in an unfinished creation."); }
+            string hash = ReadRecord(creating);
+            if (!File.Exists(Path.Combine(dir, hash)))
+            { return 0; }
+            SaveManifest abandoned = SaveManifest.Load(dir, id, hash);
+            if (abandoned.Revision != 1)
+            { throw new InvalidDataException("Invalid initial revision."); }
+            long released = 0;
+            // Delete the manifest last so a second interruption can resume collection.
+            foreach (string key in abandoned.References.Distinct().OrderBy(key => key == hash))
+            {
+                string path = Path.Combine(dir, key);
+                if (keep.Contains(key) || !File.Exists(path))
+                { continue; }
+                SaveManifest.VerifyFile(path, key);
+                released += new FileInfo(path).Length;
+                File.Delete(path);
+            }
+            Volatile.Write(ref _lastMaintenanceStatus, (int)SaveStatus.Success);
+            return released;
         }
 
         private static bool IsObject(string path)

@@ -24,14 +24,17 @@ namespace AiNative.Save.Storage
         public bool Empty => Points.Count + Shared.Count + Preferences.Count == 0;
 
         // Validate all playable points on an isolated image before asking for confirmation.
-        public async Task<SaveStatus> PreviewAsync(SaveRegistry registry, MigrationPlan plan)
+        public Task<SaveStatus> PreviewAsync(SaveRegistry registry, MigrationPlan plan) =>
+            PreviewAsync(registry, plan, Image.ProfileId);
+
+        internal async Task<SaveStatus> PreviewAsync(SaveRegistry registry, MigrationPlan plan, string destination)
         {
             var memory = new MemorySaveStore();
-            var copy = new ProfileImage(Image.ProfileId, Guid.NewGuid(), Guid.Empty, 1, Image.Blocks);
+            var copy = new ProfileImage(destination, Guid.NewGuid(), Guid.Empty, 1, Image.Blocks);
             var saved = memory.Publish(copy, Durability.Normal, default);
             if (!saved.Succeeded)
             { return saved.Status; }
-            var opened = await ProfileSession.OpenProfileAsync(memory, registry, Image.ProfileId).ConfigureAwait(false);
+            var opened = await ProfileSession.OpenProfileAsync(memory, registry, destination).ConfigureAwait(false);
             if (opened.Session == null)
             { return opened.Status; }
             var profile = await plan.PrepareProfileAsync(opened.Session).ConfigureAwait(false);
@@ -178,15 +181,28 @@ namespace AiNative.Save.Storage
                 try
                 {
                     SaveManifest backup = ReadHead(Path.Combine(path, "head-0"), path, profileId);
-                    options.Add(new RecoveryOption(dir, path, fingerprint, backup));
+                    try
+                    { options.Add(new RecoveryOption(dir, path, fingerprint, backup)); }
+                    catch (Exception error) when (backup.Trash.Length > 0 && Classify(error) == SaveStatus.Corrupt)
+                    {
+                        options.Add(new RecoveryOption(dir, path, fingerprint, backup, omitTrash: true));
+                    }
                 }
                 catch (Exception error) when (Classify(error) == SaveStatus.Corrupt)
                 {
-                    // Never offer a damaged backup.
+                    // The manifest or active data could not be verified.
                 }
             }
             return options.OrderByDescending(x => x.Points.Count > 0).ThenBy(x => x.Empty)
                 .ThenByDescending(x => x.Image.Revision).ThenBy(x => x.CopyOnly).ThenBy(x => x.Independent).ToList();
+        }
+
+        public async Task<SaveResult> RescueConfirmedAsync(RecoveryOption option, string destination, SaveRegistry registry, MigrationPlan plan)
+        {
+            var status = await option.PreviewAsync(registry, plan, destination).ConfigureAwait(false);
+            if (status != SaveStatus.Success)
+            { return new SaveResult(status); }
+            return await Task.Run(() => RescueConfirmed(option, destination, registry.CanOpen)).ConfigureAwait(false);
         }
 
         /// <summary>Copy a verified revision to a fresh profile without publishing or resolving anything in the source.</summary>
@@ -264,11 +280,11 @@ namespace AiNative.Save.Storage
                     checked((parent?.Revision ?? 0) + 1), source.Image.Blocks);
                 var intact = new HashSet<string>(options.Where(o => !o.Independent && !o.CopyOnly).Select(o => o.ManifestHash));
                 SaveManifest? backup = parent != null && intact.Contains(parent.Hash) ? parent : null;
-                bool quarantineObjects = heads.Count < 2 || heads.Any(h => !intact.Contains(h.Hash)) ||
+                bool quarantineObjects = DamagedProof(dir, id) || heads.Count < 2 || heads.Any(h => !intact.Contains(h.Hash)) ||
                     (heads.Count == 2 && heads[0].Hash != heads[1].Hash && !IsParent(heads[0], heads[1]));
                 string[] originals = Directory.EnumerateFiles(dir).Where(path =>
                     Path.GetFileName(path) is "head-0" or "head-1" || (quarantineObjects && IsObject(path))).ToArray();
-                long required = Estimate(candidate, null) + originals.Sum(path => new FileInfo(path).Length);
+                long required = AdditionalBytes(dir, candidate, new HashSet<string>()) + originals.Sum(path => new FileInfo(path).Length);
                 // 恢复来源可能正是已到期的备份，恢复期间不能触发清理。
                 if (!HasSpace(dir, required, backup))
                 {

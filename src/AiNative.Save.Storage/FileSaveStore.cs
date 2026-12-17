@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -51,6 +52,28 @@ namespace AiNative.Save.Storage
                 if (baseline == null || !baseline.Blocks.TryGetValue(entry.Key, out var old) ||
                     !entry.Value.SameContent(old))
                 { bytes += entry.Value.Size; }
+            }
+            return bytes;
+        }
+
+        // On restore or first creation the reusable data can come from multiple revisions.
+        private static long AdditionalBytes(string dir, ProfileImage candidate, HashSet<string> keep)
+        {
+            long bytes = Estimate(candidate, null);
+            foreach (var block in candidate.Blocks.Values)
+            {
+                string hash = SaveManifest.Digest(block.CopyBytes());
+                if (!keep.Add(hash))
+                { bytes -= block.Size; continue; }
+                string path = Path.Combine(dir, hash);
+                if (!File.Exists(path))
+                { continue; }
+                try
+                {
+                    SaveManifest.VerifyFile(path, hash);
+                    bytes -= block.Size;
+                }
+                catch (InvalidDataException) { /* A damaged block still needs a replacement. */ }
             }
             return bytes;
         }
@@ -188,27 +211,23 @@ namespace AiNative.Save.Storage
                     return new SaveResult(SaveStatus.Busy, candidate.CommitId);
                 }
                 SaveManifest? parent = Current(dir, candidate.ProfileId);
-                if (WasUnpublished(dir, candidate.CommitId) ||
+                if (WasUnpublished(dir, candidate.CommitId) || ArchivedCommit(dir, candidate.CommitId) ||
                     (parent?.CommitId ?? Guid.Empty) != candidate.ParentId ||
                     (parent?.Revision ?? 0) != candidate.Revision - 1)
                 {
                     return new SaveResult(SaveStatus.Conflict);
                 }
                 cancellation.ThrowIfCancellationRequested();
-                long required = Estimate(candidate, parent?.Open(dir));
-                if (parent == null && File.Exists(Path.Combine(dir, "creating")))
-                {
-                    // Under the exclusive lease, count only verified reusable content from an interrupted creation.
-                    foreach (var block in candidate.Blocks.Values)
-                    {
-                        string blockHash = SaveManifest.Digest(block.CopyBytes());
-                        string path = Path.Combine(dir, blockHash);
-                        if (File.Exists(path) && SaveManifest.Digest(File.ReadAllBytes(path)) == blockHash)
-                        { required -= block.Size; }
-                    }
-                }
                 SaveManifest? backup = candidate.RequiresBackup ? parent : null;
-                if (!EnsureSpace(dir, required, backup, parent))
+                if (parent == null)
+                {
+                    var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    long required = AdditionalBytes(dir, candidate, keep);
+                    ReclaimCreation(dir, candidate.ProfileId, keep);
+                    if (!HasSpace(dir, required, null))
+                    { return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId); }
+                }
+                else if (!EnsureSpace(dir, Estimate(candidate, parent.Open(dir)), backup, parent))
                 {
                     return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId);
                 }
@@ -221,7 +240,10 @@ namespace AiNative.Save.Storage
                 if (parent == null)
                 {
                     byte[] first = SaveManifest.Encode(candidate, string.Empty, null);
-                    InstallRecord(dir, creating, SaveManifest.Digest(first));
+                    string firstHash = SaveManifest.Digest(first);
+                    InstallRecord(dir, creating, firstHash);
+                    // Persist the reference list before the first block, so interrupted candidates are identifiable.
+                    WriteObject(dir, firstHash, first);
                 }
                 byte[] manifest = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty, (key, bytes) =>
                 {

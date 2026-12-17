@@ -23,6 +23,7 @@ namespace AiNative.UnityCore.Save
         void DiscardAndQuit();
         Task<IReadOnlyList<ProfileSummary>> ListProfilesAsync();
         Task<IReadOnlyList<RecoveryOption>> InspectRecoveryAsync(string id);
+        Task<SaveResult> RescueConfirmedAsync(RecoveryOption option, string destination, SaveRegistry registry, MigrationPlan plan);
         Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan);
         Task<SaveStatus> OpenAsync(string id, SaveRegistry registry, bool createIfMissing = true, Func<ProfileSession, bool>? validate = null,
             Func<ProfileSession, Task<SaveStatus>>? prepare = null, Action<ProfileSession>? install = null);
@@ -175,16 +176,27 @@ namespace AiNative.UnityCore.Save
             return Task.Run(() => store.InspectRecovery(id));
         }
 
-        public async Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan)
+        public Task<SaveResult> RestoreConfirmedAsync(RecoveryOption option, SaveRegistry registry, MigrationPlan plan) =>
+            Recover(option, registry, plan, null);
+
+        public Task<SaveResult> RescueConfirmedAsync(RecoveryOption option, string destination, SaveRegistry registry, MigrationPlan plan) =>
+            Recover(option, registry, plan, SaveId.Check(destination));
+
+        private async Task<SaveResult> Recover(RecoveryOption option, SaveRegistry registry, MigrationPlan plan, string? destination)
         {
             var store = _store ?? throw new InvalidOperationException("Service unavailable.");
-            if (_opening || _quitting || _quitApproved || Current?.Image.ProfileId == option.Image.ProfileId)
+            if (_opening || _quitting || _quitApproved || _unresolvedOpen != null ||
+                Current?.Image.ProfileId == option.Image.ProfileId || (destination != null && Current?.Image.ProfileId == destination))
             {
                 return new SaveResult(SaveStatus.Busy);
             }
             _opening = true;
             int generation = _generation;
-            try { return await store.RestoreConfirmedAsync(option, registry, plan); }
+            try
+            {
+                return destination == null ? await store.RestoreConfirmedAsync(option, registry, plan) :
+                    await store.RescueConfirmedAsync(option, destination, registry, plan);
+            }
             finally { if (generation == _generation) { _opening = false; } }
         }
 

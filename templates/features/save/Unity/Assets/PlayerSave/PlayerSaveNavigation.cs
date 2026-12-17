@@ -21,6 +21,7 @@ namespace GameClient
         private Button confirm;
         private Button cancelExit;
         private IReadOnlyList<RecoveryOption> recovery;
+        private ProfileSummary[] copies = Array.Empty<ProfileSummary>();
         private int index;
 
         private Button Navigation(string text, int column, Action click)
@@ -66,16 +67,21 @@ namespace GameClient
             var verified = new List<RecoveryOption>();
             foreach (var option in await service.InspectRecoveryAsync(profile))
             {
-                if (!option.Empty && !option.CopyOnly &&
+                if (!option.Empty &&
                     await option.PreviewAsync(registry, Basic ? ScoreProgress.Migration : roundMigration) == SaveStatus.Success &&
                     this != null && (Basic || CanRestoreRounds(option)))
                 { verified.Add(option); }
             }
+            // Rescued saves remain selectable after restarting with the original still damaged.
+            copies = (await service.ListProfilesAsync()).Where(p => p.Id.StartsWith("rescue-", StringComparison.Ordinal) &&
+                p.Id != profile && p.Status == SaveStatus.Success).ToArray();
+            index = 0;
             recovery = verified;
             if (this == null) { return null; }
             previous.GetComponent<Text>().text = "Backups";
             loadSelected.GetComponent<Text>().text = "Restore";
-            return recovery.Count == 0 ? "Damaged save. No verified backup." : await Browse();
+            loadSelected.gameObject.SetActive(false);
+            return await Browse();
         }
 
         private bool CanRestoreRounds(RecoveryOption option)
@@ -108,10 +114,20 @@ namespace GameClient
         {
             if (recovery != null)
             {
-                if (recovery.Count == 0) { return Task.FromResult("No verified backup"); }
-                index = index % recovery.Count;
-                var item = recovery[index++];
+                int total = recovery.Count + copies.Length;
+                if (total == 0) { return Task.FromResult("No verified backup"); }
+                index = index % total;
                 loadSelected.gameObject.SetActive(true);
+                if (index < copies.Length)
+                {
+                    var copy = copies[index++];
+                    loadSelected.GetComponent<Text>().text = "Open copy";
+                    return Task.FromResult(copy.Id + " • " + copy.Points.Count + " saves");
+                }
+                var item = recovery[index++ - copies.Length];
+                loadSelected.GetComponent<Text>().text = item.CopyOnly ? "Rescue copy" : "Restore";
+                if (item.CopyOnly)
+                { return Task.FromResult("Revision " + item.Image.Revision + " • copy only • excludes recycle bin"); }
                 return Task.FromResult("Revision " + item.Image.Revision + (item.Independent ? " backup" : "") +
                     " • " + string.Join(", ", item.Points) + " • " + string.Join(", ", item.Shared.Concat(item.Preferences)));
             }
@@ -129,11 +145,46 @@ namespace GameClient
         private async Task<string> Selected()
         {
             if (recovery == null) { return await Load(selected); }
-            var target = recovery[index - 1];
+            if (index <= copies.Length)
+            {
+                profile = copies[index - 1].Id;
+                ClearRecovery();
+                return await Open();
+            }
+            var target = recovery[index - 1 - copies.Length];
+            if (target.CopyOnly) { return await Rescue(target); }
             Decision result = await Ask("Replace ALL progress with revision " + target.Image.Revision + "?", true);
             if (result != Decision.Save || this == null) { return "Restore cancelled"; }
             SaveResult restored = await service.RestoreConfirmedAsync(target, registry, Basic ? ScoreProgress.Migration : roundMigration);
             if (!restored.Succeeded) { return restored.Status.ToString(); }
+            ClearRecovery();
+            return await Open();
+        }
+
+        private async Task<string> Rescue(RecoveryOption target)
+        {
+            const int pageSize = 5;
+            var details = Label(panel.transform, "Excluded entries", 0, 970);
+            details.rectTransform.anchoredPosition = new Vector2(12, -100);
+            details.rectTransform.sizeDelta = new Vector2(970, 320);
+            details.supportRichText = false;
+            try
+            {
+                for (int offset = 0; offset < target.OmittedKeys.Count; offset += pageSize)
+                {
+                    bool last = offset + pageSize >= target.OmittedKeys.Count;
+                    details.text = "The original stays unchanged. The copy excludes these recycle bin entries.\n" +
+                        string.Join("\n", target.OmittedKeys.Skip(offset).Take(pageSize));
+                    if (await Ask("Copy revision " + target.Image.Revision + " without recycle bin?", true,
+                        confirmText: last ? "Create copy" : "Next page") != Decision.Save || this == null)
+                    { return "Copy cancelled"; }
+                }
+            }
+            finally { if (details != null) { Destroy(details.gameObject); } }
+            string destination = "rescue-" + Guid.NewGuid().ToString("N");
+            var result = await service.RescueConfirmedAsync(target, destination, registry, Basic ? ScoreProgress.Migration : roundMigration);
+            if (this == null || (!result.Succeeded && result.Status != SaveStatus.OutcomeUnknown)) { return result.Status.ToString(); }
+            profile = destination;
             ClearRecovery();
             return await Open();
         }
@@ -147,11 +198,11 @@ namespace GameClient
             loadSelected.gameObject.SetActive(false);
         }
 
-        private async Task<Decision> Ask(string text, bool restore = false, bool abandonUpgrade = false)
+        private async Task<Decision> Ask(string text, bool restore = false, bool abandonUpgrade = false, string confirmText = "Confirm restore")
         {
             message.text = text;
             choice = new TaskCompletionSource<Decision>(TaskCreationOptions.RunContinuationsAsynchronously);
-            actions[(int)Decision.Save].GetComponent<Text>().text = restore ? "Confirm restore" : "Save changes";
+            actions[(int)Decision.Save].GetComponent<Text>().text = restore ? confirmText : "Save changes";
             for (int i = 0; i < actions.Count; i++)
             {
                 actions[i].SetActive((!restore || i != (int)Decision.Discard) && (!abandonUpgrade || i != (int)Decision.Save));

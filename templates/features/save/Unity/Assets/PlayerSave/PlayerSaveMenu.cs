@@ -196,7 +196,7 @@ namespace GameClient
                 rejectedByRules = prepared is SaveStatus.Incompatible or SaveStatus.Invalid;
                 return prepared;
             }
-            SaveStatus status = await service.OpenAsync(profile, registry, prepare: PrepareForOpen);
+            SaveStatus status = await service.OpenAsync(profile, registry, createIfMissing: !profile.StartsWith("rescue-", StringComparison.Ordinal), prepare: PrepareForOpen);
             if (this == null) { return "Closed"; }
             if (status == SaveStatus.OutcomeUnknown) { unresolvedOpen = true; }
             if (status != SaveStatus.Success)
