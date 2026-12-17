@@ -1,4 +1,4 @@
-"""Q83. Run a frozen V1 profile through two upgrades and two real process deaths."""
+"""Q83. Run a frozen V1 profile through two upgrades and three real process deaths."""
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -93,7 +93,13 @@ def verify(output, runner):
                     raise ValueError("Incorrect post-crash commit lineage")
                 if actual != observe(sandbox, "inspect", "after" if published else "before"):
                     raise ValueError("Second restart changed outcome")
+                if not published:
+                    replacement = stop_writer([*script, sandbox, "retry-published", commit], output, "Published")
+                    events.append(dict(interrupted="retry-published", id=replacement, operation=commit))
                 retried = observe(sandbox, "retry", "after", commit)
+                if (not published and retried["id"] != replacement) or any(
+                        retried != observe(sandbox, "retry", "after", commit) for _ in range(2)):
+                    raise ValueError("A repeated retry changed the committed action")
                 if (retried["parent"] != loaded["id"] or retried["revision"] != loaded["revision"] + 1 or
                         (retried["id"] == commit) != published or
                         retried != observe(sandbox, "inspect", "after")):
@@ -103,4 +109,4 @@ def verify(output, runner):
             raise ValueError("Upgrade failed to survive restart")
     if hashlib.sha256((FIXTURES / "basic-v1.json").read_bytes()).hexdigest() != expected["sha256"]:
         raise ValueError("Original fixture modified")
-    return {"archive": expected["sha256"], "updates": 2, "kills": 2, "events": len(events)}
+    return {"archive": expected["sha256"], "updates": 2, "kills": 3, "events": len(events)}

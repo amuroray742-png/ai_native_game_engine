@@ -161,7 +161,7 @@ python scripts/verify_save_player.py C:/temp/SaveWindowsUnique --archive TestRes
 python scripts/verify_saves.py Release --player-project TestResults/save-player --output TestResults/save-release
 ```
 
-Quick 包括架构检查、非文件存档测试和[七个固定样本](../examples/data/save-cases.jsonl)。Full 另用冻结的 V1 档案执行两份独立升级、两次强杀、回执核对和有条件重试，确认只加一次分。Full 同时运行文件存储、杀进程、升级保护、回收、低空间和写盘报满注入测试，加入 14 个两两组合和 32 个固定种子变异。Gameplay 实际推进模拟，Constructed 直接构造历史字段，不证明可通过实玩达到。Invalid 明确标记违反的条件和拒绝结果。每行记录输入、期望、实际及原档是否保持。预期由样本指定。
+Quick 包括架构检查、非文件存档测试和[七个固定样本](../examples/data/save-cases.jsonl)。Full 另用冻结的 V1 档案执行两份独立升级、三次强杀、回执核对和有条件重试，确认只加一次分。历史验收 Runner 保存原操作的基线，在档案内随加分提交原操作回执。首次重做在发布后再次强杀，重复使用原操作号也不会再加分。正式游戏需要用自己的业务操作标识及流水实现同一约束。Full 同时运行文件存储、杀进程、升级保护、回收、低空间和写盘报满注入测试，加入 14 个两两组合和 32 个固定种子变异。Gameplay 实际推进模拟，Constructed 直接构造历史字段，不证明可通过实玩达到。Invalid 明确标记违反的条件和拒绝结果。每行记录输入、期望、实际及原档是否保持。预期由样本指定。
 
 取证文件为 report.json、cases.jsonl 和测试结果。报告包含提交、种子、宿主、跳过项和未验证项。失败时保存 failed.jsonl，按 reproduce 参数执行。仅 Quick 接受局部重放。也可把单条原始样本送给 Examples.Runner 的 save-batch 命令。单独将旧档的预期 7 改为 8 后已验证首次失败与重放逐字节一致。
 
