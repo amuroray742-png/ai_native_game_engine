@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using AiNative.Input;
 using AiNative.Unity.Input;
 using UnityEngine;
@@ -17,7 +18,7 @@ namespace AiNative.UnityCore.Input.UI
         private InputProfiles _profiles;
         public event Action? BindingsChanged;
         public InputProfiles Profiles => _profiles.Copy();
-        public DeviceInput Devices { get; }
+        public DeviceInput Devices { get; private set; }
         public InputUiBridge UI { get; }
 
         public GameInput(EventSystem events, IReadOnlyList<InputActionKey> keys, string gameId)
@@ -27,19 +28,8 @@ namespace AiNative.UnityCore.Input.UI
             var resource = Resources.Load<TextAsset>("AiNativeInput");
             if (resource == null) { throw new InvalidOperationException("Run the game's input preparation first."); }
             _profiles = new InputProfiles(JsonUtility.FromJson<InputDocument>(resource.text));
-            if (PlayerPrefs.HasKey(_preferenceKey))
-            {
-                try
-                {
-                    var preferences = JsonUtility.FromJson<InputPreferences>(PlayerPrefs.GetString(_preferenceKey));
-                    if (preferences == null) { throw new FormatException("Empty profile."); }
-                    _profiles.Load(preferences);
-                }
-                catch (Exception error) when (error is FormatException or ArgumentException)
-                {
-                    Debug.LogWarning("Using default bindings. Saved profile was retained: " + error.Message);
-                }
-            }
+            if (!TryReadLegacy(out var legacy)) { Debug.LogWarning("Invalid saved bindings retained for retry."); }
+            else if (legacy != null) { _profiles.Load(legacy); }
             InputDocument effective = _profiles.Effective;
             InputDocument layout = LayoutFor(_profiles);
             Devices = new DeviceInput(layout, keys);
@@ -59,6 +49,25 @@ namespace AiNative.UnityCore.Input.UI
             }
         }
 
+        // false = invalid, true with null = absent. Never mark a fallback as imported.
+        public bool TryReadLegacy(out InputPreferences? value)
+        {
+            value = null;
+            if (!PlayerPrefs.HasKey(_preferenceKey)) { return true; }
+            try
+            {
+                var saved = JsonUtility.FromJson<InputPreferences>(PlayerPrefs.GetString(_preferenceKey));
+                if (saved == null) { return false; }
+                var candidate = Profiles;
+                candidate.Load(saved);
+                if (saved.Overrides.Any(o => candidate.Issue(o.BindingId) != null)) { return false; }
+                value = saved;
+                return true;
+            }
+            catch (Exception error) when (error is FormatException or ArgumentException or InvalidOperationException)
+            { return false; }
+        }
+
         // 物理按键保留全部槽位。手势、指针与虚拟控件按启动时的有效配置装配。
         private static InputDocument LayoutFor(InputProfiles profiles)
         {
@@ -75,6 +84,12 @@ namespace AiNative.UnityCore.Input.UI
 
         public void ValidateEdit(InputProfiles candidate)
         {
+            if (RequiresRebuild(candidate))
+            { throw new InvalidOperationException("Layout changes require a profile switch."); }
+        }
+
+        private bool RequiresRebuild(InputProfiles candidate)
+        {
             InputDocument before = LayoutFor(_profiles);
             InputDocument after = LayoutFor(candidate);
             after.Version = before.Version;
@@ -83,8 +98,25 @@ namespace AiNative.UnityCore.Input.UI
             {
                 if (Editable(before, before.Bindings[i])) { after.Bindings[i].Control = before.Bindings[i].Control; }
             }
-            if (JsonUtility.ToJson(before) != JsonUtility.ToJson(after))
-            { throw new InvalidOperationException("Only physical controls and device parameters support live editing. Restart for layout changes."); }
+            return JsonUtility.ToJson(before) != JsonUtility.ToJson(after);
+        }
+
+        // Profile changes occur at an idle menu. Prepare device paths before releasing the previous layout.
+        public void InstallProfile(InputProfiles candidate)
+        {
+            if (!RequiresRebuild(candidate)) { ApplyEdit(candidate); return; }
+            var next = candidate.Copy();
+            var replacement = new DeviceInput(LayoutFor(next), Keys);
+            try
+            {
+                replacement.UpdatePaths(next.Effective);
+                UI.ReplaceDevices(replacement, next.Effective, _profiles.Effective);
+            }
+            catch { replacement.Dispose(); throw; }
+            var previous = Devices;
+            Devices = replacement;
+            previous.Dispose();
+            Installed(next, next.Effective);
         }
 
         public void ApplyEdit(InputProfiles candidate)
@@ -98,6 +130,11 @@ namespace AiNative.UnityCore.Input.UI
                 SetPaths(_profiles.Effective);
                 throw;
             }
+            Installed(next, effective);
+        }
+
+        private void Installed(InputProfiles next, InputDocument effective)
+        {
             _profiles = next;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             MappingChanged(effective);
@@ -116,17 +153,17 @@ namespace AiNative.UnityCore.Input.UI
             Devices.UpdatePaths(effective);
         }
 
-        public Action<InputPreferences>? RememberBindings { get; set; }
+        public Func<InputPreferences, Task<bool>>? RememberBindings { get; set; }
 
-        public void SavePreferences()
+        public Task<bool> SavePreferences()
         {
             if (RememberBindings != null)
             {
-                RememberBindings(_profiles.Save());
-                return;
+                return RememberBindings(_profiles.Save());
             }
             PlayerPrefs.SetString(_preferenceKey, JsonUtility.ToJson(_profiles.Save()));
             PlayerPrefs.Save();
+            return Task.FromResult(true);
         }
 
         public void Dispose()

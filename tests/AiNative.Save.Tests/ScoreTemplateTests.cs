@@ -7,6 +7,21 @@ namespace AiNative.Save.Tests;
 public sealed class ScoreTemplateTests
 {
     [Fact]
+    public async Task OrdinaryWritesAndSharedOnlyChangesMustRespectAllScores()
+    {
+        var store = new MemorySaveStore();
+        var session = (await ProfileSession.CreateProfileAsync(store, ScoreProgress.Registry, "p")).Session!;
+        var a = new SavePoint("run", "a");
+        var change = session.Begin(a).Set(ScoreProgress.Score, 7).Set(ScoreProgress.Best, 1);
+        Assert.Equal(SaveStatus.Incompatible, (await session.CommitAsync(change)).Status);
+        Assert.True((await session.CommitAsync(ScoreProgress.Capture(session, a, 7))).Succeeded);
+        var baseline = session.Image.CommitId;
+        var lower = session.Begin(new SavePoint("run", "b")).Set(ScoreProgress.Best, 1);
+        Assert.Equal(SaveStatus.Incompatible, (await session.CommitAsync(lower)).Status);
+        Assert.Equal(baseline, store.Read("p").CommitId);
+    }
+
+    [Fact]
     public async Task MigratePlaySaveContinueAndKeepTheOtherManualPoint()
     {
         var store = new MemorySaveStore();

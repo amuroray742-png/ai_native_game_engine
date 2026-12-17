@@ -59,6 +59,13 @@ namespace AiNative.Examples.GridGame.Play
             TurnStatus = SaveStatus.Success;
         }
 
+        internal void ReportBlockedExit(SaveStatus status)
+        {
+            TurnStatus = status;
+            ExitBlocked = status != SaveStatus.Busy;
+            if (_hud != null && _hud.Connected) { _hud.RefreshSaveState(); }
+        }
+
         internal void RequestSave() => _requested = true;
 
         private void PumpSaveRequests()

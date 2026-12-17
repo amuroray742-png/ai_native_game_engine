@@ -85,8 +85,13 @@ namespace AiNative.Save
 
         public SaveRegistry(params SaveModule[] modules) : this(1, modules) { }
 
-        public SaveRegistry(int structureVersion, params SaveModule[] modules)
+        private readonly Predicate<ProfileImage>? _validate;
+
+        public SaveRegistry(int structureVersion, params SaveModule[] modules) : this(structureVersion, null, modules) { }
+
+        public SaveRegistry(int structureVersion, Predicate<ProfileImage>? validate, params SaveModule[] modules)
         {
+            _validate = validate;
             StructureVersion = structureVersion > 0 ? structureVersion : throw new ArgumentOutOfRangeException(nameof(structureVersion));
             foreach (SaveModule module in modules)
             {
@@ -142,9 +147,20 @@ namespace AiNative.Save
             return true;
         }
 
+        public bool ValidSubmission(ProfileImage image)
+        {
+            if (!CanOpen(image))
+            { return false; }
+            try
+            { return _validate == null || _validate(image); }
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException or
+                KeyNotFoundException or JsonException or FormatException or OverflowException)
+            { return false; }
+        }
+
         internal bool SameModules(SaveRegistry registry)
         {
-            if (StructureVersion != registry.StructureVersion || _modules.Count != registry._modules.Count)
+            if (_validate != registry._validate || StructureVersion != registry.StructureVersion || _modules.Count != registry._modules.Count)
             {
                 return false;
             }

@@ -132,7 +132,7 @@ namespace AiNative.Save
                 RemoveExpired(DateTimeOffset.UtcNow);
             }
             ProfileImage image = Baseline.Next(_blocks, _backup);
-            if (Status == SaveStatus.Success && !Owner.Registry.CanOpen(image))
+            if (Status == SaveStatus.Success && !Owner.Registry.ValidSubmission(image))
             {
                 Status = SaveStatus.Incompatible;
             }

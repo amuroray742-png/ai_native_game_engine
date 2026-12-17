@@ -15,7 +15,7 @@ namespace AiNative.UnityCore.Input.UI
     /// <summary>游戏持有一个 EventSystem。归属以按下时的 uGUI 命中为准，关闭界面不会把事件交回场景。</summary>
     public sealed class InputUiBridge : IDisposable
     {
-        private readonly DeviceInput _session;
+        private DeviceInput _session;
         private readonly EventSystem _system;
         private readonly InputSystemUIInputModule _module;
         private readonly PointerEventData _probe;
@@ -70,6 +70,17 @@ namespace AiNative.UnityCore.Input.UI
             session.ResolveOwner = Owner;
             session.IsUiSubmit = IsUiSubmit;
             session.Sensitive = Sensitive;
+        }
+
+        internal void ReplaceDevices(DeviceInput next, InputDocument effective, InputDocument previous)
+        {
+            if (_blocked != 0 || Sensitive()) { throw new InvalidOperationException("Finish input before switching layout."); }
+            try { UpdatePaths(effective); }
+            catch { UpdatePaths(previous); throw; }
+            next.ResolveOwner = Owner;
+            next.IsUiSubmit = IsUiSubmit;
+            next.Sensitive = Sensitive;
+            _session = next;
         }
 
         public bool Sensitive()
