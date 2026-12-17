@@ -80,6 +80,20 @@ public sealed partial class StorageTests
     }
 
     [Fact]
+    public async Task PreviewSharesCompensationAcrossPointsButNeverWritesTheSource()
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, 7);
+        await session.CommitAsync(session.Begin(new SavePoint("run", "b")).Set(Score, 8));
+        var wallet = SaveModule<int>.Json("wallet", 1, SaveScope.Shared, i => i <= 15);
+        var plan = new MigrationPlan(2).KeepProfile(1).Restructure(1, d =>
+            d.CompensateOnce("gift-" + d.Get(Score), w => w.Set(wallet, w.Has(wallet) ? w.Get(wallet) + 10 : 10)));
+        var option = store.InspectRecovery("p")[0];
+        Assert.Equal(SaveStatus.Invalid, await option.PreviewAsync(new SaveRegistry(2, Score, wallet), plan));
+        Assert.Equal(session.Image.CommitId, store.Read("p").CommitId);
+    }
+
+    [Fact]
     public async Task DamagedTrashAllowsOnlyAnExplicitCopyOfVerifiedLiveData()
     {
         var store = new FileSaveStore(_root);

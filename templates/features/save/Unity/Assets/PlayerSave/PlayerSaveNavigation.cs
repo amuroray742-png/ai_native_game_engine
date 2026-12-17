@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AiNative.Hosting;
 using AiNative.Save;
 using AiNative.Save.Storage;
 using Cysharp.Threading.Tasks;
@@ -66,7 +67,8 @@ namespace GameClient
             foreach (var option in await service.InspectRecoveryAsync(profile))
             {
                 if (!option.Empty && !option.CopyOnly &&
-                    await option.PreviewAsync(registry, Basic ? ScoreProgress.Migration : roundMigration) == SaveStatus.Success)
+                    await option.PreviewAsync(registry, Basic ? ScoreProgress.Migration : roundMigration) == SaveStatus.Success &&
+                    this != null && (Basic || CanRestoreRounds(option)))
                 { verified.Add(option); }
             }
             recovery = verified;
@@ -74,6 +76,32 @@ namespace GameClient
             previous.GetComponent<Text>().text = "Backups";
             loadSelected.GetComponent<Text>().text = "Restore";
             return recovery.Count == 0 ? "Damaged save. No verified backup." : await Browse();
+        }
+
+        private bool CanRestoreRounds(RecoveryOption option)
+        {
+            try
+            {
+                foreach (string id in option.Points)
+                {
+                    var data = JsonData.Parse(option.Image.Blocks["points/" + id + "/" + progress.Id].CopyBytes());
+                    var config = game.LocalConfiguration;
+                    if (Checkpoint)
+                    {
+                        if (JsonData.Hash(data) != JsonData.Hash(config)) { return false; }
+                        using var round = game.Module.Create(config, 0);
+                    }
+                    else
+                    {
+                        var snapshot = StateCodec.Read(data, new GameRegistry(game.Module));
+                        if (JsonData.Hash(snapshot.Configuration) != JsonData.Hash(config)) { return false; }
+                        using var round = StateCodec.Restore(snapshot, Identity());
+                    }
+                }
+                return true;
+            }
+            catch (Exception error) when (error is ProtocolException or ArgumentException or System.Text.Json.JsonException or InvalidOperationException)
+            { return false; }
         }
 
         private Task<string> Browse()

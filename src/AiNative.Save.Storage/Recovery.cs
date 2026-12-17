@@ -36,6 +36,23 @@ namespace AiNative.Save.Storage
             var profile = await plan.PrepareProfileAsync(opened.Session).ConfigureAwait(false);
             if (profile.Candidate == null)
             { return profile.Status; }
+            if (profile.Candidate.Migrated)
+            {
+                var result = await opened.Session.CommitAsync(profile.Candidate.Accept()).ConfigureAwait(false);
+                if (!result.Succeeded)
+                { return result.Status; }
+            }
+            foreach (var point in opened.Session.ListPoints())
+            {
+                var load = await plan.PrepareLoadAsync(opened.Session, point.Point).ConfigureAwait(false);
+                if (load.Candidate == null)
+                { return load.Status; }
+                if (!load.Candidate.Migrated)
+                { continue; }
+                var result = await opened.Session.CommitAsync(load.Candidate.Accept()).ConfigureAwait(false);
+                if (!result.Succeeded)
+                { return result.Status; }
+            }
             foreach (var point in opened.Session.ListPoints())
             {
                 var prepared = await plan.PrepareLoadAsync(opened.Session, point.Point).ConfigureAwait(false);
