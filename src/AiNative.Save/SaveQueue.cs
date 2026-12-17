@@ -149,6 +149,9 @@ namespace AiNative.Save
         {
             if (_unknown != null)
             { return SaveStatus.OutcomeUnknown; }
+            if (point == null) { return SaveStatus.Invalid; }
+            long sequence;
+            lock (_queue) { sequence = _sequence; }
             ProfileImage baseline = Image;
             var read = await Task.Run(() => _store.Read(baseline.ProfileId)).ConfigureAwait(false);
             if (!read.Succeeded || read.Image == null)
@@ -159,11 +162,13 @@ namespace AiNative.Save
             {
                 if (_unknown != null)
                 { return SaveStatus.OutcomeUnknown; }
-                if (IsClosed || _draining || baseline != Image)
+                if (IsClosed || _draining || baseline != Image || sequence != _sequence)
                 { return SaveStatus.Busy; }
                 lock (_versions)
                 {
-                    if (_failed.Any(f => !f.PositionOnly || f.Target != point.Prefix) ||
+                    // The newly loaded point may have conflicted before its request could be queued.
+                    // Explicitly skipping the profile pointer also supersedes its previous destination.
+                    if (_failed.Any(f => !f.PositionOnly) ||
                         _versions.Any(v => !_saved.TryGetValue(v.Key, out long n) || v.Value != n))
                     { return SaveStatus.Busy; }
                     _failed.Clear();

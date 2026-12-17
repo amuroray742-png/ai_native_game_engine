@@ -120,6 +120,29 @@ public sealed class QueueTests
         Assert.Equal(other.Prefix, reopened.ContinuePoint!.Prefix);
     }
 
+    [Fact]
+    public async Task SkipAfterExternalChangeBeforeTheNewPositionWasQueued()
+    {
+        var store = new MemorySaveStore();
+        var registry = ScoreProgress.Registry;
+        var owner = (await ProfileSession.CreateProfileAsync(store, registry, "p")).Session!;
+        var other = new SavePoint("run", "b");
+        await owner.CommitAsync(ScoreProgress.Capture(owner, other, 12));
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        await owner.CommitAsync(ScoreProgress.Capture(owner, Point, 8));
+        store.BeforePublish = null;
+        await owner.CommitAsync(ScoreProgress.Capture(owner, Point, 8, updateContinue: false));
+        var selected = (await ScoreProgress.Migration.PrepareLoadAsync(owner, other)).Candidate!;
+        var external = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+        await external.CommitAsync(ScoreProgress.Capture(external, Point, 13));
+        Assert.False(await selected.IsCurrentAsync());
+        Assert.Equal(SaveStatus.InsufficientSpace, await owner.FlushAsync());
+        Assert.Equal(SaveStatus.Success, await owner.SkipPositionAsync(other));
+        Assert.Equal(13, owner.Read(Point, ScoreProgress.Score));
+        Assert.Equal(Point.Prefix, owner.ContinuePoint!.Prefix);
+        Assert.Equal(SaveStatus.Success, await owner.CloseAsync());
+    }
+
     [Theory]
     [InlineData("changed", SaveStatus.Busy)]
     [InlineData("original", SaveStatus.Success)]
