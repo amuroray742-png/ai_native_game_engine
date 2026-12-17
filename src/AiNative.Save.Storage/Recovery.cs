@@ -132,13 +132,18 @@ namespace AiNative.Save.Storage
         {
             string fingerprint = Fingerprint(dir);
             var options = new List<RecoveryOption>();
-            SaveManifest? latest = ReadableManifests(dir, profileId).FirstOrDefault();
-            if (latest != null)
+            var heads = ReadableManifests(dir, profileId);
+            var seen = new HashSet<string>();
+            foreach (SaveManifest latest in heads)
             {
+                if (seen.Contains(latest.Hash))
+                { continue; }
                 try
                 {
                     foreach (SaveManifest entry in History(dir, latest))
                     {
+                        if (!seen.Add(entry.Hash))
+                        { continue; }
                         try
                         {
                             var option = new RecoveryOption(dir, dir, fingerprint, entry);
@@ -241,7 +246,8 @@ namespace AiNative.Save.Storage
                     checked((parent?.Revision ?? 0) + 1), source.Image.Blocks);
                 var intact = new HashSet<string>(options.Where(o => !o.Independent && !o.CopyOnly).Select(o => o.ManifestHash));
                 SaveManifest? backup = parent != null && intact.Contains(parent.Hash) ? parent : null;
-                bool quarantineObjects = heads.Count < 2 || heads.Any(h => !intact.Contains(h.Hash));
+                bool quarantineObjects = heads.Count < 2 || heads.Any(h => !intact.Contains(h.Hash)) ||
+                    (heads.Count == 2 && heads[0].Hash != heads[1].Hash && !IsParent(heads[0], heads[1]));
                 string[] originals = Directory.EnumerateFiles(dir).Where(path =>
                     Path.GetFileName(path) is "head-0" or "head-1" || (quarantineObjects && IsObject(path))).ToArray();
                 long required = Estimate(candidate, null) + originals.Sum(path => new FileInfo(path).Length);
