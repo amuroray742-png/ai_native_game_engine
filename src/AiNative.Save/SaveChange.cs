@@ -22,6 +22,7 @@ namespace AiNative.Save
         internal bool Sealed { get; private set; }
         internal SaveStatus Status { get; private set; } = SaveStatus.Success;
         private bool _described;
+        internal bool PositionOnly => !_backup && _continue && Captured.Count == 0 && !Management;
         internal bool HasSummary => _described;
         private bool _continue;
 

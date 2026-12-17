@@ -112,14 +112,14 @@ namespace GameClient
             loadSelected.gameObject.SetActive(false);
         }
 
-        private async Task<Decision> Ask(string text, bool restore = false)
+        private async Task<Decision> Ask(string text, bool restore = false, bool abandonUpgrade = false)
         {
             message.text = text;
             choice = new TaskCompletionSource<Decision>(TaskCreationOptions.RunContinuationsAsynchronously);
             actions[(int)Decision.Save].GetComponent<Text>().text = restore ? "Confirm restore" : "Save changes";
             for (int i = 0; i < actions.Count; i++)
             {
-                actions[i].SetActive(!restore || i != (int)Decision.Discard);
+                actions[i].SetActive((!restore || i != (int)Decision.Discard) && (!abandonUpgrade || i != (int)Decision.Save));
             }
             Decision decision = await choice.Task;
             choice = null;

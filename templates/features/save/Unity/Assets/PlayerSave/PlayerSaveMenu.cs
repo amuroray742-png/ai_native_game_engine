@@ -25,6 +25,8 @@ namespace GameClient
 #if UNITY_EDITOR
         private SavePoint start;
 #endif
+        private bool rebuild;
+        private Button skipPosition;
         private bool busy;
         private bool unresolvedOpen;
         private long savedRevision;
@@ -92,6 +94,8 @@ namespace GameClient
             AddButton("Retry", 5, Retry);
             message = Label(root.transform, "Save status", 6, 370);
             BuildNavigation();
+            skipPosition = Navigation("Skip position", 4, () => Run(SkipPosition).Forget(Debug.LogException));
+            skipPosition.gameObject.SetActive(false);
             service.SaveRequested += AutoSave;
             service.SaveBeforeExit += SaveBeforeExit;
             service.ExitBlocked += ShowBlocked;
@@ -243,7 +247,9 @@ namespace GameClient
 
         private void Update()
         {
-            panel.enabled = game.IsLocal;
+            if (game.IsLocal) { rebuild = false; }
+            panel.enabled = game.IsLocal || rebuild;
+            skipPosition.gameObject.SetActive(!busy && pendingPosition != null && !pendingId.HasValue);
             if (!game.IsLocal) { return; }
             if (generation != game.LocalGeneration) { BeginAdventure(); }
             if (requested && !busy && !game.HasPendingLocalInput && pendingPosition == null && retryPoint == null && slot != null)
@@ -311,6 +317,12 @@ namespace GameClient
             try
             {
                 return await Prepare(session, point, sessionGeneration);
+            }
+            catch (Exception error) when (this != null && !game.IsLocal)
+            {
+                rebuild = true;
+                Debug.LogException(error);
+                return "Load failed. Choose New game to restart.";
             }
             catch (ProtocolException) { return "Incompatible save"; }
             finally { if (this != null) { game.EndLoad(sessionGeneration); } }
@@ -386,6 +398,27 @@ namespace GameClient
             string status = await RecordPosition(session);
             if (status != null) { return status; }
             return "Loaded " + label + (Basic ? "    Best " + candidate.Get(ScoreProgress.Best) : "");
+        }
+
+        private async Task<string> SkipPosition()
+        {
+            var session = service.Current;
+            var pending = pendingPosition;
+            if (pending == null || pendingId.HasValue || session == null) { return "Retry pending save first"; }
+            if (pending.Migrated)
+            {
+                if (await Ask("Discard uncommitted upgrade and position?", abandonUpgrade: true) != Decision.Discard || this == null)
+                { return "Kept pending upgrade"; }
+                if (pending != pendingPosition || session != service.Current || !session.DiscardFailed(pending.Point))
+                { return "Retry pending save first"; }
+            }
+            var result = await session.SkipPositionAsync(pending.Point);
+            if (this == null || session != service.Current || pendingPosition != pending) { return "Session changed"; }
+            if (result != SaveStatus.Success) { return result.ToString(); }
+            pendingPosition = null;
+            slot = session.NewSlot();
+            requested = false;
+            return "Kept this game. Continue position unchanged.";
         }
 
         private async Task<string> RecordPosition(ProfileSession session)

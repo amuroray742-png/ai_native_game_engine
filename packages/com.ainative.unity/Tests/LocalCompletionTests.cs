@@ -8,6 +8,35 @@ namespace AiNative.Unity.Tests
 {
     public sealed class LocalCompletionTests
     {
+        [TestCase("prepare")]
+        [TestCase("release")]
+        [TestCase("present")]
+        public void FailedTakeoverHasOneOwnerAndCanRestart(string phase)
+        {
+            var owner = new GameObject();
+            try
+            {
+                var view = owner.AddComponent<CompletionTestView>();
+                var previous = view.Game = new FinishesOnFirstStep(0);
+                view.StartLocal();
+                var candidate = new FinishesOnFirstStep(0);
+                view.Failure = phase;
+                previous.FailRelease = phase == "release";
+                Assert.Throws<System.InvalidOperationException>(() => view.ReplaceLocal(candidate));
+                candidate.Dispose();
+                Assert.AreEqual(1, candidate.Releases);
+                Assert.AreEqual(phase == "prepare", view.IsLocal);
+                Assert.AreEqual(phase == "prepare" ? 0 : 1, previous.Releases);
+                view.Failure = null;
+                view.Game = new FinishesOnFirstStep(0);
+                view.StartLocal();
+                Assert.IsTrue(view.IsLocal);
+                Assert.AreEqual(1, previous.Releases);
+                Assert.AreEqual(1, candidate.Releases);
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
         [TestCase(0)]
         [TestCase(20)]
         [TestCase(60)]
@@ -48,13 +77,22 @@ namespace AiNative.Unity.Tests
     internal sealed class CompletionTestView : GameSessionView
     {
         internal FinishesOnFirstStep Game;
+        internal string Failure;
+        protected override void ConfigureLocal(IHostedGame game)
+        {
+            if (Failure == "prepare") { throw new System.InvalidOperationException(); }
+        }
         internal int Shown;
         internal bool InputEnabled;
         public override IGameModule Module => null;
         protected override IHostedGame CreateLocalGame() => Game;
         internal void Click() => Submit(default);
         internal void Pump(double seconds) => AdvanceLocal(seconds);
-        protected override void Present(JsonElement observation, JsonElement events) => Shown = observation.GetInt32();
+        protected override void Present(JsonElement observation, JsonElement events)
+        {
+            if (Failure == "present") { throw new System.InvalidOperationException(); }
+            Shown = observation.GetInt32();
+        }
         protected override void SetPlaying(bool playing) { }
         protected override void SetInputEnabled(bool enabled) => InputEnabled = enabled;
     }
@@ -83,6 +121,12 @@ namespace AiNative.Unity.Tests
         }
         public JsonElement Observe() => JsonData.Write(w => w.WriteNumberValue(Tick));
         public JsonElement CaptureGameState() => Observe();
-        public void Dispose() { }
+        internal bool FailRelease;
+        internal int Releases;
+        public void Dispose()
+        {
+            Releases++;
+            if (FailRelease) { throw new System.InvalidOperationException(); }
+        }
     }
 }
