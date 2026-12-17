@@ -112,7 +112,8 @@ namespace AiNative.Save
                     if (LastStatus != SaveStatus.Success)
                     {
                         LastStatus = LatestFailure()?.Status;
-                        if (LastStatus == null) { ConsecutiveFailures = 0; }
+                        if (LastStatus == null)
+                        { ConsecutiveFailures = 0; }
                     }
                 }
                 return true;
