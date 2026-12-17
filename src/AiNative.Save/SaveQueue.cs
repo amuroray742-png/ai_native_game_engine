@@ -27,6 +27,7 @@ namespace AiNative.Save
             internal readonly Durability Durability;
             internal readonly bool Auto;
             internal readonly SaveRequest Request;
+            internal long Sequence;
 
             internal Pending(SaveChange change, ProfileImage image, bool auto, CancellationToken token, Durability durability)
             {
@@ -40,11 +41,34 @@ namespace AiNative.Save
         }
 
         private readonly List<Pending> _queue = new List<Pending>();
-        private Pending? _unknown;
+        private volatile Pending? _unknown;
+        private long _sequence;
+        private int _failuresThroughUnknown;
         private Task _drain = Task.CompletedTask;
         private bool _draining;
         private volatile bool _closing;
-        private readonly Dictionary<string, (string Target, SaveStatus Status)> _failed = new();
+        // Retain intent and versions only. Keeping failed images would pin the entire profile.
+        private sealed class FailedWrite
+        {
+            internal readonly string Target;
+            internal readonly long Sequence;
+            internal readonly SaveStatus Status;
+            internal readonly Dictionary<string, long> Keys;
+
+            internal FailedWrite(Pending request, SaveStatus status)
+            {
+                Target = request.Change.Point.Prefix;
+                Sequence = request.Sequence;
+                Status = status;
+                Keys = request.Change.PendingKeys();
+            }
+
+            internal bool CoveredBy(Pending request, Dictionary<string, long> keys) =>
+                Sequence < request.Sequence && Target == request.Change.Point.Prefix &&
+                Keys.All(pair => keys.TryGetValue(pair.Key, out long version) && version >= pair.Value);
+        }
+
+        private readonly List<FailedWrite> _failed = new List<FailedWrite>();
         private const int Capacity = 16;
         public int ConsecutiveFailures { get; private set; }
         public DateTimeOffset? LastSavedUtc { get; private set; }
@@ -58,7 +82,7 @@ namespace AiNative.Save
                 lock (_versions)
                 {
                     return _versions.Where(p => !_saved.TryGetValue(p.Key, out long v) || v != p.Value)
-                        .Select(p => p.Key).Union(_failed.Keys).ToArray();
+                        .Select(p => p.Key).Union(_failed.SelectMany(f => f.Keys.Keys)).ToArray();
                 }
             }
         }
@@ -72,12 +96,22 @@ namespace AiNative.Save
                 { return false; }
                 lock (_versions)
                 {
-                    foreach (string key in _failed.Where(p => p.Value.Target == point.Prefix).Select(p => p.Key).ToArray())
+                    foreach (var failure in _failed.Where(f => f.Target == point.Prefix))
                     {
-                        _failed.Remove(key);
+                        foreach (var key in failure.Keys)
+                        {
+                            if (key.Value > 0 && Version(key.Key) == key.Value)
+                            {
+                                _saved[key.Key] = key.Value;
+                            }
+                        }
                     }
-                    if (_failed.Count == 0 && LastStatus != SaveStatus.Success)
-                    { LastStatus = null; }
+                    _failed.RemoveAll(f => f.Target == point.Prefix);
+                    if (LastStatus != SaveStatus.Success)
+                    {
+                        LastStatus = LatestFailure()?.Status;
+                        if (LastStatus == null) { ConsecutiveFailures = 0; }
+                    }
                 }
                 return true;
             }
@@ -135,6 +169,7 @@ namespace AiNative.Save
                     pending.Request.Source.SetResult(new SaveResult(status, candidate.CommitId));
                     return pending.Request;
                 }
+                pending.Sequence = checked(++_sequence);
                 pending.Request.Accepted = true;
                 _queue.Add(pending);
                 if (!_draining)
@@ -183,6 +218,10 @@ namespace AiNative.Save
                     {
                         ConsecutiveFailures++;
                     }
+                    if (result.Status == SaveStatus.OutcomeUnknown)
+                    {
+                        _failuresThroughUnknown = ConsecutiveFailures;
+                    }
                     next.Request.Source.SetResult(result);
                 }
                 catch (Exception error)
@@ -190,6 +229,8 @@ namespace AiNative.Save
                     // A throwing store may already have published this commit.
                     lock (_queue)
                     { _unknown = next; }
+                    LastStatus = SaveStatus.OutcomeUnknown;
+                    _failuresThroughUnknown = ++ConsecutiveFailures;
                     next.Request.Source.SetException(error);
                 }
                 finally
@@ -199,14 +240,16 @@ namespace AiNative.Save
             }
         }
 
+        private FailedWrite? LatestFailure() => _failed.OrderByDescending(f => f.Sequence).FirstOrDefault();
+
         private void RememberFailure(Pending pending, SaveStatus status)
         {
             lock (_versions)
             {
-                foreach (string key in pending.Change.PendingKeys())
-                {
-                    _failed[key] = (pending.Change.Point.Prefix, status);
-                }
+                var failure = new FailedWrite(pending, status);
+                _failed.RemoveAll(f => f.CoveredBy(pending, failure.Keys));
+                _failed.Add(failure);
+                LastStatus = LatestFailure()!.Status;
             }
         }
 
@@ -245,14 +288,16 @@ namespace AiNative.Save
                 {
                     _saved[capture.Key] = capture.Value;
                 }
-                foreach (string key in next.Change.PendingKeys())
+                if (_failed.Count != 0)
                 {
-                    _failed.Remove(key);
+                    var keys = next.Change.PendingKeys();
+                    _failed.RemoveAll(f => f.CoveredBy(next, keys));
                 }
                 _image = next.Image;
                 LastSavedUtc = DateTimeOffset.UtcNow;
-                LastStatus = SaveStatus.Success;
-                ConsecutiveFailures = 0;
+                var latest = LatestFailure();
+                LastStatus = latest != null && latest.Sequence > next.Sequence ? latest.Status : SaveStatus.Success;
+                ConsecutiveFailures = next == _unknown ? ConsecutiveFailures - _failuresThroughUnknown : 0;
             }
         }
 
@@ -282,7 +327,6 @@ namespace AiNative.Save
                 else
                 {
                     RememberFailure(pending, SaveStatus.NotFound);
-                    LastStatus = SaveStatus.NotFound;
                 }
                 lock (_queue)
                 {
@@ -332,7 +376,7 @@ namespace AiNative.Save
             {
                 if (_failed.Count != 0)
                 {
-                    return _failed.Values.First().Status;
+                    return LatestFailure()!.Status;
                 }
                 return DirtyKeys.Count > 0 ? SaveStatus.Busy : SaveStatus.Success;
             }
