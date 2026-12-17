@@ -22,6 +22,50 @@ public sealed class MigrationTests
         return store;
     }
 
+    [Theory]
+    [InlineData(SaveScope.Shared)]
+    [InlineData(SaveScope.Preference)]
+    public async Task ProfileRenameCannotSkipOrLeaveLegacyData(SaveScope scope)
+    {
+        var store = new MemorySaveStore();
+        var before = SaveModule<int>.Json("oldbalance", 1, scope, n => n >= 0);
+        var after = SaveModule<int>.Json("balance", 1, scope, n => n >= 0);
+        var old = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(before), "p")).Session!;
+        Assert.True((await old.CommitAsync(old.Begin(A).Set(before, 50))).Succeeded);
+        var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, after), "p")).Session!;
+        foreach (var bad in new[] { new MigrationPlan(2).Restructure(1, _ => { }),
+            new MigrationPlan(2).RestructureProfile(1, _ => { }),
+            new MigrationPlan(2).RestructureProfile(1, d => d.Set(after, 50)),
+            new MigrationPlan(2).RestructureProfile(1, d => d.Remove(before)) })
+        {
+            Assert.Equal(SaveStatus.Incompatible, (await bad.PrepareProfileAsync(session)).Status);
+            Assert.Equal(old.Image.CommitId, store.Read("p").CommitId);
+        }
+        var plan = new MigrationPlan(2).RestructureProfile(1, d => { d.Set(after, d.Get(before)); d.Remove(before); });
+        var candidate = (await plan.PrepareProfileAsync(session)).Candidate!;
+        var result = await session.CommitAsync(candidate.Accept());
+        Assert.True(result.Image!.RequiresBackup);
+        Assert.Equal(50, session.Read(A, after));
+        Assert.DoesNotContain(before.Key(A), session.Image.Blocks.Keys);
+        Assert.Empty(session.ListPoints());
+        Assert.False((await plan.PrepareProfileAsync(session)).Candidate!.Migrated);
+    }
+
+    [Theory]
+    [InlineData(SaveScope.Point)]
+    [InlineData(SaveScope.Shared)]
+    [InlineData(SaveScope.Preference)]
+    public async Task SameVersionUnknownModuleBlocksTheWholeProfile(SaveScope scope)
+    {
+        var store = new MemorySaveStore();
+        var extra = SaveModule<int>.Json("extra", 1, scope, _ => true);
+        var writer = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(2, Score, extra), "p")).Session!;
+        Assert.True((await writer.CommitAsync(writer.Begin(A).Set(Score, 7).Set(extra, 11))).Succeeded);
+        var opened = await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Score), "p");
+        Assert.Equal(SaveStatus.Incompatible, opened.Status);
+        Assert.Null(opened.Session);
+    }
+
     [Fact]
     public async Task SplitAcrossTwoPointsCompensatesOnceAndRejectsStaleCopies()
     {
@@ -104,10 +148,10 @@ public sealed class MigrationTests
         var old = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(Old, Wallet), "p")).Session!;
         await old.CommitAsync(old.Begin(A).Set(Wallet, 12));
         var session = (await ProfileSession.OpenProfileAsync(store, new SaveRegistry(2, Old, Wallet), "p")).Session!;
-        var unsafePlan = new MigrationPlan(2).Restructure(1, d => d.Set(Wallet, d.Get(Wallet) * 10));
+        var unsafePlan = new MigrationPlan(2).KeepProfile(1).Restructure(1, d => d.Set(Wallet, d.Get(Wallet) * 10));
         Assert.Equal(SaveStatus.Invalid, (await unsafePlan.PrepareLoadAsync(session, A)).Status);
         var plan = new MigrationPlan(2).RestructureProfile(1, d => d.Set(Wallet, d.Get(Wallet) * 10))
-            .Restructure(1, _ => { });
+            .KeepPoints(1);
         foreach (var point in new[] { A, B })
         {
             var load = await plan.PrepareLoadAsync(session, point);

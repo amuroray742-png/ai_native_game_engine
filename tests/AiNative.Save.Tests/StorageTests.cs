@@ -194,6 +194,42 @@ public sealed partial class StorageTests : IDisposable
         Assert.Equal(5, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RepairPrematureV2WithoutOverwritingOrAddingBalances(bool legacy, bool current)
+    {
+        var store = new FileSaveStore(_root);
+        var before = SaveModule<int>.Json("oldbalance", 1, SaveScope.Shared, n => n >= 0);
+        var after = SaveModule<int>.Json("balance", 1, SaveScope.Shared, n => n >= 0);
+        var old = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(2, before, after), "p")).Session!;
+        var capture = old.Begin(Point);
+        if (legacy) { capture.Set(before, 50); }
+        if (current) { capture.Set(after, 37); }
+        Assert.True((await old.CommitAsync(capture)).Succeeded);
+        var registry = new SaveRegistry(3, after);
+        var session = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+        var plan = new MigrationPlan(3).RestructureProfile(2, d => d.RenameProfileModule(before, after));
+        var prepared = await plan.PrepareProfileAsync(session);
+        Assert.Equal(old.Image.CommitId, store.Read("p").CommitId);
+        if (legacy && current)
+        {
+            Assert.Equal(SaveStatus.Invalid, prepared.Status);
+            Assert.Null(prepared.Candidate);
+            Assert.Equal(37, session.Read(Point, after));
+            return;
+        }
+        Assert.True((await session.CommitAsync(prepared.Candidate!.Accept())).Succeeded);
+        Assert.Contains(store.InspectRecovery("p"), o => o.Independent && o.Image.CommitId == old.Image.CommitId);
+        var reopened = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+        Assert.False((await plan.PrepareProfileAsync(reopened)).Candidate!.Migrated);
+        Assert.DoesNotContain(before.Key(Point), reopened.Image.Blocks.Keys);
+        if (legacy || current) { Assert.Equal(legacy ? 50 : 37, reopened.Read(Point, after)); }
+        else { Assert.DoesNotContain(after.Key(Point), reopened.Image.Blocks.Keys); }
+    }
+
     [Fact]
     public async Task IndependentBackupSurvivesBothBrokenHeads()
     {

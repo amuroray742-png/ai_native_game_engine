@@ -97,19 +97,28 @@ namespace AiNative.Save.Tools
             {
                 report.Errors.Add($"Migration target {plan.TargetVersion} does not match structure {StructureVersion}");
             }
-            bool structureChanged = false;
+            var changedScopes = new HashSet<string>();
             foreach (string id in old.Keys.Union(current.Keys).OrderBy(v => v, StringComparer.Ordinal))
             {
-                if (!old.TryGetValue(id, out var before) || !current.TryGetValue(id, out var after))
+                old.TryGetValue(id, out var before);
+                current.TryGetValue(id, out var after);
+                if (before == null || after == null)
                 {
-                    structureChanged = true;
+                    changedScopes.Add((before ?? after!).Scope);
                     report.Changes.Add((before == null ? "Added module " : "Removed module ") + id);
                     continue;
                 }
                 if (before.Scope != after.Scope)
                 {
-                    structureChanged = true;
+                    changedScopes.Add(before.Scope);
+                    changedScopes.Add(after.Scope);
                     report.Changes.Add($"Moved {id} from {before.Scope} to {after.Scope}");
+                }
+                foreach (var field in before.Fields)
+                {
+                    var next = after.Fields.FirstOrDefault(f => f.Name == field.Name);
+                    if (next != null && next.Access != field.Access)
+                    { report.Changes.Add($"Access {id}.{field.Name} from {field.Access} to {next.Access}"); }
                 }
                 int count = report.Changes.Count;
                 CompareFields(report, before, after);
@@ -122,12 +131,28 @@ namespace AiNative.Save.Tools
                     { report.Errors.Add($"Missing {id} migration from {version}"); }
                 }
             }
-            if (previous.StructureVersion > StructureVersion || structureChanged && previous.StructureVersion == StructureVersion)
+            if (previous.StructureVersion > StructureVersion || changedScopes.Count != 0 && previous.StructureVersion == StructureVersion)
             { report.Errors.Add($"Increase structure version above {previous.StructureVersion}"); }
+            var scopes = previous.Modules.Concat(Modules).Select(m => m.Scope).ToArray();
+            bool hasProfile = scopes.Any(scope => scope != nameof(SaveScope.Point));
+            bool hasPoints = scopes.Contains(nameof(SaveScope.Point));
+            bool changedProfile = false;
+            bool changedPoints = false;
             for (int version = previous.StructureVersion; version < StructureVersion; version++)
             {
-                if (!plan.HasStructureStep(version))
+                changedProfile |= plan.ChangesProfile(version);
+                changedPoints |= plan.ChangesPoints(version);
+                if (hasProfile && !plan.HasProfileStep(version))
+                { report.Errors.Add($"Missing profile migration from {version}"); }
+                if (hasPoints && !plan.HasStructureStep(version))
                 { report.Errors.Add($"Missing structure migration from {version}"); }
+            }
+            if (StructureVersion > previous.StructureVersion)
+            {
+                if (!changedProfile && changedScopes.Any(scope => scope != nameof(SaveScope.Point)))
+                { report.Errors.Add("Changed profile modules require a profile transformation"); }
+                if (!changedPoints && changedScopes.Contains(nameof(SaveScope.Point)))
+                { report.Errors.Add("Changed point modules require a point transformation"); }
             }
             return report;
         }
