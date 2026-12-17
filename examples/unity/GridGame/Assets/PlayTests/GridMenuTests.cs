@@ -86,6 +86,43 @@ namespace AiNative.Examples.GridGame.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator LegacyPreferencesDistinguishInvalidMissingAndCorrectedValues()
+        {
+            yield return SceneManager.LoadSceneAsync("GridGame");
+            yield return GridSmokeInput.Window<GridMenu>().ToCoroutine();
+            var app = Object.FindFirstObjectByType<GridUiApplication>();
+            const string keys = "GridGame.input.v1", locale = "AiNative.Language.GridGame";
+            string previous = PlayerPrefs.HasKey(keys) ? PlayerPrefs.GetString(keys) : null;
+            string language = PlayerPrefs.HasKey(locale) ? PlayerPrefs.GetString(locale) : null;
+            string active = JsonUtility.ToJson(app.Controls.Profiles.Save());
+            try
+            {
+                PlayerPrefs.SetString(keys, "broken");
+                PlayerPrefs.SetString(locale, "unsupported-locale");
+                Assert.IsFalse(app.Controls.TryReadLegacy(out _));
+                Assert.IsFalse(app.Language.TryReadLegacy(out _));
+                Assert.AreEqual(active, JsonUtility.ToJson(app.Controls.Profiles.Save()));
+                PlayerPrefs.DeleteKey(keys);
+                PlayerPrefs.DeleteKey(locale);
+                Assert.IsTrue(app.Controls.TryReadLegacy(out var missing));
+                Assert.IsNull(missing);
+                Assert.IsTrue(app.Language.TryReadLegacy(out var absent));
+                Assert.IsNull(absent);
+                PlayerPrefs.SetString(keys, active);
+                PlayerPrefs.SetString(locale, app.Language.Current);
+                Assert.IsTrue(app.Controls.TryReadLegacy(out var restored));
+                Assert.IsNotNull(restored);
+                Assert.IsTrue(app.Language.TryReadLegacy(out var current));
+                Assert.AreEqual(app.Language.Current, current);
+            }
+            finally
+            {
+                if (previous == null) { PlayerPrefs.DeleteKey(keys); } else { PlayerPrefs.SetString(keys, previous); }
+                if (language == null) { PlayerPrefs.DeleteKey(locale); } else { PlayerPrefs.SetString(locale, language); }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator MenuSavesContinuesAndSwitchesRealProfiles() => SaveAndContinue().ToCoroutine();
 
         private static async UniTask SaveAndContinue()

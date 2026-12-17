@@ -16,7 +16,6 @@ namespace AiNative.Examples.GridGame.Play
         private static readonly SaveModule<string> Bindings = Text("bindings");
         private static readonly SaveModule<string> Imported = Text("imported");
         private string _originalLanguage = "";
-        private InputPreferences _originalBindings = new InputPreferences();
         private static readonly SavePoint Settings = new SavePoint("settings", "preferences");
         internal static readonly SaveModule<byte[]> Turn = new SaveModule<byte[]>("turn", 1, SaveScope.Point,
             bytes => bytes, bytes => bytes, bytes => bytes.Length > 0);
@@ -106,8 +105,10 @@ namespace AiNative.Examples.GridGame.Play
                 bool first = !profile.Image.Blocks.ContainsKey(Imported.Key(Settings));
                 if (first && id == "default")
                 {
-                    language = _originalLanguage;
-                    next.Load(_originalBindings);
+                    if (!Language.TryReadLegacy(out var legacyLanguage) || !Controls.TryReadLegacy(out var legacyBindings))
+                    { return SaveStatus.Invalid; }
+                    language = legacyLanguage ?? _originalLanguage;
+                    if (legacyBindings != null) { next.Load(legacyBindings); }
                 }
                 bool hasLanguage = profile.Image.Blocks.ContainsKey(Locale.Key(Settings));
                 bool hasBindings = profile.Image.Blocks.ContainsKey(Bindings.Key(Settings));
@@ -119,7 +120,6 @@ namespace AiNative.Examples.GridGame.Play
                     if (prefs == null) { return SaveStatus.Invalid; }
                     next.Load(prefs);
                 }
-                Controls.ValidateEdit(next);
                 if (!first && hasBindings && hasLanguage) { return SaveStatus.Success; }
                 return await WritePreferencesAsync(profile, language, JsonUtility.ToJson(next.Save()));
             }
@@ -130,32 +130,38 @@ namespace AiNative.Examples.GridGame.Play
                 // ApplyEdit restores the old device paths on failure. No language change is visible until it succeeds.
                 InputProfiles previous = Controls.Profiles;
                 bool change = JsonUtility.ToJson(previous.Save()) != JsonUtility.ToJson(next.Save());
-                if (change) { Controls.ApplyEdit(next); }
+                if (change) { Controls.InstallProfile(next); }
                 try
                 {
                     if (!Language.Select(language)) { throw new InvalidOperationException("Language unavailable."); }
                 }
                 catch
                 {
-                    if (change) { Controls.ApplyEdit(previous); }
+                    if (change) { Controls.InstallProfile(previous); }
                     throw;
                 }
             }
             return await _saves.OpenAsync(id, Registry, prepare: PrepareAsync, install: Install);
         }
 
-        private void QueuePreferences(string language, InputPreferences input)
+        private async Task<bool> QueuePreferences(string language, InputPreferences input)
         {
-            if (Switching || Player == null) { return; }
-            _pendingPreferences = (language, JsonUtility.ToJson(input));
-            _preferenceWrite = SaveLatestAsync(_preferenceWrite, Player);
+            if (Switching || Player == null)
+            {
+                ProfileStatus = SaveStatus.Busy;
+                ProfileChanged?.Invoke();
+                return false;
+            }
+            var pending = (language, JsonUtility.ToJson(input));
+            _pendingPreferences = pending;
+            _preferenceWrite = SaveLatestAsync(_preferenceWrite, Player, pending);
+            return await _preferenceWrite == SaveStatus.Success;
         }
 
-        private async Task<SaveStatus> SaveLatestAsync(Task previous, ProfileSession session)
+        private async Task<SaveStatus> SaveLatestAsync(Task previous, ProfileSession session, (string Language, string Bindings) pending)
         {
             await previous;
             if (session != Player) { return SaveStatus.Closed; }
-            if (_pendingPreferences is not { } pending) { return SaveStatus.Success; }
             SaveStatus status;
             try { status = await WritePreferencesAsync(session, pending.Language, pending.Bindings); }
             catch (Exception error)
@@ -188,8 +194,9 @@ namespace AiNative.Examples.GridGame.Play
         internal async Task<SaveStatus> FlushPreferencesAsync()
         {
             await _preferenceWrite;
-            if (_pendingPreferences == null || Player == null) { return SaveStatus.Success; }
-            _preferenceWrite = SaveLatestAsync(_preferenceWrite, Player);
+            if (_pendingPreferences is not { } pending) { return SaveStatus.Success; }
+            if (Player == null) { return SaveStatus.Unavailable; }
+            _preferenceWrite = SaveLatestAsync(_preferenceWrite, Player, pending);
             return await _preferenceWrite;
         }
 
@@ -198,6 +205,13 @@ namespace AiNative.Examples.GridGame.Play
             if (!AtMenu || Switching || Player?.ContinuePoint == null) { return; }
             _resume = Player.ContinuePoint;
             Navigate("GridGameSingle");
+        }
+
+        private void OnSaveExitBlocked(SaveStatus status)
+        {
+            ProfileStatus = status;
+            ProfileChanged?.Invoke();
+            _current?.Board?.ReportBlockedExit(status);
         }
 
         private async Task<SaveStatus> BeforeExitAsync()

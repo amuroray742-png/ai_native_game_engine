@@ -194,3 +194,9 @@ Quick 包括架构检查、非文件存档测试和[七个固定样本](../examp
 ### 发布边界
 
 首轮基线缺少实际磁盘耗尽、目标设备挂起和终止的证据。当前 Release 按所选目标分别检查这些项目，强持久化声明还需受控断电验证。强持久化请求继续返回 UnsupportedDurability。报告明确保留这些缺项，尚不能据此批准商业发行。Windows 专项验收使用[现有授权工作流](../.github/workflows/unity.yml)的 Player 开关，托管无头 CI 只运行 Full。
+
+## 游戏提交校验与偏好回执
+
+可通过 `SaveRegistry(版本, 校验委托, 模块...)` 校验即将提交的完整镜像。计分模板对所有活动点检查最高分，普通写入和只写共享模块也要通过。低层存储仅负责完整性及原子发布。
+
+GridGame 首次导入用 `TryReadLegacy` 区分无值、合法和损坏。解析失败不标记导入完成，修正来源后可在菜单重试。`GameInput.SavePreferences()` 返回 `Task<bool>`，`RememberBindings` 委托也须返回真实写入结果。切换或服务不可用时返回失败。布局变化使用 `InstallProfile` 先准备新设备，再接管输入，安装失败保留之前的配置。

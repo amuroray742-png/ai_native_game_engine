@@ -53,7 +53,7 @@ namespace AiNative.Save.Tests
         {
             var store = new MemorySaveStore();
             var tools = new SaveConsole(store, new ScoreRecipe());
-            var session = (await ProfileSession.CreateProfileAsync(store, ScoreProgress.Registry, "player")).Session!;
+            var session = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(2, ScoreProgress.Score, ScoreProgress.Best), "player")).Session!;
             Assert.True((await session.CommitAsync(ScoreProgress.Capture(session, new SavePoint("s", "a"), 7))).Succeeded);
             Assert.True((await session.CommitAsync(session.Begin(new SavePoint("s", "b")).Set(ScoreProgress.Score, 99))).Succeeded);
             Guid baseline = session.Image.CommitId;

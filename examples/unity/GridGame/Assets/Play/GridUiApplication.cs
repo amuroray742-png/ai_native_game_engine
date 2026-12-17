@@ -137,7 +137,6 @@ namespace AiNative.Examples.GridGame.Play
 #endif
             Language = new GameLanguage(languageId);
             _originalLanguage = Language.Current;
-            _originalBindings = Controls.Profiles.Save();
             UI.Register(new UIWindowDefinition<GridMenu>("Assets/UI/GridMenu", UIRole.Page,
                 (view, assets) => new GridMenuPresenter(view, this), opaqueFullscreen: true));
             UI.Register(new UIWindowDefinition<GridRemoteView>("Assets/UI/GridRemoteView", UIRole.Hud,
@@ -165,6 +164,8 @@ namespace AiNative.Examples.GridGame.Play
                     window.Open(Language, () => { LastError = null; retry = true; });
                     if (restart) { await Core.RestartAsync(token); }
                     else { await Core.RunAsync(token); }
+                    _saves.ExitBlocked -= OnSaveExitBlocked;
+                    _saves.ExitBlocked += OnSaveExitBlocked;
                     _saves.SaveBeforeExit -= BeforeExitAsync;
                     _saves.SaveRequested -= RequestSave;
                     _saves.SaveBeforeExit += BeforeExitAsync;
@@ -172,7 +173,7 @@ namespace AiNative.Examples.GridGame.Play
                     window.Progress(75);
                     if (!LanguageProbe)
                     {
-                        Language.RememberLanguage = value => QueuePreferences(value, Controls.Profiles.Save());
+                        Language.RememberLanguage = value => _ = QueuePreferences(value, Controls.Profiles.Save());
                         Controls.RememberBindings = prefs => QueuePreferences(Language.Current, prefs);
                         var status = await SwitchAsync("default", startup: true);
                         if (status != AiNative.Save.SaveStatus.Success)

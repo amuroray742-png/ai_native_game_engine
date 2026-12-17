@@ -165,7 +165,7 @@ namespace AiNative.Save.Tools
                 { throw new InvalidDataException("Invalid continue point"); }
             }
             var candidate = previous?.Next(blocks, true) ?? new ProfileImage(target, Guid.NewGuid(), Guid.Empty, 1, blocks);
-            if (!validate(candidate))
+            if (!registry.ValidSubmission(candidate) || !validate(candidate))
             { throw new InvalidDataException("Game validation failed"); }
             return new ImportPreview(store, candidate);
         }

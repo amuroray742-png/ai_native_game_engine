@@ -129,6 +129,14 @@ namespace AiNative.Examples.PhysicsPlay
             return StartSave(Intent.Manual);
         }
 
+        internal void ReportBlockedExit(SaveStatus status)
+        {
+            if (OnlineMode || Local == null) { return; }
+            LastSaveStatus = status;
+            CanDiscard = status != SaveStatus.OutcomeUnknown && _app.Saves.Current?.UnresolvedCommit == null;
+            Changed?.Invoke();
+        }
+
         internal async Task<SaveStatus> SaveBeforeExitAsync()
         {
             await _writer;

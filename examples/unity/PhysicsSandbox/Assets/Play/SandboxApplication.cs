@@ -34,6 +34,8 @@ namespace AiNative.Examples.PhysicsPlay
         internal Task<AiNative.Save.SaveStatus> RetryOpenAsync() =>
             Saves.OpenAsync("default", SandboxFrontend.SaveModules, createIfMissing: false);
 
+        private void OnSaveExitBlocked(AiNative.Save.SaveStatus status) => _owner?.ReportBlockedExit(status);
+
         private void RequestSave() => _owner?.RequestAutoSave();
 
         private Task<AiNative.Save.SaveStatus> BeforeExitAsync() =>
@@ -123,6 +125,8 @@ namespace AiNative.Examples.PhysicsPlay
                 { await _core.RestartAsync(token); }
                 else if (!_core.IsRunning) { await _core.RunAsync(token); }
                 token.ThrowIfCancellationRequested();
+                Saves.ExitBlocked -= OnSaveExitBlocked;
+                Saves.ExitBlocked += OnSaveExitBlocked;
                 Saves.SaveRequested -= RequestSave;
                 Saves.SaveBeforeExit -= BeforeExitAsync;
                 Saves.SaveRequested += RequestSave;
