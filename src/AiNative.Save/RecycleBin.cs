@@ -12,7 +12,7 @@ namespace AiNative.Save
         internal void Rename(string displayName)
         {
             EnsureMutable();
-            _management = true;
+            _operations["@display"] = 0;
             if (string.IsNullOrWhiteSpace(displayName) || displayName.Length > 80 || displayName.Any(char.IsControl))
             {
                 Status = SaveStatus.Invalid;
@@ -28,7 +28,7 @@ namespace AiNative.Save
         private SaveChange Recycle(string target, DateTimeOffset now, int days)
         {
             EnsureMutable();
-            _management = true;
+            _operations[target + "@recycle"] = 0;
             if (days < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(days));
@@ -55,7 +55,7 @@ namespace AiNative.Save
         public SaveChange RestoreRecycled(long expiryUnixSeconds)
         {
             EnsureMutable();
-            _management = true;
+            _operations[Point.Prefix + "@restore/" + expiryUnixSeconds.ToString(CultureInfo.InvariantCulture)] = 0;
             string prefix = "trash/" + expiryUnixSeconds.ToString(CultureInfo.InvariantCulture) + "/";
             string[] keys = _blocks.Keys.Where(k => k.StartsWith(prefix + Point.Prefix, StringComparison.Ordinal)).ToArray();
             if (keys.Length == 0 || _blocks.Keys.Any(k => k.StartsWith(Point.Prefix, StringComparison.Ordinal)))
@@ -74,7 +74,7 @@ namespace AiNative.Save
         public SaveChange PurgeExpired(DateTimeOffset now)
         {
             EnsureMutable();
-            _management = true;
+            _operations["@purge"] = now.ToUnixTimeSeconds();
             RemoveExpired(now);
             return this;
         }

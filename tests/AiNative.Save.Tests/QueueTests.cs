@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Save.Storage;
+using GameClient;
 using Xunit;
 
 namespace AiNative.Save.Tests;
@@ -11,6 +12,147 @@ public sealed class QueueTests
 {
     private static readonly SaveModule<int> Score = SaveModule<int>.Json("score", 1, SaveScope.Point, n => n >= 0);
     private static readonly SavePoint Point = new("run", "a");
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ConfirmingSevenCannotAcknowledgeEight(bool resolveFirst, bool mark)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        using var release = new ManualResetEventSlim();
+        var published = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            bool lose = false;
+            var store = new FileSaveStore(dir, stage =>
+            {
+                if (lose && stage == PublishStage.Published)
+                {
+                    published.SetResult(true);
+                    release.Wait(TimeSpan.FromSeconds(10));
+                    throw new IOException();
+                }
+            });
+            var registry = ScoreProgress.Registry;
+            var session = (await ProfileSession.CreateProfileAsync(store, registry, "p")).Session!;
+            lose = true;
+            SaveRequest Submit(int score)
+            {
+                if (mark)
+                { session.MarkChanged(Point, ScoreProgress.Score); }
+                return session.RequestAutoSave(ScoreProgress.Capture(session, Point, score));
+            }
+            var seven = Submit(7);
+            await published.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var eight = Submit(8);
+            Assert.True(eight.Accepted);
+            // Queue resolution behind the first writer, or wait for the second request to fail first.
+            var resolve = resolveFirst ? session.ResolveCommitAsync(seven.Id) : null;
+            release.Set();
+            Assert.Equal(SaveStatus.OutcomeUnknown, (await seven.Completion).Status);
+            var failure = (await eight.Completion).Status;
+            Assert.Equal(resolveFirst ? SaveStatus.Conflict : SaveStatus.Busy, failure);
+            Assert.True((await (resolve ?? session.ResolveCommitAsync(seven.Id))).Succeeded);
+            Assert.Equal(7, session.Read(Point, ScoreProgress.Score));
+            Assert.Equal(failure, await session.FlushAsync());
+            Assert.Equal(failure, session.LastStatus);
+            Assert.Equal(1, session.ConsecutiveFailures);
+            Assert.True(session.IsDirty(Point, ScoreProgress.Score));
+            Assert.Contains("@continue", session.DirtyKeys);
+            Assert.Equal(failure, await session.CloseAsync());
+            lose = false;
+            if (mark)
+            {
+                Assert.True(session.DiscardFailed(Point));
+            }
+            else
+            {
+                Assert.True((await Submit(8).Completion).Succeeded);
+            }
+            Assert.Equal(SaveStatus.Success, await session.CloseAsync());
+            var reopened = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+            Assert.Equal(mark ? 7 : 8, reopened.Read(Point, ScoreProgress.Score));
+        }
+        finally
+        {
+            release.Set();
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public async Task MigrationAtAnotherPointDoesNotCompleteTheFailedTransaction()
+    {
+        var store = new MemorySaveStore();
+        var other = new SavePoint("run", "b");
+        var old = new SaveRegistry(ScoreProgress.Legacy, ScoreProgress.Best);
+        var first = (await ProfileSession.CreateProfileAsync(store, old, "p")).Session!;
+        foreach (var point in new[] { Point, other })
+        {
+            Assert.True((await first.CommitAsync(first.Begin(point).Set(ScoreProgress.Legacy, 7).Set(ScoreProgress.Best, 9))).Succeeded);
+        }
+        var session = (await ProfileSession.OpenProfileAsync(store, ScoreProgress.Registry, "p")).Session!;
+        var plan = ScoreProgress.Migration;
+        Assert.True((await session.CommitAsync((await plan.PrepareProfileAsync(session)).Candidate!.Accept())).Succeeded);
+        async Task<SaveStatus> Migrate(SavePoint point) =>
+            (await session.CommitAsync((await plan.PrepareLoadAsync(session, point)).Candidate!.Accept().ContinueHere())).Status;
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        Assert.Equal(SaveStatus.InsufficientSpace, await Migrate(Point));
+        store.BeforePublish = null;
+        Assert.Equal(SaveStatus.Success, await Migrate(other));
+        Assert.True(session.Image.Blocks.ContainsKey(ScoreProgress.Legacy.Key(Point)));
+        Assert.Equal(SaveStatus.InsufficientSpace, await session.CloseAsync());
+        Assert.Contains(Point.Prefix + "@migration", session.DirtyKeys);
+        Assert.Equal(SaveStatus.Success, await Migrate(Point));
+        Assert.Equal(SaveStatus.Success, await session.CloseAsync());
+    }
+
+    [Fact]
+    public async Task PartialWritesAndPurgeDoNotAcknowledgeAnEntireTransaction()
+    {
+        var store = new MemorySaveStore();
+        var p = (await ProfileSession.CreateProfileAsync(store, ScoreProgress.Registry, "p")).Session!;
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        p.MarkChanged(Point, ScoreProgress.Score);
+        await p.CommitAsync(ScoreProgress.Capture(p, Point, 7));
+        store.BeforePublish = null;
+        Assert.True((await p.CommitAsync(p.Begin(Point).Set(ScoreProgress.Best, 7))).Succeeded);
+        Assert.True((await p.CommitAsync(p.Begin(Point).Set(ScoreProgress.Score, 7).ContinueHere())).Succeeded);
+        Assert.Equal(SaveStatus.InsufficientSpace, await p.FlushAsync());
+        p.MarkChanged(Point, ScoreProgress.Score);
+        Assert.True(p.DiscardFailed(Point));
+        Assert.Equal(SaveStatus.Busy, await p.FlushAsync());
+        Assert.True((await p.CommitAsync(ScoreProgress.Capture(p, Point, 8))).Succeeded);
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        var now = DateTimeOffset.UtcNow;
+        await p.CommitAsync(p.Begin(Point).Recycle(now));
+        store.BeforePublish = null;
+        Assert.True((await p.CommitAsync(p.Begin(Point).PurgeExpired(now))).Succeeded);
+        Assert.Equal(SaveStatus.InsufficientSpace, await p.CloseAsync());
+        Assert.True((await p.CommitAsync(p.Begin(Point).Recycle(now))).Succeeded);
+        Assert.Equal(SaveStatus.Success, await p.CloseAsync());
+    }
+
+    [Fact]
+    public async Task DiscardingAPointDoesNotDiscardProfileChangesAndNormalDoesNotConfirmStrong()
+    {
+        var store = new MemorySaveStore();
+        var p = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(Score), "p")).Session!;
+        var point = new SavePoint("profile", "name");
+        store.BeforePublish = _ => SaveStatus.InsufficientSpace;
+        await p.RenameAsync("new");
+        await p.CommitAsync(p.Begin(point).Set(Score, 2));
+        await p.FlushAsync();
+        Assert.True(p.DiscardFailed(point));
+        Assert.Equal("@display", Assert.Single(p.DirtyKeys));
+        store.BeforePublish = null;
+        Assert.True((await p.RenameAsync("new")).Succeeded);
+        await p.CommitAsync(p.Begin(point).Set(Score, 2), durability: Durability.Strong);
+        Assert.True((await p.CommitAsync(p.Begin(point).Set(Score, 3))).Succeeded);
+        Assert.Equal(SaveStatus.UnsupportedDurability, await p.CloseAsync());
+    }
 
     [Fact]
     public async Task LostReceiptBlocksWritesUntilVerified()

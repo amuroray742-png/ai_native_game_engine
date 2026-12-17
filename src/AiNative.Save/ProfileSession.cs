@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -141,7 +142,7 @@ namespace AiNative.Save
             lock (_versions)
             {
                 _saved.TryGetValue(key, out long saved);
-                return _failed.ContainsKey(key) || Version(key) != saved;
+                return _failed.Any(f => f.Keys.ContainsKey(key)) || Version(key) != saved;
             }
         }
 

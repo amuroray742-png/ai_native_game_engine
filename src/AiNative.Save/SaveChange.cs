@@ -12,10 +12,13 @@ namespace AiNative.Save
         internal ProfileSession Owner { get; }
         internal ProfileImage Baseline { get; }
         public SavePoint Point { get; }
-        internal bool Mergeable => !_continue && !_backup && !_management && Captured.Count > 0;
+        internal bool Mergeable => !_continue && !_backup && !Management && Captured.Count > 0;
         private readonly bool _profileOnly;
         private readonly MigrationPlan? _plan;
-        private bool _management;
+        private readonly Dictionary<string, long> _operations = new Dictionary<string, long>();
+        internal string Target => _profileOnly || _operations.ContainsKey("@display") ? "@profile" :
+            _operations.ContainsKey("points/" + Point.Slot + "/@recycle") ? "points/" + Point.Slot + "/" : Point.Prefix;
+        private bool Management => _operations.Count != 0;
         internal bool Sealed { get; private set; }
         internal SaveStatus Status { get; private set; } = SaveStatus.Success;
         private bool _described;
@@ -75,11 +78,11 @@ namespace AiNative.Save
             EnsureMutable();
             Sealed = true;
             bool edits = _continue || _described || Captured.Count != 0;
-            if ((_management && (edits || _plan != null)) || (_profileOnly && edits))
+            if ((Management && (edits || _plan != null)) || (_profileOnly && edits))
             {
                 Status = SaveStatus.Invalid;
             }
-            if (_profileOnly || _management)
+            if (_profileOnly || Management)
             {
                 return CheckFinalImage();
             }
@@ -121,7 +124,7 @@ namespace AiNative.Save
 
         private ProfileImage CheckFinalImage()
         {
-            if (!_management && Baseline.Revision % 10 == 0)
+            if (!Management && Baseline.Revision % 10 == 0)
             {
                 RemoveExpired(DateTimeOffset.UtcNow);
             }
@@ -133,20 +136,30 @@ namespace AiNative.Save
             return image;
         }
 
-        internal IEnumerable<string> PendingKeys()
+        internal Dictionary<string, long> PendingKeys()
         {
-            foreach (string key in Captured.Keys)
+            var keys = new Dictionary<string, long>(Captured);
+            foreach (var operation in _operations)
             {
-                yield return key;
+                keys.Add(operation.Key, operation.Value);
+            }
+            if (_backup)
+            {
+                keys.Add(_profileOnly ? "@profile-migration" : Point.Prefix + "@migration", 0);
             }
             if (_continue)
             {
-                yield return "@continue";
+                keys.Add("@continue", 0);
             }
-            if (Captured.Count == 0 && !_continue)
+            if (_described && !Captured.Keys.Any(k => k.StartsWith(Point.Prefix, StringComparison.Ordinal)))
             {
-                yield return Point.Prefix + "@transaction";
+                keys.Add(Point.Prefix + "@summary", 0);
             }
+            if (keys.Count == 0)
+            {
+                keys.Add(Point.Prefix + "@transaction", 0);
+            }
+            return keys;
         }
 
         private void EnsureMutable()
