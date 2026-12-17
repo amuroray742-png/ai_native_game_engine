@@ -100,6 +100,8 @@ public sealed class QueueTests
             (await session.CommitAsync((await plan.PrepareLoadAsync(session, point)).Candidate!.Accept().ContinueHere())).Status;
         store.BeforePublish = _ => SaveStatus.InsufficientSpace;
         Assert.Equal(SaveStatus.InsufficientSpace, await Migrate(Point));
+        await session.FlushAsync();
+        Assert.Equal(SaveStatus.Busy, await session.SkipPositionAsync(Point));
         store.BeforePublish = null;
         Assert.Equal(SaveStatus.Success, await Migrate(other));
         Assert.True(session.Image.Blocks.ContainsKey(ScoreProgress.Legacy.Key(Point)));

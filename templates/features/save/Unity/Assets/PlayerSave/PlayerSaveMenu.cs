@@ -405,12 +405,19 @@ namespace GameClient
             var session = service.Current;
             var pending = pendingPosition;
             if (pending == null || pendingId.HasValue || session == null) { return "Retry pending save first"; }
+            if (pending.Migrated)
+            {
+                if (await Ask("Discard uncommitted upgrade and position?", abandonUpgrade: true) != Decision.Discard || this == null)
+                { return "Kept pending upgrade"; }
+                if (pending != pendingPosition || session != service.Current || !session.DiscardFailed(pending.Point))
+                { return "Retry pending save first"; }
+            }
             var result = await session.SkipPositionAsync(pending.Point);
             if (this == null || session != service.Current || pendingPosition != pending) { return "Session changed"; }
             if (result != SaveStatus.Success) { return result.ToString(); }
             pendingPosition = null;
             slot = session.NewSlot();
-            requested = true;
+            requested = false;
             return "Kept this game. Continue position unchanged.";
         }
 
