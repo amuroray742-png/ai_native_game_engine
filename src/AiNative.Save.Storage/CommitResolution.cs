@@ -8,9 +8,26 @@ namespace AiNative.Save.Storage
 {
     public sealed partial class FileSaveStore : ICommitResolutionStore
     {
+        private static readonly string[] ProtocolNames =
+            { "pending", "publishing", "verified", "unpublished", "creating", "paired", "head-0", "head-1", "lease" };
+
+        private static void ValidateNames(string dir)
+        {
+            foreach (var path in Directory.EnumerateFileSystemEntries(dir))
+            {
+                string name = Path.GetFileName(path);
+                if (name.Length == 64)
+                { continue; }
+                if (ProtocolNames.Contains(name, StringComparer.OrdinalIgnoreCase) &&
+                    (!ProtocolNames.Contains(name, StringComparer.Ordinal) || Directory.Exists(path)))
+                { throw new InvalidDataException("Unexpected save protocol entry: " + name); }
+            }
+        }
+
         private static string? Unresolved(string dir)
         {
             // 枚举失败要上报，不能把权限错误解释为没有待核对的提交。
+            ValidateNames(dir);
             string[] paths = Directory.EnumerateFiles(dir, "p*")
                 .Where(path => Path.GetFileName(path) is "publishing" or "pending").ToArray();
             if (paths.Length > 1)

@@ -48,6 +48,86 @@ public sealed partial class StorageTests
         Path.Combine(Folder, Convert.ToHexString(SHA256.HashData(Score.Encode(score).CopyBytes())));
 
     [Fact]
+    public void InterruptedFirstMegabyteReusesVerifiedBlocksUnderOriginalBudget()
+    {
+        var policy = new StoragePolicy(maximumBytes: 1572864);
+        var first = new FileSaveStore(_root, stage =>
+        {
+            if (stage == PublishStage.BlocksWritten)
+            { throw new IOException(); }
+        }, policy: policy);
+        var raw = new ProfileImage("p", Guid.NewGuid(), Guid.Empty, 1,
+            new System.Collections.Generic.Dictionary<string, SaveBlock> { ["shared/data"] = new SaveBlock(1, new byte[1048576]) });
+        Assert.Equal(SaveStatus.Unavailable, first.Publish(raw, Durability.Normal, default).Status);
+        var store = new FileSaveStore(_root, policy: policy);
+        Assert.Equal(SaveStatus.NotFound, store.Read("p").Status);
+        Assert.True(store.Publish(raw, Durability.Normal, default).Succeeded);
+        Assert.Equal(raw.CommitId, store.Read("p").CommitId);
+        Assert.True(store.WrittenBytes < 4096);
+    }
+
+    [Fact]
+    public async Task UnexpectedCaseCannotBypassThePendingReceipt()
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, 7);
+        var failed = new FileSaveStore(_root, stage =>
+        {
+            if (stage == PublishStage.Published)
+            { throw new IOException(); }
+        });
+        var next = session.Image.Next(session.Image.Blocks);
+        Assert.Equal(SaveStatus.OutcomeUnknown, failed.Publish(next, Durability.Normal, default).Status);
+        string temporary = Path.Combine(Folder, "moving");
+        File.Move(Path.Combine(Folder, "pending"), temporary);
+        File.Move(temporary, Path.Combine(Folder, "PENDING"));
+        Assert.Throws<InvalidDataException>(() => store.PendingCommit("p"));
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        Assert.Equal(SaveStatus.Corrupt, store.Publish(next.Next(next.Blocks), Durability.Normal, default).Status);
+        Assert.Throws<InvalidDataException>(() => store.Collect("p"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MisplacedHeadCannotBeOverwritten(bool pair)
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, pair ? new[] { 7, 8 } : Array.Empty<int>());
+        var zero = Path.Combine(Folder, "head-0");
+        var one = Path.Combine(Folder, "head-1");
+        File.Move(one, one + ".swap");
+        if (pair)
+        { File.Move(zero, one); }
+        File.Move(one + ".swap", zero);
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        Assert.Equal(SaveStatus.Corrupt, (await session.CommitAsync(session.Begin(Point).Set(Score, 9))).Status);
+    }
+
+    [Fact]
+    public async Task DivergentHeadsBlockNormalAccessButBothSourcesCanBeInspected()
+    {
+        var store = new FileSaveStore(_root);
+        var left = await WriteScores(store, 7, 8, 9);
+        var other = Path.Combine(_root, "other");
+        var right = await WriteScores(new FileSaveStore(other), 11, 22);
+        foreach (string file in Directory.GetFiles(Path.Combine(other, "profile-p")))
+        {
+            string name = Path.GetFileName(file);
+            if (name == "head-1" || name.Length == 64)
+            { File.Copy(file, Path.Combine(Folder, name), true); }
+        }
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        Assert.Equal(SaveStatus.Corrupt, (await left.CommitAsync(left.Begin(Point).Set(Score, 10))).Status);
+        Assert.Throws<InvalidDataException>(() => store.Collect("p"));
+        var sources = store.InspectRecovery("p");
+        Assert.Contains(sources, o => o.Image.CommitId == left.Image.CommitId);
+        var chosen = sources.Single(o => o.Image.CommitId == right.Image.CommitId);
+        Assert.True(store.RestoreConfirmed(chosen).Succeeded);
+        Assert.Equal(22, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
+    }
+
+    [Fact]
     public async Task PreferVerifiedFirstSaveOverEmptyInitialization()
     {
         var store = new FileSaveStore(_root);

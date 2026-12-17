@@ -111,17 +111,35 @@ namespace AiNative.Save.Storage
                 write ? FileAccess.ReadWrite : FileAccess.Read, write ? FileShare.None : FileShare.Read);
         }
 
+        private static bool IsParent(SaveManifest later, SaveManifest earlier) =>
+            later.Previous == earlier.Hash && later.ParentId == earlier.CommitId && later.Revision - 1 == earlier.Revision;
+
         private static SaveManifest? Current(string dir, string profileId)
         {
             SaveManifest? current = null;
             string[] heads = Heads(dir).ToArray();
+            bool wrongIndex = false;
+            bool identicalPair = false;
             foreach (string path in heads)
             {
                 SaveManifest manifest = ReadHead(path, dir, profileId);
-                if (current == null || manifest.Revision > current.Revision)
+                wrongIndex |= Path.GetFileName(path) != "head-" + manifest.Revision % 2;
+                identicalPair = current?.Hash == manifest.Hash;
+                if (current != null && current.Hash != manifest.Hash)
                 {
-                    current = manifest;
+                    var later = current.Revision > manifest.Revision ? current : manifest;
+                    var earlier = later == current ? manifest : current;
+                    if (!IsParent(later, earlier))
+                    {
+                        throw new InvalidDataException("Divergent published heads require explicit recovery.");
+                    }
                 }
+                if (current == null || manifest.Revision > current.Revision)
+                { current = manifest; }
+            }
+            if (wrongIndex && !identicalPair)
+            {
+                throw new InvalidDataException("Misplaced published head.");
             }
             if (heads.Length < 2 && (current?.Revision > 1 || File.Exists(Path.Combine(dir, "paired"))))
             {
@@ -178,6 +196,17 @@ namespace AiNative.Save.Storage
                 }
                 cancellation.ThrowIfCancellationRequested();
                 long required = Estimate(candidate, parent?.Open(dir));
+                if (parent == null && File.Exists(Path.Combine(dir, "creating")))
+                {
+                    // Under the exclusive lease, count only verified reusable content from an interrupted creation.
+                    foreach (var block in candidate.Blocks.Values)
+                    {
+                        string blockHash = SaveManifest.Digest(block.CopyBytes());
+                        string path = Path.Combine(dir, blockHash);
+                        if (File.Exists(path) && SaveManifest.Digest(File.ReadAllBytes(path)) == blockHash)
+                        { required -= block.Size; }
+                    }
+                }
                 SaveManifest? backup = candidate.RequiresBackup ? parent : null;
                 if (!EnsureSpace(dir, required, backup, parent))
                 {
