@@ -124,7 +124,7 @@ namespace AiNative.Save.Tools
             {
                 var target = new ProfileImage(SaveId.Check(Text(input, "target")), Guid.NewGuid(), Guid.Empty, 1, source.Blocks);
                 var copy = _sandbox.Publish(target, Durability.Normal, CancellationToken.None);
-                return copy.Succeeded ? Reply(new { baseline = copy.CommitId }) : Error(copy.Status.ToString());
+                return copy.Succeeded ? Reply(new { baseline = copy.CommitId }) : Failure(copy, target, Array.Empty<JsonElement>());
             }
             if (op is "construct" or "preview" or "apply")
             {

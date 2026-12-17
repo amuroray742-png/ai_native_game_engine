@@ -37,6 +37,13 @@ namespace AiNative.Save.Tests
                 }
                 Assert.Null(files.PendingCommit("p"));
                 Assert.Equal(commit, files.Read("p").CommitId);
+                tools = new SaveConsole(files, new ScoreRecipe());
+                var copy = await Send(new { op = "copy", profile = "p", target = "copy" });
+                Assert.Equal("copy", copy.GetProperty("profile").GetString());
+                commit = copy.GetProperty("commit").GetGuid();
+                Assert.Equal(commit, files.PendingCommit("copy"));
+                await Send(new { op = "resolve", profile = "copy", commit });
+                Assert.Null(files.PendingCommit("copy"));
             }
             finally { System.IO.Directory.Delete(root, true); }
         }
