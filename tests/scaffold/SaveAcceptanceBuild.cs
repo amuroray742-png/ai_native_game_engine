@@ -23,9 +23,8 @@ public static class SaveAcceptanceBuild
         string original = PlayerSettings.productName;
         try
         {
-            // Launch the ordinary binary without any test code or shared save root.
-            if (Environment.GetEnvironmentVariable("AINATIVE_SAVE_BUILD") == "ordinary")
-            { PlayerSettings.productName = "SaveSmoke-" + Guid.NewGuid().ToString("N"); }
+            string prefix = options.extraScriptingDefines.Length == 0 ? "SaveSmoke-" : "SaveProbe-";
+            PlayerSettings.productName = prefix + Guid.NewGuid().ToString("N");
             BuildReport report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != BuildResult.Succeeded) { throw new InvalidOperationException("Acceptance build failed."); }
             string directory = Path.GetDirectoryName(options.locationPathName);

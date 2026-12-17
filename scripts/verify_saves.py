@@ -9,7 +9,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 from verify_save_history import verify as verify_history
-from save_release import TARGETS, assess, revision
+from save_release import TARGETS, assess, revision, source_inputs, input_digest
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +74,8 @@ def run(args):
         return not result.returncode
 
     try:
+        if args.level == "Release":
+            report["inputs"] = input_digest(source_inputs(ROOT))
         check("architecture", [sys.executable, "scripts/check_architecture.py"])
         check("references", [sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-p", "test_check_architecture.py"])
         if not args.no_build:
@@ -121,7 +123,7 @@ def run(args):
             report["tests"]["history"] = verify_history(output / "history", RUNNER)
         if args.level == "Release":
             assess(report, args.player_project, args.target, args.durability, args.device_evidence)
-            if revision(ROOT) != report["commit"]:
+            if revision(ROOT) != report["commit"] or report["inputs"] != input_digest(source_inputs(ROOT)):
                 report["failures"].append("Framework revision changed during verification")
         else:
             report["skipped"].append("Release platform evidence")

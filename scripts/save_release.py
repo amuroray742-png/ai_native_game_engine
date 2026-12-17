@@ -14,7 +14,7 @@ EDITOR_CASES = {"LaunchWithReload", "LaunchWithoutReload", "FailedOpenStillConsu
 PLAYER_HITS = {"upgrade": ["Load A", "Add point", "Save A"], "restart": ["Continue", "Load B"],
                "locked": ["Add point", "Cancel exit", "Retry"], "timing": []}
 TARGETS = ("windows-x64", "macos-arm64", "linux-x64", "android", "ios")
-REQUIRED = ("framework.txt", "editor.xml", "timing.json", "upgrade.log", "restart.log", "locked.log", "timing.log",
+REQUIRED = ("inputs.json", "isolation.json", "framework.txt", "editor.xml", "timing.json", "upgrade.log", "restart.log", "locked.log", "timing.log",
             "ordinary/assemblies.txt", "acceptance/assemblies.txt", "ordinary/launch.log",
             "ordinary/manifest.json", "ordinary/head-1", "ordinary/build.json", "acceptance/build.json")
 
@@ -28,6 +28,42 @@ def revision(folder):
     return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=folder, text=True).strip()
 
 
+PROBES = {"Editor/SaveAcceptanceBuild.cs", "Editor/SaveEditorProbe/SaveEditorProbe.cs",
+          "Editor/SaveEditorProbe/SaveEditorProbe.asmdef", "PlayerSave/SaveTiming.cs", "PlayerSave/SaveSample.cs",
+          "PlayerSave/SaveSampleCodec.cs", "PlayerSave/SavePlayerProbe.cs"}
+
+
+PROJECT_FILES = ("Packages/manifest.json", "Packages/packages-lock.json", "ProjectSettings/ProjectVersion.txt",
+                 "ProjectSettings/EditorBuildSettings.asset")
+
+
+def source_inputs(root, *, unity_import=False):
+    changes = subprocess.check_output(["git", "status", "--porcelain", "-z", "--untracked-files=all"], cwd=root)
+    for change in changes.split(b"\0"):
+        # Unity creates this sidecar when importing the local package.
+        if change and not (unity_import and change == b"?? packages/com.ainative.unitycore.save/package.json.meta"):
+            raise ValueError("Clean checkout required for release evidence: " + change.decode(errors="replace"))
+    paths = ["src", "packages", "templates", "tests/scaffold", "examples/data/save-history",
+             "scripts/*save*.py", "scripts/game*.py", "scripts/new_game.py", "scripts/prepare_game.py",
+             "examples/data/save-cases.jsonl", "examples/AiNative.Examples.Runner", "tests/AiNative.Save.Tests",
+             "global.json", "Directory.Build.props", "Directory.Packages.props"]
+    names = subprocess.check_output(["git", "ls-files", "-z", "--", *paths], cwd=root).decode().split("\0")
+    return {name: digest(root / name) for name in names if name}
+
+
+def project_inputs(project):
+    assets = project / "Unity/Assets"
+    files = {path.relative_to(assets).as_posix(): digest(path) for path in sorted(assets.rglob("*"))
+             if path.suffix in (".asmdef", ".cs", ".dll", ".unity", ".rsp")}
+    for name in PROJECT_FILES:
+        files["Unity/" + name] = digest(project / "Unity" / name)
+    return files
+
+
+def input_digest(inputs):
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+
+
 def timing_report(folder):
     timing = json.loads((folder / "timing.json").read_bytes())
     measured = [json.loads(line[10:]) for line in (folder / "timing.log").read_text(errors="replace").splitlines()
@@ -36,8 +72,14 @@ def timing_report(folder):
         raise ValueError("Timing rows must match Player output")
     if [item["mode"] for item in timing] != ["full", "incremental"] or any(item["samples"] != 200 for item in timing):
         raise ValueError("Invalid timings")
-    for item in timing:
-        for key in ("captureMs", "endToEndMs", "applyMs", "captureAllocationBytes"):
+    scale = [json.loads(line[11:]) for line in (folder / "timing.log").read_text(errors="replace").splitlines()
+             if line.startswith("SAVE_SCALE ")]
+    if ([item["points"] for item in scale] != [1, 8, 32, 64] or
+            any(item["samples"] != 40 or item["bytesPerPoint"] != 262144 for item in scale)):
+        raise ValueError("Missing point scale measurements")
+    for item in timing + scale:
+        durations = ("publishMs",) if item in scale else ("endToEndMs", "applyMs")
+        for key in ("captureMs", "captureAllocationBytes", *durations):
             values = item[key]
             if (not isinstance(values, list) or len(values) != 3 or
                     any(type(x) not in (float, int) or not math.isfinite(x) for x in values) or sorted(values) != values):
@@ -49,9 +91,11 @@ def timing_report(folder):
         for key in ("queueDepth", "writeBytes", "sampledManagedPeakBytes"):
             if type(item[key]) is not int or item[key] < 0 or (key != "queueDepth" and not item[key]):
                 raise ValueError("Invalid counter " + key)
+        if item in scale:
+            continue
         item["withinObservationTargets"] = (item["captureMs"][1] <= 2 and item["applyMs"][1] <= 2
                                             and item["endToEndMs"][1] <= 250)
-    return timing
+    return timing, scale
 
 
 def player_report(project):
@@ -65,9 +109,29 @@ def player_report(project):
     sha = (folder / "framework.txt").read_text(encoding="ascii").strip()
     if not re.fullmatch("[a-f0-9]{40}", sha) or (not archived and revision(project / "Framework") != sha):
         raise ValueError("Framework revision does not match the tested source")
-    cases = ET.parse(folder / "editor.xml").findall(".//test-case")
-    if not EDITOR_CASES <= {c.get("name") for c in cases if c.get("result") == "Passed"}:
-        raise ValueError("Missing Editor launch evidence")
+    inputs = json.loads((folder / "inputs.json").read_bytes())
+    if not archived and (source_inputs(project / "Framework", unity_import=True) != inputs["source"] or
+                         project_inputs(project) != inputs["project"]):
+        raise ValueError("Changed Framework or generated Player inputs")
+    if (any("Unity/" + name not in inputs["project"] for name in PROJECT_FILES) or
+            any(not re.fullmatch("[0-9a-f]{64}", value) for files in (inputs["source"], inputs["project"])
+                for value in files.values())):
+        raise ValueError("Incomplete or malformed project input fingerprints")
+    for path in PROBES:
+        if inputs["project"][path] != inputs["source"]["tests/scaffold/" + path.split("/")[-1]]:
+            raise ValueError("Wrong probe source: " + path)
+    isolation = json.loads((folder / "isolation.json").read_bytes())
+    product = isolation["acceptance"]
+    if (not re.fullmatch("SaveProbe-[a-f0-9]{32}", product) or
+            not re.fullmatch("SaveSmoke-[a-f0-9]{32}", isolation["ordinary"]) or
+            isolation["protectedPhases"] != list(PLAYER_HITS)):
+        raise ValueError("Incomplete root isolation evidence")
+    editor = ET.parse(folder / "editor.xml").getroot()
+    cases = editor.findall(".//test-case")
+    if (editor.get("result") != "Passed" or editor.get("failed") != "0" or
+            any(c.get("result") != "Passed" for c in cases) or
+            sorted(c.get("name") for c in cases) != sorted(EDITOR_CASES)):
+        raise ValueError("Missing or failed Editor launch evidence")
     identities = {}
     for build in ("ordinary", "acceptance"):
         inventory = folder / build / "assemblies.txt"
@@ -76,10 +140,15 @@ def player_report(project):
             raise ValueError("Player assembly isolation")
         result = json.loads((folder / build / "build.json").read_bytes())
         if (result["revision"] != sha or result["kind"] != build or result["target"] != "windows-x64"
+                or result["inputs"] != digest(folder / "inputs.json") or result["product"] != isolation[build]
                 or result["probe"] is not (build == "acceptance")
                 or result["inventory"] != digest(inventory) or not re.fullmatch("[0-9a-f]{64}", result["assembly"])
                 or not re.fullmatch("[0-9a-f]{64}", result["executable"])):
             raise ValueError("Wrong build identity for " + build)
+        if not re.fullmatch("[0-9a-f]{64}", result["settings"]):
+            raise ValueError("Missing Player settings")
+        if not archived and build == "acceptance" and result["settings"] != digest(project / "Unity/ProjectSettings/ProjectSettings.asset"):
+            raise ValueError("Changed Player settings")
         if not archived and (result["assembly"] != digest(folder / build / "GameAssembly.dll")
                              or result["executable"] != digest(folder / build / "Game.exe")):
             raise ValueError("Changed Player binaries")
@@ -97,26 +166,37 @@ def player_report(project):
         raise ValueError("Ordinary Player startup or initial profile failed")
     for phase, expected in PLAYER_HITS.items():
         text = (folder / f"{phase}.log").read_text(errors="replace")
-        if ("SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text or
-                [line[9:] for line in text.splitlines() if line.startswith("SAVE_HIT ")] != expected):
+        lines = text.splitlines()
+        if (lines.count("SAVE_ROOT " + product + " saves/acceptance") != 1 or
+                lines.count("SAVE_OK " + phase) != 1 or lines.count("SAVE_CODEC_OK") != 1 or
+                [line[9:] for line in lines if line.startswith("SAVE_HIT ")] != expected):
             raise ValueError("Missing Player evidence for " + phase)
-        if phase == "upgrade" and "SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json") not in text:
+        if phase == "upgrade" and "SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json") not in lines:
             raise ValueError("Player used a different historical sample")
+    timing, scale = timing_report(folder)
     return {"revision": sha, "modes": ["reload-on", "reload-off"], "builds": list(identities),
-            "assemblies": identities, "ordinaryCommit": commit["id"], "timing": timing_report(folder)}
+            "inputs": input_digest(inputs["source"]), "isolation": isolation,
+            "assemblies": identities, "ordinaryCommit": commit["id"], "timing": timing, "scale": scale}
+
+
+def commit_id(text):
+    value = uuid.UUID(text)
+    if not value.int:
+        raise ValueError("Empty commit ID")
+    return value
 
 
 def check_observation(name, record):
     if name in ("suspend", "terminate", "power-loss"):
-        if (not uuid.UUID(record["acknowledged"]).int or record["reopened"] != record["acknowledged"]
+        if (commit_id(record["reopened"]) != commit_id(record["acknowledged"])
                 or record["awards"] != 1 or type(record["awards"]) is not int):
             raise ValueError("Progress or reward mismatch for " + name)
         if name == "power-loss" and record["durability"] != "Strong":
             raise ValueError("Power-loss evidence must use Strong")
     elif name == "disk-full":
         if (record["status"] != "InsufficientSpace" or record["injected"] is not False
-                or not uuid.UUID(record["before"]).int or record["reopened"] != record["before"]
-                or not uuid.UUID(record["retry"]).int or record["retry"] == record["before"]):
+                or commit_id(record["reopened"]) != commit_id(record["before"])
+                or commit_id(record["retry"]) == commit_id(record["before"])):
             raise ValueError("Expected a real full volume, intact original and successful retry")
     elif name == "player":
         if (record["ordinaryStarted"] is not True or record["toolsPresent"] is not False
@@ -167,9 +247,14 @@ def assess(report, project, targets, durability, devices):
         report["windowsPlayer"] = evidence
         if evidence["revision"] != report["commit"]:
             report["unverified"].append("Windows Player tested at a different revision")
+        elif evidence["inputs"] != report["inputs"]:
+            raise ValueError("Player source inputs differ from the release checkout")
         for row in evidence["timing"]:
             if not row["withinObservationTargets"]:
                 report.setdefault("performanceWarnings", []).append("Windows P95 observation target exceeded for " + row["mode"])
+        for row in evidence["scale"]:
+            if row["captureMs"][1] > 2 or row["publishMs"][1] > 250:
+                report.setdefault("performanceWarnings", []).append(f"Windows P95 observation target exceeded at {row['points']} points")
         if any(row["captureAllocationBytes"] is None for row in evidence["timing"]):
             report["deviceEvidence"]["windows-benchmark"] = device_records(
                 devices, report, "windows-x64", ["allocation"], None)

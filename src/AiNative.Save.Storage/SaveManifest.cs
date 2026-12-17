@@ -82,6 +82,21 @@ namespace AiNative.Save.Storage
             return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
         }
 
+        // Verification during publication does not need to materialize a second ProfileImage.
+        internal static void VerifyFile(string path, string hash)
+        {
+            using var stream = File.OpenRead(path);
+            using SHA256 sha = SHA256.Create();
+            if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") != hash)
+            { throw new InvalidDataException(); }
+        }
+
+        internal void VerifyBlocks(string directory)
+        {
+            foreach (var block in _blocks.Values)
+            { VerifyFile(Path.Combine(directory, block.Hash), block.Hash); }
+        }
+
         internal static string CheckedHash(string key)
         {
             if (key.Length != 64 || !Array.TrueForAll(key.ToCharArray(), Uri.IsHexDigit))

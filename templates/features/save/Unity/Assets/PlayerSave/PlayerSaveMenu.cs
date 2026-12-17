@@ -44,7 +44,11 @@ namespace GameClient
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Register()
         {
+#if AINATIVE_SAVE_ACCEPTANCE
+            var saves = new SaveService("acceptance");
+#else
             var saves = new SaveService("game");
+#endif
 #if UNITY_EDITOR
             const string key = "AiNative.Save.Start.game";
             string[] launch = UnityEditor.SessionState.GetString(key, "").Split('/');
