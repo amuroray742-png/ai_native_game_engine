@@ -148,6 +148,8 @@ namespace AiNative.Save.Tools
             var blocks = new Dictionary<string, SaveBlock>(imported);
             if (prefix.Length > 0 && previous != null)
             {
+                if (!registry.HasCurrentProfileStructure(previous))
+                { throw new InvalidDataException("Migrate the target profile before partial import"); }
                 foreach (var pair in previous.Blocks)
                 {
                     if (!pair.Key.StartsWith(prefix, StringComparison.Ordinal))

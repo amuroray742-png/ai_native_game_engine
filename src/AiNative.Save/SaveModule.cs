@@ -109,6 +109,8 @@ namespace AiNative.Save
             return AcceptsBlocks(image.Blocks);
         }
 
+        public bool HasCurrentProfileStructure(ProfileImage image) => ProfileVersion(image.Blocks) == StructureVersion;
+
         internal int ProfileVersion(IReadOnlyDictionary<string, SaveBlock> blocks)
         {
             if (blocks.TryGetValue("@schema", out var schema))

@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using AiNative.Save.Tools;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -38,10 +39,15 @@ public sealed class MigrationTests
         Assert.True((await named.CommitAsync(named.Begin(A).Set(Score, 3))).Succeeded);
         blocks[Wallet.Key(A)] = Wallet.Encode(1);
         var old = await Legacy("old");
+        var pack = SavePackage.Export(named.Image, "game", "a", "p");
+        Assert.Throws<System.IO.InvalidDataException>(() => SavePackage.Preview(pack, "game", store, "old", registry, _ => true));
+        Assert.Equal(old.Image.CommitId, store.Read("old").CommitId);
         var candidate = (await plan.PrepareProfileAsync(old)).Candidate!;
         Assert.True(candidate.Migrated);
         Assert.True((await old.CommitAsync(candidate.Accept())).Succeeded);
         Assert.Equal(100, old.Read(A, Wallet));
+        Assert.True(SavePackage.Preview(pack, "game", store, "old", registry, _ => true).Apply(true).Succeeded);
+        Assert.Equal(100, Wallet.Decode(store.Read("old").Image!.Blocks[Wallet.Key(A)]));
         Assert.False((await plan.PrepareProfileAsync(old)).Candidate!.Migrated);
     }
 
