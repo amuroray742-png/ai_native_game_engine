@@ -87,8 +87,15 @@ namespace AiNative.Save
         }
 
         public int TargetVersion => _target;
+        public bool HasProfileStep(int from) => _profileSteps.ContainsKey(from);
         public bool HasStructureStep(int from) => _structure.ContainsKey(from);
         public bool HasModuleStep(SaveModule module, int from) => _steps.ContainsKey((module, from));
+
+        private static void Unchanged(MigrationDraft draft) { }
+        public MigrationPlan KeepProfile(int from) => RestructureProfile(from, Unchanged);
+        public MigrationPlan KeepPoints(int from) => Restructure(from, Unchanged);
+        public bool ChangesProfile(int from) => _profileSteps.TryGetValue(from, out var step) && step != Unchanged;
+        public bool ChangesPoints(int from) => _structure.TryGetValue(from, out var step) && step != Unchanged;
 
         public MigrationPlan Restructure(int from, Action<MigrationDraft> transform)
         {
@@ -152,7 +159,17 @@ namespace AiNative.Save
                     {
                         step(draft);
                     }
+                    else if (draft.Blocks.Keys.Any(SaveRegistry.IsProfileData) ||
+                        session.Registry.Modules.Any(m => m.Scope != SaveScope.Point))
+                    {
+                        return Incompatible("profile structure " + v);
+                    }
                     draft.Advance(v + 1);
+                }
+                if (_validateProfile == null && source.Blocks.Keys.Any(k => SaveRegistry.IsProfileData(k) && !draft.Blocks.ContainsKey(k)) &&
+                    !draft.Blocks.Keys.Any(k => SaveRegistry.IsProfileData(k) && !source.Blocks.ContainsKey(k)))
+                {
+                    return Incompatible("profile removal without replacement requires validation");
                 }
                 string? missing = UpgradeModules(session.Registry, draft, point, true, cancellation);
                 if (missing != null)
@@ -181,6 +198,10 @@ namespace AiNative.Save
                     {
                         draft.Blocks[point.Prefix + "@summary"] = new SaveBlock(1, Array.Empty<byte>());
                     }
+                }
+                if (!session.Registry.AcceptsBlocks(draft.Blocks))
+                {
+                    return Incompatible("unexpected migration output");
                 }
                 draft.Freeze();
                 foreach (SaveModule module in session.Registry.Modules)

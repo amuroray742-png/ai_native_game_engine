@@ -22,7 +22,9 @@
 
 ## 14 档案与点分别迁移
 
-用 `RestructureProfile` 转换共享数据和偏好，每个档案结构版本只执行一次。`PrepareProfileAsync` 可以单独准备没有进度点的档案，候选的 `Migrated` 为真时提交 `Accept()`。普通读档也先准备档案，再运行所选点的 `Restructure`。点级步骤不能直接改共享数据，跨点补偿须通过 `CompensateOnce` 使用稳定领取标识。档案级校验使用 `validateProfile`。
+用 `RestructureProfile` 转换共享数据和偏好，每个档案结构版本只执行一次。`PrepareProfileAsync` 可以单独准备没有进度点的档案，候选的 `Migrated` 为真时提交 `Accept()`。普通读档也先准备档案，再运行所选点的 `Restructure`。点级步骤不能直接改共享数据，跨点补偿须通过 `CompensateOnce` 使用稳定领取标识。档案级校验使用 `validateProfile`。来源档案或目标注册表有共享数据或偏好时，每个版本都要给出档案步骤。仅点结构变化时显式注册 `KeepProfile(from)`，仅档案结构变化且仍有点数据时注册 `KeepPoints(from)`。删除档案数据且没有新增档案键时，必须通过显式档案校验。具体的必填字段、余额守恒和引用由游戏校验器验证。当前版本遇到未注册或归属不符的模块会拒绝打开。旧点和回收站按各自版本判断，迁移后的当前层不能残留旧模块。
+
+若 V2 已错误提升版本且仍含 `oldbalance`，应发布 V3，在 1→2 和 2→3 档案步骤中都使用 `d.RenameProfileModule(oldBalance, balance)`。只存在旧值时原值转入新模块，只存在新值或都没有时保持原状。两者并存返回 `Invalid`，保留原档，需依据游戏流水另行裁定。先在副本预演，再经正常迁移提交保护原件。[文件存储回归](../tests/AiNative.Save.Tests/StorageTests.cs)覆盖四种组合及重开。
 
 ## 15 恢复与最终验证
 

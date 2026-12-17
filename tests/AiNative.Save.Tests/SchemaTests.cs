@@ -30,6 +30,30 @@ public class SchemaTests
     }
 
     [Fact]
+    public void CheckBothSidesOfMovesAndAuditAccessWithoutForcingMigration()
+    {
+        var balance = SaveModule<int>.Json("balance", 1, SaveScope.Shared, _ => true);
+        var registry = new SaveRegistry(2, balance);
+        SaveSchema Capture(FieldAccess access) => SaveSchema.Capture(registry,
+            SaveCode.Scalar(balance, new SaveFieldAttribute("amount", access)));
+        var schema = Capture(FieldAccess.Editable);
+        var old = Capture(FieldAccess.Sensitive);
+        var profile = new MigrationPlan(2).RestructureProfile(1, _ => { });
+        var access = schema.Compare(old.Snapshot(), registry, profile);
+        Assert.Empty(access.Errors);
+        Assert.Contains("Access balance.amount from Sensitive to Editable", access.Changes);
+        old.StructureVersion = 1;
+        old.Modules[0].Id = "oldbalance";
+        var point = new MigrationPlan(2).Restructure(1, _ => { });
+        Assert.Contains("Missing profile migration from 1", schema.Compare(old.Snapshot(), registry, point).Errors);
+        Assert.Empty(schema.Compare(old.Snapshot(), registry, profile).Errors);
+        Assert.NotEmpty(schema.Compare(old.Snapshot(), registry, new MigrationPlan(2).KeepProfile(1)).Errors);
+        old.Modules[0].Scope = "Point";
+        Assert.Contains("Missing structure migration from 1", schema.Compare(old.Snapshot(), registry, profile).Errors);
+        Assert.Contains("Missing profile migration from 1", schema.Compare(old.Snapshot(), registry, point).Errors);
+    }
+
+    [Fact]
     public void GeneratedFieldsRequireBumpsAndEveryIntermediateUpgrade()
     {
         var sample = SaveSampleCodec.Create(_ => true);

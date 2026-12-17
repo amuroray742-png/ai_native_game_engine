@@ -48,6 +48,23 @@ namespace AiNative.Save
 
         public void Set<T>(SaveModule<T> module, T value) => Put(module, module.Encode(value));
 
+        // Use the same conditional rename in a later repair step for prematurely advanced profiles.
+        public void RenameProfileModule<T>(SaveModule<T> previous, SaveModule<T> current)
+        {
+            RequireMutable();
+            if (!_profile || previous.Scope == SaveScope.Point || current.Scope == SaveScope.Point ||
+                ReadKey(previous) == ReadKey(current))
+            {
+                throw new InvalidOperationException("Expected distinct profile keys.");
+            }
+            if (!Has(previous))
+            { return; }
+            if (Has(current))
+            { throw new InvalidOperationException("Conflicting profile values: " + current.Id); }
+            Set(current, Get(previous));
+            Remove(previous);
+        }
+
         public void Remove(SaveModule module)
         {
             RequireMutable();
