@@ -219,11 +219,14 @@ namespace AiNative.Save.Storage
             var status = await option.PreviewAsync(registry, plan).ConfigureAwait(false);
             if (status != SaveStatus.Success)
             { return new SaveResult(status); }
-            return await Task.Run(() => RestoreConfirmed(option, registry.CanOpen)).ConfigureAwait(false);
+            return await Task.Run(() => Restore(option, registry.CanOpen, registry)).ConfigureAwait(false);
         }
 
         /// <summary>Storage-only recovery. Games should use RestoreConfirmedAsync for migration and validation.</summary>
-        public SaveResult RestoreConfirmed(RecoveryOption option, Func<ProfileImage, bool>? compatible = null)
+        public SaveResult RestoreConfirmed(RecoveryOption option, Func<ProfileImage, bool>? compatible = null) =>
+            Restore(option, compatible, null);
+
+        private SaveResult Restore(RecoveryOption option, Func<ProfileImage, bool>? compatible, SaveRegistry? registry)
         {
             string id = option.Image.ProfileId;
             string dir = Folder(id);
@@ -254,6 +257,9 @@ namespace AiNative.Save.Storage
                 }
                 List<SaveManifest> heads = ReadableManifests(dir, id);
                 SaveManifest? parent = heads.FirstOrDefault();
+                // Don't overwrite an intact newer-format destination with an older backup.
+                if (registry != null && options.Any(o => !o.Independent && o.ManifestHash == parent?.Hash && !registry.CanOpen(o.Image)))
+                { return new SaveResult(SaveStatus.Incompatible); }
                 var candidate = new ProfileImage(id, commit, parent?.CommitId ?? Guid.Empty,
                     checked((parent?.Revision ?? 0) + 1), source.Image.Blocks);
                 var intact = new HashSet<string>(options.Where(o => !o.Independent && !o.CopyOnly).Select(o => o.ManifestHash));

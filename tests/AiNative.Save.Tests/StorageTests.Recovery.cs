@@ -145,6 +145,8 @@ public sealed partial class StorageTests
         Assert.Equal(SaveStatus.Incompatible, (await ProfileSession.OpenProfileAsync(store, Registry, "p")).Status);
         Assert.Equal(SaveStatus.Conflict, (await session.CommitAsync(session.Begin(Point).Set(Score, 8))).Status);
         Assert.Equal(future.CommitId, store.Read("p").CommitId);
+        var previous = store.InspectRecovery("p").First(o => o.Image.CommitId == session.Image.CommitId);
+        Assert.Equal(SaveStatus.Incompatible, (await store.RestoreConfirmedAsync(previous, Registry, new MigrationPlan())).Status);
         Assert.Equal(2, store.Read("p").Image!.Blocks[key].Version);
     }
 
