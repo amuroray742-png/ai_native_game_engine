@@ -118,9 +118,13 @@ namespace AiNative.Save.Storage
         {
             SaveManifest? current = null;
             string[] heads = Heads(dir).ToArray();
+            bool wrongIndex = false;
+            bool identicalPair = false;
             foreach (string path in heads)
             {
                 SaveManifest manifest = ReadHead(path, dir, profileId);
+                wrongIndex |= Path.GetFileName(path) != "head-" + manifest.Revision % 2;
+                identicalPair = current?.Hash == manifest.Hash;
                 if (current != null && current.Hash != manifest.Hash)
                 {
                     var later = current.Revision > manifest.Revision ? current : manifest;
@@ -132,6 +136,10 @@ namespace AiNative.Save.Storage
                 }
                 if (current == null || manifest.Revision > current.Revision)
                 { current = manifest; }
+            }
+            if (wrongIndex && !identicalPair)
+            {
+                throw new InvalidDataException("Misplaced published head.");
             }
             if (heads.Length < 2 && (current?.Revision > 1 || File.Exists(Path.Combine(dir, "paired"))))
             {

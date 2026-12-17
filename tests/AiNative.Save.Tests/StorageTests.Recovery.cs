@@ -87,6 +87,23 @@ public sealed partial class StorageTests
         Assert.Throws<InvalidDataException>(() => store.Collect("p"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MisplacedHeadCannotBeOverwritten(bool pair)
+    {
+        var store = new FileSaveStore(_root);
+        var session = await WriteScores(store, pair ? new[] { 7, 8 } : Array.Empty<int>());
+        var zero = Path.Combine(Folder, "head-0");
+        var one = Path.Combine(Folder, "head-1");
+        File.Move(one, one + ".swap");
+        if (pair)
+        { File.Move(zero, one); }
+        File.Move(one + ".swap", zero);
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        Assert.Equal(SaveStatus.Corrupt, (await session.CommitAsync(session.Begin(Point).Set(Score, 9))).Status);
+    }
+
     [Fact]
     public async Task DivergentHeadsBlockNormalAccessButBothSourcesCanBeInspected()
     {
