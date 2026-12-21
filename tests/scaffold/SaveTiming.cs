@@ -42,12 +42,14 @@ internal static class SaveTiming
             samples[(int)Math.Ceiling(samples.Length * 0.99) - 1]);
     }
 
-    public static IEnumerator MeasurePoints(int count, bool maintenance = false)
+    public static IEnumerator MeasurePoints(int count, bool maintenance = false, bool soak = false)
     {
+        if (soak && !maintenance) { throw new ArgumentException(nameof(maintenance)); }
         const int size = 256 * 1024;
         var policy = maintenance ? new StoragePolicy() : new StoragePolicy(maintenanceInterval: 100);
         int warmup = maintenance ? policy.MaintenanceInterval : 3;
         int samples = maintenance ? 40 * policy.MaintenanceInterval : 40;
+        var run = new Stopwatch();
         var module = new SaveModule<byte[]>("blob", 1, SaveScope.Point, b => b, b => b, b => b.Length == size);
         var registry = new SaveRegistry(module);
         var points = Enumerable.Range(0, count).Select(i => new SavePoint("story", "p" + i)).ToArray();
@@ -72,9 +74,17 @@ internal static class SaveTiming
         long startSize = 0, peak = 0;
         int queue = 0;
         int objects = 0;
-        for (int i = -warmup; i < samples; i++)
+        for (int i = -warmup; soak || i < samples; i++)
         {
-            if (i == 0) { startSize = store.WrittenBytes; }
+            if (i == 0)
+            {
+                startSize = store.WrittenBytes;
+                if (soak)
+                {
+                    Debug.Log(FormattableString.Invariant($"SAVE_SOAK {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()} {Path.GetFileName(root)}"));
+                    run.Start();
+                }
+            }
             // Keep the changed point distinct after 256 updates as well.
             data[0] = (byte)((100 + i) & 255);
             data[1] = (byte)((100 + i) >> 8);
@@ -106,9 +116,12 @@ internal static class SaveTiming
                 Debug.Log(FormattableString.Invariant($"SAVE_CYCLE {revision} {duration:F4} {objects}"));
             }
             if (i < 0) { continue; }
-            publish[i] = duration;
-            capture[i] = elapsed;
-            allocations[i] = begin < 0 || end < 0 ? -1 : end - begin;
+            if (!maintenance)
+            {
+                publish[i] = duration;
+                capture[i] = elapsed;
+                allocations[i] = begin < 0 || end < 0 ? -1 : end - begin;
+            }
             var read = ProfileSession.OpenProfileAsync(store, registry, "test");
             while (!read.IsCompleted) { yield return null; }
             var loaded = read.GetAwaiter().GetResult().Session;
@@ -119,6 +132,20 @@ internal static class SaveTiming
                 var expected = point == points[0] ? session.Image : start;
                 if (!loaded.Image.Blocks[key].SameContent(expected.Blocks[key]))
                 { throw new InvalidDataException("Point readback mismatch"); }
+            }
+            if (soak)
+            {
+                // Observe at the same point after every verified reopen, outside the publish timer.
+                long ms = run.ElapsedMilliseconds;
+                long used = Profiler.GetMonoUsedSizeLong();
+                long heap = Profiler.GetMonoHeapSizeLong();
+                long allocated = Profiler.GetTotalAllocatedMemoryLong();
+                Debug.Log(FormattableString.Invariant($"SAVE_MEMORY {session.Image.Revision} {ms} {used} {heap} {allocated} {GC.CollectionCount(0)} {store.WrittenBytes - startSize}"));
+                if (ms >= 3600000 && (i + 1) % policy.MaintenanceInterval == 0)
+                {
+                    samples = i + 1;
+                    break;
+                }
             }
         }
         if (maintenance)
