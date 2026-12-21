@@ -70,7 +70,8 @@ public sealed partial class StorageTests
         // Tamper after parent verification. All three keys share the same physical file.
         var writer = new FileSaveStore(_root, stage =>
         {
-            if (stage != PublishStage.BlocksWritten) { return; }
+            if (stage != PublishStage.BlocksWritten)
+            { return; }
             if (length == 0)
             { File.WriteAllBytes(path, new byte[] { 1 }); }
             else

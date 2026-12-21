@@ -22,7 +22,8 @@ namespace AiNative.Save.Storage
             { throw new ArgumentOutOfRangeException(nameof(count)); }
             if (UseCommonCrypto)
             {
-                try { return Hex(MacDigest(data, count)); }
+                try
+                { return Hex(MacDigest(data, count)); }
                 catch (Exception error) when (BindingFailed(error))
                 { throw new IOException("Cannot load CommonCrypto.", error); }
             }
@@ -34,7 +35,8 @@ namespace AiNative.Save.Storage
         {
             if (UseCommonCrypto)
             {
-                try { return Hex(MacDigest(stream)); }
+                try
+                { return Hex(MacDigest(stream)); }
                 catch (Exception error) when (BindingFailed(error))
                 { throw new IOException("Cannot load CommonCrypto.", error); }
             }
