@@ -113,7 +113,7 @@ caffeinate -di python3 scripts/verify_save_maintenance.py /private/tmp/SaveCheck
 caffeinate -is python3 scripts/verify_save_soak.py /private/tmp/SaveCheckMacUnique --output TestResults/save-soak-mac
 ```
 
-[长测脚本](../scripts/verify_save_soak.py)复核构建、程序集和哨兵，启动一个验收进程，按默认周期运行至少 60 分钟，结束于完整维护周期。保留 soak.log、process.csv、run.json、commits.csv 和 summary.json。检查进程退出、采样连续性、修订序列和回收时点，按每 10 分钟和全程分别计算耗时与内存统计。进程采样间隔超过 3 秒或时钟偏差超限时，该轮不能作为连续运行证据。成功退出仅表示采集与一致性检查通过，内存趋势和延迟目标需要对照[实测报告](save-soak-macos.md)判断。脚本测试可运行 `python3 -m unittest discover -s scripts -p test_save_soak.py`。
+[长测脚本](../scripts/verify_save_soak.py)复核构建、程序集和哨兵，启动一个验收进程，按默认周期运行至少 60 分钟，结束于完整维护周期。保留 soak.log、process.csv、run.json、commits.csv 和 summary.json。检查进程退出、采样连续性、修订序列和回收时点，按每 10 分钟和全程分别计算耗时与内存统计。进程采样间隔超过 3 秒或时钟偏差超限时，该轮不能作为连续运行证据。成功退出仅表示采集与一致性检查通过，内存趋势和延迟目标需要对照[首轮长测](save-soak-macos.md)和[周期尖峰对照](save-spikes-macos.md)判断。核对尖峰还需分别统计超过 250 毫秒的发布笔数和相邻 elapsedMs 之差减去当笔 publishMs 后超过 250 毫秒的次数。脚本测试可运行 `python3 -m unittest discover -s scripts -p test_save_soak.py`。
 
 ## 待核对的工具写入
 

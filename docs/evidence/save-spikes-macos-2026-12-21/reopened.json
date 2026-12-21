@@ -1,0 +1,875 @@
+{
+  "target": "macos-arm64",
+  "revision": "2b18ac892f7fb1e5c8cfaf894157df189da86ca4",
+  "assembly": "e537e8ed66bc2c8325e09e307db2111dcb8d9fa38fcbd935ba8e0af835156396",
+  "executable": "2e5ff1e04f7517aabd5cf6f464f1ab710a65d65560883b40f6d80adf57e272b7",
+  "inputs": "69a9ff9a1b1ebc7a66dd4108004d44fb79fbc3ed10132b94aea1d7af2da43e12",
+  "points": 64,
+  "bytesPerPoint": 262144,
+  "maintenanceInterval": 10,
+  "warmup": 10,
+  "runs": [
+    {
+      "start": "2026-12-21T21:33:17+08:00",
+      "logSha256": "3af778529470a0e96d7b2c161e213244b7c248d8f976c94a8bbdf8c85a6ad7fe",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 27.9816,
+        "p95Ms": 29.1301,
+        "p99Ms": 30.2977,
+        "maxMs": 37.5744,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 41.751,
+        "p95Ms": 43.4364,
+        "p99Ms": 47.9952,
+        "maxMs": 47.9952,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.0653,
+        "p95Ms": 41.751,
+        "p99Ms": 42.9936,
+        "maxMs": 47.9952,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:33:39+08:00",
+      "logSha256": "e3c612f57376accf13e57589f792eec6567eaee60d95ca13b0f3f622728cf511",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.473,
+        "p95Ms": 29.6325,
+        "p99Ms": 29.9167,
+        "maxMs": 32.9111,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.7577,
+        "p95Ms": 44.2208,
+        "p99Ms": 45.0176,
+        "maxMs": 45.0176,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.548,
+        "p95Ms": 42.7577,
+        "p99Ms": 43.9231,
+        "maxMs": 45.0176,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:34:02+08:00",
+      "logSha256": "ed3d69089b445681b4655f4f1127647ddfdafced194a559e661a91801f12d3dd",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3059,
+        "p95Ms": 29.3191,
+        "p99Ms": 29.9323,
+        "maxMs": 43.4992,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.6884,
+        "p95Ms": 44.4524,
+        "p99Ms": 46.4926,
+        "maxMs": 46.4926,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.347,
+        "p95Ms": 42.6891,
+        "p99Ms": 43.9547,
+        "maxMs": 46.4926,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:34:24+08:00",
+      "logSha256": "663a8c83b5d276baff04b82d2c97d593483aa8f3d582ca4ecf9a44b75d15426a",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3823,
+        "p95Ms": 29.6573,
+        "p99Ms": 31.5003,
+        "maxMs": 42.2118,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.8314,
+        "p95Ms": 44.3551,
+        "p99Ms": 48.2252,
+        "maxMs": 48.2252,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.469,
+        "p95Ms": 42.8314,
+        "p99Ms": 43.474,
+        "maxMs": 48.2252,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:34:47+08:00",
+      "logSha256": "2e82fdcc0a346fed67952ec54b86e554aec4fac72d194e99ad9e0880b005b3be",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.2479,
+        "p95Ms": 29.3377,
+        "p99Ms": 30.0348,
+        "maxMs": 31.1993,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.4311,
+        "p95Ms": 43.4381,
+        "p99Ms": 44.4568,
+        "maxMs": 44.4568,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.3508,
+        "p95Ms": 42.4311,
+        "p99Ms": 43.2614,
+        "maxMs": 44.4568,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:35:09+08:00",
+      "logSha256": "f4793371b997d4bb120d250c129006149b1de50931369b00aa083a2ce9939ef2",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.419,
+        "p95Ms": 29.5539,
+        "p99Ms": 30.4514,
+        "maxMs": 34.9674,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 43.0216,
+        "p95Ms": 44.1935,
+        "p99Ms": 44.4727,
+        "maxMs": 44.4727,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.517,
+        "p95Ms": 43.0216,
+        "p99Ms": 43.8952,
+        "maxMs": 44.4727,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:35:32+08:00",
+      "logSha256": "587bd64a12225e035c42bcee3e5b858aaf990bc903ae3c1e823cf56c4dbcb023",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.4231,
+        "p95Ms": 29.8839,
+        "p99Ms": 32.2246,
+        "maxMs": 38.1823,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.771,
+        "p95Ms": 43.7987,
+        "p99Ms": 43.8739,
+        "maxMs": 43.8739,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.5222,
+        "p95Ms": 42.771,
+        "p99Ms": 43.7209,
+        "maxMs": 43.8739,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:35:54+08:00",
+      "logSha256": "e3c7f79644e44b2b022882c9d4c73b30d24ae2e451189bca1b304270a97e0990",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.2132,
+        "p95Ms": 29.4838,
+        "p99Ms": 30.5294,
+        "maxMs": 33.9701,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.4916,
+        "p95Ms": 43.9109,
+        "p99Ms": 44.7707,
+        "maxMs": 44.7707,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.3534,
+        "p95Ms": 42.4916,
+        "p99Ms": 43.6266,
+        "maxMs": 44.7707,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:36:17+08:00",
+      "logSha256": "54f7b8713d77aeb0d4cec8c19123c33673f3f75dfbdca1fca0da606989bb57fb",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3126,
+        "p95Ms": 29.2593,
+        "p99Ms": 29.6941,
+        "maxMs": 30.4494,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.4489,
+        "p95Ms": 43.8351,
+        "p99Ms": 45.2704,
+        "maxMs": 45.2704,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.3967,
+        "p95Ms": 42.4489,
+        "p99Ms": 43.4761,
+        "maxMs": 45.2704,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:36:40+08:00",
+      "logSha256": "3a969b066eeb1aafe475eccc7e447543c8aed3aa4faf222b3a4bb5e6421751a6",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.5099,
+        "p95Ms": 29.4974,
+        "p99Ms": 30.0778,
+        "maxMs": 31.5389,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.9407,
+        "p95Ms": 44.003,
+        "p99Ms": 44.2075,
+        "maxMs": 44.2075,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.5733,
+        "p95Ms": 42.9407,
+        "p99Ms": 43.9437,
+        "maxMs": 44.2075,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:37:02+08:00",
+      "logSha256": "338d44d4125e01ba2f3c722523c00a1b27da9a5c650025e413d69f3a1ce6022a",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.4192,
+        "p95Ms": 29.4519,
+        "p99Ms": 29.8204,
+        "maxMs": 38.1658,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.5025,
+        "p95Ms": 43.8789,
+        "p99Ms": 44.4388,
+        "maxMs": 44.4388,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4934,
+        "p95Ms": 42.5025,
+        "p99Ms": 43.6369,
+        "maxMs": 44.4388,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:37:25+08:00",
+      "logSha256": "9562c5079d98ace17704b123311b41bd8a171a812c3fdc97b8d90757c7d900c0",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3638,
+        "p95Ms": 29.8683,
+        "p99Ms": 30.9238,
+        "maxMs": 61.227,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.5575,
+        "p95Ms": 43.9355,
+        "p99Ms": 46.0561,
+        "maxMs": 46.0561,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4677,
+        "p95Ms": 42.6155,
+        "p99Ms": 43.6267,
+        "maxMs": 61.227,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:37:47+08:00",
+      "logSha256": "2f288157f1b5930b898e31c3d29c8968558a79c74512b053c50a665734224ef9",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3088,
+        "p95Ms": 29.7944,
+        "p99Ms": 33.9308,
+        "maxMs": 40.175,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.7552,
+        "p95Ms": 44.9211,
+        "p99Ms": 45.7548,
+        "maxMs": 45.7548,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4209,
+        "p95Ms": 42.7552,
+        "p99Ms": 44.2639,
+        "maxMs": 45.7548,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:38:10+08:00",
+      "logSha256": "d32d4e8284f8741c96ef2aa3a071e374123833b56562db21b7154546b0d012a9",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.4567,
+        "p95Ms": 29.5149,
+        "p99Ms": 30.2404,
+        "maxMs": 34.4027,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.9893,
+        "p95Ms": 44.2344,
+        "p99Ms": 44.6478,
+        "maxMs": 44.6478,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.5499,
+        "p95Ms": 42.9893,
+        "p99Ms": 44.0801,
+        "maxMs": 44.6478,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:38:32+08:00",
+      "logSha256": "bd7fcc0fc8653d67203f5a9e63a0590b16659c7b7f4c6649f41f7117ef32695d",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3819,
+        "p95Ms": 29.4385,
+        "p99Ms": 29.9165,
+        "maxMs": 33.5785,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.8426,
+        "p95Ms": 43.961,
+        "p99Ms": 54.6566,
+        "maxMs": 54.6566,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4579,
+        "p95Ms": 42.8426,
+        "p99Ms": 43.4125,
+        "maxMs": 54.6566,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:38:55+08:00",
+      "logSha256": "cb58d3ce42048c387912cc1889fb62e0b8d3dd358add664218dca23b304b263e",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.4033,
+        "p95Ms": 29.5729,
+        "p99Ms": 30.0481,
+        "maxMs": 35.8648,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 43.1227,
+        "p95Ms": 45.0135,
+        "p99Ms": 45.0529,
+        "maxMs": 45.0529,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.5207,
+        "p95Ms": 43.1227,
+        "p99Ms": 44.2347,
+        "maxMs": 45.0529,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:39:17+08:00",
+      "logSha256": "6c9b64c53a789bf75d8d05697aa5a3c5637198f022ca11097294189267810526",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.466,
+        "p95Ms": 29.6,
+        "p99Ms": 30.0458,
+        "maxMs": 40.2961,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.7786,
+        "p95Ms": 44.5451,
+        "p99Ms": 45.1318,
+        "maxMs": 45.1318,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.5597,
+        "p95Ms": 42.7786,
+        "p99Ms": 43.8167,
+        "maxMs": 45.1318,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:39:40+08:00",
+      "logSha256": "10a3c2eb1547ba8ec9936b05ebff0ee4d1a670e865150f567917efd33bd5f111",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.2971,
+        "p95Ms": 29.4713,
+        "p99Ms": 29.8836,
+        "maxMs": 30.111,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.6705,
+        "p95Ms": 43.5385,
+        "p99Ms": 44.7262,
+        "maxMs": 44.7262,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.3864,
+        "p95Ms": 42.6705,
+        "p99Ms": 43.4973,
+        "maxMs": 44.7262,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:40:03+08:00",
+      "logSha256": "32d1409d6509b33414e9f003fab4bb60c4dcd8d77d3644303cec3fa9c668e870",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.4001,
+        "p95Ms": 29.5214,
+        "p99Ms": 30.3866,
+        "maxMs": 33.5158,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.4358,
+        "p95Ms": 43.5502,
+        "p99Ms": 44.4082,
+        "maxMs": 44.4082,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4857,
+        "p95Ms": 42.4358,
+        "p99Ms": 43.4416,
+        "maxMs": 44.4082,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:40:25+08:00",
+      "logSha256": "4f0354d8e7c6662fd04cc605a392df10f561a68b052b5c3e82b32b8c6eaa20f2",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3614,
+        "p95Ms": 29.5089,
+        "p99Ms": 29.875,
+        "maxMs": 33.9891,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.5691,
+        "p95Ms": 44.6527,
+        "p99Ms": 45.0554,
+        "maxMs": 45.0554,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4649,
+        "p95Ms": 42.5691,
+        "p99Ms": 43.8667,
+        "maxMs": 45.0554,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:40:48+08:00",
+      "logSha256": "f6fe8800047709aab9d3a3b4aae2627e6e5ad55508811c95471c4a146c5bbe81",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3224,
+        "p95Ms": 29.5689,
+        "p99Ms": 30.0021,
+        "maxMs": 30.788,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.7613,
+        "p95Ms": 44.3582,
+        "p99Ms": 44.4893,
+        "maxMs": 44.4893,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.3899,
+        "p95Ms": 42.7613,
+        "p99Ms": 43.9871,
+        "maxMs": 44.4893,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:41:10+08:00",
+      "logSha256": "6109a8c4f8374d995221e999c0770eda6d9344e62161b37f0f92beeaeaf8a6bc",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3397,
+        "p95Ms": 29.3475,
+        "p99Ms": 30.204,
+        "maxMs": 34.596,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.843,
+        "p95Ms": 43.8344,
+        "p99Ms": 43.9767,
+        "maxMs": 43.9767,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.402,
+        "p95Ms": 42.843,
+        "p99Ms": 43.5452,
+        "maxMs": 43.9767,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:41:33+08:00",
+      "logSha256": "f622a07b58da577fb6783323645c74bf87e8b939db6d460cfb2d108c308f0df9",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3787,
+        "p95Ms": 29.4592,
+        "p99Ms": 29.9678,
+        "maxMs": 39.92,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.7748,
+        "p95Ms": 43.836,
+        "p99Ms": 44.048,
+        "maxMs": 44.048,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4444,
+        "p95Ms": 42.7748,
+        "p99Ms": 43.7329,
+        "maxMs": 44.048,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:41:55+08:00",
+      "logSha256": "f9bc41b6099a2179667412b1e2ecdf9463f70a345f7a9483d76701b8fd767b72",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.2722,
+        "p95Ms": 29.2123,
+        "p99Ms": 29.7565,
+        "maxMs": 30.2413,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.7615,
+        "p95Ms": 44.1436,
+        "p99Ms": 48.5852,
+        "maxMs": 48.5852,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.3529,
+        "p95Ms": 42.7615,
+        "p99Ms": 43.5715,
+        "maxMs": 48.5852,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:42:18+08:00",
+      "logSha256": "7793679793b0e5ff7457dcf38c492551a8317f88eeb11bd0ec3d125ebc8cb63d",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.2913,
+        "p95Ms": 29.4798,
+        "p99Ms": 31.5244,
+        "maxMs": 58.0074,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.5198,
+        "p95Ms": 43.5883,
+        "p99Ms": 44.0952,
+        "maxMs": 44.0952,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.3483,
+        "p95Ms": 42.6551,
+        "p99Ms": 43.4532,
+        "maxMs": 58.0074,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:42:40+08:00",
+      "logSha256": "9bbdff55ca7aaf3b1e7e5b98e50e1d7e8e775ee2956324649f37e1079e21f966",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3991,
+        "p95Ms": 29.408,
+        "p99Ms": 29.787,
+        "maxMs": 31.5562,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.9053,
+        "p95Ms": 44.2474,
+        "p99Ms": 44.7315,
+        "maxMs": 44.7315,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4687,
+        "p95Ms": 42.9053,
+        "p99Ms": 44.0126,
+        "maxMs": 44.7315,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:43:03+08:00",
+      "logSha256": "3f8528a35a2d54267dc20f9b0cbbbb56957098eeefe5b37ace89cbc3232fb68a",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.4799,
+        "p95Ms": 29.6865,
+        "p99Ms": 29.9094,
+        "maxMs": 33.9092,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.8433,
+        "p95Ms": 44.4481,
+        "p99Ms": 51.6862,
+        "maxMs": 51.6862,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.5781,
+        "p95Ms": 42.8433,
+        "p99Ms": 43.8017,
+        "maxMs": 51.6862,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:43:26+08:00",
+      "logSha256": "14aaa7ca3e9d4e4a0f7cdb32de0dfc2408ca7855df0036e0805cc2626b1f074e",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.4127,
+        "p95Ms": 29.541,
+        "p99Ms": 29.9031,
+        "maxMs": 38.971,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.8295,
+        "p95Ms": 43.9861,
+        "p99Ms": 44.5853,
+        "maxMs": 44.5853,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.4623,
+        "p95Ms": 42.8295,
+        "p99Ms": 43.9223,
+        "maxMs": 44.5853,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:43:48+08:00",
+      "logSha256": "7096030e57cf53a04bcc65c747bd0df976ca8506202dd7d861277c7079f2fd1d",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.3185,
+        "p95Ms": 29.5486,
+        "p99Ms": 30.0664,
+        "maxMs": 30.3209,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.3711,
+        "p95Ms": 43.7475,
+        "p99Ms": 44.281,
+        "maxMs": 44.281,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.407,
+        "p95Ms": 42.3711,
+        "p99Ms": 43.2137,
+        "maxMs": 44.281,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T21:44:11+08:00",
+      "logSha256": "b7b200eb856785c82d9205ae6fba2cd6ac1a2c305d4bc92254f8a2995510110b",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 28.4702,
+        "p95Ms": 29.4399,
+        "p99Ms": 30.0588,
+        "maxMs": 36.1988,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 42.7957,
+        "p95Ms": 44.3014,
+        "p99Ms": 45.082,
+        "maxMs": 45.082,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 28.5645,
+        "p95Ms": 42.7957,
+        "p99Ms": 44.2315,
+        "maxMs": 45.082,
+        "over250Ms": 0
+      }
+    }
+  ],
+  "all": {
+    "samples": 12000,
+    "p50Ms": 28.4473,
+    "p95Ms": 42.7516,
+    "p99Ms": 43.8495,
+    "maxMs": 61.227,
+    "over250Ms": 0
+  },
+  "renderersPerBatch": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+  ],
+  "wallSeconds": 676.7
+}

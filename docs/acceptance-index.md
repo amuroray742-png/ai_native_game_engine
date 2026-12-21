@@ -42,6 +42,8 @@
 
 [Mac 存档一小时长测](save-soak-macos.md)在 `faf2d67` 的单个验收进程完成 16,370 笔发布。64 点全程 P95 为 205.74 毫秒，托管堆已用量中位数稳定，进程物理占用末段小幅上移。[机器记录](evidence/save-soak-macos-2026-12-21/summary.json) · [分钟趋势](evidence/save-soak-macos-2026-12-21/trend.svg)
 
+[Mac 存档周期性尖峰对照](save-spikes-macos.md)在 `2b18ac8` 同一验收包完成两轮一小时。后台应用运行时 72,620 笔发布 P95 为 42.78 毫秒、11 笔超过 250 毫秒。退出后 73,300 笔 P95 为 42.63 毫秒、无超过 250 毫秒的发布。[运行时记录](evidence/save-spikes-macos-2026-12-21/hour/summary.json) · [退出后记录](evidence/save-spikes-macos-2026-12-21/control/summary.json) · [分钟趋势](evidence/save-spikes-macos-2026-12-21/trend.svg)
+
 [配置构建与运行时验收](configuration.md#验收)
 
 [玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告) · [按目标平台检查发布证据](save-tools.md#分平台发布判定)

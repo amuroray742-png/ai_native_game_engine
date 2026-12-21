@@ -1,0 +1,535 @@
+{
+  "startUnixMs": 1797852713652,
+  "elapsedMs": 3600182,
+  "writtenBytes": 21753279604,
+  "maxSampleGapMs": 1055,
+  "overall": {
+    "all": {
+      "samples": 72620,
+      "p50Ms": 28.5479,
+      "p95Ms": 42.7787,
+      "p99Ms": 44.1347,
+      "maxMs": 426.7681,
+      "over250Ms": 11
+    },
+    "maintenance": {
+      "samples": 7262,
+      "p50Ms": 42.772,
+      "p95Ms": 44.5322,
+      "p99Ms": 45.8598,
+      "maxMs": 425.1106,
+      "over250Ms": 2
+    },
+    "ordinary": {
+      "samples": 65358,
+      "p50Ms": 28.4647,
+      "p95Ms": 29.7493,
+      "p99Ms": 30.4737,
+      "maxMs": 426.7681,
+      "over250Ms": 9
+    },
+    "memorySamples": 3581,
+    "managedBytes": {
+      "min": 52703232,
+      "median": 54681600.0,
+      "p95": 71348224,
+      "max": 90025984
+    },
+    "heapBytes": {
+      "min": 54837248,
+      "median": 57278464.0,
+      "p95": 75235328,
+      "max": 106250240
+    },
+    "unityBytes": {
+      "min": 47918023,
+      "median": 47918055.0,
+      "p95": 47934951,
+      "max": 47935207
+    },
+    "rssBytes": {
+      "min": 178552832,
+      "median": 193855488,
+      "p95": 211435520,
+      "max": 228048896
+    },
+    "footprintBytes": {
+      "min": 124126240,
+      "median": 139461664,
+      "p95": 157008928,
+      "max": 196609008
+    }
+  },
+  "tenMinuteWindows": [
+    {
+      "all": {
+        "samples": 12082,
+        "p50Ms": 28.5668,
+        "p95Ms": 42.8212,
+        "p99Ms": 44.1894,
+        "maxMs": 422.527,
+        "over250Ms": 2
+      },
+      "maintenance": {
+        "samples": 1208,
+        "p50Ms": 42.808,
+        "p95Ms": 44.5146,
+        "p99Ms": 45.6903,
+        "maxMs": 65.096,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 10874,
+        "p50Ms": 28.4855,
+        "p95Ms": 29.7226,
+        "p99Ms": 30.3627,
+        "maxMs": 422.527,
+        "over250Ms": 2
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 53329920,
+        "median": 54677504.0,
+        "p95": 71352320,
+        "max": 90025984
+      },
+      "heapBytes": {
+        "min": 55115776,
+        "median": 57180160.0,
+        "p95": 74891264,
+        "max": 104054784
+      },
+      "unityBytes": {
+        "min": 47918023,
+        "median": 47918055.0,
+        "p95": 47918055,
+        "max": 47918087
+      },
+      "rssBytes": {
+        "min": 178552832,
+        "median": 187908096,
+        "p95": 205307904,
+        "max": 211353600
+      },
+      "footprintBytes": {
+        "min": 124126240,
+        "median": 133481480,
+        "p95": 150848520,
+        "max": 196609008
+      }
+    },
+    {
+      "all": {
+        "samples": 12072,
+        "p50Ms": 28.5388,
+        "p95Ms": 42.7915,
+        "p99Ms": 44.1516,
+        "maxMs": 408.6859,
+        "over250Ms": 2
+      },
+      "maintenance": {
+        "samples": 1207,
+        "p50Ms": 42.786,
+        "p95Ms": 44.5848,
+        "p99Ms": 46.9913,
+        "maxMs": 397.7344,
+        "over250Ms": 1
+      },
+      "ordinary": {
+        "samples": 10865,
+        "p50Ms": 28.457,
+        "p95Ms": 29.7564,
+        "p99Ms": 30.5196,
+        "maxMs": 408.6859,
+        "over250Ms": 1
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 53325824,
+        "median": 54677504.0,
+        "p95": 71393280,
+        "max": 89378816
+      },
+      "heapBytes": {
+        "min": 55607296,
+        "median": 57098240.0,
+        "p95": 74907648,
+        "max": 94584832
+      },
+      "unityBytes": {
+        "min": 47918055,
+        "median": 47918055.0,
+        "p95": 47918055,
+        "max": 47918055
+      },
+      "rssBytes": {
+        "min": 180633600,
+        "median": 194101248,
+        "p95": 211877888,
+        "max": 217808896
+      },
+      "footprintBytes": {
+        "min": 126207008,
+        "median": 139674656,
+        "p95": 157451296,
+        "max": 163382304
+      }
+    },
+    {
+      "all": {
+        "samples": 12076,
+        "p50Ms": 28.5318,
+        "p95Ms": 42.75,
+        "p99Ms": 44.1988,
+        "maxMs": 409.4522,
+        "over250Ms": 2
+      },
+      "maintenance": {
+        "samples": 1208,
+        "p50Ms": 42.7442,
+        "p95Ms": 44.5593,
+        "p99Ms": 46.3884,
+        "maxMs": 62.7125,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 10868,
+        "p50Ms": 28.4521,
+        "p95Ms": 29.7405,
+        "p99Ms": 30.4754,
+        "maxMs": 409.4522,
+        "over250Ms": 2
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 53325824,
+        "median": 54673408.0,
+        "p95": 71311360,
+        "max": 89944064
+      },
+      "heapBytes": {
+        "min": 55541760,
+        "median": 57049088.0,
+        "p95": 74596352,
+        "max": 95223808
+      },
+      "unityBytes": {
+        "min": 47918055,
+        "median": 47918055.0,
+        "p95": 47918055,
+        "max": 47918375
+      },
+      "rssBytes": {
+        "min": 184008704,
+        "median": 194265088,
+        "p95": 210616320,
+        "max": 217415680
+      },
+      "footprintBytes": {
+        "min": 129549344,
+        "median": 139805728,
+        "p95": 156156960,
+        "max": 162956320
+      }
+    },
+    {
+      "all": {
+        "samples": 12082,
+        "p50Ms": 28.5475,
+        "p95Ms": 42.7612,
+        "p99Ms": 44.1773,
+        "maxMs": 425.1106,
+        "over250Ms": 2
+      },
+      "maintenance": {
+        "samples": 1208,
+        "p50Ms": 42.749,
+        "p95Ms": 44.5696,
+        "p99Ms": 46.2327,
+        "maxMs": 425.1106,
+        "over250Ms": 1
+      },
+      "ordinary": {
+        "samples": 10874,
+        "p50Ms": 28.4604,
+        "p95Ms": 29.8235,
+        "p99Ms": 30.6772,
+        "maxMs": 397.3131,
+        "over250Ms": 1
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 53338112,
+        "median": 54685696.0,
+        "p95": 71315456,
+        "max": 89935872
+      },
+      "heapBytes": {
+        "min": 55394304,
+        "median": 57262080.0,
+        "p95": 75104256,
+        "max": 96649216
+      },
+      "unityBytes": {
+        "min": 47918055,
+        "median": 47934951.0,
+        "p95": 47934951,
+        "max": 47935015
+      },
+      "rssBytes": {
+        "min": 184614912,
+        "median": 194248704,
+        "p95": 211845120,
+        "max": 218202112
+      },
+      "footprintBytes": {
+        "min": 130171936,
+        "median": 139838496,
+        "p95": 157467680,
+        "max": 163742752
+      }
+    },
+    {
+      "all": {
+        "samples": 12142,
+        "p50Ms": 28.5626,
+        "p95Ms": 42.7812,
+        "p99Ms": 44.0878,
+        "maxMs": 426.7681,
+        "over250Ms": 1
+      },
+      "maintenance": {
+        "samples": 1214,
+        "p50Ms": 42.776,
+        "p95Ms": 44.5006,
+        "p99Ms": 45.2832,
+        "maxMs": 61.9464,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 10928,
+        "p50Ms": 28.481,
+        "p95Ms": 29.74,
+        "p99Ms": 30.4641,
+        "maxMs": 426.7681,
+        "over250Ms": 1
+      },
+      "memorySamples": 596,
+      "managedBytes": {
+        "min": 53338112,
+        "median": 54693888.0,
+        "p95": 71352320,
+        "max": 89497600
+      },
+      "heapBytes": {
+        "min": 54886400,
+        "median": 58277888.0,
+        "p95": 77037568,
+        "max": 106037248
+      },
+      "unityBytes": {
+        "min": 47934951,
+        "median": 47934951.0,
+        "p95": 47934951,
+        "max": 47935207
+      },
+      "rssBytes": {
+        "min": 183336960,
+        "median": 193593344.0,
+        "p95": 211763200,
+        "max": 228048896
+      },
+      "footprintBytes": {
+        "min": 128975904,
+        "median": 139232288.0,
+        "p95": 157402144,
+        "max": 173687840
+      }
+    },
+    {
+      "all": {
+        "samples": 12166,
+        "p50Ms": 28.5367,
+        "p95Ms": 42.7686,
+        "p99Ms": 44.0117,
+        "maxMs": 424.081,
+        "over250Ms": 2
+      },
+      "maintenance": {
+        "samples": 1217,
+        "p50Ms": 42.7582,
+        "p95Ms": 44.3994,
+        "p99Ms": 45.3302,
+        "maxMs": 54.447,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 10949,
+        "p50Ms": 28.4553,
+        "p95Ms": 29.7061,
+        "p99Ms": 30.3437,
+        "maxMs": 424.081,
+        "over250Ms": 2
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 52703232,
+        "median": 54763520.0,
+        "p95": 71360512,
+        "max": 89518080
+      },
+      "heapBytes": {
+        "min": 54837248,
+        "median": 58474496.0,
+        "p95": 79216640,
+        "max": 106250240
+      },
+      "unityBytes": {
+        "min": 47934951,
+        "median": 47934951.0,
+        "p95": 47934951,
+        "max": 47934951
+      },
+      "rssBytes": {
+        "min": 185417728,
+        "median": 193658880,
+        "p95": 212107264,
+        "max": 217628672
+      },
+      "footprintBytes": {
+        "min": 131056672,
+        "median": 139281440,
+        "p95": 157746208,
+        "max": 163267616
+      }
+    }
+  ],
+  "build": {
+    "kind": "acceptance",
+    "target": "macos-arm64",
+    "probe": true,
+    "revision": "2b18ac892f7fb1e5c8cfaf894157df189da86ca4",
+    "product": "SaveProbe-0d4593ecc8094fdcac060945174b2a21",
+    "inputs": "8a49c61f4fb96866932a336fc86ebe3c263f486484ad2a8ed1c812ae435a837a",
+    "settings": "b1f33ccbcf2163a561e7943b4d80727479f17a5b521f5566595564533d0f3159",
+    "assembly": "e537e8ed66bc2c8325e09e307db2111dcb8d9fa38fcbd935ba8e0af835156396",
+    "executable": "2e5ff1e04f7517aabd5cf6f464f1ab710a65d65560883b40f6d80adf57e272b7",
+    "inventory": "85e34427244ad16138d5fe259a5fcd2ffe3b43a25d178d2e5fe15a5cdf3fb2f7"
+  },
+  "inputs": "69a9ff9a1b1ebc7a66dd4108004d44fb79fbc3ed10132b94aea1d7af2da43e12",
+  "pid": 99914,
+  "exit": 0,
+  "logSha256": "d591a2bb1c56ce77490b644ccf05408f0e58eee9732d5c6696eb8e9c7b710978",
+  "processSha256": "7b22b5db7d00b06813f2e932b0bcbbfab80cc9c6457bf4d4e6e8616145514c71",
+  "profileFolder": "f89e2247e4224adcb08e7f60e78ed7b5",
+  "commitsSha256": "8f8c43fffd44116c6c6660d211d8c15f9776c7798caec2fca347f24c5c438e55",
+  "endCheck": {
+    "generations": [
+      {
+        "revision": 72631,
+        "id": "a9586089-5c9f-4b59-bc93-7135095cfd39",
+        "sha256": "96BF5C43411E3C32A02C73B5E87FD9007F95F4533B2C1668C9C4D12C8ECF210D"
+      },
+      {
+        "revision": 72630,
+        "id": "37a79ac7-10e0-4376-bb94-eb669cee81e9",
+        "sha256": "B8491C13600C5DEA5E7481B61F8DC311A2877567712C323E06045D9F1448AA1F"
+      },
+      {
+        "revision": 72629,
+        "id": "c21637bb-8c51-444e-9e7e-7e32d2ab0209",
+        "sha256": "45BEBEF56BDC6D6BFD10CF835AF95EB0FA490791E27ED763EB71F8FE31723D7B"
+      }
+    ],
+    "distinctBlobs": 66,
+    "objects": 89,
+    "unreferenced": 0,
+    "pointChecks": 4647680
+  },
+  "host": {
+    "chip": "Apple M4 Pro",
+    "macOS": "26.7.3",
+    "unity": "6000.3.31f1"
+  },
+  "over250": [
+    {
+      "revision": 1290,
+      "elapsedMs": 63964,
+      "publishMs": 422.527,
+      "maintenance": false
+    },
+    {
+      "revision": 7339,
+      "elapsedMs": 363965,
+      "publishMs": 417.2902,
+      "maintenance": false
+    },
+    {
+      "revision": 13374,
+      "elapsedMs": 663940,
+      "publishMs": 408.6859,
+      "maintenance": false
+    },
+    {
+      "revision": 19411,
+      "elapsedMs": 963967,
+      "publishMs": 397.7344,
+      "maintenance": true
+    },
+    {
+      "revision": 25446,
+      "elapsedMs": 1263955,
+      "publishMs": 409.4522,
+      "maintenance": false
+    },
+    {
+      "revision": 31487,
+      "elapsedMs": 1563942,
+      "publishMs": 405.4525,
+      "maintenance": false
+    },
+    {
+      "revision": 37521,
+      "elapsedMs": 1863941,
+      "publishMs": 425.1106,
+      "maintenance": true
+    },
+    {
+      "revision": 43559,
+      "elapsedMs": 2163958,
+      "publishMs": 397.3131,
+      "maintenance": false
+    },
+    {
+      "revision": 49610,
+      "elapsedMs": 2463959,
+      "publishMs": 426.7681,
+      "maintenance": false
+    },
+    {
+      "revision": 61757,
+      "elapsedMs": 3063961,
+      "publishMs": 424.081,
+      "maintenance": false
+    },
+    {
+      "revision": 67839,
+      "elapsedMs": 3363944,
+      "publishMs": 408.6314,
+      "maintenance": false
+    }
+  ],
+  "other": {
+    "p50Ms": 19.5153,
+    "p95Ms": 20.9093,
+    "maxMs": 398.6776,
+    "over250Ms": 1
+  },
+  "cycle": {
+    "p50Ms": 48,
+    "p95Ms": 63,
+    "maxMs": 451,
+    "over250Ms": 12
+  },
+  "collectionsPerInterval": 18.059777744116552
+}
