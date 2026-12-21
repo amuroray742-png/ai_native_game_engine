@@ -1,0 +1,97 @@
+{
+  "target": "macos-arm64",
+  "revision": "faf2d67bf587e634b655ce3cfe40dc25eda0709d",
+  "assembly": "f9c3ef96cfcdadf728af69914e7843bea5c6aca4edfc7c5319dbfa7eceeef2ea",
+  "executable": "fcca7572f3165fe3c859fda24ad31588d0e5eeab0c07bccc62a4b203415293bb",
+  "inputs": "438297fb1316f64ab1c9f1a689fe129aa100610fb3e1b8474e9c3d527ea3c786",
+  "points": 64,
+  "bytesPerPoint": 262144,
+  "maintenanceInterval": 10,
+  "warmup": 10,
+  "runs": [
+    {
+      "start": "2026-12-21T18:09:51+08:00",
+      "logSha256": "a348ea40ab1ec15ca9bb592c53400b981d60d5a4151c10f6cc55133ba70ae1a3",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 139.9823,
+        "p95Ms": 143.0478,
+        "p99Ms": 147.3691,
+        "maxMs": 168.6678,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 204.641,
+        "p95Ms": 208.0065,
+        "p99Ms": 223.6167,
+        "maxMs": 223.6167,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 140.2296,
+        "p95Ms": 204.641,
+        "p99Ms": 207.3226,
+        "maxMs": 223.6167,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T18:11:23+08:00",
+      "logSha256": "15b196efbe5468ac9a76726cb21929b9a808f812fb21c9c8a1fada6ccdb1e54c",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 140.7086,
+        "p95Ms": 143.984,
+        "p99Ms": 146.3155,
+        "maxMs": 167.5878,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 205.6249,
+        "p95Ms": 210.1665,
+        "p99Ms": 211.5097,
+        "maxMs": 211.5097,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 140.9033,
+        "p95Ms": 205.6249,
+        "p99Ms": 207.9859,
+        "maxMs": 211.5097,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T18:12:55+08:00",
+      "logSha256": "5dc417b535a769f70d48c2e9de004da3e3ca92e9ba9e36e228d07040d7ba862e",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 140.7298,
+        "p95Ms": 143.2393,
+        "p99Ms": 145.0069,
+        "maxMs": 147.0466,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 205.8455,
+        "p95Ms": 208.4681,
+        "p99Ms": 209.7729,
+        "maxMs": 209.7729,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 140.9014,
+        "p95Ms": 205.8455,
+        "p99Ms": 207.8416,
+        "maxMs": 209.7729,
+        "over250Ms": 0
+      }
+    }
+  ]
+}

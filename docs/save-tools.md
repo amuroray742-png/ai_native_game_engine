@@ -105,6 +105,16 @@ caffeinate -di python3 scripts/verify_save_maintenance.py /private/tmp/SaveCheck
 
 脚本复核完整工程、应用摘要和只读哨兵，单独启动三次验收版。每轮在默认策略下预热 10 次并测量 400 次，逐笔检查修订号、重开内容及回收时点。输出 `run-1.log` 至 `run-3.log` 和 `summary.json`。脚本成功表示采集和一致性检查完成，250 毫秒仍为观察目标。[实测结果](save-maintenance-macos.md)分别报告普通提交、触发回收的提交和全部提交。独立专项不改变 Release 的验收阶段和判定规则。
 
+## 一小时连续存档复验
+
+在 Apple Silicon 上使用[完整生成项目](#分平台发布判定)，保留验收应用及只读哨兵，接电并保持开盖。停止其他构建后，指定一个全新的输出目录。
+
+```sh
+caffeinate -is python3 scripts/verify_save_soak.py /private/tmp/SaveCheckMacUnique --output TestResults/save-soak-mac
+```
+
+[长测脚本](../scripts/verify_save_soak.py)复核构建、程序集和哨兵，启动一个验收进程，按默认周期运行至少 60 分钟，结束于完整维护周期。保留 soak.log、process.csv、run.json、commits.csv 和 summary.json。检查进程退出、采样连续性、修订序列和回收时点，按每 10 分钟和全程分别计算耗时与内存统计。进程采样间隔超过 3 秒或时钟偏差超限时，该轮不能作为连续运行证据。成功退出仅表示采集与一致性检查通过，内存趋势和延迟目标需要对照[实测报告](save-soak-macos.md)判断。脚本测试可运行 `python3 -m unittest discover -s scripts -p test_save_soak.py`。
+
 ## 待核对的工具写入
 
 写入失败返回 `profile`、`commit`、`baseline` 和 `targets`。调用 `{"op":"status","profile":"p"}` 只查询待核对标识。用 `{"op":"resolve","profile":"p","commit":"原提交的 GUID"}` 核对实际发布结果。检查 `data.status`，结果未明时继续保留现场。核对不重放加分或其他编辑。

@@ -40,6 +40,8 @@
 
 [Mac 普通包发奖与恢复](save-awards-macos.md)在 `3a43af1` 上核对强退重启、真实系统睡眠唤醒及再次读旧点。两条路径均只入账一次。同包复验满盘，四项 Mac 设备记录获 Release 接受。仍缺同提交 Windows 基线。[机器记录](evidence/save-awards-macos-2026-12-21/summary.json)
 
+[Mac 存档一小时长测](save-soak-macos.md)在 `faf2d67` 的单个验收进程完成 16,370 笔发布。64 点全程 P95 为 205.74 毫秒，托管堆已用量中位数稳定，进程物理占用末段小幅上移。[机器记录](evidence/save-soak-macos-2026-12-21/summary.json) · [分钟趋势](evidence/save-soak-macos-2026-12-21/trend.svg)
+
 [配置构建与运行时验收](configuration.md#验收)
 
 [玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告) · [按目标平台检查发布证据](save-tools.md#分平台发布判定)
