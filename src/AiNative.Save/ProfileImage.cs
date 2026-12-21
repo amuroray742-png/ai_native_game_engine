@@ -50,7 +50,11 @@ namespace AiNative.Save
         }
 
         public bool SameContent(SaveBlock other) =>
-            Version == other.Version && _bytes.AsSpan().SequenceEqual(other._bytes);
+            SameContent(other.Version, other._bytes);
+
+        /// <summary>按版本和完整正文比较，不持有调用方的缓冲区。</summary>
+        public bool SameContent(int version, ReadOnlySpan<byte> bytes) =>
+            Version == version && _bytes.AsSpan().SequenceEqual(bytes);
 
         public byte[] CopyBytes() => (byte[])_bytes.Clone();
     }

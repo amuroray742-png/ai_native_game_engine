@@ -80,6 +80,8 @@ if (opened.Session is ProfileSession session)
 
 将内存实例换为 `new FileSaveStore(root)`，每个游戏显式选择自己的根目录。每次提交独占该档案的文件租约，核对父提交和序号，按 SHA-256 复用内容，校验清单后交替替换 head-0 与 head-1。读取时持共享租约并复制数据。只读本机文件系统，依赖同一目录内原子替换与文件共享锁，未验证网络盘。强持久化请求在写入前被拒绝。
 
+`SaveBlock.SameContent(int version, ReadOnlySpan<byte> bytes)` 比较版本和完整正文，不保留传入缓冲。文件存储在一次父代校验中按版本和摘要分组，逐键比较，归还租用的缓冲前清空内容。已删除或版本、长度不匹配的块仍须通过父代摘要校验。写完候选后重新打开每个不同的正文文件并完整复验。重开档案时仅在本次读取内共享同版本、同摘要的不可变块。macOS 走系统 CommonCrypto，其他平台沿用 .NET SHA-256，文件格式和提交点不变。
+
 `StorageTests.KillWriterAndReopen` 在发布前后分别阻塞子进程，验证竞争写入失败，再由父进程强制结束子进程并重新打开。该用例不模拟设备断电。
 
 ## 03 迁移与配置校验

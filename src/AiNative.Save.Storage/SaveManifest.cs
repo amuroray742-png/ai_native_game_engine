@@ -1,8 +1,8 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 
@@ -52,11 +52,18 @@ namespace AiNative.Save.Storage
         internal ProfileImage Open(string directory, bool omitTrash = false)
         {
             var blocks = new Dictionary<string, SaveBlock>();
+            // SaveBlock 不可变。同一份正文可能有不同版本，只在本次打开内共享同版本的块。
+            var loaded = new Dictionary<(int Version, string Hash), SaveBlock>();
             foreach (var member in _blocks)
             {
                 if (omitTrash && member.Key.StartsWith("trash/", StringComparison.Ordinal))
                 { continue; }
-                blocks.Add(member.Key, new SaveBlock(member.Value.Version, VerifiedBytes(directory, member.Value.Hash)));
+                if (!loaded.TryGetValue(member.Value, out var block))
+                {
+                    block = new SaveBlock(member.Value.Version, VerifiedBytes(directory, member.Value.Hash));
+                    loaded.Add(member.Value, block);
+                }
+                blocks.Add(member.Key, block);
             }
             return new ProfileImage(ProfileId, CommitId, ParentId, Revision, blocks);
         }
@@ -65,17 +72,53 @@ namespace AiNative.Save.Storage
         internal Dictionary<string, string> VerifyForPublish(string directory, ProfileImage candidate)
         {
             var unchanged = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var member in _blocks)
+            // 按组读取，避免同时保留所有父代正文。每个逻辑键仍独立比较。
+            foreach (var group in _blocks.GroupBy(m => m.Value))
             {
-                var (version, hash) = member.Value;
-                byte[] bytes = VerifiedBytes(directory, hash);
-                if (candidate.Blocks.TryGetValue(member.Key, out var block) &&
-                    block.SameContent(new SaveBlock(version, bytes)))
+                var (version, hash) = group.Key;
+                string path = Path.Combine(directory, hash);
+                using var file = File.OpenRead(path);
+                long size = file.Length;
+                if (size > int.MaxValue)
+                { throw new InvalidDataException(); }
+                // 删除、换版本或长度不符时仍校验父代，避免按损坏文件的长度申请内存。
+                if (!group.Any(m => candidate.Blocks.TryGetValue(m.Key, out var block) &&
+                    block.Version == version && block.Size == size))
                 {
-                    unchanged.Add(member.Key, hash);
+                    VerifyStream(file, hash);
+                    continue;
                 }
+                int length = (int)size;
+                byte[] bytes = ArrayPool<byte>.Shared.Rent(length);
+                try
+                {
+                    ReadVerified(file, bytes, length, hash);
+                    foreach (var member in group)
+                    {
+                        if (candidate.Blocks.TryGetValue(member.Key, out var block) &&
+                            block.SameContent(version, bytes.AsSpan(0, length)))
+                        { unchanged.Add(member.Key, hash); }
+                    }
+                }
+                finally
+                { ArrayPool<byte>.Shared.Return(bytes, clearArray: true); }
             }
             return unchanged;
+        }
+
+        private static void ReadVerified(Stream file, byte[] buffer, int length, string hash)
+        {
+            int offset = 0;
+            while (offset < length)
+            {
+                int read = file.Read(buffer, offset, length - offset);
+                if (read == 0)
+                { throw new InvalidDataException(); }
+                offset += read;
+            }
+            // 租用的数组可能更大。只对文件正文计算摘要，并拒绝读取期间追加的字节。
+            if (file.ReadByte() != -1 || SaveSha256.Compute(buffer, length) != hash)
+            { throw new InvalidDataException(); }
         }
 
         internal string[] Trash => _blocks.Keys.Where(k => k.StartsWith("trash/", StringComparison.Ordinal)).ToArray();
@@ -94,25 +137,25 @@ namespace AiNative.Save.Storage
             return new ProfileSummary(ProfileId, SaveStatus.Success, CommitId, metadata);
         }
 
-        internal static string Digest(byte[] bytes)
-        {
-            using SHA256 sha = SHA256.Create();
-            return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
-        }
+        internal static string Digest(byte[] bytes) => SaveSha256.Compute(bytes, bytes.Length);
 
         // Verification during publication does not need to materialize a second ProfileImage.
         internal static void VerifyFile(string path, string hash)
         {
             using var stream = File.OpenRead(path);
-            using SHA256 sha = SHA256.Create();
-            if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") != hash)
+            VerifyStream(stream, hash);
+        }
+
+        private static void VerifyStream(Stream stream, string hash)
+        {
+            if (SaveSha256.Compute(stream) != hash)
             { throw new InvalidDataException(); }
         }
 
         internal void VerifyBlocks(string directory)
         {
-            foreach (var block in _blocks.Values)
-            { VerifyFile(Path.Combine(directory, block.Hash), block.Hash); }
+            foreach (string hash in _blocks.Values.Select(block => block.Hash).Distinct(StringComparer.Ordinal))
+            { VerifyFile(Path.Combine(directory, hash), hash); }
         }
 
         internal static string CheckedHash(string key)
