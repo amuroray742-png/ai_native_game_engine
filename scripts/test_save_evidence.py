@@ -4,6 +4,7 @@ import unittest
 
 import save_release
 from test_save_release import ReleaseFixture
+from verify_save_maintenance import measurements, run as run_maintenance
 
 
 class ArchiveTests(ReleaseFixture):
@@ -21,6 +22,10 @@ class ArchiveTests(ReleaseFixture):
             path.write_text(path.read_text().replace("[100, 100, 100]", "[0, 0, 0]"))
         self.reindex()
         self.assertIsNone(save_release.player_report(self.player)["timing"][0]["captureAllocationBytes"])
+
+    def test_archive_cannot_supply_maintenance_binaries(self):
+        with self.assertRaisesRegex(ValueError, "full generated project"):
+            run_maintenance(self.player, self.player / "maintenance")
 
     def test_mac_archive_cannot_supply_the_windows_baseline(self):
         for kind in ("ordinary", "acceptance"):
@@ -96,3 +101,34 @@ class ArchiveTests(ReleaseFixture):
         self.reindex()
         with self.assertRaisesRegex(ValueError, "Framework revision"):
             save_release.player_report(self.player)
+
+
+class MaintenanceTests(unittest.TestCase):
+    def setUp(self):
+        self.lines = ["SAVE_CODEC_OK", "SAVE_ROOT probe saves/acceptance", "SAVE_CYCLE 11 9999 100"]
+        for i in range(1, 401):
+            self.lines.append(f"SAVE_CYCLE {i + 11} {i if i % 10 else 300 + i // 10} {100 + i % 10}")
+        self.lines.extend(["SAVE_MAINTENANCE 64 262144 10 400", "SAVE_OK maintenance"])
+
+    def test_warmup_excluded_and_nearest_rank_for_each_group(self):
+        result = measurements(self.lines, "probe")
+        self.assertEqual(400, result["all"]["samples"])
+        self.assertEqual(399, result["all"]["maxMs"])
+        self.assertEqual(360, result["ordinary"]["samples"])
+        self.assertEqual(379, result["ordinary"]["p95Ms"])
+        self.assertEqual(40, result["maintenance"]["over250Ms"])
+        self.assertEqual(338, result["maintenance"]["p95Ms"])
+
+    def test_missing_duplicate_or_wrong_run(self):
+        for rows in (self.lines[:-1], self.lines[:20] + self.lines[21:], self.lines + ["SAVE_TIMEOUT"],
+                     self.lines[:4] + [self.lines[3]] + self.lines[5:]):
+            with self.assertRaises(ValueError):
+                measurements(rows, "probe")
+        with self.assertRaises(ValueError):
+            measurements(self.lines, "other")
+
+    def test_nonfinite_time_and_incorrect_reclamation(self):
+        for index, row in [(3, "SAVE_CYCLE 12 nan 101"), (3, "SAVE_CYCLE 12 1 99"),
+                           (12, "SAVE_CYCLE 21 301 110")]:
+            with self.assertRaises(ValueError):
+                measurements(self.lines[:index] + [row] + self.lines[index + 1:], "probe")
