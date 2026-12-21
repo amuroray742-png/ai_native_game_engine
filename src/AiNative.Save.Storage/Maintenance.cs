@@ -145,12 +145,20 @@ namespace AiNative.Save.Storage
 
         private static HashSet<string> LiveObjects(string dir, SaveManifest latest)
         {
-            // 文件系统可能保留文件名大小写，却允许同一散列以不同大小写打开。
-            var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // 只在本次独占维护内复用校验结果。清单在加载时已核对，正文按精确摘要逐个验证。
+            var live = new HashSet<string>(StringComparer.Ordinal);
+            void VerifyReferences(SaveManifest manifest)
+            {
+                foreach (string hash in manifest.References)
+                {
+                    if (live.Add(hash) && hash != manifest.Hash)
+                    { SaveManifest.VerifyFile(Path.Combine(dir, hash), hash); }
+                }
+            }
+
             foreach (SaveManifest manifest in History(dir, latest))
             {
-                manifest.Open(dir);
-                live.UnionWith(manifest.References);
+                VerifyReferences(manifest);
             }
             foreach (string head in Heads(dir))
             {
@@ -164,11 +172,10 @@ namespace AiNative.Save.Storage
             if (File.Exists(proof))
             {
                 var record = ReadIntent(proof);
-                SaveManifest verified = VerifiedCandidate(dir, latest.ProfileId, record.Id, record.Hash);
-                verified.Open(dir);
-                live.UnionWith(verified.References);
+                VerifyReferences(VerifiedCandidate(dir, latest.ProfileId, record.Id, record.Hash));
             }
-            return live;
+            // 仅删除时忽略文件名大小写，避免误删可用其他大小写打开的对象。
+            return new HashSet<string>(live, StringComparer.OrdinalIgnoreCase);
         }
 
         // 调用者持独占租约，写入时在生成候选之前或交付完整回执之后才允许维护。
