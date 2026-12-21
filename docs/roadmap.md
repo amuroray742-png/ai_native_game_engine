@@ -8,7 +8,7 @@
 
 [主线存档合入后的 Mac 复验](p2-07-macos.md)已覆盖两款游戏、模板迁移、真实网关、独立满盘卷和进程恢复。GridGame 双 Player 和球赛四人渲染压测通过。[存档增量发布复验](save-publish-macos.md)在同机 64 点负载下，三轮发布 P95 的中位数降到 143.42 毫秒，该组未触发维护。[默认周期复验](save-maintenance-macos.md)中，120 次触发维护的提交全部超过 250 毫秒。[周期维护优化](save-maintenance-optimized-macos.md)后，同机三轮整体发布 P95 的中位数从 343.70 降至 201.92 毫秒。
 
-[Mac 普通包满盘验收](save-disk-full-macos.md)已验证真实 APFS 满盘返回 InsufficientSpace、原档保护和释放空间后按钮重试。下一步优先补齐 Mac 挂起与终止恢复。[计分模板](../templates/features/save/Unity/Assets/PlayerSave/ScoreProgress.cs)只迁移分数，挂起和强退还需要可核对实际发奖次数的业务场景。P2-07 仍部分完成，接下来补齐以下证据。
+[Mac 普通包满盘验收](save-disk-full-macos.md)已验证真实 APFS 满盘返回 InsufficientSpace、原档保护和释放空间后按钮重试。[计分模板 V3 的普通包复验](save-awards-macos.md)已核对强退重启和系统睡眠唤醒，恢复后再读另一旧点仍为 10 枚金币、1 次入账。Mac 的四项普通存档设备记录已齐，同提交 Windows 基线仍缺。P2-07 仍部分完成，接下来补齐以下证据。
 
 1. 在已授权的 Windows 图形执行机安装 31f1 和 Windows IL2CPP，配置 [CI](../.github/workflows/unity.yml) 的版本标签。用同一提交重建资源与普通、验收 Player，复验双域重载、D3D11 严格匹配、单机存读档与双网关重连。
 2. 按发行目标明确帧时间和内存预算。在另一台 Metal 设备上复验批次持有与重复重载，记录连续运行时长、原生对象趋势和峰值，核对退出与重启。设备到位前保留缺口。

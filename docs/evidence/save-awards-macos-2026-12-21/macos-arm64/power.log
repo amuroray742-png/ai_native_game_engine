@@ -1,0 +1,2 @@
+2026-12-21 15:49:39 +0800 Sleep               	Entering Sleep state due to 'Software Sleep pid=33275':TCPKeepAlive=active Using Batt (Charge:86%) 38 secs
+2026-12-21 15:50:17 +0800 Wake                	Wake from Deep Idle [CDNVA] : due to NUB.SPMI0Sw3IRQ nub-spmi0.0x02 rtc/UserActivity Assertion Using BATT (Charge:86%)
