@@ -32,6 +32,8 @@
 
 [Mac 存档增量发布优化](save-publish-macos.md)覆盖同机三轮对照、发布阶段计时和完整性回归。[机器记录](evidence/save-publish-macos-2026-12-21.json)
 
+[Mac 存档周期维护复验](save-maintenance-macos.md)覆盖 64 点、默认每十次更新维护一次的三轮实测。总体发布 P95 为 343.70 毫秒，超过观察目标。[机器记录](evidence/save-maintenance-macos-2026-12-21.json) · [逐笔数据](evidence/save-maintenance-macos-2026-12-21.csv)
+
 [配置构建与运行时验收](configuration.md#验收)
 
 [玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告) · [按目标平台检查发布证据](save-tools.md#分平台发布判定)

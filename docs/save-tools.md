@@ -95,6 +95,16 @@ python3 scripts/verify_save_player.py /private/tmp/SaveCheckMacUnique --archive 
 
 后续 [Mac 增量发布复验](save-publish-macos.md)在独占租约内复用已核验的同键、同版本、同内容块摘要。父代和发布前的候选正文仍逐块校验。Windows 历史数据保留原口径，待相同平台重新构建验证。
 
+## 周期维护复验
+
+在 Apple Silicon 上完成上方的 [Player 采集](#分平台发布判定)后，保留生成的完整项目、两版应用和随机产品目录。停止其他构建，用新的输出目录运行[维护脚本](../scripts/verify_save_maintenance.py)。
+
+```sh
+caffeinate -di python3 scripts/verify_save_maintenance.py /private/tmp/SaveCheckMacUnique --output TestResults/save-maintenance-mac
+```
+
+脚本复核完整工程、应用摘要和只读哨兵，单独启动三次验收版。每轮在默认策略下预热 10 次并测量 400 次，逐笔检查修订号、重开内容及回收时点。输出 `run-1.log` 至 `run-3.log` 和 `summary.json`。脚本成功表示采集和一致性检查完成，250 毫秒仍为观察目标。[实测结果](save-maintenance-macos.md)分别报告普通提交、触发回收的提交和全部提交。独立专项不改变 Release 的验收阶段和判定规则。
+
 ## 待核对的工具写入
 
 写入失败返回 `profile`、`commit`、`baseline` 和 `targets`。调用 `{"op":"status","profile":"p"}` 只查询待核对标识。用 `{"op":"resolve","profile":"p","commit":"原提交的 GUID"}` 核对实际发布结果。检查 `data.status`，结果未明时继续保留现场。核对不重放加分或其他编辑。
