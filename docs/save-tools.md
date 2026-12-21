@@ -56,7 +56,7 @@ Apple Silicon 可在干净检出运行以下命令，项目目录应尚不存在
 python3 scripts/verify_save_player.py /private/tmp/SaveCheckMacUnique --archive TestResults/save-player-mac
 ```
 
-按下表核对普通版和验收版的原始日志，另行登记目标目录下的 player.json 和 player.log。Release 的 `--player-project` 专用于 Windows 基线，Mac 记录通过 `--target macos-arm64 --device-evidence TestResults/save-devices` 提交。见[本机复验](p2-07-macos.md)。
+按下表核对普通版和验收版的原始日志，另行登记目标目录下的 player.json 和 player.log。Release 的 `--player-project` 专用于 Windows 基线，Mac 记录通过 `--target macos-arm64 --device-evidence TestResults/save-devices` 提交。见[本机复验](p2-07-macos.md)和[普通包真实满盘验收](save-disk-full-macos.md)。
 
 采集和 Release 要求从干净检出开始，输出目录放在已忽略的 `TestResults` 下或仓库外。Release 重新构建当前提交，拒绝 `--no-build`，并在完成时复核框架提交和输入摘要。`inputs.json` 记录框架、模板、建项和验收脚本、历史样本、探针，以及生成项目中的脚本、场景、程序集、包清单和依赖锁。两份 `build.json` 都绑定这份清单和各自构建结束时的项目设置。归档对照清单和原始日志，完整项目还复核磁盘上的构建输入。Quick 和 Full 仍可使用该参数进行本地复查。
 

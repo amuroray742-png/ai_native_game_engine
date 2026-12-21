@@ -36,6 +36,8 @@
 
 [Mac 存档周期维护优化](save-maintenance-optimized-macos.md)覆盖三代校验分段计时、1,200 次发布和完整性复验。64 点默认维护下的整体发布 P95 为 201.92 毫秒。[机器记录](evidence/save-maintenance-optimized-macos-2026-12-21.json) · [逐笔数据](evidence/save-maintenance-optimized-macos-2026-12-21.csv)
 
+[Mac 普通 IL2CPP Player 满盘验收](save-disk-full-macos.md)在 `af37ef2` 上验证原提交保护和释放空间后重试。Release 已接受 Mac 的 player 和 disk-full，仍缺 Windows 基线和 Mac 挂起、终止恢复。[机器记录](evidence/save-disk-full-macos-2026-12-21/summary.json)
+
 [配置构建与运行时验收](configuration.md#验收)
 
 [玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告) · [按目标平台检查发布证据](save-tools.md#分平台发布判定)

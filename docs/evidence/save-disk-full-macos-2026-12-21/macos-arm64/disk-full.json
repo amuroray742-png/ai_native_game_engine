@@ -1,0 +1,15 @@
+{
+  "target": "macos-arm64",
+  "check": "disk-full",
+  "revision": "af37ef2f28e2c7e6e260a4a518551be9b7d19ae9",
+  "assembly": "ac913b3956397967cb8cafcc14d24701e8c9a09047ea3ed9d9b1f0253b7f9646",
+  "device": "Apple M4 Pro macOS 26.7.3",
+  "logSha256": "ad979ab2b2900ac3687136b2beacf08d17c7fd0b4f7d7c49e306e93154ba80f1",
+  "observed": {
+    "injected": false,
+    "status": "InsufficientSpace",
+    "before": "ad2555d7-1ca1-4f92-8136-af4c8da36c39",
+    "reopened": "ad2555d7-1ca1-4f92-8136-af4c8da36c39",
+    "retry": "92138d78-dc80-4701-be0b-842f6f78ba1b"
+  }
+}
