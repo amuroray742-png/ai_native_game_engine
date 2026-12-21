@@ -43,8 +43,8 @@ class ReferenceTests(unittest.TestCase):
 
     def test_changed_room_control_flow_uses_separate_lines(self):
         root = check_architecture.ROOT
-        self.assertIn("csharp_preserve_single_line_blocks = false", (root / ".editorconfig").read_text())
-        room = (root / "src/AiNative.Server.Rooms/HostedRoomState.cs").read_text()
+        self.assertIn("csharp_preserve_single_line_blocks = false", (root / ".editorconfig").read_text(encoding="utf-8"))
+        room = (root / "src/AiNative.Server.Rooms/HostedRoomState.cs").read_text(encoding="utf-8")
         self.assertNotIn("_inputs.Remove(item); item.Reply", room)
 
     def test_runtime_cannot_depend_on_example_or_server(self):
@@ -312,7 +312,7 @@ class DistributionTests(unittest.TestCase):
                 configure_challenge(root, preset)
                 self.assertEqual([], list(check_architecture.check_layers(root.resolve())))
                 rules = root / "Unity/Assets/Game/Rules"
-                text = "\n".join(p.read_text() for p in rules.rglob("*.cs"))
+                text = "\n".join(p.read_text(encoding="utf-8") for p in rules.rglob("*.cs"))
                 for forbidden in ("AiNative.Hosting", "Physics.Jolt", "System.Text.Json", "UnityEngine", "System.IO", "System.Net"):
                     self.assertNotIn(forbidden, text, f"{preset}: leaked {forbidden}")
                 assembly = json.loads((rules / "Game.Rules.asmdef").read_bytes())
@@ -325,7 +325,7 @@ class DistributionTests(unittest.TestCase):
                 self.assertEqual(set(assembly["precompiledReferences"]), dlls)
                 self.assertTrue((rules.parent / "Hosting/Game.Hosting.asmdef").is_file())
                 self.assertTrue((root / "Hosting/Game.Hosting.csproj").is_file())
-                self.assertIn("Game.Hosting.csproj", (root / "Runner/Runner.csproj").read_text())
+                self.assertIn("Game.Hosting.csproj", (root / "Runner/Runner.csproj").read_text(encoding="utf-8"))
 
     def test_template_projects_reject_host_jolt_and_unreviewed_friends(self):
         import shutil
@@ -371,5 +371,6 @@ class DistributionTests(unittest.TestCase):
 
     def test_unitycore_does_not_export_all_internals_to_examples(self):
         path = check_architecture.ROOT / "packages/com.ainative.unitycore/Runtime/AssemblyInfo.cs"
-        self.assertNotIn("Demo.", path.read_text())
-        self.assertNotIn(".UI.PlayTests", path.read_text())
+        text = path.read_text(encoding="utf-8")
+        self.assertNotIn("Demo.", text)
+        self.assertNotIn(".UI.PlayTests", text)
