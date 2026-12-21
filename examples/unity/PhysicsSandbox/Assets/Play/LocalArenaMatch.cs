@@ -27,7 +27,7 @@ namespace AiNative.Examples.PhysicsPlay
 
 #if UNITY_EDITOR
         internal TrialControls Trials { get; }
-        internal Action? RequireIdle { get; set; }
+        internal System.Action? RequireIdle { get; set; }
 #endif
 
         private ArenaHost _game;

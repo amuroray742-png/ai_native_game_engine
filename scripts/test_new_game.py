@@ -86,6 +86,32 @@ class StarterTests(unittest.TestCase):
             self.assertIn("AINATIVE_HAS_UNITYCORE", assembly["defineConstraints"])
             self.assertIn(standalone["name"], assembly["references"])
 
+    def test_save_upgrade_installs_navigation_and_preserves_custom_scripts(self):
+        import shutil
+        from game_features import migrate_save_companions
+        from game_files import Changes
+        base = ROOT / "templates/features/save"
+        folder = "Unity/Assets/PlayerSave/"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            shutil.copytree(base / folder, root / folder)
+            nav = "PlayerSaveNavigation.cs"
+            for name in (nav, nav + ".meta"):
+                (root / folder / name).unlink()
+            changes = Changes(root)
+            migrate_save_companions(changes, base, folder)
+            changes.apply()
+            for name in (nav, nav + ".meta"):
+                self.assertEqual((base / folder / name).read_bytes(), (root / folder / name).read_bytes())
+            for name in (nav, "ScoreProgress.cs", "Editor/ScoreRecipe.cs", "Editor/RegisterScoreTools.cs"):
+                path = root / folder / name
+                original = path.read_bytes()
+                path.write_bytes(b"custom")
+                with self.assertRaisesRegex(ValueError, "Custom"):
+                    migrate_save_companions(Changes(root), base, folder)
+                self.assertEqual(b"custom", path.read_bytes())
+                path.write_bytes(original)
+
     def test_custom_entry_is_preserved(self):
         from game_features import stage_entry
         from game_files import Changes

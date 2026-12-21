@@ -249,6 +249,51 @@ def migrate_room_probe(changes, templates):
             changes.write(relative, path.read_bytes(), new=True)
 
 
+def migrate_save_scripts(changes, *, current_entry):
+    """Keep the menu, navigation and score recipe at the same save API version."""
+    root = changes.root
+    base = root / "Framework/templates/features/save"
+    folder = "Unity/Assets/PlayerSave/"
+    menu = folder + "PlayerSaveMenu.cs"
+    if not (root / menu).is_file():
+        return
+
+    prior = hashlib.sha256((root / menu).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    if current_entry:
+        # An installed, already decoupled menu can be game-owned.
+        if prior != "adb00459dce2eaea15a9c3515b3cf31ff3e62e7d77f9edfaa7aa97d07e0350aa":
+            return
+    elif prior not in ("854035c739508d281f8fdcb4a770cb86486a46c3d8cea0fbff729b9671228b9a",
+                        "873062538ef30b645637858d0aac0b1e73578d89ebd81d56c84626e3318ef415",
+                        "b0784e5186e57ba6bd61438fb3945a9df793fc5b8566e23767dc5f0da7e371be"):
+        raise ValueError(f"Custom {menu}. Migrate the game entry before updating.")
+
+    changes.write(menu, (base / menu).read_bytes())
+    migrate_save_companions(changes, base, folder)
+
+
+def migrate_save_companions(changes, base, folder):
+    root = changes.root
+    for script, known in (
+        ("PlayerSaveNavigation.cs", "7fb0f1fe7b2ad666ccfc78067900fd395eba048ccf3f06346cef3391a91e3212"),
+        ("ScoreProgress.cs", "e58a2b5a41343843505344d947cff7c57910cea38ac2503e0344bc7a93b126c7"),
+        ("Editor/ScoreRecipe.cs", "1ad7aaea7f68b49bfe91d508a7ce75b48583518767c0f850e83e52ab1df23910"),
+        ("Editor/RegisterScoreTools.cs", "ccce6c06749c628e1d8938016bbe9c088a9eae0e4319b48cc1e8713a2c69fb28"),
+    ):
+        path = folder + script
+        source = (base / path).read_bytes()
+        if script == "PlayerSaveNavigation.cs" and not (root / path).exists():
+            changes.write(path, source, new=True)
+            changes.write(path + ".meta", (base / (path + ".meta")).read_bytes(), new=True)
+            continue
+        current = (root / path).read_bytes().replace(b"\r\n", b"\n") if (root / path).is_file() else None
+        if current == source.replace(b"\r\n", b"\n"):
+            continue
+        if current is None or hashlib.sha256(current).hexdigest() != known:
+            raise ValueError(f"Custom or missing {path}. Review save scripts before upgrading.")
+        changes.write(path, source)
+
+
 def stage_entry(changes):
     """Upgrade the known room bootstrap only on explicit upgrade or feature install."""
     root = changes.root
@@ -265,6 +310,7 @@ def stage_entry(changes):
 
     if (root / entry).exists():
         if (root / entry).read_bytes().replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"):
+            migrate_save_scripts(changes, current_entry=True)
             return
         if digest(entry) != "b9f4e246c0ab95f65e60476485d2095005d2d5af6c3bd0f4d2f3808bab753f63":
             raise ValueError(f"Custom {entry}. Compare with Framework/templates/singleplayer/{entry} before migrating.")
@@ -295,21 +341,21 @@ def stage_entry(changes):
 
     # 反转可选程序集引用，连同入口在同一个 Changes 中发布。
     features = set()
-    for feature, folder, script, assembly, suffix, known in (
-        ("multiplayer", "Multiplayer", "RoomApplication", "Game.Rooms", "Rooms",
-         ("d314b2e56b73b2bbfa2633a9a572d7a47172ff283bcc334fd00bdfa6f659986a",
-          "265622e029d24a975c6b8142ba74be474ac4177419c6a5046036f0034489e5a3")),
-        ("save", "PlayerSave", "PlayerSaveMenu", "Game.PlayerSave", "Save",
-         ("854035c739508d281f8fdcb4a770cb86486a46c3d8cea0fbff729b9671228b9a",
-          "873062538ef30b645637858d0aac0b1e73578d89ebd81d56c84626e3318ef415")),
+    for feature, folder, script, assembly, suffix in (
+        ("multiplayer", "Multiplayer", "RoomApplication", "Game.Rooms", "Rooms"),
+        ("save", "PlayerSave", "PlayerSaveMenu", "Game.PlayerSave", "Save"),
     ):
         path = f"Unity/Assets/{folder}/{script}.cs"
         if not (root / path).exists():
             continue
-        if digest(path) not in known:
-            raise ValueError(f"Custom {path}. Migrate the game entry before updating.")
         base = templates / "features" / feature
-        changes.write(path, (base / path).read_bytes())
+        if feature == "save":
+            migrate_save_scripts(changes, current_entry=False)
+        else:
+            if digest(path) not in ("d314b2e56b73b2bbfa2633a9a572d7a47172ff283bcc334fd00bdfa6f659986a",
+                                    "265622e029d24a975c6b8142ba74be474ac4177419c6a5046036f0034489e5a3"):
+                raise ValueError(f"Custom {path}. Migrate the game entry before updating.")
+            changes.write(path, (base / path).read_bytes())
         for ext in (".cs", ".cs.meta"):
             target = "Unity/Assets/Game/GameApplication." + suffix + ext
             changes.write(target, (base / target).read_bytes(), new=True)
