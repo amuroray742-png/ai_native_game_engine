@@ -285,8 +285,10 @@ def migrate_save_companions(changes, base, folder):
     root = changes.root
     for script, known in (
         ("PlayerSaveNavigation.cs", ("7fb0f1fe7b2ad666ccfc78067900fd395eba048ccf3f06346cef3391a91e3212",)),
-        ("ScoreProgress.cs", ("e58a2b5a41343843505344d947cff7c57910cea38ac2503e0344bc7a93b126c7",)),
-        ("Editor/ScoreRecipe.cs", OLD_SCORE_RECIPES),
+        ("ScoreProgress.cs", ("e58a2b5a41343843505344d947cff7c57910cea38ac2503e0344bc7a93b126c7",
+                              "99792674f54502eab8867c6d09189a89bfaf3d6d7c965f49231c6e76abb45316")),
+        ("Editor/ScoreRecipe.cs", OLD_SCORE_RECIPES + (
+            "02a71c6695d7dece46dd40033a1e21fd6201c078212bf2c5f79557034bbdad75",)),
         ("Editor/RegisterScoreTools.cs", ("ccce6c06749c628e1d8938016bbe9c088a9eae0e4319b48cc1e8713a2c69fb28",)),
     ):
         path = folder + script

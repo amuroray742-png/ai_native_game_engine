@@ -98,7 +98,7 @@ namespace AiNative.Examples.Runner
             if (source == SampleSource.Gameplay)
             {
                 int clicks = row.GetProperty("clicks").GetInt32();
-                if (clicks is < 1 or > 10000 || version != 2 || score != 0)
+                if (clicks is < 1 or > 10000 || version != ScoreProgress.Registry.StructureVersion || score != 0)
                 { throw new JsonException(); }
                 using var game = new ScoreModule().Create(JsonData.Parse("{\"initialScore\":0}"u8.ToArray()), 0);
                 var click = JsonData.Parse("{\"type\":\"Click\"}"u8.ToArray());

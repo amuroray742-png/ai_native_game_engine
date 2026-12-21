@@ -87,6 +87,8 @@ namespace AiNative.Save.Tests
             var created = (await Send("construct")).GetProperty("data");
             Guid original = created.GetProperty("baseline").GetGuid();
             Assert.Equal(7, (await Send("start")).GetProperty("data").GetProperty("observation").GetInt32());
+            foreach (string field in new[] { "coins", "grants" })
+            { Assert.Equal("Forbidden", (await Send("preview", 1, field)).GetProperty("code").GetString()); }
             Assert.Equal("Forbidden", (await Send("preview", 10, "best")).GetProperty("code").GetString());
             Assert.Equal("Forbidden", (await Send("preview", 10, "password")).GetProperty("code").GetString());
             Assert.Equal("Range", (await Send("preview", -1)).GetProperty("code").GetString());

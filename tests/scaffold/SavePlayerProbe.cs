@@ -151,6 +151,8 @@ public sealed class SavePlayerProbe : MonoBehaviour
             yield return new WaitUntil(() => Status() == "Loaded " + other + "    Best " + best);
             if (GameObject.Find("Score").GetComponent<Text>().text != other.ToString()) { Application.Quit(3); yield break; }
         }
+        if (GameObject.Find("Upgrade reward").GetComponent<Text>().text != "Coins 10    Grants 1")
+        { throw new InvalidOperationException("Incorrect upgrade credit"); }
         Debug.Log("SAVE_OK " + phase);
         Application.Quit(0);
     }

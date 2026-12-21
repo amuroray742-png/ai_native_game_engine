@@ -20,6 +20,7 @@ namespace GameClient
         private ISaveService service;
         private GameSessionView game;
         private Text message;
+        private Text reward;
         private Canvas panel;
         private string profile = "player";
 #if UNITY_EDITOR
@@ -95,6 +96,13 @@ namespace GameClient
             AddButton(Checkpoint ? "Restart" : "Continue", 4, () => Load(service.Current?.ContinuePoint));
             AddButton("Retry", 5, Retry);
             message = Label(root.transform, "Save status", 6, 370);
+            if (Basic)
+            {
+                reward = Label(root.transform, "Upgrade reward", 0, 370);
+                reward.rectTransform.anchorMin = reward.rectTransform.anchorMax = new Vector2(0, 0);
+                reward.rectTransform.anchoredPosition = new Vector2(12, 48);
+                reward.text = "";
+            }
             BuildNavigation();
             skipPosition = Navigation("Skip position", 4, () => Run(SkipPosition).Forget(Debug.LogException));
             skipPosition.gameObject.SetActive(false);
@@ -141,6 +149,14 @@ namespace GameClient
             {
                 string text = await action();
                 if (this != null && text != null) { message.text = text; }
+                if (reward != null)
+                {
+                    var session = service.Current;
+                    var point = new SavePoint("story", "a");
+                    reward.text = session != null && session.Image.Blocks.ContainsKey(ScoreProgress.Coins.Key(point))
+                        ? "Coins " + session.Read(point, ScoreProgress.Coins) + "    Grants " + session.Read(point, ScoreProgress.Grants)
+                        : "";
+                }
             }
             finally { busy = false; }
         }

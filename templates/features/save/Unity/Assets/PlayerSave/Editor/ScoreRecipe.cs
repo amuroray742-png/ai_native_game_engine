@@ -13,13 +13,17 @@ namespace GameClient
         public MigrationPlan Migration => ScoreProgress.Migration;
         public SaveSchema Schema { get; } = SaveSchema.Capture(ScoreProgress.Registry,
             SaveCode.Scalar(ScoreProgress.Score, new SaveFieldAttribute("score", FieldAccess.Editable) { Min = 0, Max = int.MaxValue }),
+            SaveCode.Scalar(ScoreProgress.Coins, new SaveFieldAttribute("coins", FieldAccess.ReadOnly) { Min = 0, Max = 10 }),
+            SaveCode.Scalar(ScoreProgress.Grants, new SaveFieldAttribute("grants", FieldAccess.ReadOnly) { Min = 0, Max = 1 }),
             SaveCode.Scalar(ScoreProgress.Best, new SaveFieldAttribute("best", FieldAccess.Derived) { Min = 0, Max = int.MaxValue }));
         public IReadOnlyList<string> Operations { get; } = new[] { "addPoint" };
 
         public IReadOnlyDictionary<string, object> Inspect(LoadCandidate data) => new Dictionary<string, object>
         {
             ["score"] = data.Get(ScoreProgress.Score),
-            ["best"] = data.Get(ScoreProgress.Best)
+            ["best"] = data.Get(ScoreProgress.Best),
+            ["coins"] = data.Has(ScoreProgress.Coins) ? data.Get(ScoreProgress.Coins) : 0,
+            ["grants"] = data.Has(ScoreProgress.Grants) ? data.Get(ScoreProgress.Grants) : 0
         };
 
         public void Operate(SaveChange change, ProfileSession session, LoadCandidate current, string operation, JsonElement input)

@@ -47,14 +47,18 @@ namespace AiNative.Save
             Migrated = draft.Changed;
         }
 
-        public T Get<T>(SaveModule<T> module)
+        public bool Has(SaveModule module) => _blocks.ContainsKey(Key(module));
+
+        public T Get<T>(SaveModule<T> module) => module.Decode(_blocks[Key(module)]);
+
+        private string Key(SaveModule module)
         {
             _owner.Registry.Require(module);
             if (_profileOnly && module.Scope == SaveScope.Point)
             {
                 throw new InvalidOperationException("Choose a point first.");
             }
-            return module.Decode(_blocks[module.Key(_point)]);
+            return module.Key(_point);
         }
 
         // Commit checks the exact baseline again after the host prepares its world.

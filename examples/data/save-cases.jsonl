@@ -1,7 +1,7 @@
 {"id":"v1-a","source":"Constructed","version":1,"score":7,"best":12,"expected":7,"rule":"v1 points renamed to score"}
 {"id":"v1-b","source":"Constructed","version":1,"score":12,"best":12,"expected":12,"rule":"preserve shared best"}
-{"id":"played","source":"Gameplay","version":2,"score":0,"clicks":8,"best":8,"expected":8,"rule":"play eight accepted clicks"}
-{"id":"future","source":"Invalid","version":3,"score":8,"best":8,"expected":null,"rule":"unsupported future structure"}
+{"id":"played","source":"Gameplay","version":3,"score":0,"clicks":8,"best":8,"expected":8,"rule":"play eight accepted clicks"}
+{"id":"future","source":"Invalid","version":4,"score":8,"best":8,"expected":null,"rule":"unsupported future structure"}
 {"id":"broken","source":"Invalid","version":2,"score":12,"best":7,"expected":null,"rule":"shared best lower than score"}
 {"id":"negative","source":"Invalid","version":1,"score":-1,"best":0,"expected":null,"status":"Invalid","rule":"negative score"}
 {"id":"max","source":"Constructed","version":2,"score":2147483647,"best":2147483647,"expected":2147483647,"rule":"int32 upper bound"}
