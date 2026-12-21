@@ -22,6 +22,15 @@ class ArchiveTests(ReleaseFixture):
         self.reindex()
         self.assertIsNone(save_release.player_report(self.player)["timing"][0]["captureAllocationBytes"])
 
+    def test_mac_archive_cannot_supply_the_windows_baseline(self):
+        for kind in ("ordinary", "acceptance"):
+            path = self.player / kind / "build.json"
+            path.write_text(path.read_text().replace("windows-x64", "macos-arm64"))
+        self.reindex()
+        save_release.player_report(self.player, target="macos-arm64")
+        with self.assertRaisesRegex(ValueError, "Wrong build identity"):
+            save_release.assess(self.report, self.player, ["macos-arm64"], "normal", None)
+
     def test_mixed_or_wrong_fixture_results_are_not_a_pass(self):
         path = self.player / "editor.xml"
         original = path.read_text()

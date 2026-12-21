@@ -133,7 +133,22 @@ def timing_report(folder):
     return timing, scale
 
 
-def player_report(project):
+def player_binaries(directory, target):
+    if target == "windows-x64":
+        return directory / "Game.exe", directory / "GameAssembly.dll"
+    if target == "macos-arm64":
+        import plistlib
+        contents = directory / "Game.app/Contents"
+        name = plistlib.loads((contents / "Info.plist").read_bytes())["CFBundleExecutable"]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or name in (".", ".."):
+            raise ValueError("Invalid Player executable")
+        return contents / "MacOS" / name, contents / "Frameworks/GameAssembly.dylib"
+    raise ValueError("Unsupported Player target")
+
+
+def player_report(project, *, target="windows-x64"):
+    if target not in ("windows-x64", "macos-arm64"):
+        raise ValueError("Unsupported Player target")
     archived = (project / "framework.txt").is_file()
     folder = project if archived else project / "TestResults"
     if archived:
@@ -168,7 +183,7 @@ def player_report(project):
         names = inventory.read_text().splitlines()
         check_inventory(names)
         result = json.loads((folder / build / "build.json").read_bytes())
-        if (result["revision"] != sha or result["kind"] != build or result["target"] != "windows-x64"
+        if (result["revision"] != sha or result["kind"] != build or result["target"] != target
                 or result["inputs"] != digest(folder / "inputs.json") or result["product"] != isolation[build]
                 or result["probe"] is not (build == "acceptance")
                 or result["inventory"] != digest(inventory) or not re.fullmatch("[0-9a-f]{64}", result["assembly"])
@@ -178,9 +193,10 @@ def player_report(project):
             raise ValueError("Missing Player settings")
         if not archived and build == "acceptance" and result["settings"] != digest(project / "Unity/ProjectSettings/ProjectSettings.asset"):
             raise ValueError("Changed Player settings")
-        if not archived and (result["assembly"] != digest(folder / build / "GameAssembly.dll")
-                             or result["executable"] != digest(folder / build / "Game.exe")):
-            raise ValueError("Changed Player binaries")
+        if not archived:
+            executable, assembly = player_binaries(folder / build, target)
+            if result["assembly"] != digest(assembly) or result["executable"] != digest(executable):
+                raise ValueError("Changed Player binaries")
         identities[build] = result["assembly"]
     if identities["ordinary"] == identities["acceptance"]:
         raise ValueError("The ordinary and acceptance builds must be distinct")
