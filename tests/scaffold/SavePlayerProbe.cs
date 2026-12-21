@@ -21,7 +21,7 @@ public sealed class SavePlayerProbe : MonoBehaviour
         string mode = Environment.GetEnvironmentVariable("AINATIVE_SAVE_PHASE");
         var probe = new GameObject("Acceptance probe").AddComponent<SavePlayerProbe>();
         DontDestroyOnLoad(probe.gameObject);
-        probe.deadline = Time.realtimeSinceStartup + (mode == "timing" ? 600 : 45);
+        probe.deadline = Time.realtimeSinceStartup + (mode == "timing" || mode == "maintenance" ? 600 : 45);
         probe.phase = mode;
         var codec = SaveAcceptance.SaveSampleCodec.Create(v => v.Score >= 0 && v.Score <= 999);
         var sample = codec.Encode(new SaveAcceptance.SaveSample { Score = 7 });
@@ -106,6 +106,13 @@ public sealed class SavePlayerProbe : MonoBehaviour
             yield return new WaitUntil(() => Status().StartsWith("Saved 1 "));
             Debug.Log("SAVE_OK locked");
             Application.Quit();
+            yield break;
+        }
+        if (phase == "maintenance")
+        {
+            yield return SaveTiming.MeasurePoints(64, maintenance: true);
+            Debug.Log("SAVE_OK maintenance");
+            Application.Quit(0);
             yield break;
         }
         if (phase == "timing")
