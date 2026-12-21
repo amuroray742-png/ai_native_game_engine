@@ -202,6 +202,30 @@ public sealed partial class StorageTests
     }
 
     [Fact]
+    public async Task FormerManifestRemainsVerifiedAsPayloadAfterLeavingHistory()
+    {
+        var store = new FileSaveStore(_root, policy: new StoragePolicy(1));
+        var session = await WriteScores(store, 7);
+        string hash = File.ReadAllText(Path.Combine(Folder, "head-0"))[..64];
+        string path = Path.Combine(Folder, hash);
+        byte[] payload = File.ReadAllBytes(path);
+        var blocks = new Dictionary<string, SaveBlock> { ["shared/data"] = new SaveBlock(1, payload) };
+        var image = session.Image;
+        for (int i = 0; i < 3; i++)
+        {
+            image = image.Next(blocks);
+            Assert.True(store.Publish(image, Durability.Normal, default).Succeeded);
+            Assert.Equal(SaveStatus.Success, store.LastMaintenanceStatus);
+        }
+
+        Assert.False(File.Exists(Block(7)));
+        Assert.Equal(payload, store.Read("p").Image!.Blocks["shared/data"].CopyBytes());
+        File.WriteAllText(path, "bad");
+        Assert.Throws<InvalidDataException>(() => store.Collect("p"));
+        Assert.Equal(SaveStatus.Corrupt, store.LastMaintenanceStatus);
+    }
+
+    [Fact]
     public void CaseVariantOfAlreadyVerifiedHashCannotBypassValidation()
     {
         var store = new FileSaveStore(_root);
