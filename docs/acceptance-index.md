@@ -30,6 +30,8 @@
 
 [主线存档合入后的 P2-07 Mac 复验](p2-07-macos.md)覆盖双域重载、真实网关、原生 Player、满盘与进程恢复。发布证据仍不完整。[机器记录](evidence/p2-07-macos-2026-12-21.json)
 
+[Mac 存档增量发布优化](save-publish-macos.md)覆盖同机三轮对照、发布阶段计时和完整性回归。[机器记录](evidence/save-publish-macos-2026-12-21.json)
+
 [配置构建与运行时验收](configuration.md#验收)
 
 [玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告) · [按目标平台检查发布证据](save-tools.md#分平台发布判定)

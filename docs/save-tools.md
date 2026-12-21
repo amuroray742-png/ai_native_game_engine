@@ -93,6 +93,8 @@ python3 scripts/verify_save_player.py /private/tmp/SaveCheckMacUnique --archive 
 
 32 点及以上的发布 P95 超过 250 毫秒观察值。写入量增幅小，父代读取与全量校验仍随档案增长。已存在对象和发布前候选改用流式 SHA-256 核对，保留每块校验。堆峰值是按帧观察到的整个 Player 托管内存，无法由它推算每笔分配。该环境的线程分配计数返回全零，仍需独立跟踪。此负载没有模拟球赛双世界、多个并发请求、满盘或设备挂起。
 
+后续 [Mac 增量发布复验](save-publish-macos.md)在独占租约内复用已核验的同键、同版本、同内容块摘要。父代和发布前的候选正文仍逐块校验。Windows 历史数据保留原口径，待相同平台重新构建验证。
+
 ## 待核对的工具写入
 
 写入失败返回 `profile`、`commit`、`baseline` 和 `targets`。调用 `{"op":"status","profile":"p"}` 只查询待核对标识。用 `{"op":"resolve","profile":"p","commit":"原提交的 GUID"}` 核对实际发布结果。检查 `data.status`，结果未明时继续保留现场。核对不重放加分或其他编辑。
