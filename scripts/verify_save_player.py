@@ -21,7 +21,7 @@ TARGET = "macos-arm64" if MAC else "windows-x64"
 
 def profile_root(product):
     if MAC:
-        return Path.home() / "Library/Application Support/DefaultCompany" / product
+        return Path.home() / "Library/Application Support" / ("com.DefaultCompany." + product)
     return Path(os.environ["USERPROFILE"]) / "AppData/LocalLow/DefaultCompany" / product
 
 

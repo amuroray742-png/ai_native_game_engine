@@ -249,6 +249,12 @@ def migrate_room_probe(changes, templates):
             changes.write(relative, path.read_bytes(), new=True)
 
 
+OLD_SCORE_RECIPES = (
+    "6490c6d371480f53bf20e14901103c6fc6342cb6860b6c86d8f85a55fe2b5179",
+    "1ad7aaea7f68b49bfe91d508a7ce75b48583518767c0f850e83e52ab1df23910",
+)
+
+
 def migrate_save_scripts(changes, *, current_entry):
     """Keep the menu, navigation and score recipe at the same save API version."""
     root = changes.root
@@ -262,6 +268,9 @@ def migrate_save_scripts(changes, *, current_entry):
     if current_entry:
         # An installed, already decoupled menu can be game-owned.
         if prior != "adb00459dce2eaea15a9c3515b3cf31ff3e62e7d77f9edfaa7aa97d07e0350aa":
+            recipe = root / folder / "Editor/ScoreRecipe.cs"
+            if recipe.is_file() and hashlib.sha256(recipe.read_bytes().replace(b"\r\n", b"\n")).hexdigest() in OLD_SCORE_RECIPES:
+                raise ValueError(f"Custom {menu} with an obsolete ScoreRecipe. Migrate the save scripts together.")
             return
     elif prior not in ("854035c739508d281f8fdcb4a770cb86486a46c3d8cea0fbff729b9671228b9a",
                         "873062538ef30b645637858d0aac0b1e73578d89ebd81d56c84626e3318ef415",
@@ -275,10 +284,10 @@ def migrate_save_scripts(changes, *, current_entry):
 def migrate_save_companions(changes, base, folder):
     root = changes.root
     for script, known in (
-        ("PlayerSaveNavigation.cs", "7fb0f1fe7b2ad666ccfc78067900fd395eba048ccf3f06346cef3391a91e3212"),
-        ("ScoreProgress.cs", "e58a2b5a41343843505344d947cff7c57910cea38ac2503e0344bc7a93b126c7"),
-        ("Editor/ScoreRecipe.cs", "1ad7aaea7f68b49bfe91d508a7ce75b48583518767c0f850e83e52ab1df23910"),
-        ("Editor/RegisterScoreTools.cs", "ccce6c06749c628e1d8938016bbe9c088a9eae0e4319b48cc1e8713a2c69fb28"),
+        ("PlayerSaveNavigation.cs", ("7fb0f1fe7b2ad666ccfc78067900fd395eba048ccf3f06346cef3391a91e3212",)),
+        ("ScoreProgress.cs", ("e58a2b5a41343843505344d947cff7c57910cea38ac2503e0344bc7a93b126c7",)),
+        ("Editor/ScoreRecipe.cs", OLD_SCORE_RECIPES),
+        ("Editor/RegisterScoreTools.cs", ("ccce6c06749c628e1d8938016bbe9c088a9eae0e4319b48cc1e8713a2c69fb28",)),
     ):
         path = folder + script
         source = (base / path).read_bytes()
@@ -289,7 +298,7 @@ def migrate_save_companions(changes, base, folder):
         current = (root / path).read_bytes().replace(b"\r\n", b"\n") if (root / path).is_file() else None
         if current == source.replace(b"\r\n", b"\n"):
             continue
-        if current is None or hashlib.sha256(current).hexdigest() != known:
+        if current is None or hashlib.sha256(current).hexdigest() not in known:
             raise ValueError(f"Custom or missing {path}. Review save scripts before upgrading.")
         changes.write(path, source)
 
