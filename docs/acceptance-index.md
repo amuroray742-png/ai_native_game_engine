@@ -30,7 +30,7 @@
 
 [配置构建与运行时验收](configuration.md#验收)
 
-[玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告)
+[玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告) · [按目标平台检查发布证据](save-tools.md#分平台发布判定)
 
 [客户端本地化](localization.md#验收)记录初版与用法。[扩展验收](localization-acceptance.md)覆盖两款示例、离线启动、同局刷新、审核、模型模拟、阿语画面与规模测试。
 

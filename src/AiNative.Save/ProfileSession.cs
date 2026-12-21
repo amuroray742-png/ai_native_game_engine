@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,7 +29,27 @@ namespace AiNative.Save
         private volatile bool _closed;
         internal SaveRegistry Registry { get; }
         public ProfileImage Image => _image;
-        internal bool IsClosed => _closed;
+        public bool Uses(SaveRegistry registry) => Registry.SameModules(registry);
+        internal bool IsClosed => _closed || _closing;
+
+        internal bool Matches(ProfileImage baseline)
+        {
+            return !IsClosed && _image == baseline && UnresolvedCommit == null &&
+                (!(_store is MemorySaveStore) || _store.Read(baseline.ProfileId).CommitId == baseline.CommitId);
+        }
+
+        public Task<bool> IsCurrentAsync(CancellationToken cancellation = default) =>
+            CheckBaselineAsync(_image, cancellation);
+
+        internal async Task<bool> CheckBaselineAsync(ProfileImage baseline, CancellationToken cancellation)
+        {
+            if (!Matches(baseline))
+            {
+                return false;
+            }
+            SaveResult read = await Task.Run(() => _store.Read(baseline.ProfileId), cancellation).ConfigureAwait(false);
+            return read.Succeeded && read.CommitId == baseline.CommitId && Matches(baseline);
+        }
         public Guid SessionId { get; } = Guid.NewGuid();
 
         private ProfileSession(ISaveStore store, SaveRegistry registry, ProfileImage image)
@@ -53,8 +74,15 @@ namespace AiNative.Save
             }
             if (create && result.Status == SaveStatus.NotFound)
             {
-                var empty = new ProfileImage(id, Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>());
+                var empty = new ProfileImage(id, Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>
+                {
+                    ["@schema"] = new SaveBlock(registry.StructureVersion, Array.Empty<byte>())
+                });
                 result = store.Publish(empty, Durability.Normal, CancellationToken.None);
+            }
+            if (result.Image != null && !registry.CanOpen(result.Image))
+            {
+                return new ProfileOpen(SaveStatus.Incompatible, null);
             }
             return new ProfileOpen(result.Status, result.Image is ProfileImage image
                 ? new ProfileSession(store, registry, image) : null);
@@ -77,17 +105,16 @@ namespace AiNative.Save
             return new SavePoint(parts[1], parts[2]);
         }
 
-        public IReadOnlyList<PointSummary> ListPoints()
+        public IReadOnlyList<PointSummary> ListPoints() => PointSummary.List(_image.Blocks);
+        public string DisplayName => ProfileSummary.Name(_image.ProfileId, _image.Blocks);
+        public SaveSlot NewSlot() => new SaveSlot(this, Guid.NewGuid().ToString("N"));
+        public SaveSlot SelectSlot(string id) => new SaveSlot(this, SaveId.Check(id));
+
+        public Task<SaveResult> RenameAsync(string displayName)
         {
-            var points = new List<PointSummary>();
-            foreach (var entry in _image.Blocks)
-            {
-                if (entry.Key.StartsWith("points/", StringComparison.Ordinal) && entry.Key.EndsWith("/@summary", StringComparison.Ordinal))
-                {
-                    points.Add(new PointSummary(ParsePoint(entry.Key), Encoding.UTF8.GetString(entry.Value.CopyBytes())));
-                }
-            }
-            return points;
+            var change = Begin(new SavePoint("profile", "name"));
+            change.Rename(displayName);
+            return CommitAsync(change);
         }
 
         internal long Version(string key)
@@ -104,6 +131,10 @@ namespace AiNative.Save
             string key = module.Key(point);
             lock (_versions)
             {
+                if (IsClosed)
+                {
+                    throw new InvalidOperationException("Session is closing.");
+                }
                 _versions[key] = checked(Version(key) + 1);
             }
         }
@@ -114,7 +145,7 @@ namespace AiNative.Save
             lock (_versions)
             {
                 _saved.TryGetValue(key, out long saved);
-                return Version(key) != saved;
+                return _failed.Any(f => f.Keys.ContainsKey(key)) || Version(key) != saved;
             }
         }
 

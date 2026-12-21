@@ -14,6 +14,16 @@ public sealed class ProfileTests
     private static readonly SaveRegistry Registry = new(Score, Unlock);
 
     [Fact]
+    public async Task SameProfileIdRequiresTheSameCodecs()
+    {
+        var session = (await ProfileSession.CreateProfileAsync(new MemorySaveStore(), Registry, "p")).Session!;
+        Assert.True(session.Uses(new SaveRegistry(Unlock, Score)));
+        Assert.False(session.Uses(new SaveRegistry(2, Score, Unlock)));
+        var impostor = SaveModule<int>.Json("score", 1, SaveScope.Point, i => i < 0);
+        Assert.False(session.Uses(new SaveRegistry(impostor, Unlock)));
+    }
+
+    [Fact]
     public async Task FailureDoesNotPublishRewardsOrSummary()
     {
         var store = new MemorySaveStore();
@@ -36,7 +46,7 @@ public sealed class ProfileTests
         Assert.Equal("8", session.ListPoints().Single(x => x.Point.Slot == A.Slot).Text);
         Assert.Equal(A.Id, session.ContinuePoint!.Id);
         ProfileSession other = (await ProfileSession.CreateProfileAsync(store, Registry, "q")).Session!;
-        Assert.Empty(other.Image.Blocks);
+        Assert.Equal("@schema", Assert.Single(other.Image.Blocks).Key);
         Assert.Equal(SaveStatus.Invalid, (await other.CommitAsync(FirstWin())).Status);
     }
 

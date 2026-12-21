@@ -50,7 +50,7 @@ namespace AiNative.Examples.GridGame.Play
 
         internal void Navigate(string scene)
         {
-            if (_switchingPlayer || (_navigation != null && !_navigation.isDone)) { return; }
+            if (Switching || (_navigation != null && !_navigation.isDone)) { return; }
             _navigation = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
         }
 
@@ -134,7 +134,6 @@ namespace AiNative.Examples.GridGame.Play
                 (view, assets) => new GridHudPresenter(view, _presenterModel, this)));
             Language = new GameLanguage(PreferenceId);
             _originalLanguage = Language.Current;
-            _originalBindings = Controls.Profiles.Save();
             UI.Register(new UIWindowDefinition<GridMenu>("Assets/UI/GridMenu", UIRole.Page,
                 (view, assets) => new GridMenuPresenter(view, this), opaqueFullscreen: true));
             UI.Register(new UIWindowDefinition<GridRemoteView>("Assets/UI/GridRemoteView", UIRole.Hud,
@@ -161,14 +160,20 @@ namespace AiNative.Examples.GridGame.Play
                     window.Open(Language, () => { LastError = null; retry = true; });
                     if (restart) { await Core.RestartAsync(token); }
                     else { await Core.RunAsync(token); }
+                    _saves.ExitBlocked -= OnSaveExitBlocked;
+                    _saves.ExitBlocked += OnSaveExitBlocked;
+                    _saves.SaveBeforeExit -= BeforeExitAsync;
+                    _saves.SaveRequested -= RequestSave;
+                    _saves.SaveBeforeExit += BeforeExitAsync;
+                    _saves.SaveRequested += RequestSave;
                     window.Progress(75);
                     if (!LanguageProbe)
                     {
-                        var status = await SwitchPlayerAsync("default");
+                        Language.RememberLanguage = value => _ = QueuePreferences(null, value, Controls.Profiles.Save());
+                        Controls.RememberBindings = prefs => QueuePreferences(null, Language.Current, prefs);
+                        var status = await SwitchAsync("default", startup: true);
                         if (status != AiNative.Save.SaveStatus.Success)
                         {
-                            Language.RememberLanguage = _ => Debug.LogWarning("Profile unavailable");
-                            Controls.RememberBindings = _ => Debug.LogWarning("Profile unavailable");
                             Debug.LogWarning("Player profile unavailable: " + status);
                         }
                     }
@@ -218,6 +223,12 @@ namespace AiNative.Examples.GridGame.Play
                 board.Value.Validate();
                 startMatch(board.Value);
                 model.MarkReady();
+                var resume = _resume;
+                _resume = null;
+                if (resume != null && model.Board != null)
+                {
+                    await model.Board.LoadTurnAsync(resume.Slot, resume.Id);
+                }
             }
             catch (OperationCanceledException) when (!model.Connected) { }
             catch (Exception error)

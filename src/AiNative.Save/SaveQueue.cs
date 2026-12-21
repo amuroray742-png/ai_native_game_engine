@@ -27,6 +27,7 @@ namespace AiNative.Save
             internal readonly Durability Durability;
             internal readonly bool Auto;
             internal readonly SaveRequest Request;
+            internal long Sequence;
 
             internal Pending(SaveChange change, ProfileImage image, bool auto, CancellationToken token, Durability durability)
             {
@@ -40,10 +41,60 @@ namespace AiNative.Save
         }
 
         private readonly List<Pending> _queue = new List<Pending>();
-        private Pending? _unknown;
+        private volatile Pending? _unknown;
+        private long _sequence;
+        private int _failuresThroughUnknown;
         private Task _drain = Task.CompletedTask;
         private bool _draining;
-        private bool _closing;
+        private volatile bool _closing;
+        // Retain intent and versions only. Keeping failed images would pin the entire profile.
+        private sealed class FailedWrite
+        {
+            internal bool PositionOnly => Keys.Count == 1 && Keys.ContainsKey("@continue");
+            internal readonly string Target;
+            private readonly Durability _durability;
+            internal readonly long Sequence;
+            internal readonly SaveStatus Status;
+            internal readonly Dictionary<string, long> Keys;
+
+            internal FailedWrite(Pending request, SaveStatus status)
+            {
+                Target = request.Change.Target;
+                _durability = request.Durability;
+                Sequence = request.Sequence;
+                Status = status;
+                Keys = request.Change.PendingKeys();
+            }
+
+            private bool CanSupersede(Pending request) => Sequence < request.Sequence && _durability <= request.Durability;
+
+            internal bool ReplacedByFailure(Pending request, Dictionary<string, long> keys) =>
+                CanSupersede(request) && (PositionOnly || Target == request.Change.Target) &&
+                Keys.All(pair => keys.TryGetValue(pair.Key, out long version) && version >= pair.Value);
+
+            internal bool Confirm(Pending request, Dictionary<string, long> keys)
+            {
+                if (!CanSupersede(request))
+                { return false; }
+                // One profile has one continue pointer. A later selection supersedes the old destination.
+                if (keys.ContainsKey("@continue"))
+                { Keys.Remove("@continue"); }
+                if (Keys.Count == 0)
+                { return true; }
+                // All non-position data must still be covered together by a single write to this target.
+                if (Target != request.Change.Target || Keys.Any(pair => pair.Key != "@continue" &&
+                    !(request.Change.HasSummary && pair.Key == Target + "@summary") &&
+                    (!keys.TryGetValue(pair.Key, out long version) || version < pair.Value)))
+                { return false; }
+                if (!Keys.ContainsKey("@continue"))
+                { return true; }
+                Keys.Clear();
+                Keys.Add("@continue", 0);
+                return false;
+            }
+        }
+
+        private readonly List<FailedWrite> _failed = new List<FailedWrite>();
         private const int Capacity = 16;
         public int ConsecutiveFailures { get; private set; }
         public DateTimeOffset? LastSavedUtc { get; private set; }
@@ -57,7 +108,76 @@ namespace AiNative.Save
                 lock (_versions)
                 {
                     return _versions.Where(p => !_saved.TryGetValue(p.Key, out long v) || v != p.Value)
-                        .Select(p => p.Key).ToArray();
+                        .Select(p => p.Key).Union(_failed.SelectMany(f => f.Keys.Keys)).ToArray();
+                }
+            }
+        }
+
+        /// <summary>Only the owner may explicitly abandon an unsuccessful point write.</summary>
+        public bool DiscardFailed(SavePoint point)
+        {
+            lock (_queue)
+            {
+                if (_draining || _unknown != null || IsClosed)
+                { return false; }
+                lock (_versions)
+                {
+                    foreach (var failure in _failed.Where(f => f.Target == point.Prefix))
+                    {
+                        foreach (var key in failure.Keys)
+                        {
+                            if (key.Value > 0 && Version(key.Key) == key.Value)
+                            {
+                                _saved[key.Key] = key.Value;
+                            }
+                        }
+                    }
+                    _failed.RemoveAll(f => f.Target == point.Prefix);
+                    if (LastStatus != SaveStatus.Success)
+                    {
+                        LastStatus = LatestFailure()?.Status;
+                        if (LastStatus == null)
+                        { ConsecutiveFailures = 0; }
+                    }
+                }
+                return true;
+            }
+        }
+
+        /// <summary>After explicit consent, abandon only the pointer update and adopt the latest disk baseline.</summary>
+        public async Task<SaveStatus> SkipPositionAsync(SavePoint point)
+        {
+            if (_unknown != null)
+            { return SaveStatus.OutcomeUnknown; }
+            if (point == null)
+            { return SaveStatus.Invalid; }
+            long sequence;
+            lock (_queue)
+            { sequence = _sequence; }
+            ProfileImage baseline = Image;
+            var read = await Task.Run(() => _store.Read(baseline.ProfileId)).ConfigureAwait(false);
+            if (!read.Succeeded || read.Image == null)
+            { return read.Status; }
+            if (!Registry.ValidSubmission(read.Image))
+            { return SaveStatus.Incompatible; }
+            lock (_queue)
+            {
+                if (_unknown != null)
+                { return SaveStatus.OutcomeUnknown; }
+                if (IsClosed || _draining || baseline != Image || sequence != _sequence)
+                { return SaveStatus.Busy; }
+                lock (_versions)
+                {
+                    // The newly loaded point may have conflicted before its request could be queued.
+                    // Explicitly skipping the profile pointer also supersedes its previous destination.
+                    if (_failed.Any(f => !f.PositionOnly) ||
+                        _versions.Any(v => !_saved.TryGetValue(v.Key, out long n) || v.Value != n))
+                    { return SaveStatus.Busy; }
+                    _failed.Clear();
+                    LastStatus = null;
+                    ConsecutiveFailures = 0;
+                    _image = read.Image;
+                    return SaveStatus.Success;
                 }
             }
         }
@@ -114,6 +234,7 @@ namespace AiNative.Save
                     pending.Request.Source.SetResult(new SaveResult(status, candidate.CommitId));
                     return pending.Request;
                 }
+                pending.Sequence = checked(++_sequence);
                 pending.Request.Accepted = true;
                 _queue.Add(pending);
                 if (!_draining)
@@ -153,10 +274,18 @@ namespace AiNative.Save
                 try
                 {
                     SaveResult result = Publish(next);
+                    if (!result.Succeeded && result.Status != SaveStatus.OutcomeUnknown)
+                    {
+                        RememberFailure(next, result.Status);
+                    }
                     LastStatus = result.Status;
                     if (!result.Succeeded && result.Status != SaveStatus.Cancelled)
                     {
                         ConsecutiveFailures++;
+                    }
+                    if (result.Status == SaveStatus.OutcomeUnknown)
+                    {
+                        _failuresThroughUnknown = ConsecutiveFailures;
                     }
                     next.Request.Source.SetResult(result);
                 }
@@ -165,12 +294,27 @@ namespace AiNative.Save
                     // A throwing store may already have published this commit.
                     lock (_queue)
                     { _unknown = next; }
+                    LastStatus = SaveStatus.OutcomeUnknown;
+                    _failuresThroughUnknown = ++ConsecutiveFailures;
                     next.Request.Source.SetException(error);
                 }
                 finally
                 {
                     _writer.Release();
                 }
+            }
+        }
+
+        private FailedWrite? LatestFailure() => _failed.OrderByDescending(f => f.Sequence).FirstOrDefault();
+
+        private void RememberFailure(Pending pending, SaveStatus status)
+        {
+            lock (_versions)
+            {
+                var failure = new FailedWrite(pending, status);
+                _failed.RemoveAll(f => f.ReplacedByFailure(pending, failure.Keys));
+                _failed.Add(failure);
+                LastStatus = LatestFailure()!.Status;
             }
         }
 
@@ -209,10 +353,16 @@ namespace AiNative.Save
                 {
                     _saved[capture.Key] = capture.Value;
                 }
+                if (_failed.Count != 0)
+                {
+                    var keys = next.Change.PendingKeys();
+                    _failed.RemoveAll(f => f.Confirm(next, keys));
+                }
                 _image = next.Image;
                 LastSavedUtc = DateTimeOffset.UtcNow;
-                LastStatus = SaveStatus.Success;
-                ConsecutiveFailures = 0;
+                var latest = LatestFailure();
+                LastStatus = latest != null && latest.Sequence > next.Sequence ? latest.Status : SaveStatus.Success;
+                ConsecutiveFailures = next == _unknown ? ConsecutiveFailures - _failuresThroughUnknown : 0;
             }
         }
 
@@ -222,31 +372,55 @@ namespace AiNative.Save
             try
             {
                 Pending? pending = _unknown;
-                if (_image.CommitId == id)
-                {
-                    return new SaveResult(_image);
-                }
-                if (pending == null || pending.Image.CommitId != id)
+                if (pending != null && pending.Image.CommitId != id)
                 {
                     return new SaveResult(SaveStatus.OutcomeUnknown, id);
                 }
-                SaveResult read = await Task.Run(() => _store.Read(_image.ProfileId), cancellation).ConfigureAwait(false);
-                if (!read.Succeeded || (read.CommitId != id && read.CommitId != pending.Image.ParentId))
+                SaveResult read = await Task.Run(() => ResolveStored(id, pending), cancellation).ConfigureAwait(false);
+                if (read.CommitId != id)
                 {
                     return new SaveResult(SaveStatus.OutcomeUnknown, id);
                 }
-                if (read.CommitId == id)
+                if (pending == null || (read.Status != SaveStatus.NotFound && !read.Succeeded))
+                {
+                    return read;
+                }
+                if (read.Succeeded)
                 {
                     Confirm(pending);
                 }
+                else
+                {
+                    RememberFailure(pending, SaveStatus.NotFound);
+                }
                 lock (_queue)
-                { _unknown = null; }
-                return read.CommitId == id ? read : new SaveResult(SaveStatus.NotFound, id);
+                {
+                    _unknown = null;
+                }
+                return read;
             }
             finally
             {
                 _writer.Release();
             }
+        }
+
+        private SaveResult ResolveStored(Guid id, Pending? pending)
+        {
+            if (_store is ICommitResolutionStore receipts)
+            {
+                return receipts.ResolveCommit(_image.ProfileId, id);
+            }
+            SaveResult latest = _store.Read(_image.ProfileId);
+            if (latest.Succeeded && latest.CommitId == id)
+            {
+                return latest;
+            }
+            if (latest.Succeeded && pending != null && latest.CommitId == pending.Image.ParentId)
+            {
+                return new SaveResult(SaveStatus.NotFound, id);
+            }
+            return new SaveResult(SaveStatus.OutcomeUnknown, id);
         }
 
         public async Task<SaveStatus> FlushAsync()
@@ -263,10 +437,18 @@ namespace AiNative.Save
             {
                 return LastStatus.Value;
             }
-            return DirtyKeys.Count > 0 ? SaveStatus.Busy : SaveStatus.Success;
+            lock (_versions)
+            {
+                if (_failed.Count != 0)
+                {
+                    return LatestFailure()!.Status;
+                }
+                return DirtyKeys.Count > 0 ? SaveStatus.Busy : SaveStatus.Success;
+            }
         }
 
-        public async Task<SaveStatus> CloseAsync(bool discardUnsaved = false)
+        public async Task<SaveStatus> CloseAsync(bool discardUnsaved = false, Action? beforeClose = null,
+            Func<Task<bool>>? validateReplacement = null)
         {
             lock (_queue)
             {
@@ -276,13 +458,27 @@ namespace AiNative.Save
                 }
                 _closing = true;
             }
-            SaveStatus status = await FlushAsync().ConfigureAwait(false);
-            lock (_queue)
+            try
             {
-                _closed = status == SaveStatus.Success || (discardUnsaved && status != SaveStatus.OutcomeUnknown);
-                _closing = false;
+                // The host installs an already prepared replacement on its own context.
+                // A failed installation must leave this session open for another attempt.
+                SaveStatus status = await FlushAsync();
+                if (status == SaveStatus.Success || (discardUnsaved && status != SaveStatus.OutcomeUnknown))
+                {
+                    if (validateReplacement != null && !await validateReplacement())
+                    {
+                        return SaveStatus.Conflict;
+                    }
+                    beforeClose?.Invoke();
+                    _closed = true;
+                }
+                return status;
             }
-            return status;
+            finally
+            {
+                lock (_queue)
+                { _closing = false; }
+            }
         }
     }
 }

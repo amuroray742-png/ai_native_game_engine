@@ -19,6 +19,19 @@ namespace AiNative.UnityCore.Input.UI.Editor
         private KeyCode _held;
         private bool _navigation;
 
+        private async void SavePersonal()
+        {
+            var owner = _game;
+            _status = "正在保存个人设置";
+            try
+            {
+                bool saved = await owner.SavePreferences();
+                if (this != null && owner == _game) { _status = saved ? "个人设置已保存" : "个人设置未保存，请重试"; }
+            }
+            catch (Exception error) { if (this != null && owner == _game) { _status = error.Message; } }
+            if (this != null) { Repaint(); }
+        }
+
         private void SetupEditor()
         {
             _root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../.."));
@@ -138,7 +151,7 @@ namespace AiNative.UnityCore.Input.UI.Editor
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("恢复全部个人设置")) { Personal(p => p.Reset()); }
-                if (GUILayout.Button("保存个人设置")) { Run(() => { _game.SavePreferences(); _status = "个人设置已保存"; }); }
+                if (GUILayout.Button("保存个人设置")) { SavePersonal(); }
                 if (profiles.InTrial && GUILayout.Button("回退默认值试调"))
                 {
                     Run(() =>

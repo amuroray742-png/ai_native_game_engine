@@ -112,6 +112,7 @@ namespace AiNative.Unity.Tests
                     else { view.Pump(1d / 60); }
                 });
                 Assert.False(view.TryCaptureLocal(out _));
+                Assert.True(view.LocalFaulted);
                 Assert.False(view.CanSaveLocal, "A level-start checkpoint must not bypass a failed simulation");
                 Assert.False(view.TryCaptureSnapshot(null, out _));
                 Assert.False(view.TryPauseForLoad());
@@ -121,6 +122,7 @@ namespace AiNative.Unity.Tests
                 Assert.AreEqual(submitted, view.Game.Submitted);
                 Assert.Zero(view.LocalRevision);
                 Assert.True(view.ReplaceLocal(new FinishesOnFirstStep(60, false)));
+                Assert.False(view.LocalFaulted);
                 view.Pump(1d / 60);
                 Assert.AreEqual(1, view.LocalRevision);
                 Assert.True(view.CanSaveLocal);
@@ -357,7 +359,36 @@ namespace AiNative.Unity.Tests
             public void Dispose() { if (FailDispose) { throw new InvalidOperationException("dispose"); } }
         }
 
+        [TestCase("prepare")]
+        [TestCase("release")]
+        [TestCase("present")]
+        public void FailedTakeoverHasOneOwnerAndCanRestart(string phase)
+        {
+            var owner = new GameObject();
+            try
+            {
+                var view = owner.AddComponent<CompletionTestView>();
+                var previous = view.Game = new FinishesOnFirstStep(0);
+                view.StartLocal();
+                var candidate = new FinishesOnFirstStep(0);
+                view.Failure = phase;
+                previous.FailDispose = phase == "release";
+                Assert.Throws<System.InvalidOperationException>(() => view.ReplaceLocal(candidate));
+                Assert.AreEqual(1, candidate.Releases);
+                Assert.AreEqual(phase == "prepare", view.IsLocal);
+                Assert.AreEqual(phase == "prepare" ? 0 : 1, previous.Releases);
+                view.Failure = null;
+                view.Game = new FinishesOnFirstStep(0);
+                view.StartLocal();
+                Assert.IsTrue(view.IsLocal);
+                Assert.AreEqual(1, previous.Releases);
+                Assert.AreEqual(1, candidate.Releases);
+            }
+            finally { Object.DestroyImmediate(owner); }
+        }
+
         [TestCase(0)]
+        [TestCase(20)]
         [TestCase(60)]
         public void StopsInputAndAdvancementAtTheWinningStep(int frequency)
         {
@@ -370,9 +401,9 @@ namespace AiNative.Unity.Tests
                 view.LocalEnded += () => completions++;
                 view.StartLocal();
                 view.Click();
-                view.Pump(1);
+                view.Pump(frequency > 0 ? 2.1 / frequency : 0);
                 view.Click();
-                view.Pump(1);
+                view.Pump(frequency > 0 ? 2.1 / frequency : 0);
 
                 Assert.That(view.Game.Submitted, Is.EqualTo(1));
                 Assert.That(view.Game.Tick, Is.EqualTo(1));
@@ -381,9 +412,14 @@ namespace AiNative.Unity.Tests
                 Assert.That(view.LocalFinished, Is.True);
                 Assert.That(completions, Is.EqualTo(1));
                 Assert.True(view.CanSaveLocal);
-                Assert.True(view.TryPauseForLoad());
+                view.Game.Pending = 1;
+                Assert.IsFalse(view.TryPauseForLoad());
+                Assert.IsFalse(view.TryCaptureSnapshot(null, out _));
+                view.Game.Pending = 0;
+                Assert.IsTrue(view.TryPauseForLoad());
+                Assert.AreEqual(1, view.Game.Tick);
                 view.EndLoad(view.LocalGeneration);
-                Assert.False(view.InputEnabled);
+                Assert.IsFalse(view.InputEnabled);
             }
             finally { Object.DestroyImmediate(owner); }
         }
@@ -392,6 +428,11 @@ namespace AiNative.Unity.Tests
     internal sealed class CompletionTestView : GameSessionView
     {
         internal FinishesOnFirstStep Game;
+        internal string Failure;
+        protected override void ConfigureLocal(IHostedGame game)
+        {
+            if (Failure == "prepare") { throw new System.InvalidOperationException(); }
+        }
         internal int Shown;
         internal bool InputEnabled;
         public override IGameModule Module => null;
@@ -403,6 +444,7 @@ namespace AiNative.Unity.Tests
         internal void DestroyForTest() => OnDestroy();
         protected override void Present(JsonElement observation, JsonElement events)
         {
+            if (Failure == "present") { throw new InvalidOperationException(); }
             Shown = observation.GetInt32();
             OnPresent?.Invoke();
         }
@@ -430,7 +472,7 @@ namespace AiNative.Unity.Tests
         public long Submitted { get; private set; }
         public long Processed => Tick;
         public ulong RandomState => 0;
-        public int Pending => 0;
+        public int Pending { get; set; }
         public long Submit(JsonElement input) => ++Submitted;
         public JsonElement Advance()
         {
@@ -446,6 +488,11 @@ namespace AiNative.Unity.Tests
         }
         public JsonElement Observe() => FailObserve ? throw new InvalidOperationException("observe") : JsonData.Write(w => w.WriteNumberValue(Tick));
         public JsonElement CaptureGameState() => Observe();
-        public void Dispose() { if (FailDispose) { throw new InvalidOperationException("dispose"); } }
+        internal int Releases;
+        public void Dispose()
+        {
+            Releases++;
+            if (FailDispose) { throw new InvalidOperationException("dispose"); }
+        }
     }
 }

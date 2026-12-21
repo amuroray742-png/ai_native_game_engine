@@ -10,14 +10,59 @@ namespace AiNative.Save.Tests
     public class ConsoleTests
     {
         [Fact]
+        public async Task ResolveLostResponseAfterToolRestartWithoutReplayingAction()
+        {
+            string root = System.IO.Directory.CreateTempSubdirectory().FullName;
+            try
+            {
+                var files = new Storage.FileSaveStore(root, stage =>
+                {
+                    if (stage == Storage.PublishStage.Published)
+                    { throw new System.IO.IOException(); }
+                });
+                var tools = new SaveConsole(files, new ScoreRecipe());
+                async Task<JsonElement> Send(object input) => JsonSerializer.Deserialize<JsonElement>(
+                    await tools.ExecuteAsync(JsonSerializer.Serialize(input)));
+                var result = await Send(new { op = "construct", profile = "p", slot = "s", point = "a", field = "score", value = 8 });
+                Assert.Equal("OutcomeUnknown", result.GetProperty("code").GetString());
+                Assert.Equal("a", result.GetProperty("targets")[0].GetProperty("point").GetString());
+                Guid commit = result.GetProperty("commit").GetGuid();
+                tools = new SaveConsole(new Storage.FileSaveStore(root), new ScoreRecipe());
+                Assert.Equal(commit, (await Send(new { op = "status", profile = "p" })).GetProperty("data").GetProperty("pending").GetGuid());
+                Assert.Equal(commit, files.PendingCommit("p"));
+                for (int i = 0; i < 2; i++)
+                {
+                    var resolved = await Send(new { op = "resolve", profile = "p", commit });
+                    Assert.Equal("Success", resolved.GetProperty("data").GetProperty("status").GetString());
+                }
+                Assert.Null(files.PendingCommit("p"));
+                Assert.Equal(commit, files.Read("p").CommitId);
+                tools = new SaveConsole(files, new ScoreRecipe());
+                var copy = await Send(new { op = "copy", profile = "p", target = "copy" });
+                Assert.Equal("copy", copy.GetProperty("profile").GetString());
+                commit = copy.GetProperty("commit").GetGuid();
+                Assert.Equal(commit, files.PendingCommit("copy"));
+                await Send(new { op = "resolve", profile = "copy", commit });
+                Assert.Null(files.PendingCommit("copy"));
+            }
+            finally { System.IO.Directory.Delete(root, true); }
+        }
+
+        [Fact]
         public async Task PreviewAndApplyBothRejectAnotherIncompatiblePoint()
         {
             var store = new MemorySaveStore();
             var tools = new SaveConsole(store, new ScoreRecipe());
-            var session = (await ProfileSession.CreateProfileAsync(store, ScoreProgress.Registry, "player")).Session!;
+            var session = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(2, ScoreProgress.Score, ScoreProgress.Best), "player")).Session!;
             Assert.True((await session.CommitAsync(ScoreProgress.Capture(session, new SavePoint("s", "a"), 7))).Succeeded);
             Assert.True((await session.CommitAsync(session.Begin(new SavePoint("s", "b")).Set(ScoreProgress.Score, 99))).Succeeded);
             Guid baseline = session.Image.CommitId;
+            var current = (await ProfileSession.OpenProfileAsync(store, ScoreProgress.Registry, "player")).Session!;
+            Assert.Equal(SaveStatus.Incompatible, (await ScoreProgress.Migration.PrepareProfileAsync(current)).Status);
+            var point = await ScoreProgress.Migration.PrepareLoadAsync(current, new SavePoint("s", "a"));
+            Assert.Equal(SaveStatus.Incompatible, point.Status);
+            Assert.Null(point.Candidate);
+            Assert.Equal(baseline, current.Image.CommitId);
             foreach (string op in new[] { "preview", "apply" })
             {
                 string command = JsonSerializer.Serialize(new { op, profile = "player", slot = "s", point = "a", field = "score", value = 8, baseline });

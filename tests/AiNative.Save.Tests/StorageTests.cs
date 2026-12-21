@@ -9,7 +9,7 @@ using Xunit;
 
 namespace AiNative.Save.Tests;
 
-public sealed class StorageTests : IDisposable
+public sealed partial class StorageTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "save-test-" + Guid.NewGuid().ToString("N"));
     private static readonly SavePoint Point = new("run", "auto");
@@ -26,6 +26,11 @@ public sealed class StorageTests : IDisposable
     // The child pauses while it still owns the file lease. Only the parent kills it.
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length == 2 && args[1] == "check-receipt")
+        {
+            await CheckReceiptInChild(args[0]);
+            return 0;
+        }
         if (args.Length != 2 || !Enum.TryParse(args[1], out PublishStage stop))
         {
             return 2;
@@ -72,6 +77,20 @@ public sealed class StorageTests : IDisposable
             await child.WaitForExitAsync();
         }
         // Windows may signal process exit before releasing the final file handle.
+        Guid? interruptedId = null;
+        for (int i = 0; i < 100; i++)
+        {
+            try
+            {
+                interruptedId = store.PendingCommit("p");
+                break;
+            }
+            catch (IOException) when (i < 99)
+            {
+                await Task.Delay(20);
+            }
+        }
+        Assert.NotNull(interruptedId);
         ProfileOpen reopened = await ProfileSession.OpenProfileAsync(store, Registry, "p");
         for (int i = 0; i < 100 && reopened.Status == SaveStatus.Unavailable; ++i)
         {
@@ -81,7 +100,17 @@ public sealed class StorageTests : IDisposable
         Assert.Equal(SaveStatus.Success, reopened.Status);
         ProfileSession after = reopened.Session!;
         Assert.Equal(expected, after.Read(Point, Score));
+        Assert.Null(store.PendingCommit("p"));
+        if (stop == PublishStage.BeforePublish)
+        {
+            var stale = new ProfileImage("p", interruptedId.Value, after.Image.CommitId, after.Image.Revision + 1, after.Image.Blocks);
+            Assert.Equal(SaveStatus.Conflict, store.Publish(stale, Durability.Normal, default).Status);
+            Assert.Equal(SaveStatus.NotFound, store.ResolveCommit("p", interruptedId.Value).Status);
+        }
         Assert.True((await after.CommitAsync(after.Begin(Point).Set(Score, 10))).Succeeded);
+        SaveResult verified = await after.ResolveCommitAsync(interruptedId.Value);
+        Assert.Equal(stop == PublishStage.Published ? SaveStatus.Success : SaveStatus.NotFound, verified.Status);
+        Assert.Equal(10, after.Read(Point, Score));
     }
 
     [Theory]
@@ -163,6 +192,46 @@ public sealed class StorageTests : IDisposable
         Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
         Assert.True(store.RestoreConfirmed(store.InspectRecovery("p")[0]).Succeeded);
         Assert.Equal(5, Score.Decode(store.Read("p").Image!.Blocks[Score.Key(Point)]));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RepairPrematureV2WithoutOverwritingOrAddingBalances(bool legacy, bool current)
+    {
+        var store = new FileSaveStore(_root);
+        var before = SaveModule<int>.Json("oldbalance", 1, SaveScope.Shared, n => n >= 0);
+        var after = SaveModule<int>.Json("balance", 1, SaveScope.Shared, n => n >= 0);
+        var old = (await ProfileSession.CreateProfileAsync(store, new SaveRegistry(2, before, after), "p")).Session!;
+        var capture = old.Begin(Point);
+        if (legacy)
+        { capture.Set(before, 50); }
+        if (current)
+        { capture.Set(after, 37); }
+        Assert.True((await old.CommitAsync(capture)).Succeeded);
+        var registry = new SaveRegistry(3, after);
+        var session = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+        var plan = new MigrationPlan(3).RestructureProfile(2, d => d.RenameProfileModule(before, after));
+        var prepared = await plan.PrepareProfileAsync(session);
+        Assert.Equal(old.Image.CommitId, store.Read("p").CommitId);
+        if (legacy && current)
+        {
+            Assert.Equal(SaveStatus.Invalid, prepared.Status);
+            Assert.Null(prepared.Candidate);
+            Assert.Equal(37, session.Read(Point, after));
+            return;
+        }
+        Assert.True((await session.CommitAsync(prepared.Candidate!.Accept())).Succeeded);
+        Assert.Contains(store.InspectRecovery("p"), o => o.Independent && o.Image.CommitId == old.Image.CommitId);
+        var reopened = (await ProfileSession.OpenProfileAsync(store, registry, "p")).Session!;
+        Assert.False((await plan.PrepareProfileAsync(reopened)).Candidate!.Migrated);
+        Assert.DoesNotContain(before.Key(Point), reopened.Image.Blocks.Keys);
+        if (legacy || current)
+        { Assert.Equal(legacy ? 50 : 37, reopened.Read(Point, after)); }
+        else
+        { Assert.DoesNotContain(after.Key(Point), reopened.Image.Blocks.Keys); }
     }
 
     [Fact]

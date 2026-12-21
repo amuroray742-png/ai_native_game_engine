@@ -6,11 +6,22 @@ namespace AiNative.UnityCore.Save
 {
     public sealed class SaveLifecycle : MonoBehaviour
     {
-        private Action? _request;
+        private Func<bool>? _request;
         private float _interval;
         private float _next;
+        private float _earliest;
+        private bool _requested;
 
-        internal void Bind(float interval, Action request)
+        private void Request()
+        {
+            _requested = true;
+            if (Time.unscaledTime < _earliest) { return; }
+            if (_request == null || !_request()) { return; }
+            _earliest = Time.unscaledTime + 1;
+            _requested = false;
+        }
+
+        internal void Bind(float interval, Func<bool> request)
         {
             _request = request;
             _interval = interval;
@@ -19,21 +30,21 @@ namespace AiNative.UnityCore.Save
 
         private void Update()
         {
-            if (_interval > 0 && Time.unscaledTime >= _next)
+            if (_requested || (_interval > 0 && Time.unscaledTime >= _next))
             {
                 _next = Time.unscaledTime + _interval;
-                _request?.Invoke();
+                Request();
             }
         }
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && isActiveAndEnabled) { _request?.Invoke(); }
+            if (paused && isActiveAndEnabled) { Request(); }
         }
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused && isActiveAndEnabled) { _request?.Invoke(); }
+            if (!focused && isActiveAndEnabled) { Request(); }
         }
     }
 }

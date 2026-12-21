@@ -62,6 +62,16 @@ namespace AiNative.Unity.Localization
         public string this[string key] => _catalog.Get(Current, key);
         public string Format(string key, params object?[] arguments) => _catalog.Get(Current, key, arguments);
 
+        public bool TryReadLegacy(out string? language)
+        {
+            language = null;
+            if (!PlayerPrefs.HasKey(_preference)) { return true; }
+            int index = IndexOf(PlayerPrefs.GetString(_preference));
+            if (index < 0) { return false; }
+            language = Languages[index];
+            return true;
+        }
+
         private int IndexOf(string language)
         {
             for (int i = 0; i < Languages.Count; i++)

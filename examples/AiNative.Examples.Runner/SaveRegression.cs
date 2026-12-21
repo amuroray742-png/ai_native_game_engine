@@ -123,7 +123,12 @@ namespace AiNative.Examples.Runner
                 };
                 store.Publish(new ProfileImage("test", Guid.NewGuid(), Guid.Empty, 1, blocks), Durability.Normal, CancellationToken.None);
             }
-            var session = (await ProfileSession.OpenProfileAsync(store, ScoreProgress.Registry, "test")).Session!;
+            Guid original = store.Read("test").CommitId;
+            var opened = await ProfileSession.OpenProfileAsync(store, ScoreProgress.Registry, "test");
+            if (opened.Session is not ProfileSession session)
+            {
+                return (opened.Status, null, null, store.Read("test").CommitId == original);
+            }
             Guid baseline = session.Image.CommitId;
             var result = await ScoreProgress.Migration.PrepareLoadAsync(session, point);
             return (result.Status, result.Candidate?.Get(ScoreProgress.Score), result.Candidate?.Get(ScoreProgress.Best),

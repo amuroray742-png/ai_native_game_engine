@@ -128,7 +128,7 @@ namespace AiNative.Unity.Input
                 _binding.Set(value.magnitude <= _tuning.DeadZone ? Vec.Zero :
                     new Vec(value.x, value.y) * _tuning.Sensitivity, time);
             }
-            if (!_session.Focused) { _binding.Cancel("FocusLost"); }
+            if (!_session.AcceptsInput(context.control.device)) { _binding.Cancel("FocusLost"); }
         }
     }
 }

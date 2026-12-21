@@ -48,11 +48,11 @@ namespace AiNative.Examples.GridGame.Play
             {
                 UiApplication = GridUiApplication.Create();
             }
-            _hud = new GridHudModel(EndTurn, Restart);
+            _hud = new GridHudModel(EndTurn, Restart, this);
             UiApplication.Attach(_hud, "Assets/Art/GridBoardArt", art =>
             {
                 _art = art;
-                Restart();
+                StartMatch();
             });
         }
 
@@ -90,7 +90,7 @@ namespace AiNative.Examples.GridGame.Play
             NextVersion = UiApplication.Configs.Reload(directory).Plan.Version;
         }
 
-        public void Restart()
+        internal void StartMatch()
         {
             if (_art == null) { return; }
             try
@@ -118,6 +118,7 @@ namespace AiNative.Examples.GridGame.Play
         internal void ReplaceMatch(JsonElement config)
         {
             Install(config, () => Module.CreatePlay(config, 42));
+            ResetSaveState();
 #if UNITY_EDITOR
             BindTrialControls(config);
 #endif
@@ -129,7 +130,9 @@ namespace AiNative.Examples.GridGame.Play
         private void BindTrialControls(JsonElement config)
         {
             TrialControls = new TrialControls(Module, Session, config, TrialEnvironment,
-                (game, next) => Install(next, () => (GridHost)game))
+                (game, next) => Install(next, () => (GridHost)game),
+                () => JsonData.Require(!SaveBusy && !SaveFailed && !PositionPending &&
+                    UiApplication.Player?.UnresolvedCommit == null, "PendingCommands", "$.save"))
             {
                 NextConfiguration = () => ReadGrid(UiApplication.Configs.Current)
             };
@@ -227,7 +230,7 @@ namespace AiNative.Examples.GridGame.Play
 
         protected override void SampleInput()
         {
-            if (UiApplication.TakeBoardClick(UIReady && Frames.PendingCount == 0, out Vector2 screen)) { HandlePointer(screen); }
+            if (UiApplication.TakeBoardClick(UIReady && !SaveBusy && Frames.PendingCount == 0, out Vector2 screen)) { HandlePointer(screen); }
         }
 
         protected override void PresentFrame()
@@ -254,10 +257,12 @@ namespace AiNative.Examples.GridGame.Play
 #if UNITY_EDITOR
             if (TrialControls?.Active != null) { return; }
 #endif
+            PumpSaveRequests();
             if (Frames.Presented.State.Winner.HasValue)
             {
                 _returnToMenuAt ??= Time.unscaledTimeAsDouble + GridUiApplication.ResultDisplaySeconds;
-                if (Time.unscaledTimeAsDouble >= _returnToMenuAt.Value) { UiApplication.Navigate("GridGame"); }
+                if (Time.unscaledTimeAsDouble >= _returnToMenuAt.Value && !SaveBusy && !ExitBlocked)
+                { ReturnToMenu(); }
             }
         }
 
@@ -270,7 +275,7 @@ namespace AiNative.Examples.GridGame.Play
 
         internal void HandlePointer(Vector2 screen)
         {
-            if (!UIReady || UiApplication.BlocksPointer(screen) || Frames.PendingCount != 0 || Frames.Presented.State.Winner.HasValue)
+            if (SaveBusy || !UIReady || UiApplication.BlocksPointer(screen) || Frames.PendingCount != 0 || Frames.Presented.State.Winner.HasValue)
             {
                 return;
             }
@@ -289,7 +294,7 @@ namespace AiNative.Examples.GridGame.Play
 
         private void EndTurn()
         {
-            if (Session != null && Frames.PendingCount == 0 && !Frames.Presented.State.Winner.HasValue)
+            if (!SaveBusy && Session != null && Frames.PendingCount == 0 && !Frames.Presented.State.Winner.HasValue)
             {
                 Act(new EndTurn(Frames.Presented.State.ActiveSide));
                 _selected = null;

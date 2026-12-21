@@ -41,16 +41,16 @@ class StarterTests(unittest.TestCase):
     def test_application_owns_startup_without_static_subscribers(self):
         entry = ROOT / "templates/singleplayer/Unity/Assets/Game/GameApplication.cs"
         view = ROOT / "packages/com.ainative.unity/Runtime/GameSessionView.cs"
-        self.assertNotIn("static event", entry.read_text())
-        self.assertNotIn("GameSessionView.Opening", entry.read_text())
-        self.assertNotIn("static event Action<GameSessionView> Opening", view.read_text())
+        self.assertNotIn("static event", entry.read_text(encoding="utf-8"))
+        self.assertNotIn("GameSessionView.Opening", entry.read_text(encoding="utf-8"))
+        self.assertNotIn("static event Action<GameSessionView> Opening", view.read_text(encoding="utf-8"))
         for feature, folder in (("save", "PlayerSave"), ("multiplayer", "Multiplayer")):
             assets = ROOT / "templates/features" / feature / "Unity/Assets"
             assembly = next((assets / folder).glob("*.asmdef"))
             self.assertNotIn("Game.Play", json.loads(assembly.read_bytes())["references"])
             self.assertNotIn("AiNative.Unity.Multiplayer.Acceptance", json.loads(assembly.read_bytes())["references"])
             for script in (assets / folder).glob("*.cs"):
-                self.assertNotIn("GameApplication.", script.read_text(), script)
+                self.assertNotIn("GameApplication.", script.read_text(encoding="utf-8"), script)
 
     def test_application_wiring_uses_game_owned_assembly_guids(self):
         from game_features import update_play_assembly, ASSEMBLY
@@ -151,7 +151,7 @@ class StarterTests(unittest.TestCase):
                 package = json.loads((game / "Framework/packages" / name / "package.json").read_bytes())
                 self.assertEqual(entries[name]["dependencies"], package["dependencies"])
             self.assertIn(current_ui, entries[prompts]["dependencies"])
-            self.assertNotIn(old, lock.read_text())
+            self.assertNotIn(old, lock.read_text(encoding="utf-8"))
             play["references"][-1] = "AiNative.UnityCore.Input.UI"
             self.assertEqual(json.loads(assembly.read_bytes()), play)
             before = manifest.read_bytes(), lock.read_bytes(), assembly.read_bytes()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -10,21 +11,90 @@ namespace AiNative.Save.Storage
     {
         internal string Hash { get; }
         internal string Previous { get; }
-        internal ProfileImage Image { get; }
-        internal IReadOnlyList<string> References { get; }
+        internal string ProfileId { get; }
+        internal Guid CommitId { get; }
+        internal Guid ParentId { get; }
+        internal long Revision { get; }
+        private readonly Dictionary<string, (int Version, string Hash)> _blocks = new();
+        internal IEnumerable<string> References => _blocks.Values.Select(v => v.Hash).Prepend(Hash);
 
-        private SaveManifest(string hash, string previous, ProfileImage image, List<string> references)
+        private SaveManifest(string hash, string profile, JsonElement root)
         {
             Hash = hash;
-            Previous = previous;
-            Image = image;
-            References = references;
+            ProfileId = profile;
+            CommitId = root.GetProperty("id").GetGuid();
+            ParentId = root.GetProperty("parent").GetGuid();
+            Revision = root.GetProperty("revision").GetInt64();
+            Previous = root.GetProperty("previous").GetString() ?? throw new InvalidDataException();
+            if (Revision < 1 || CommitId == Guid.Empty || CommitId == ParentId ||
+                (Revision == 1) != (ParentId == Guid.Empty) || (Revision == 1) != (Previous.Length == 0))
+            {
+                throw new InvalidDataException("Invalid commit lineage.");
+            }
+            if (Previous.Length != 0)
+            {
+                CheckedHash(Previous);
+            }
+            foreach (JsonProperty member in root.GetProperty("blocks").EnumerateObject())
+            {
+                string key = member.Value.GetProperty("hash").GetString() ?? throw new InvalidDataException();
+                int version = member.Value.GetProperty("version").GetInt32();
+                if (version < 1)
+                {
+                    throw new InvalidDataException("Invalid block version.");
+                }
+                _blocks.Add(member.Name, (version, CheckedHash(key)));
+            }
+        }
+
+        // 父链的可信度由清单摘要和提交身份决定。只在读取该代时校验它的正文。
+        internal ProfileImage Open(string directory, bool omitTrash = false)
+        {
+            var blocks = new Dictionary<string, SaveBlock>();
+            foreach (var member in _blocks)
+            {
+                if (omitTrash && member.Key.StartsWith("trash/", StringComparison.Ordinal))
+                { continue; }
+                blocks.Add(member.Key, new SaveBlock(member.Value.Version, VerifiedBytes(directory, member.Value.Hash)));
+            }
+            return new ProfileImage(ProfileId, CommitId, ParentId, Revision, blocks);
+        }
+
+        internal string[] Trash => _blocks.Keys.Where(k => k.StartsWith("trash/", StringComparison.Ordinal)).ToArray();
+
+        internal ProfileSummary Summary(string directory)
+        {
+            var metadata = new Dictionary<string, SaveBlock>();
+            foreach (var pair in _blocks)
+            {
+                if (pair.Key == "@display" || (pair.Key.StartsWith("points/", StringComparison.Ordinal) &&
+                    pair.Key.IndexOf("/@", StringComparison.Ordinal) >= 0))
+                {
+                    metadata.Add(pair.Key, new SaveBlock(pair.Value.Version, VerifiedBytes(directory, pair.Value.Hash)));
+                }
+            }
+            return new ProfileSummary(ProfileId, SaveStatus.Success, CommitId, metadata);
         }
 
         internal static string Digest(byte[] bytes)
         {
             using SHA256 sha = SHA256.Create();
             return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
+        }
+
+        // Verification during publication does not need to materialize a second ProfileImage.
+        internal static void VerifyFile(string path, string hash)
+        {
+            using var stream = File.OpenRead(path);
+            using SHA256 sha = SHA256.Create();
+            if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") != hash)
+            { throw new InvalidDataException(); }
+        }
+
+        internal void VerifyBlocks(string directory)
+        {
+            foreach (var block in _blocks.Values)
+            { VerifyFile(Path.Combine(directory, block.Hash), block.Hash); }
         }
 
         internal static string CheckedHash(string key)
@@ -36,7 +106,7 @@ namespace AiNative.Save.Storage
             return key;
         }
 
-        internal static byte[] Encode(ProfileImage image, string previous, Action<string, byte[]> write)
+        internal static byte[] Encode(ProfileImage image, string previous, Action<string, byte[]>? write)
         {
             using var stream = new MemoryStream();
             using (var json = new Utf8JsonWriter(stream))
@@ -53,7 +123,7 @@ namespace AiNative.Save.Storage
                 {
                     byte[] bytes = entry.Value.CopyBytes();
                     string hash = Digest(bytes);
-                    write(hash, bytes);
+                    write?.Invoke(hash, bytes);
                     json.WriteStartObject(entry.Key);
                     json.WriteString("hash", hash);
                     json.WriteNumber("version", entry.Value.Version);
@@ -70,7 +140,7 @@ namespace AiNative.Save.Storage
             byte[] content = VerifiedBytes(directory, hash);
             try
             {
-                return Decode(directory, profile, hash, content);
+                return Decode(profile, hash, content);
             }
             catch (Exception error) when (error is KeyNotFoundException or FormatException or InvalidOperationException or ArgumentException)
             {
@@ -78,7 +148,7 @@ namespace AiNative.Save.Storage
             }
         }
 
-        private static SaveManifest Decode(string directory, string profile, string hash, byte[] content)
+        private static SaveManifest Decode(string profile, string hash, byte[] content)
         {
             using JsonDocument doc = JsonDocument.Parse(content);
             JsonElement root = doc.RootElement;
@@ -90,18 +160,7 @@ namespace AiNative.Save.Storage
             {
                 throw new InvalidDataException();
             }
-            var blocks = new Dictionary<string, SaveBlock>();
-            var references = new List<string> { hash };
-            foreach (JsonProperty member in root.GetProperty("blocks").EnumerateObject())
-            {
-                string key = member.Value.GetProperty("hash").GetString() ?? throw new InvalidDataException();
-                references.Add(key);
-                blocks.Add(member.Name, new SaveBlock(member.Value.GetProperty("version").GetInt32(), VerifiedBytes(directory, key)));
-            }
-            var image = new ProfileImage(profile, root.GetProperty("id").GetGuid(), root.GetProperty("parent").GetGuid(),
-                root.GetProperty("revision").GetInt64(), blocks);
-            string previous = root.GetProperty("previous").GetString() ?? throw new InvalidDataException();
-            return new SaveManifest(hash, previous.Length == 0 ? previous : CheckedHash(previous), image, references);
+            return new SaveManifest(hash, profile, root);
         }
 
         private static byte[] VerifiedBytes(string directory, string hash)

@@ -236,6 +236,21 @@ namespace InputAcceptance
         }
 
         [Test]
+        public void OnlyTheOriginatingMouseCanReleaseACapturedPointer()
+        {
+            Mouse first = InputSystem.AddDevice<Mouse>();
+            Mouse second = InputSystem.AddDevice<Mouse>();
+            using DeviceInput input = Create();
+            Press(first.leftButton);
+            Assert.That(input.Pointers.Count, Is.EqualTo(1));
+            Press(second.leftButton);
+            Release(second.leftButton);
+            Assert.That(input.Pointers.Count, Is.EqualTo(1));
+            Release(first.leftButton);
+            Assert.That(input.Pointers.Count, Is.Zero);
+        }
+
+        [Test]
         public void TouchOwnershipAndVirtualStick()
         {
             Touchscreen screen = InputSystem.AddDevice<Touchscreen>();

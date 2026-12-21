@@ -27,7 +27,19 @@ namespace AiNative.Unity
         /// <summary>独立视图默认开始单机。需要应用服务的场景覆写此入口，显式交给游戏装配。</summary>
         protected virtual void Start() => StartLocal();
 
-        public void StartLocal()
+        public Action<Action> BeforeLeavingLocal { get; set; }
+        public bool HasLocalInput { get; private set; }
+        public bool HasPendingLocalInput => local != null && local.Pending != 0;
+
+        public void LeaveLocal(Action leave)
+        {
+            if (local != null && BeforeLeavingLocal != null) { BeforeLeavingLocal(leave); }
+            else { leave(); }
+        }
+
+        public void StartLocal() => LeaveLocal(StartNewLocal);
+
+        private void StartNewLocal()
         {
             StopGame();
             var created = CreateLocalGame();
@@ -35,8 +47,11 @@ namespace AiNative.Unity
         }
 
         public bool IsLocal => local != null;
+        public bool LocalFaulted => local != null && faulted;
         /// <summary>包括只保存关卡配置的宿主，也必须在健康的步间边界保存。</summary>
-        public bool CanSaveLocal => local != null && !faulted && !loading && local.Pending == 0 && !clock.HasBacklog;
+        public bool CanSaveLocal => CanCaptureLocal && !loading;
+        // A load can pause input while the outgoing game is saved before replacement.
+        public bool CanCaptureLocal => local != null && !faulted && local.Pending == 0 && !clock.HasBacklog;
         public long LocalGeneration { get; private set; }
         public long LocalRevision { get; private set; }
 
@@ -44,7 +59,7 @@ namespace AiNative.Unity
         public bool TryCaptureLocal(out JsonElement state)
         {
             state = default;
-            if (!CanSaveLocal) { return false; }
+            if (!CanCaptureLocal) { return false; }
             state = local.CaptureGameState();
             return true;
         }
@@ -68,11 +83,12 @@ namespace AiNative.Unity
         public bool TryCaptureSnapshot(HostEnvironment environment, out JsonElement snapshot)
         {
             snapshot = default;
-            if (!CanSaveLocal) { return false; }
+            if (!CanCaptureLocal) { return false; }
             snapshot = StateCodec.Encode(Module, LocalConfiguration, local, environment);
             return true;
         }
 
+        /// <summary>返回 false 时调用方仍持有候选局。接收后由视图安装或在失败时释放。</summary>
         public bool ReplaceLocal(IHostedGame candidate)
         {
             clock.EnsureBetweenSteps();
@@ -113,11 +129,23 @@ namespace AiNative.Unity
 
         private void InstallLocal(IHostedGame game, JsonElement first)
         {
+            try { ActivateLocal(game, first); }
+            catch (Exception error) when (local == game)
+            {
+                try { StopGame(); }
+                catch (Exception cleanup) { throw new AggregateException(error, cleanup); }
+                throw;
+            }
+        }
+
+        private void ActivateLocal(IHostedGame game, JsonElement first)
+        {
             clock.Reset();
             faulted = false;
             LocalFinished = false;
             loading = false;
             LocalGeneration++;
+            HasLocalInput = false;
             LocalRevision = 0;
             local = game;
             SetPlaying(true);
@@ -158,6 +186,7 @@ namespace AiNative.Unity
             {
                 if (faulted || LocalFinished || loading) { return; }
                 clock.EnsureOutsideFrame();
+                HasLocalInput = true;
                 if (local is IPlayerGameInput input) { input.SubmitFor(0, command); }
                 else { local.Submit(command); }
                 if (local.Timing.TicksPerSecond == 0)
@@ -242,6 +271,7 @@ namespace AiNative.Unity
             var previous = local;
             local = null;
             LocalFinished = false;
+            loading = false;
             clock.Reset();
             try { previous?.Dispose(); }
             catch (Exception disposal)

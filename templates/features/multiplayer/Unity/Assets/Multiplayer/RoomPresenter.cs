@@ -45,7 +45,7 @@ namespace GameRooms
             Listen(view.exitGame, () =>
             {
                 if (mode == Mode.Online) { Run(session.LeaveRoomAsync).Forget(); }
-                else { app.Game.StopGame(); mode = Mode.Menu; Refresh(); }
+                else { app.Game.LeaveLocal(() => { app.Game.StopGame(); mode = Mode.Menu; Refresh(); }); }
             });
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.Json;
 using AiNative.Save;
 using AiNative.Save.Tools;
 
@@ -10,24 +11,35 @@ namespace GameClient
     {
         public SaveRegistry Registry => ScoreProgress.Registry;
         public MigrationPlan Migration => ScoreProgress.Migration;
-        public IReadOnlyDictionary<string, SaveFieldAttribute> Fields { get; } = new Dictionary<string, SaveFieldAttribute>
-        {
-            ["score"] = new SaveFieldAttribute("score", FieldAccess.Editable) { Min = 0, Max = int.MaxValue },
-            ["best"] = new SaveFieldAttribute("best", FieldAccess.Derived) { Min = 0, Max = int.MaxValue }
-        };
+        public SaveSchema Schema { get; } = SaveSchema.Capture(ScoreProgress.Registry,
+            SaveCode.Scalar(ScoreProgress.Score, new SaveFieldAttribute("score", FieldAccess.Editable) { Min = 0, Max = int.MaxValue }),
+            SaveCode.Scalar(ScoreProgress.Best, new SaveFieldAttribute("best", FieldAccess.Derived) { Min = 0, Max = int.MaxValue }));
+        public IReadOnlyList<string> Operations { get; } = new[] { "addPoint" };
 
-        public IReadOnlyDictionary<string, int> Inspect(LoadCandidate data) => new Dictionary<string, int>
+        public IReadOnlyDictionary<string, object> Inspect(LoadCandidate data) => new Dictionary<string, object>
         {
             ["score"] = data.Get(ScoreProgress.Score),
             ["best"] = data.Get(ScoreProgress.Best)
         };
 
-        public void Set(SaveChange change, ProfileSession session, string field, int value)
+        public void Operate(SaveChange change, ProfileSession session, LoadCandidate current, string operation, JsonElement input)
+        {
+            if (operation != "addPoint" || input.ValueKind != JsonValueKind.Undefined)
+            { throw new ArgumentException(nameof(operation)); }
+            Write(change, checked(current.Get(ScoreProgress.Score) + 1), current.Get(ScoreProgress.Best));
+        }
+
+        public void Set(SaveChange change, ProfileSession session, string field, JsonElement value)
         {
             if (field != "score")
             { throw new ArgumentException(nameof(field)); }
-            change.Set(ScoreProgress.Score, value).Set(ScoreProgress.Best, Math.Max(value, ScoreProgress.Highest(session, change.Point)))
-                .Describe(value.ToString(CultureInfo.InvariantCulture));
+            Write(change, value.GetInt32(), ScoreProgress.Highest(session, change.Point));
+        }
+
+        private static void Write(SaveChange change, int score, int best)
+        {
+            change.Set(ScoreProgress.Score, score).Set(ScoreProgress.Best, Math.Max(score, best))
+                .Describe(score.ToString(CultureInfo.InvariantCulture));
         }
     }
 }

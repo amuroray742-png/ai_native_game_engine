@@ -28,7 +28,25 @@ namespace AiNative.Examples.PhysicsPlay
         private const string PreferenceId = "PhysicsSandbox";
         private const string SaveDirectory = "physics-sandbox";
 #endif
-        internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService(SaveDirectory);
+        internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService(StoreName());
+
+        internal static string StoreName()
+        {
+#if UNITY_EDITOR
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") >= 0) { return "physics-sandbox-tests"; }
+#endif
+            return SaveDirectory;
+        }
+
+        internal Task<AiNative.Save.SaveStatus> RetryOpenAsync() =>
+            Saves.OpenAsync("default", SandboxFrontend.SaveModules, createIfMissing: false);
+
+        private void OnSaveExitBlocked(AiNative.Save.SaveStatus status) => _owner?.ReportBlockedExit(status);
+
+        private void RequestSave() => _owner?.RequestAutoSave();
+
+        private Task<AiNative.Save.SaveStatus> BeforeExitAsync() =>
+            _owner == null ? Task.FromResult(AiNative.Save.SaveStatus.Success) : _owner.SaveBeforeExitAsync();
         private readonly AssetsModule _assets = new AssetsModule();
         private UIModule _ui = null!;
         private AppCore _core = null!;
@@ -69,8 +87,9 @@ namespace AiNative.Examples.PhysicsPlay
         {
             var input = gameObject.AddComponent<EventSystem>();
             Controls = new GameInput(input, GameActions.All, PreferenceId);
+            // The 492-unit lobby needs the full reference height even in an ultrawide Game view.
             _ui = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(1000, 510),
-                matchWidthOrHeight: .55f), input);
+                matchWidthOrHeight: 1f), input);
             _ui.Register(new UIWindowDefinition<SandboxFrontView>("Assets/Presentation/SandboxFrontView", UIRole.Page,
                 (view, _) => new SandboxFrontPresenter(view, _owner!, this)));
             Language = new GameLanguage(PreferenceId);
@@ -113,6 +132,12 @@ namespace AiNative.Examples.PhysicsPlay
                 { await _core.RestartAsync(token); }
                 else if (!_core.IsRunning) { await _core.RunAsync(token); }
                 token.ThrowIfCancellationRequested();
+                Saves.ExitBlocked -= OnSaveExitBlocked;
+                Saves.ExitBlocked += OnSaveExitBlocked;
+                Saves.SaveRequested -= RequestSave;
+                Saves.SaveBeforeExit -= BeforeExitAsync;
+                Saves.SaveRequested += RequestSave;
+                Saves.SaveBeforeExit += BeforeExitAsync;
                 var status = await Saves.OpenAsync("default", SandboxFrontend.SaveModules);
                 token.ThrowIfCancellationRequested();
                 if (status != AiNative.Save.SaveStatus.Success) { Debug.LogWarning("Local saves unavailable: " + status); }

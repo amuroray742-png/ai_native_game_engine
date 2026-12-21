@@ -3,6 +3,8 @@ using AiNative.UnityCore.Input.UI;
 using AiNative.UnityCore.UI;
 using AiNative.Unity.Localization;
 using UnityEngine.UI;
+using UnityEngine;
+using Cysharp.Threading.Tasks;
 
 namespace AiNative.Examples.GridGame.Play
 {
@@ -14,9 +16,33 @@ namespace AiNative.Examples.GridGame.Play
         private readonly GridUiApplication _app;
         internal GridHudPresenter(GridHud view, GridHudModel model, GridUiApplication app)
         { _view = view; _model = model; _app = app; }
-        private void Back() { if (_model.Connected) { _app.Navigate("GridGame"); } }
+        private void Back()
+        {
+            if (_model.Connected && _model.Board != null) { _model.Board.ReturnToMenu(); }
+        }
+
+        private void Save()
+        {
+            if (_model.Connected && _model.Board != null)
+            { _model.Board.SaveOrRetryAsync().AsUniTask().Forget(Debug.LogException); }
+        }
+
+        private void Load()
+        {
+            if (_model.Connected && _model.Board != null)
+            {
+                if (_model.Board.CanDiscard) { _model.Board.DiscardAndLeave(); }
+                else { _model.Board.LoadTurnAsync().AsUniTask().Forget(Debug.LogException); }
+            }
+        }
         public override void Bind()
         {
+            if (_model.Board != null)
+            {
+                _view.InstallSaveButtons();
+                _view.Save.onClick.AddListener(Save);
+                _view.Load.onClick.AddListener(Load);
+            }
             ControlId.Assign(_view.back, "GridHud.Back");
             ControlId.Assign(_view.EndTurn, "GridHud.EndTurn");
             ControlId.Assign(_view.Restart, "GridHud.Restart");
@@ -44,6 +70,8 @@ namespace AiNative.Examples.GridGame.Play
         {
             Suspend();
             if (_view == null) { return; }
+            if (_view.Save != null) { _view.Save.onClick.RemoveListener(Save); }
+            if (_view.Load != null) { _view.Load.onClick.RemoveListener(Load); }
             _view.back.onClick.RemoveListener(Back);
             _view.EndTurn.onClick.RemoveListener(_model.EndTurn);
             _view.Restart.onClick.RemoveListener(_model.Restart);
@@ -55,6 +83,8 @@ namespace AiNative.Examples.GridGame.Play
             { _view.Show(_app.Language, _model.Frame, _model.Selected, _model.Feedback, _model.Settled); }
             else { _view.ShowFailure(_model.Feedback); }
             _view.SetConnected(_model.Connected && _model.Ready);
+            if (_model.Board != null)
+            { _view.ShowSave(_model.Board, _app.Language.Current == "en", _model.Connected && _model.Ready && _model.Settled); }
         }
     }
 }

@@ -54,7 +54,8 @@ namespace AiNative.UnityCore.Save.Editor
                     if (GUILayout.Button("List player")) { Run("{\"op\":\"list\",\"profile\":\"player\"}"); }
                 }
                 if (GUILayout.Button("Play from requested test point")) { Run(request, true); }
-                if (GUILayout.Button("Restore latest player backup…")) { Restore(); }
+                if (GUILayout.Button("Restore latest player backup…")) { Restore(false); }
+                if (GUILayout.Button("Copy recoverable player data…")) { Restore(true); }
             }
             scroll = EditorGUILayout.BeginScrollView(scroll);
             EditorGUILayout.TextArea(response, GUILayout.ExpandHeight(true));
@@ -83,19 +84,36 @@ namespace AiNative.UnityCore.Save.Editor
             finally { running = false; if (this != null) { Repaint(); } }
         }
 
-        private void Restore()
+        private async void Restore(bool copy)
         {
+            if (running) { return; }
+            running = true;
+            var rules = recipe;
             try
             {
-                var last = store.InspectRecovery("player").Where(x => x.Independent)
+                var last = store.InspectRecovery("player").Where(x => copy ? x.CopyOnly : x.Independent && !x.CopyOnly)
                     .OrderByDescending(x => x.Image.Revision).FirstOrDefault();
                 if (last == null) { response = "No backup"; return; }
-                if (EditorUtility.DisplayDialog("Restore test player", "Replace with revision " + last.Image.Revision + "?", "Restore", "Cancel"))
+                var preview = await last.PreviewAsync(rules.Registry, rules.Migration);
+                if (this == null || rules != recipe || EditorApplication.isPlayingOrWillChangePlaymode) { return; }
+                if (preview != SaveStatus.Success) { response = preview.ToString(); return; }
+                if (copy)
                 {
-                    response = store.RestoreConfirmed(last).Status.ToString();
+                    string destination = FileSaveStore.RescuePrefix(last.Image.ProfileId) + Guid.NewGuid().ToString("N");
+                    string detail = "Create " + destination + " from revision " + last.Image.Revision +
+                        " without the following recycle bin entries?\n" + string.Join("\n", last.OmittedKeys);
+                    if (!EditorUtility.DisplayDialog("Copy test player", detail, "Create copy", "Cancel")) { return; }
+                    var result = await store.RescueConfirmedAsync(last, destination, rules.Registry, rules.Migration);
+                    response = result.Status + " " + destination;
+                }
+                else if (EditorUtility.DisplayDialog("Restore test player", "Replace with revision " + last.Image.Revision + " (" + last.Image.CommitId + ")?", "Restore", "Cancel"))
+                {
+                    response = (await store.RestoreConfirmedAsync(last, rules.Registry, rules.Migration)).Status.ToString();
                 }
             }
             catch (IOException) { response = "No accessible backup"; }
+            catch (Exception error) { response = error.GetType().Name; }
+            finally { running = false; if (this != null) { Repaint(); } }
         }
     }
 }

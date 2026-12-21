@@ -1,5 +1,6 @@
 #nullable enable
 using AiNative.Physics.Jolt;
+using AiNative.Save;
 using System;
 using AiNative.Unity.Multiplayer;
 using AiNative.UnityCore.UI;
@@ -28,7 +29,7 @@ namespace AiNative.Examples.PhysicsPlay
         private long? _shownClientFrame, _shownServerFrame, _shownInputTarget;
         private double? _shownRoundTrip;
         private bool _shownTimeout;
-        private enum Confirmation { None, Leave }
+        private enum Confirmation { None, Leave, Kickoff }
         private Confirmation _confirmation;
         private SandboxRemoteSession Session => _game.Session;
 
@@ -62,6 +63,13 @@ namespace AiNative.Examples.PhysicsPlay
             _jumpLabel = _view.arenaJump.GetComponentInChildren<Text>(true);
             _autoLabel = _view.arenaAuto.GetComponentInChildren<Text>(true);
             _arenaPredictionLabel = _view.arenaPrediction.GetComponentInChildren<Text>(true);
+            _view.AddSaveControls();
+            Listen(_view.Save, _game.RequestManualSave);
+            Listen(_view.RetryOpen, () => _game.RetryOpenAsync().AsUniTask().Forget(Debug.LogException));
+            Listen(_view.Resume, () => _game.ContinueAsync().AsUniTask().Forget(Debug.LogException));
+            Listen(_view.Manual, () => _game.ResumeMatchAsync().AsUniTask().Forget(Debug.LogException));
+            Listen(_view.Kickoff, () => Ask(Confirmation.Kickoff));
+            Listen(_view.Discard, _game.DiscardAndLeave);
             Listen(_view.single, _game.Single);
             Listen(_view.online, () => { _error = ""; _game.Online(); });
             Listen(_view.back, _game.Menu);
@@ -239,14 +247,28 @@ namespace AiNative.Examples.PhysicsPlay
             Run(() => Session.JoinRoomAsync(epoch, roomId)).Forget();
         }
 
-        private void Ask(Confirmation confirmation) { _confirmation = confirmation; Refresh(); }
+        private void Ask(Confirmation confirmation)
+        {
+            if (confirmation == Confirmation.Leave && _game.WaitingForManual) { return; }
+            _confirmation = confirmation;
+            Refresh();
+        }
         private void Confirm()
         {
             var choice = _confirmation;
+            if (choice == Confirmation.Leave && _game.Local != null)
+            {
+                _game.LeaveAfterSaving();
+                return;
+            }
             Ask(Confirmation.None);
+            if (choice == Confirmation.Kickoff)
+            {
+                _game.ContinueAsync(restartAtKickoff: true).AsUniTask().Forget(Debug.LogException);
+                return;
+            }
             if (choice != Confirmation.Leave) { return; }
-            if (_game.Local != null) { _game.Menu(); }
-            else { Run(Session.LeaveRoomAsync).Forget(); }
+            Run(Session.LeaveRoomAsync).Forget();
         }
         private void Fail(string message) { _error = message; Refresh(); }
 
@@ -264,11 +286,12 @@ namespace AiNative.Examples.PhysicsPlay
         {
             bool online = _game.OnlineMode;
             bool local = _game.Local != null;
-            _view.menu.SetActive(!online && !local);
+            _view.menu.SetActive(!online && !local && _confirmation != Confirmation.Kickoff);
             bool room = online && Session.RoomId != null;
             bool arena = local || (room && Session.Welcomed && Session.HasBaseline && Session.ArenaMatch &&
                 (Session.Status == "Running" || Session.Status == "Finished"));
-            if (!local && (!room || !Session.Welcomed)) { _confirmation = Confirmation.None; }
+            if (!local && (!room || !Session.Welcomed) && _confirmation != Confirmation.Kickoff)
+            { _confirmation = Confirmation.None; }
             bool dialog = _confirmation != Confirmation.None;
             _game.SetInputBlock(dialog ? "ExitConfirm" : !arena || !_game.CanSteer ? "InactiveArena" : null);
             _view.lobby.SetActive(online && !arena && !dialog);
@@ -280,6 +303,7 @@ namespace AiNative.Examples.PhysicsPlay
             _view.arenaFrames.gameObject.SetActive(online);
             _view.dialog.SetActive(dialog);
             _view.question.text = Language[arena ? TextKeys.ExitQuestion : TextKeys.LeaveQuestion];
+            RefreshSaves(online, local);
             if (local) { RefreshArena(""); }
             if (!online) { return; }
             bool ready = !Session.Busy && !_writing;
@@ -311,6 +335,57 @@ namespace AiNative.Examples.PhysicsPlay
                 TextKeys.Ready(Language, Session.ReadyPlayerCount, Session.PlayerCount);
             _view.room.text = room ? RoomCode : "";
             if (arena) { RefreshArena(problem); }
+        }
+
+        private void RefreshSaves(bool online, bool local)
+        {
+            bool en = Language.Current == "en";
+            bool missing = _app.Saves.Current == null;
+            _view.RetryOpen.gameObject.SetActive(missing);
+            _view.RetryOpen.interactable = !_game.Loading;
+            _view.RetryOpen.GetComponentInChildren<Text>(true).text = en ? "Retry opening" : "重试打开档案";
+            _view.Resume.gameObject.SetActive(!missing);
+            bool resume = _game.HasContinue && !_game.Loading && JoltWorldFactory.SupportsPrediction;
+            _view.Resume.interactable = _view.Kickoff.interactable = resume;
+            _view.Manual.interactable = _game.HasManual && !_game.Loading && JoltWorldFactory.SupportsPrediction;
+            _view.single.interactable = _view.online.interactable = !_game.Loading;
+            _view.Save.gameObject.SetActive(local);
+            _view.Save.interactable = !_game.SaveBusy;
+            _view.SaveStatus.gameObject.SetActive(local);
+            _view.Resume.GetComponentInChildren<Text>(true).text = en ? "Continue" : "继续游戏";
+            _view.Manual.GetComponentInChildren<Text>(true).text = en ? "Load save" : "读取手动档";
+            _view.Kickoff.GetComponentInChildren<Text>(true).text = en ? "Restart from kickoff" : "按原种子重新开球";
+            _view.Save.GetComponentInChildren<Text>(true).text = missing || _game.HasPendingPosition || _game.HasFailedPoint ? (en ? "Retry" : "重试") :
+                (en ? "Save" : "保存");
+            _view.confirm.interactable = _view.cancel.interactable = !_game.ExitPending;
+            bool discard = local && _game.CanDiscard && !_game.SaveBusy;
+            _view.Discard.gameObject.SetActive(discard);
+            _view.Discard.GetComponentInChildren<Text>(true).text = en ? "Discard and leave" : "放弃未保存进度并离开";
+            ((RectTransform)_view.dialog.transform).sizeDelta = new Vector2(390, discard ? 210 : 160);
+            if (online) { return; }
+            string status = _game.LastSaveStatus switch
+            {
+                SaveStatus.Success => "",
+                SaveStatus.Busy => en ? "Waiting for pending input" : "等待已提交的输入执行",
+                SaveStatus.Incompatible => en ? "Different game build or rules" : "游戏版本或配置不兼容",
+                SaveStatus.InsufficientSpace => en ? "Storage full" : "空间不足",
+                SaveStatus.OutcomeUnknown => en ? "Save needs verification" : "保存结果待核对",
+                SaveStatus.Conflict => en ? "Save changed" : "存档已变化",
+                _ => en ? "Save unavailable" : "存档暂不可用"
+            };
+            if (_game.SaveBusy) { status = en ? "Please wait…" : "处理中…"; }
+            else if (_game.HasPendingPosition) { status = en ? "Loaded · retry continue" : "已读取，请重试续玩位置"; }
+            _view.MenuStatus.text = missing && status.Length == 0 ? (en ? "Storage unavailable" : "存储暂不可用") : status;
+            _view.SaveStatus.text = status.Length == 0 && _game.PublishedTick is long tick ?
+                (en ? "Saved at tick " : "已保存到步数 ") + tick : status;
+            if (_confirmation == Confirmation.Kickoff)
+            {
+                _view.question.text = en ? "Restart with the same seed? Match progress will reset." :
+                    "使用原种子重新开球？本次从开场开始，不恢复比赛进度。";
+            }
+            else if (_game.ExitPending) { _view.question.text = en ? "Saving match…" : "正在保存球赛…"; }
+            else if (local && _game.LastSaveStatus != SaveStatus.Success)
+            { _view.question.text = status + (en ? " · Confirm to retry" : "，确认重试"); }
         }
 
         private void RefreshArena(string problem)
@@ -348,7 +423,8 @@ namespace AiNative.Examples.PhysicsPlay
             if (local == null) { _arenaPredictionLabel.text = Language[!JoltWorldFactory.SupportsPrediction ?
                 TextKeys.ServerSync : Session.PredictionEnabled ? TextKeys.PredictionOn : TextKeys.PredictionOff]; }
             _view.arenaPrediction.interactable = JoltWorldFactory.SupportsPrediction;
-            _view.arenaLeave.interactable = local != null || (!_writing && !Session.Busy);
+            _view.arenaLeave.interactable = local != null ? !_game.Loading && !_game.WaitingForManual :
+                !_writing && !Session.Busy;
         }
 
         private string Explain(string? code) => code switch

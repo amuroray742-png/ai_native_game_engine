@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,8 +15,45 @@ using UnityEngine;
 
 namespace AiNative.Examples.PhysicsPlay
 {
-    internal static class SandboxIdentity
+    // One cache per live match. A fresh restore always computes a new identity.
+    internal sealed class SandboxIdentity
     {
+        private readonly Dictionary<string, (long Length, long Written)> _files = new();
+        private HostEnvironment? _environment;
+
+        private static (long Length, long Written) Stamp(string path)
+        {
+            var file = new FileInfo(path);
+            return (file.Length, file.LastWriteTimeUtc.Ticks);
+        }
+
+        private byte[] ReadFile(string path)
+        {
+            var before = Stamp(path);
+            byte[] bytes = File.ReadAllBytes(path);
+            if (Stamp(path) != before) { throw new IOException("Build changed during fingerprinting."); }
+            _files[path] = before;
+            return bytes;
+        }
+
+        internal HostEnvironment Current(IGameModule module)
+        {
+            if (_environment == null)
+            {
+                _files.Clear();
+                _environment = Compute(module);
+            }
+            foreach (var file in _files)
+            {
+                if (file.Value != Stamp(file.Key))
+                {
+                    // A live world still executes the loaded code. Never label it with replacement files.
+                    throw new InvalidDataException("Build changed during match. Reopen the game before saving.");
+                }
+            }
+            return _environment;
+        }
+
 #if UNITY_EDITOR_OSX || UNITY_STANDALONE_OSX
         [DllImport("libSystem.B.dylib")]
         private static extern uint _dyld_image_count();
@@ -46,12 +84,14 @@ namespace AiNative.Examples.PhysicsPlay
             return path.ToString();
         }
 #endif
-        internal static HostEnvironment Read(IGameModule module)
+        internal static HostEnvironment Read(IGameModule module) => new SandboxIdentity().Current(module);
+
+        private HostEnvironment Compute(IGameModule module)
         {
             _ = JoltWorldFactory.ActiveWorldCount;
             string path = LoadedBridge();
-            byte[] manifest = File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath, "native-build.json"));
-            string binaryHash = JsonData.Hash(File.ReadAllBytes(path));
+            byte[] manifest = ReadFile(Path.Combine(Application.streamingAssetsPath, "native-build.json"));
+            string binaryHash = JsonData.Hash(ReadFile(path));
             if (JsonData.Parse(manifest).GetProperty("binaryHash").GetString() != binaryHash)
             {
                 throw new InvalidOperationException("Loaded Jolt library differs from the build manifest.");
@@ -84,20 +124,20 @@ namespace AiNative.Examples.PhysicsPlay
                     // AOT 程序集没有文件路径。此后端使用生成代码和元数据标识可执行文件，
                     // 作为 Player 严格恢复时的身份校验依据。
 #if UNITY_STANDALONE_OSX
-                    writer.WriteString("GameAssembly.dylib", JsonData.Hash(File.ReadAllBytes(Path.Combine(
+                    writer.WriteString("GameAssembly.dylib", JsonData.Hash(ReadFile(Path.Combine(
                         Application.dataPath, "Frameworks", "GameAssembly.dylib"))));
                     string dataDirectory = Path.Combine(Application.dataPath, "Resources", "Data");
 #else
                     string playerDirectory = Path.GetDirectoryName(Application.dataPath);
-                    writer.WriteString("GameAssembly.dll", JsonData.Hash(File.ReadAllBytes(Path.Combine(playerDirectory, "GameAssembly.dll"))));
+                    writer.WriteString("GameAssembly.dll", JsonData.Hash(ReadFile(Path.Combine(playerDirectory, "GameAssembly.dll"))));
                     string dataDirectory = Application.dataPath;
 #endif
-                    writer.WriteString("global-metadata.dat", JsonData.Hash(File.ReadAllBytes(
+                    writer.WriteString("global-metadata.dat", JsonData.Hash(ReadFile(
                         Path.Combine(dataDirectory, "il2cpp_data", "Metadata", "global-metadata.dat"))));
 #else
                     foreach (var assembly in assemblies.Distinct())
                     {
-                        writer.WriteString(assembly.GetName().Name, JsonData.Hash(File.ReadAllBytes(assembly.Location)));
+                        writer.WriteString(assembly.GetName().Name, JsonData.Hash(ReadFile(assembly.Location)));
                     }
 #endif
                     writer.WriteString(Path.GetFileName(path), binaryHash);
