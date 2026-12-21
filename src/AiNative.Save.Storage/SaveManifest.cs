@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Threading;
 
 namespace AiNative.Save.Storage
 {
@@ -60,6 +61,23 @@ namespace AiNative.Save.Storage
             return new ProfileImage(ProfileId, CommitId, ParentId, Revision, blocks);
         }
 
+        // 只在本次独占租约内复用。即使候选删除或替换了某个块，也要验证父代原件。
+        internal Dictionary<string, string> VerifyForPublish(string directory, ProfileImage candidate)
+        {
+            var unchanged = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var member in _blocks)
+            {
+                var (version, hash) = member.Value;
+                byte[] bytes = VerifiedBytes(directory, hash);
+                if (candidate.Blocks.TryGetValue(member.Key, out var block) &&
+                    block.SameContent(new SaveBlock(version, bytes)))
+                {
+                    unchanged.Add(member.Key, hash);
+                }
+            }
+            return unchanged;
+        }
+
         internal string[] Trash => _blocks.Keys.Where(k => k.StartsWith("trash/", StringComparison.Ordinal)).ToArray();
 
         internal ProfileSummary Summary(string directory)
@@ -106,7 +124,8 @@ namespace AiNative.Save.Storage
             return key;
         }
 
-        internal static byte[] Encode(ProfileImage image, string previous, Action<string, byte[]>? write)
+        internal static byte[] Encode(ProfileImage image, string previous, Action<string, byte[]>? write,
+            IReadOnlyDictionary<string, string>? unchanged = null, CancellationToken cancellation = default)
         {
             using var stream = new MemoryStream();
             using (var json = new Utf8JsonWriter(stream))
@@ -121,9 +140,14 @@ namespace AiNative.Save.Storage
                 json.WriteStartObject("blocks");
                 foreach (var entry in image.Blocks)
                 {
-                    byte[] bytes = entry.Value.CopyBytes();
-                    string hash = Digest(bytes);
-                    write?.Invoke(hash, bytes);
+                    cancellation.ThrowIfCancellationRequested();
+                    if (unchanged == null || !unchanged.TryGetValue(entry.Key, out string hash))
+                    {
+                        byte[] bytes = entry.Value.CopyBytes();
+                        hash = Digest(bytes);
+                        cancellation.ThrowIfCancellationRequested();
+                        write?.Invoke(hash, bytes);
+                    }
                     json.WriteStartObject(entry.Key);
                     json.WriteString("hash", hash);
                     json.WriteNumber("version", entry.Value.Version);
