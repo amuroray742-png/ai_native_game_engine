@@ -6,9 +6,9 @@
 
 [第三轮 macOS Player 预验收](assets-metal-player.md)已完成 AssetsDemo 普通及专项 IL2CPP 验证。[第四轮资源回收专项](assets-metal-reclamation.md)已复现 Editor 异步请求终结前扫描导致的残留，增加集合与 Shader 实例核验。[第五轮原生内存专项](assets-metal-native.md)已让双渲染器合并包通过本机严格匹配，定位到工作线程自动释放池中的 Metal 相关对象增长。[第六轮补丁对照](assets-metal-reuse.md)完成同机连续长测。持有首批次时原生数组数量稳定，31f1 反复重载仍有增长。工程已统一到 [Unity 6000.3.31f1](unity-6000.3.31f1.md)，保留按功能预热并持有至功能结束的做法。
 
-[主线存档合入后的 Mac 复验](p2-07-macos.md)已覆盖两款游戏、模板迁移、真实网关、独立满盘卷和进程恢复。GridGame 双 Player 和球赛四人渲染压测通过。[存档增量发布复验](save-publish-macos.md)在同机 64 点负载下，三轮发布 P95 的中位数降到 143.42 毫秒，该组未触发维护。[默认周期复验](save-maintenance-macos.md)的总体发布 P95 为 343.70 毫秒，120 次触发维护的提交全部超过 250 毫秒。
+[主线存档合入后的 Mac 复验](p2-07-macos.md)已覆盖两款游戏、模板迁移、真实网关、独立满盘卷和进程恢复。GridGame 双 Player 和球赛四人渲染压测通过。[存档增量发布复验](save-publish-macos.md)在同机 64 点负载下，三轮发布 P95 的中位数降到 143.42 毫秒，该组未触发维护。[默认周期复验](save-maintenance-macos.md)中，120 次触发维护的提交全部超过 250 毫秒。[周期维护优化](save-maintenance-optimized-macos.md)后，同机三轮整体发布 P95 的中位数从 343.70 降至 201.92 毫秒。
 
-这台 Mac 上优先分段测量三代校验和文件删除。随后用普通包在独立卷上记录满盘时的界面状态、原提交及释放空间后的重试结果。[计分模板](../templates/features/save/Unity/Assets/PlayerSave/ScoreProgress.cs)只迁移分数，挂起和强退还需要可核对实际发奖次数的业务场景。P2-07 仍部分完成，接下来补齐以下证据。
+这台 Mac 接下来用普通包在独立卷上记录满盘时的界面状态、原提交及释放空间后的重试结果。[计分模板](../templates/features/save/Unity/Assets/PlayerSave/ScoreProgress.cs)只迁移分数，挂起和强退还需要可核对实际发奖次数的业务场景。P2-07 仍部分完成，接下来补齐以下证据。
 
 1. 在已授权的 Windows 图形执行机安装 31f1 和 Windows IL2CPP，配置 [CI](../.github/workflows/unity.yml) 的版本标签。用同一提交重建资源与普通、验收 Player，复验双域重载、D3D11 严格匹配、单机存读档与双网关重连。
 2. 按发行目标明确帧时间和内存预算。在另一台 Metal 设备上复验批次持有与重复重载，记录连续运行时长、原生对象趋势和峰值，核对退出与重启。设备到位前保留缺口。
