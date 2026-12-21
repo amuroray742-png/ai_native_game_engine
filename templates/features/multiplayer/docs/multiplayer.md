@@ -1,6 +1,6 @@
 # 运行自己的联机游戏
 
-以下命令在生成的游戏仓库根目录运行。需要 Git、Python 3.9+、.NET SDK、OpenSSL 和 Unity 6000.3.23f1。Unity 首次打开会从 OpenUPM 获取 UniTask。
+以下命令在生成的游戏仓库根目录运行。需要 Git、Python 3.9+、.NET SDK、OpenSSL 和 Unity 6000.3.31f1。Unity 首次打开会从 OpenUPM 获取 UniTask。
 
 下文用 basic 的计分操作举例。其他模板按游戏 README 的玩法操作，Server demo 输出对应的终局观察。
 
@@ -18,7 +18,7 @@
 
 | 要改的内容 | 游戏仓库里的位置 |
 | --- | --- |
-| 操作、计分和合法性检查 | `Unity/Assets/Game/Rules/`。在 ScoreModule 中解析操作，在 ScoreRules 中执行规则。Unity 自动编译，Runner 和 Server 通过 `Rules/Game.Rules.csproj` 编译同一份源码。 |
+| 操作、计分和合法性检查 | `Unity/Assets/Game/Rules/`。计分模板在 `Unity/Assets/Game/Hosting/ScoreModule.cs` 解析操作，在 ScoreRules 中执行规则。Unity 自动编译，Runner 和 Server 经 `Hosting/Game.Hosting.csproj` 引用同一份规则源码。 |
 | 按钮发出什么、收到的结果如何显示 | `Unity/Assets/Game/ScoreScreen.cs`。按钮调用 GameSessionView 的 Submit，Present 收到可见状态和事件。单机和联机使用同一份界面代码。 |
 | 初始分数等关卡配置 | `Unity/Assets/StreamingAssets/game.scenario.json`。本地 Worker 启动前用 Runner 校验游戏标识、版本和配置摘要。 |
 | 房间、连接和菜单布局 | `Unity/Assets/Multiplayer/`。该目录属于本游戏，可改菜单或接自己的按钮。 |

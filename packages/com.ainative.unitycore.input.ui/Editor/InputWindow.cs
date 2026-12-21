@@ -225,7 +225,7 @@ namespace AiNative.UnityCore.Input.UI.Editor
                 if (!_playback.Finished)
                 {
                     _frame = Time.frameCount;
-                    _playback.Advance(_game.Devices.Now);
+                    _playback.Advance(_game.Devices.SampleTime());
                     return;
                 }
                 if (Time.frameCount <= _frame + 1) { return; }

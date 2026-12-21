@@ -8,7 +8,7 @@ namespace GameClient
     {
         static RegisterScoreTools()
         {
-            if (System.IO.File.Exists("Assets/Game/Rules/ScoreModule.cs"))
+            if (System.IO.File.Exists("Assets/Game/Hosting/ScoreModule.cs"))
             {
                 PlayerSaveWindow.Register("game", new ScoreRecipe());
             }

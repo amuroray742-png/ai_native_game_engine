@@ -13,8 +13,10 @@ from game_tools import COMMANDS, SCENE, compile_game, invoke
 def prepare(game, *, sync_sdk=True):
     framework = game / "Framework"
     update = Changes(game)
-    from game_features import stage_entry
+    from game_features import read_json, stage_entry, staged, upgrade_physics_runner
     stage_entry(update)
+    if (game / "game.json").is_file() and "physics" in read_json(game, "game.json").get("features", []):
+        upgrade_physics_runner(update)
     if sync_sdk:
         update.write("global.json", (framework / "global.json").read_bytes())
     tests = Path("Unity/Assets/Tests")
@@ -23,8 +25,10 @@ def prepare(game, *, sync_sdk=True):
         for name in ("ReplayPlayTests.cs", "ReplayPlayTests.cs.meta"):
             update.write(tests / name, (source / name).read_bytes(), new=True)
         asmdef = tests / "ScorePlayTests.asmdef"
-        settings = json.loads((game / asmdef).read_bytes())
+        settings = staged(update, asmdef)
         template = json.loads((framework / "templates/singleplayer" / asmdef).read_bytes())
+        if any(ref.startswith("GUID:") for ref in settings.get("references", [])):
+            raise ValueError(f"Custom {asmdef} uses GUID references. Integrate ReplayPlayTests manually before upgrading.")
         for key in ("references", "precompiledReferences"):
             for reference in template[key]:
                 if reference not in settings.setdefault(key, []):
@@ -39,10 +43,17 @@ def prepare(game, *, sync_sdk=True):
 
 def verify(game, target, out, headless, sync_sdk):
     checkout = game / "Framework"
-    # Measure the fixture on the previous pin before loading any new code or assemblies.
+    # 在隔离副本测量旧版行为。早期 prepare 会改写旧物理加载器，
+    # 目标版本的迁移必须以和真实工程相同的原始字节为起点。
+    runner = game / "Runner"
+    originals = {path: path.read_bytes() for path in (runner / "GamePhysicsLoader.cs", runner / "AiNative.Physics.targets")
+                 if path.is_file() and not path.is_symlink()}
     subprocess.run([sys.executable, "Framework/scripts/game.py", "prepare"], cwd=game, check=True)
     compile_game(game, set())
     baseline = invoke(game, "run", "--scenario", SCENE, "--commands", COMMANDS, "--seed", 0)
+    for path, data in originals.items():
+        if path.read_bytes() != data:
+            path.write_bytes(data)
     git(checkout, "checkout", "--detach", target)
     prepare(game, sync_sdk=sync_sdk)
     tool = [sys.executable, "Framework/scripts/game.py"]

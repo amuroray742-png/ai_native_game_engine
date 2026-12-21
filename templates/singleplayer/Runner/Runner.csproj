@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Rules/Game.Rules.csproj" />
+    <ProjectReference Include="../Hosting/Game.Hosting.csproj" />
     <ProjectReference Include="../Framework/src/AiNative.Headless/AiNative.Headless.csproj" />
   </ItemGroup>
 </Project>

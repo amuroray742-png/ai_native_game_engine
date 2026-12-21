@@ -1,5 +1,21 @@
 # 工程路线图
 
+## 当前优先级
+
+2026-12-16 已确认[七轮架构决策](architecture-review.md)，以 `dc46c19` 建立[整改前构建与测试基线](architecture-baseline.md)。已完成[第 02 批房间、隔离与恢复](architecture-batch-02.md)、[第 03 批固定步、关闭与异步任务](architecture-batch-03.md)、[第 04 批服务依赖与应用装配](architecture-batch-04.md)、[第 05 批模板规则、程序集与插件部署](architecture-batch-05.md)及[第 06 批两款游戏和存档宿主](architecture-batch-06.md)。[第 07 批公共库、FSM 和存量代码](architecture-batch-07.md)已完成。[第 08 批与最终验收](architecture-batch-08.md)完成架构与代码整改，P2-07 保留发布证据缺口。任务编号见[八批整改计划](architecture-remediation.md#八批实施顺序)。
+
+[第三轮 macOS Player 预验收](assets-metal-player.md)已完成 AssetsDemo 普通及专项 IL2CPP 验证。[第四轮资源回收专项](assets-metal-reclamation.md)已复现 Editor 异步请求终结前扫描导致的残留，增加集合与 Shader 实例核验。[第五轮原生内存专项](assets-metal-native.md)已让双渲染器合并包通过本机严格匹配，定位到工作线程自动释放池中的 Metal 相关对象增长。[第六轮补丁对照](assets-metal-reuse.md)完成同机连续长测。持有首批次时原生数组数量稳定，31f1 反复重载仍有增长。工程已统一到 [Unity 6000.3.31f1](unity-6000.3.31f1.md)，保留按功能预热并持有至功能结束的做法。
+
+接下来按 P2-07 补齐发布证据。
+
+1. 在已授权的 Windows 图形执行机安装 31f1 和 Windows IL2CPP，配置 [CI](../.github/workflows/unity.yml) 的版本标签。用同一提交重建资源与普通、验收 Player，复验双域重载、D3D11 严格匹配、单机存读档与双网关重连。
+2. 按发行目标明确帧时间和内存预算。在另一台 Metal 设备上复验批次持有与重复重载，记录连续运行时长、原生对象趋势和峰值，核对退出与重启。设备到位前保留缺口。
+3. 在目标设备补存档低空间、断电、挂起恢复和持续性能验证，复验实体手柄、移动输入、安全区和多语言排版。按目标平台分别登记失败、跳过与未测项。
+
+新功能优先复用已验证能力。可选状态机和 Unity 包的示例见[公共能力接入索引](public-capabilities.md)。发布前仍须补齐相应平台证据。
+
+## 已有能力与待补证据
+
 [玩家存档与数据持久化](save-proposal.md)的[十二批交付](save-review.md#q84-交付顺序)已提供存储、迁移、模板与两款示例、工具及回归入口。见[存档复验与首轮基线](save.md#12-回归与发布报告)。下一步优先验证移动端生命周期、真实低空间及持久化能力，并分析增量提交延迟。
 
 第四阶段的[客户端本地化](localization.md)复用 Excel 配置工具，已接入 GridGame 和 PhysicsSandbox。开发工具支持同局试调及[翻译审核](localization-agent.md)，新项目可选装。新增语言时随目标平台复验字体与排版，见[验收记录](localization-acceptance.md)。

@@ -27,10 +27,10 @@ namespace AiNative.UnityCore.Assets.Tests
             {
                 settings.BundleNaming = naming; settings.AddressMode = addresses;
                 settings.BuildBackend = AssetBuildBackend.Builtin;
-                var builtin = AssetBuilder.Build(settings, Output());
+                var builtin = AssetBuilder.Build(settings, Output(), TestBuild.ActiveTarget());
                 settings.BuildBackend = AssetBuildBackend.ScriptableBuildPipeline;
                 string output = Output();
-                var sbp = AssetBuilder.Build(settings, output);
+                var sbp = AssetBuilder.Build(settings, output, TestBuild.ActiveTarget());
                 CollectionAssert.AreEqual(builtin.Assets.Select(x => x.Address + "|" + x.Path + "|" + x.Bundle), sbp.Assets.Select(x => x.Address + "|" + x.Path + "|" + x.Bundle));
                 CollectionAssert.AreEqual(builtin.Bundles.Select(x => x.Name + "|" + string.Join(",", x.Dependencies)), sbp.Bundles.Select(x => x.Name + "|" + string.Join(",", x.Dependencies)));
                 StringAssert.EndsWith("link.xml", AssetPlayerBuildSupport.ValidatePreservation(output, out var metadata));
@@ -61,21 +61,21 @@ namespace AiNative.UnityCore.Assets.Tests
                 settings.BundleNaming = BundleNamingMode.GroupName;
                 AssetDatabase.SaveAssets();
                 string coldOutput = Output();
-                var cold = AssetBuilder.Build(settings, coldOutput);
+                var cold = AssetBuilder.Build(settings, coldOutput, TestBuild.ActiveTarget());
                 string hotOutput = Output();
-                var hot = AssetBuilder.Build(settings, hotOutput);
+                var hot = AssetBuilder.Build(settings, hotOutput, TestBuild.ActiveTarget());
                 CollectionAssert.AreEqual(cold.Bundles.Select(x => x.Sha256), hot.Bundles.Select(x => x.Sha256));
                 StringAssert.Contains("Processed: 0, Cached:", File.ReadAllText(Path.Combine(hotOutput, "buildlogtep.json")));
                 texture = AssetDatabase.LoadAssetAtPath<Texture2D>(root + "/shared.asset");
                 texture.SetPixel(0, 0, Color.magenta); texture.Apply(); EditorUtility.SetDirty(texture); AssetDatabase.SaveAssets();
-                var changed = AssetBuilder.Build(settings, Output());
+                var changed = AssetBuilder.Build(settings, Output(), TestBuild.ActiveTarget());
                 Assert.AreNotEqual(cold.Bundles.Single(x => x.Name == "share_a_b.bundle").Sha256, changed.Bundles.Single(x => x.Name == "share_a_b.bundle").Sha256);
                 Assert.AreEqual("", AssetDatabase.MoveAsset(root + "/A/item.mat", root + "/A/moved.mat"));
                 AssetDatabase.DeleteAsset(root + "/B/item.mat");
-                var moved = AssetBuilder.Build(settings, Output());
+                var moved = AssetBuilder.Build(settings, Output(), TestBuild.ActiveTarget());
                 CollectionAssert.AreEquivalent(new[] { root + "/A/moved" }, moved.Assets.Select(x => x.Address));
                 Assert.IsFalse(moved.Bundles.Any(x => x.Name == "share_a_b.bundle" || x.Name == "group_b.bundle"));
-                var clean = AssetBuilder.Build(settings, Output(), new AssetBuildOptions { UseCache = false });
+                var clean = AssetBuilder.Build(settings, Output(), new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget, UseCache = false });
                 CollectionAssert.AreEqual(moved.Bundles.Select(x => x.Sha256), clean.Bundles.Select(x => x.Sha256));
             }
             finally { UnityEngine.Object.DestroyImmediate(settings); AssetDatabase.DeleteAsset(root); }
@@ -87,10 +87,10 @@ namespace AiNative.UnityCore.Assets.Tests
             var settings = Settings();
             try
             {
-                var plan = AssetBuildPlan.Create(settings);
+                var plan = AssetBuildPlan.Create(settings, EditorUserBuildSettings.activeBuildTarget);
                 string output = Output();
                 bool slim = ScriptableBuildPipeline.slimWriteResults;
-                AssetBuilder.Build(settings, output);
+                AssetBuilder.Build(settings, output, TestBuild.ActiveTarget());
                 Assert.AreEqual(slim, ScriptableBuildPipeline.slimWriteResults);
                 SbpBuildEvidence Read() => JsonUtility.FromJson<SbpBuildEvidence>(File.ReadAllText(Path.Combine(output, "sbp-write-results.json")));
                 Assert.Throws<AssetException>(() => SbpBuildEvidence.Validate(plan, null, output));
@@ -129,9 +129,9 @@ namespace AiNative.UnityCore.Assets.Tests
             bool slim = ScriptableBuildPipeline.slimWriteResults;
             try
             {
-                var plan = AssetBuildPlan.Create(settings);
+                var plan = AssetBuildPlan.Create(settings, EditorUserBuildSettings.activeBuildTarget);
                 plan.Definitions[0].assetNames = new[] { "Assets/DoesNotExist.prefab" };
-                Assert.Throws<ArgumentException>(() => SbpAssetBuild.Build(plan, Output(), new AssetBuildOptions(), new AssetBuildMetadata(), out _));
+                Assert.Throws<ArgumentException>(() => SbpAssetBuild.Build(plan, Output(), TestBuild.ActiveTarget(), new AssetBuildMetadata(), out _));
                 Assert.AreEqual(slim, ScriptableBuildPipeline.slimWriteResults);
                 Assert.IsNull(AssetPlayerBuildSupport.ActiveLinkXml);
             }
@@ -159,13 +159,13 @@ namespace AiNative.UnityCore.Assets.Tests
             try
             {
                 settings.Groups = settings.Groups.Where(x => x.Id == "A" || x.Id == "B").ToArray();
-                var plan = AssetBuildPlan.Create(settings);
+                var plan = AssetBuildPlan.Create(settings, EditorUserBuildSettings.activeBuildTarget);
                 var definitions = plan.Definitions.Where(x => x.assetNames.Any(p => p.EndsWith(".prefab"))).ToArray();
                 string output = Output(); Directory.CreateDirectory(output);
                 var tasks = DefaultBuildTasks.Create(DefaultBuildTasks.Preset.AssetBundleCompatible);
                 var capture = new SbpEvidenceCapture(); tasks.Add(capture);
                 ScriptableBuildPipeline.slimWriteResults = false;
-                var parameters = new BundleBuildParameters(BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, output)
+                var parameters = new BundleBuildParameters(plan.Target, BuildPipeline.GetBuildTargetGroup(plan.Target), output)
                     { UseCache = false, CacheServerHost = "", NonRecursiveDependencies = false, BundleCompression = BuildCompression.LZ4 };
                 Assert.GreaterOrEqual(ContentPipeline.BuildAssetBundles(parameters, new BundleBuildContent(definitions), out _, tasks), ReturnCode.Success);
                 var owners = capture.Evidence.Files.Where(f => f.Objects.Any(x => x.SourcePath == "Assets/Probe/SharedMaterial.mat")).Select(f => f.Bundle).Distinct();

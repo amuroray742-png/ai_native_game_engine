@@ -8,6 +8,12 @@ namespace Challenge
 {
     public sealed class ChallengeScreen : GameSessionView
     {
+        protected override void Start()
+        {
+            SetPlaying(false);
+            GameClient.GameApplication.Open(this);
+        }
+
         [SerializeField] private Button clickButton;
         [SerializeField] private Text scoreLabel;
         private Button _right;

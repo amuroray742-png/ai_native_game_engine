@@ -1,5 +1,9 @@
 # UnityCore 应用服务契约与修复验收
 
+> [第 04 批](architecture-batch-04.md)起，UnityCore 采用[显式服务依赖与稳定拓扑排序](architecture-review.md#q44-服务依赖排序)。移除 `ModuleOrder` 特性。表现回调的 `order` 与模块启动顺序独立。
+>
+> 关闭开始即停止普通业务派发。`Core.StopDispatch` 在等待异步清理前清空 `TimeMachine` 注册，当前批次尚未执行的旧回调立即失效。收尾结束时再次清理，重启后只执行新一轮注册。见[挂起清理时的反例](architecture-batch-03.md#关闭中的回调)。
+
 ## Assets 接入后的异步关闭扩展
 
 可选 `IAsyncShutdownModule.ShutdownAsync(ICore, CancellationToken)` 不改变既有 IModule。正常关闭及启动失败收尾按逆序逐模块等待异步清理，再调用同步 Shut；异步失败不跳过 Shut 或其他模块。关闭的强制退出令牌与已经取消的运行令牌分离。退出 Play、重载和应用退出打断异步等待，继续同步隔离；旧任务由模块自行观察和回收，不能发布到下一轮。同步模块仍走原路径。完整资源契约及新验收见 [Assets](unitycore-assets.md)，下列历史验收保持原有版本范围。
@@ -12,7 +16,17 @@
 
 `AiNative.UnityCore.Core` 是兼容层唯一应用级服务入口；它与 `AiNative.Core` 模拟内核不是同一概念。Logger、模块和 TimeMachine 均为实例对象。Core 通过显式注册管理应用服务，不持有跨对局的随机源、权威世界或会话。正常运行时，静态 `Core.Log` 只转发到当前 Core 的日志对象，不创建第二个单例；退出期间的临时日志例外见下文。
 
-`RegisterModule(instance)` 仅允许在停止状态调用。模块 `OnRegister` 只为自身调用 `RegisterInterface<TService,TModule>`，失败时撤销本次全部接口映射。重复接口、重复实例和嵌套注册明确失败。场景装配及 `AfterInitialize(ICore)` 可以通过 `GetModule<TService>` 绑定接口，缺失接口立即抛错；运行方法使用已保存的依赖。该例外不适用于玩法、物理、Hosting 和无头工具。
+停止状态下用 `RegisterModule(instance)` 注册。每个模块在 `OnRegister` 调用 `RegisterInterface<TService,TModule>(this)` 声明实际提供的接口，用 `RequireModule<TService>()` 声明必需接口。允许先注册使用者，同一实例可提供多个接口。重名不代表同一实例。禁止重复提供、嵌套注册、取名期间添加声明，以及声明时查询模块。注册方法抛错时，本次映射和依赖全部撤销。
+
+`RunAsync` 在创建根对象前检查完整注册集。重复提供、缺少服务和循环分别报告 `UniCoreException` 错误码 100、101、102，包含提供者或使用者、接口以及适用的闭合路径。缺失或循环时保持 Stopped，不进入任何初始化。每次从依赖已满足的候选中取注册最早者。`Core.ModuleStartOrder` 返回只读诊断名称，新注册会清空上轮顺序。
+
+### 查看模块依赖
+
+在 `Core.Inst.RunAsync` 完成后按需读取 `Core.Inst.DescribeModuleOrder()`。报告按启动顺序列出模块，`#` 后是本轮注册编号。`provides` 列出提供的服务，`requires` 指出必需接口和实际提供者。多个模块都就绪时，先选注册编号最小的。即便显示名称相同也可定位来源。
+
+报告只读取已通过校验的注册结果。尚未校验时为空，关闭后仍可查询。新增注册成功后清空，失败的注册不改变上一份报告。查看报告不会触发初始化、重新排序或调用模块代码。详见[生命周期反例](../packages/com.ainative.unitycore/Tests/PlayMode/CoreLifecycleTests.cs)。
+
+应用可在停止或运行状态取服务。模块在 `AfterInitialize(ICore)` 用 `GetModule<TService>()` 绑定已声明服务，随后使用保存的引用。初始化、启动和关闭期间不得临时查找服务。运行中由应用查询还是模块违规补查仍需审查调用方。未在运行中新增或替换服务。示例见 [UIModule](../packages/com.ainative.unitycore.ui/Runtime/UIModule.cs) 和 [ConfigModule](../packages/com.ainative.unitycore.config/Runtime/ConfigModule.cs)，两者均声明 `IAssets`。
 
 ## 生命周期与迁移
 
@@ -27,7 +41,7 @@ RunAsync/RestartAsync 的外部 CancellationToken 仅控制启动；成功后断
 | 状态与操作 | 行为 |
 | --- | --- |
 | Stopped → Run | 捕获稳定模块列表，创建独占根对象和禁用的 Alpha/Omega 驱动，进入 Starting。 |
-| Starting | 按 ModuleOrder 升序、同序按注册顺序调用 Initialize，等待所有结果后串行 AfterInitialize、Start、AfterStart；最后进入 Running 并启用驱动。 |
+| Starting | 按稳定拓扑顺序进入 Initialize，只并行准备各自资源。等待全部成功后，分阶段按同一顺序绑定 AfterInitialize、逐个等待 Start、执行 AfterStart。最后进入 Running 并启用驱动。 |
 | Running → Run | 幂等；Starting 时重复 Run 或 Restart 拒绝，Closing 时不得重新启动。 |
 | 任意启动阶段失败 | 结束后续阶段，停止驱动、取消、等待全部已进入的初始化收尾，逆序 Shut；原始异常、通知异常及清理异常均保留。 |
 | CloseAsync | 先停派发、取消启动并等待收尾，逆序 Shut、清除回调及根对象。重复关闭等待同一次操作。 |
@@ -45,7 +59,7 @@ TimeMachine 的 Update/LateUpdate/FixedUpdate/OmegaLateUpdate 与 Timer 仅承�
 
 注册 ID 在每个调度器内递增且不复用，溢出在修改注册前失败。票据绑定具体注册，不经 Core 查找；注销幂等，失效票据 Id 为 null。同类型同委托重注册替换旧注册并使旧票据失效。Remove(int) 接收注册 ID，不再接收委托哈希。票据只能由 Register 方法取得，不再公开手动构造；票据相等性采用对象身份，不能只用 Id/Type 判断跨调度器票据相等。
 
-每次派发取得稳定批次：新增注册在下一次对应阶段派发生效；注销立即跳过尚未执行项。ClearAll 使全部旧票据及当前批次失效，不重置 ID。回调异常向调用方传播，finally 恢复派发状态；不允许同一阶段重入。
+[CallbackGroup](../packages/com.ainative.unitycore/Runtime/TimeMachine/CallbackGroup.cs) 按 order 降序、同序按注册 ID 升序缓存派发数组。注册、注销、替换和清空会使缓存失效，正在执行的批次保留原数组并核对注册是否仍然有效。每次派发取得稳定批次，新增注册在下一次对应阶段派发生效；注销立即跳过尚未执行项。ClearAll 使全部旧票据及当前批次失效，不重置 ID。回调异常向调用方传播，finally 恢复派发状态；不允许同一阶段重入。
 
 定时器每次更新最多触发一次，触发后重新计时，不补发长帧中错过的周期。重注册重置计数和 order；repeats=-1 无限、0 不触发、正数按指定次数。intervalS 须为有限正数，dt 须为有限非负数。不再复用 Timer 对象，避免旧批次引用已归还并重新初始化的对象；移除或 ClearAll 后由普通对象生命周期释放引用。
 

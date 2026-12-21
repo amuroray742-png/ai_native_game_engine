@@ -1,0 +1,813 @@
+{
+  "date": "2026-12-17",
+  "started": "2026-12-16",
+  "baseCommit": "dc46c1946950c536dcc589f7f9ce8d0afff4cba0",
+  "comparedWithTree": "8a1b934480912ccc6c16071a3730e3d87c6b3acb",
+  "localRun": "TestResults/remediation-04-dc46c19-20261216-205641",
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "machine": "Apple M4 Pro",
+    "rid": "osx-arm64",
+    "sdk": "10.0.202",
+    "runtime": "10.0.6",
+    "python": "3.14.7",
+    "pillowForScreenshotTests": "13.0.0",
+    "cmake": "3.31.10",
+    "ninja": "1.13.2.git.kitware.jobserver-pipe-1",
+    "appleClang": "21.0.0",
+    "unityCli": "1.3.0",
+    "unityEditor": "6000.3.23f1"
+  },
+  "verification": {
+    "main": {
+      "snapshot": "c32ff558d2193b8ed96b60113495a5690cf4ed61",
+      "tree": "1c42e31265a36c915cec616076d99f352e510fb7",
+      "patchSha256": "e2cfaf649ffee5ecaf113b645cbd38eb5dc501d3a11c5061afe2c307ad430f1c"
+    },
+    "isolated": {
+      "snapshot": "7af85141a5dbe3361626d579a44b6700dd7598b3",
+      "tree": "8cabfc18e2448883185aa737bef1a518fb086785",
+      "patchSha256": "9ccea8708bb9acecf30613f00468cde85a39ec97a3e973202c42fa7e5c3e3a8a"
+    },
+    "final": {
+      "snapshot": "1973c103d014894a1a36e9a14b35076c7bfcc697",
+      "tree": "84793f99897fb79e6ea6afec42aa34b8337eb9f2",
+      "patchSha256": "a457e57f921d1fe14b97c160612e1c111ae524bf441726bd244e514b69ecada0"
+    },
+    "kind": "Temporary snapshots only. The working repository was not committed. Documentation and local evidence outside snapshots.",
+    "isolatedDelta": [
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs"
+    ],
+    "finalDelta": [
+      "scripts/game_features.py",
+      "scripts/game_files.py",
+      "scripts/test_new_game.py",
+      "scripts/verify_game_editor.py",
+      "templates/features/multiplayer/Unity/Assets/Game/GameApplication.Rooms.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/Game.Rooms.Acceptance.asmdef",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/Game.Rooms.Acceptance.asmdef.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/RoomUiSmoke.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/RoomUiSmoke.cs.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Game.Rooms.asmdef",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomApplication.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomUiSmoke.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomUiSmoke.cs.meta",
+      "templates/singleplayer/Unity/Assets/Game/GameApplication.cs",
+      "tests/scaffold/ApplicationPlayTests.cs"
+    ],
+    "cleanBeforeAndAfter": true,
+    "coverage": {
+      "main": "Build, dotnet, native, v2, saves, grid, server, NetworkDemo, Python (see final).",
+      "isolated": "PhysicsSandbox after isolating test EventSystem.",
+      "final": "Generated games and migration, AssetsDemo, architecture, features, new-game, game-tools."
+    },
+    "fourthBatchFiles": [
+      "examples/unity/NetworkDemo/Assets/Tests/NetworkTests.cs",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/PhysicsSandbox.PlayTests.asmdef",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs",
+      "packages/com.ainative.unity.localization/Runtime/GameLanguage.Loading.cs",
+      "packages/com.ainative.unity.localization/Runtime/GameLanguage.cs",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore.meta",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/AiNative.UnityCore.Localization.asmdef",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/AiNative.UnityCore.Localization.asmdef.meta",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/LanguageModule.cs",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/LanguageModule.cs.meta",
+      "packages/com.ainative.unity/Runtime/GameSessionView.cs",
+      "packages/com.ainative.unitycore.config/Runtime/ConfigModule.cs",
+      "packages/com.ainative.unitycore.input.ui/Runtime/GameInput.cs",
+      "packages/com.ainative.unitycore.ui/Runtime/UIModule.cs",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/UIOwnershipTests.cs",
+      "packages/com.ainative.unitycore/Runtime/Attributes.meta",
+      "packages/com.ainative.unitycore/Runtime/Attributes/ModuleOrderAttribute.cs",
+      "packages/com.ainative.unitycore/Runtime/Attributes/ModuleOrderAttribute.cs.meta",
+      "packages/com.ainative.unitycore/Runtime/Core.cs",
+      "packages/com.ainative.unitycore/Runtime/Exceptions/ErrorCode.cs",
+      "packages/com.ainative.unitycore/Runtime/Interfaces/ICore.cs",
+      "packages/com.ainative.unitycore/Runtime/Interfaces/IModule.cs",
+      "packages/com.ainative.unitycore/Runtime/ModuleManager.cs",
+      "packages/com.ainative.unitycore/Tests/PlayMode/CoreLifecycleTests.cs",
+      "scripts/check_architecture.py",
+      "scripts/game_features.py",
+      "scripts/game_files.py",
+      "scripts/test_new_game.py",
+      "scripts/verify_game_editor.py",
+      "scripts/verify_unity_network.py",
+      "scripts/verify_unity_physics.py",
+      "templates/challenge/ChallengeScreen.cs",
+      "templates/features/multiplayer/Unity/Assets/Game/GameApplication.Rooms.cs",
+      "templates/features/multiplayer/Unity/Assets/Game/GameApplication.Rooms.cs.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/Game.Rooms.Acceptance.asmdef",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/Game.Rooms.Acceptance.asmdef.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/RoomUiSmoke.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/RoomUiSmoke.cs.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Game.Rooms.asmdef",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomApplication.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomUiSmoke.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomUiSmoke.cs.meta",
+      "templates/features/save/Unity/Assets/Game/GameApplication.Save.cs",
+      "templates/features/save/Unity/Assets/Game/GameApplication.Save.cs.meta",
+      "templates/features/save/Unity/Assets/PlayerSave/Game.PlayerSave.asmdef",
+      "templates/features/save/Unity/Assets/PlayerSave/PlayerSaveMenu.cs",
+      "templates/singleplayer/Unity/Assets/Game/GameApplication.cs",
+      "templates/singleplayer/Unity/Assets/Game/ScoreScreen.cs",
+      "tests/scaffold/ApplicationPlayTests.cs"
+    ],
+    "fourthBatchPatchSha256": "602fe86dbdf2846a81c9aec5f9be0aa63485fb7aefdb69f359b36f001d93da71",
+    "finalFilesSha256": {
+      "examples/AiNative.PhysicsSandbox.Hosting/ArenaModule.cs": "0b581c6bb7539801d339e489822a2943062c8809b684eedcc6ab5eaac49e8b4e",
+      "examples/server/GridGame/AiNative.Examples.GameServer/Program.cs": "748bc33d72b9eb649bf86c6d30c0808eef580a7b1fcad43897a262c66fd282c8",
+      "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaRoomGame.cs": "7391166681492f47cdcba186aae177c47bc51272637025f2f4d944d1f5e25699",
+      "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaTraceWriter.cs": "1511747791bf573bd90c11976af2ca0c5d8dcdef19587c12aa4ed2d4728f8d93",
+      "examples/unity/AssetsDemo/Assets/Editor/AssetsDemoSetup.cs": "b64c0ab3829104f16e1bd970f69ef327903cdd242cfe0538b9d8ddd6545f26d2",
+      "examples/unity/NetworkDemo/Assets/Tests/NetworkTests.cs": "4fc4032c80d3806826e1f03fb604a35b3a3109ca4e1783036a10c7100b90eeaf",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/PhysicsSandbox.PlayTests.asmdef": "2304e484715181ee4e38cf1fc462d27338368b44ddfe740152e2513cfa34ca36",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs": "3cbba5bae43cdad6dac96caf99e012b3c9b1d76966a4417aa406576837ee5d61",
+      "examples/unity/PhysicsSandbox/Packages/manifest.json": "a6b4d34c104e35a2df11148b991bcc17c436b4722040a622a0d6168c77404431",
+      "packages/com.ainative.unity.localization/Runtime/GameLanguage.Loading.cs": "72fcb5dc405e840757152e546ac316ad654ebc85544ddd48d52e4f34af886ac9",
+      "packages/com.ainative.unity.localization/Runtime/GameLanguage.cs": "d8fcc1886a4fe06c1b11a9350719611ad1325e9204f7d3dca8a9ffbf6ea87fec",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore.meta": "f1754d3c3a9b3cfc7aac9ab521ed847bb17023812564b8b8075e58e2116d1907",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/AiNative.UnityCore.Localization.asmdef": "79a003034bcdcdb9dcabc81012808e00f8920c36e090aa39a23991fc45805693",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/AiNative.UnityCore.Localization.asmdef.meta": "7745201506ce182bb3e4856a8defd4e50a0bc3eeb45fbf778ec441f2ca290c6b",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/LanguageModule.cs": "2485fcceba21edb4c595be5c731e698d9d3f6c297cc3570395a962a9ef3706cb",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/LanguageModule.cs.meta": "df75774ada4a119390182ed833caba383833cc9fcaa48d1740a4b947f0766373",
+      "packages/com.ainative.unity/Runtime/FixedStepDriver.cs": "bb7f3d9a5c8d251a88adf81959f0310a5cd1fe3c344ad19ffef96d003c1a216b",
+      "packages/com.ainative.unity/Runtime/FixedStepDriver.cs.meta": "0d115e3a8d1e88c7f0a731604a0c8db7dbb31703d9615d66f66d55c7f843bc48",
+      "packages/com.ainative.unity/Runtime/GameSessionView.cs": "adfb1a2fb3fc4775baeef45c97b4ce916c5dd59783a7b8890bca83711dc7c979",
+      "packages/com.ainative.unity/Runtime/PlayHost.cs": "d9ea18f9dcf12e5c8b157b921f4fd8141ac3f2485389a9843711c80c9b5c82a4",
+      "packages/com.ainative.unity/Tests/LocalCompletionTests.cs": "e3918d3a12e22f172fa8ff67184198446a884298f08da4871dfe8edac5efe8e3",
+      "packages/com.ainative.unitycore.assets/Runtime/AssetPool.cs": "5381ed624375fea209bc2eac502abb463c1c76dbd9c8ee2817f60a5b96811938",
+      "packages/com.ainative.unitycore.assets/Tests/PlayMode/AssetCancellationTests.cs": "ab02ecd18dc90dc86540836a84f09fc93da63393c2db76758576b4060298ee81",
+      "packages/com.ainative.unitycore.assets/Tests/PlayMode/AssetReentryProbe.cs": "a170e1782d3403f12d09f4bf6a922839522c69ee6302b67c0b4122526d7bbaf0",
+      "packages/com.ainative.unitycore.config/Runtime/ConfigModule.cs": "0994534621f2414d4ef7ceed79ac2fbbaa572303a762c129d77e31bb6ce36b3c",
+      "packages/com.ainative.unitycore.input.ui/Runtime/GameInput.cs": "7637e11839a56cc778e4e79be212a070e734a5143741806f56e073ab4d4e4481",
+      "packages/com.ainative.unitycore.ui/Runtime/UIModule.cs": "2cd734cde6e0b72b35848b4deb27a18c6004dd7447054b58ecf8bb44d67142e2",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/UIOwnershipTests.cs": "80dd7f258df7a11493124a4b69296c367a634cbfed74d872f118a49294346f5e",
+      "packages/com.ainative.unitycore/Runtime/Core.cs": "916bf1cf5b91823f4912994661b4369d3414512551d6629e864ac47b45d96d6c",
+      "packages/com.ainative.unitycore/Runtime/Exceptions/ErrorCode.cs": "1e748b33b513b2f175b62229a40a0820cc86a470620e2db6fd361093cca89512",
+      "packages/com.ainative.unitycore/Runtime/Interfaces/ICore.cs": "2b3df70f9fcddb161958c725cb0e0cd0c8c6bcd49677e83af9b8329cdece8417",
+      "packages/com.ainative.unitycore/Runtime/Interfaces/IModule.cs": "00a2a89a12e3758c1bfcab93d3006cf95a743d007983d311ebec273654df7351",
+      "packages/com.ainative.unitycore/Runtime/ModuleManager.cs": "2b6d3d18564090a6d6ddb91cb47693b594ce43de91aa46834e79217823b5b59e",
+      "packages/com.ainative.unitycore/Tests/PlayMode/AsyncShutdownTests.cs": "6de70b609f9cea77db9c490e72e7df0457327feafba0c415290d4380d56c8df0",
+      "packages/com.ainative.unitycore/Tests/PlayMode/CoreLifecycleTests.cs": "b10c746ec9768ace1f5027ee9457e828655bddea3a8c3732a8081ebabf0f62a6",
+      "scripts/check_architecture.py": "513f2c58d300c87cd5d92677747bdb3d1408f7dbbd18abf02d6718e3e29210b9",
+      "scripts/game_features.py": "4f7525f6373cb86bf2c4deff3003db07cd99217166291e53c670c6f19f9d2b4d",
+      "scripts/game_files.py": "8f7c1384f595e1005f82ed75f63b0816ce721184e7496beb765481fb36325753",
+      "scripts/test_new_game.py": "f40ff946256e1427b4f1dabda9230802e5165d045612d7f24a3176c91c68b457",
+      "scripts/verify_game_editor.py": "45949afd73625aeed85b197204b6b60d321efdd619493608582ea9ab8eced359",
+      "scripts/verify_unity_assets.py": "5d1d896e79da77f73af008d9b628e5c2b165e683fe2ccff7a3d2db49b98e484f",
+      "scripts/verify_unity_network.py": "7b2a3aaf68af81ab52ab8a4e45f23f8bfc8157e4cb5d8fae06bc9b70eb096a3d",
+      "scripts/verify_unity_physics.py": "df0a1a40b99504f514c8804fcb3abdc0e5a837eb2132e781f342495b4055bfba",
+      "src/AiNative.Core/SimulationRuntime.cs": "1519ba67987d74de1bed77206faac404951c4bac63dd0051213d1c4807411b61",
+      "src/AiNative.Hosting/IGameModule.cs": "6006dd892fffe2698f1da22de584f7f34255c8f58a6d956abc0297e083184615",
+      "src/AiNative.Hosting/ReplayRecord.cs": "693bd036eedbf3369cc9020df9d004ee3b173f7d795954f61ee401ad1b3d6926",
+      "src/AiNative.Hosting/StateCodec.cs": "d900c1d05b1e8bbb67f92fcee4d8bc797a86139a9f6bf344fa77f18ec761091e",
+      "src/AiNative.Server.Rooms/HostedRoom.cs": "6721cddc7b8096678e7682eee5a676fcb7f3a3ee3211d3ac0c85087cf1cafbbe",
+      "src/AiNative.Server.Rooms/HostedRoomState.cs": "9bc425cb3ed939926e11e5db156f017afbe1e60564085f133f90ba773699e596",
+      "src/AiNative.Server.Rooms/RoomDelivery.cs": "1179fc73b6c7d76a55c8d84d382d9a9825e250a1335387f5185228bf3e6ffc26",
+      "src/AiNative.Server.Rooms/WorkerWire.cs": "52df0ac9bc7615f24d2cf0fcbcffc02e4e140652f4d0f74a3b4a70f34b0ff744",
+      "src/AiNative.Server/Lifecycle/RoleHost.cs": "071a514bebc343509ed0b0db74dcf3ff5badc443eec2e08bf98d774a03d944cf",
+      "src/AiNative.Server/Lifecycle/RoleLifetime.cs": "f8a92c3cea41fc0ebb16ebe09b058eb487061a00cc31f604ecac890e76969928",
+      "templates/challenge/ChallengePlayTests.cs": "7f2fd1f0b11d1fa1e000f3250935c7ae434a0b6d1fda2f42f4c4c4990c7220a6",
+      "templates/challenge/ChallengeScreen.cs": "7a78bf9fe0826cbfffaca05d58d3a904f5dccb14651e6a05b9ee89e9dc1a65f7",
+      "templates/features/multiplayer/Unity/Assets/Game/GameApplication.Rooms.cs": "5ad7434306679450e851c467f1f162b40b12bc6614b7596d129e830f0d7d4f69",
+      "templates/features/multiplayer/Unity/Assets/Game/GameApplication.Rooms.cs.meta": "69e668ab30b1b253671803b13b18a8e463263dfe6fda5acc10692c68891c1f12",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance.meta": "d457099392b0390cfd6ea57e9544088403afea509f03221371259782f30a375a",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/Game.Rooms.Acceptance.asmdef": "4e5096a881d3eaab87d5008b0f45386439bf6fc4e190c2e06ad88b2eb85ee562",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/Game.Rooms.Acceptance.asmdef.meta": "57947cfee2c51c2618dcbff2fde4abffe11e5aa3498c7ac7b383c042f008edcc",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/RoomUiSmoke.cs": "1008730bd4792d3f47b26e894766d2ea09ff9daf3d7d75b7f2c6b27322590a99",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/RoomUiSmoke.cs.meta": "5be376fcb82fc6662d04676c0d25059fa7d0b928bd16863e706c5d9be818fe9f",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Game.Rooms.asmdef": "895114ec59b43b815896ecef01f3fe0479c83c1f47aa018c620440d5bcb9a482",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomApplication.cs": "f994bcc91a5893a08d80f001bd147a27797e24f4a49ea0999eea8ce181a502e9",
+      "templates/features/save/Unity/Assets/Game/GameApplication.Save.cs": "30c0c982935fbce004c9e3b1b425e1b18cc7084ebfc813ee53404c58116c8c27",
+      "templates/features/save/Unity/Assets/Game/GameApplication.Save.cs.meta": "034bf6bc3261d007dbd1aca53fe0e5910e5b725fc5b993befba87d02cf4533af",
+      "templates/features/save/Unity/Assets/PlayerSave/Game.PlayerSave.asmdef": "a1b467084db1241ee1d971f8b23942be6b4fd19bfee5da038c1a39bacda36a4a",
+      "templates/features/save/Unity/Assets/PlayerSave/PlayerSaveMenu.cs": "adb00459dce2eaea15a9c3515b3cf31ff3e62e7d77f9edfaa7aa97d07e0350aa",
+      "templates/singleplayer/Unity/Assets/Game/GameApplication.cs": "a905453cca6dedb56045c17f838cfcb32d384725ba83264471d7579b731ea906",
+      "templates/singleplayer/Unity/Assets/Game/ScoreScreen.cs": "4e44758f4358b5ad530fd69b6de87cb1f52f30a9978c519b4d9cddd727e60617",
+      "tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs": "c8bca37709aa983e79f1ad316746a02b551ca44dbb211563c22b5f69b6a19fe2",
+      "tests/AiNative.Server.Tests/Game/HostedRoomCommitTests.cs": "a89113fb053cc23ea8e847b17e5203c78ae852bc338f1cf935831d6c9858106b",
+      "tests/AiNative.Server.Tests/Game/HostedRoomTests.cs": "7355245da176e85d4f7a5b4df7f9d3347f4e9b8446c8f4b426568f28958641ae",
+      "tests/AiNative.Server.Tests/Integration/HostProcessTests.cs": "ced7e7d48c0be3d7a9328b742624fa807facba6077983d2c010442ec260378cd",
+      "tests/AiNative.Tests/ArenaStateBoundaryTests.cs": "1e61cdc0b3c8f49fb0385fe087a72b41432c38e9acb4495c3cf7faf1d4af5ee0",
+      "tests/scaffold/ApplicationPlayTests.cs": "43812ea99e77e9bb5351cfe149d06d1efd271092c17537769847f268a3fdd5ea"
+    },
+    "removed": [
+      "packages/com.ainative.unitycore/Runtime/Attributes.meta",
+      "packages/com.ainative.unitycore/Runtime/Attributes/ModuleOrderAttribute.cs",
+      "packages/com.ainative.unitycore/Runtime/Attributes/ModuleOrderAttribute.cs.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomUiSmoke.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomUiSmoke.cs.meta"
+    ]
+  },
+  "dotnet": {
+    "byAssembly": {
+      "AiNative.Input.Tests": 56,
+      "AiNative.Localization.Tests": 39,
+      "AiNative.Save.Tests": 30,
+      "AiNative.Server.Tests": 433,
+      "AiNative.Tests": 320
+    },
+    "passed": 878,
+    "failed": 0,
+    "skipped": 0,
+    "retained": 878,
+    "removed": 0,
+    "added": [],
+    "comparison": "TRX assembly and full testName with multiplicity. Normalized generated boot and wire UUIDs only in 47 ServerRoutingTests round trips, including their nested envelope."
+  },
+  "build": {
+    "configuration": "Debug",
+    "projects": 34,
+    "warnings": 0,
+    "errors": 0
+  },
+  "format": {
+    "projects": 34,
+    "files": 386,
+    "changes": 0,
+    "projectReferencesWithoutMatchingMetadata": [
+      "AiNative.GridGame",
+      "AiNative.GridGame.Hosting",
+      "AiNative.GridGame.Multiplayer.Protocol",
+      "AiNative.Hosting",
+      "AiNative.Localization",
+      "AiNative.Multiplayer.Protocol",
+      "AiNative.Physics",
+      "AiNative.Physics.Jolt",
+      "AiNative.PhysicsSandbox",
+      "AiNative.PhysicsSandbox.Hosting",
+      "AiNative.PhysicsSandbox.Multiplayer.Protocol",
+      "AiNative.Save",
+      "AiNative.Save.Storage",
+      "AiNative.Save.Tools"
+    ]
+  },
+  "native": {
+    "joltCommit": "e77f175595e64cb44218cc9d9d56fc365ad0e36a",
+    "joltcCommit": "2bbcf73b1bec261e0351814662922f1b4784454c",
+    "abi": 5,
+    "binaryHash": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+    "restorePatchHash": "1b538185451e6b6251c820d07e0ac76d494f29e3ca7f563e3e06d041794bcdb3",
+    "workerThreads": {
+      "min": 0,
+      "max": 16
+    },
+    "settings": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "DOUBLE_PRECISION": "OFF",
+      "CROSS_PLATFORM_DETERMINISTIC": "ON"
+    },
+    "threadStart": {
+      "failedStartIndices": [
+        0,
+        1,
+        3
+      ],
+      "candidateFailures": 3,
+      "recoveryWorkers": 2,
+      "liveWorkers": 0,
+      "liveAllocations": 0,
+      "worlds": 0
+    }
+  },
+  "v2": {
+    "processes": 115,
+    "unexpectedExits": 0,
+    "expectedExitCounts": {
+      "0": 98,
+      "1": 1,
+      "2": 13,
+      "3": 3
+    },
+    "corruption": {
+      "scope": "native-internal-state",
+      "truncationOffsets": 1422,
+      "mutationOffsets": 1422,
+      "worlds": 0
+    }
+  },
+  "saves": {
+    "level": "Full",
+    "result": "passed",
+    "seed": 42,
+    "skipped": [
+      "Release platform evidence"
+    ],
+    "releaseReady": false,
+    "samples": {
+      "total": 53,
+      "failed": 0,
+      "sources": {
+        "Gameplay": 1,
+        "Constructed": 36,
+        "Invalid": 16
+      },
+      "fixed": 7,
+      "pairwise": 14,
+      "mutations": 32
+    },
+    "repeatedTests": 30
+  },
+  "arenaWorkerSmoke": {
+    "cleanShutdown": 6,
+    "emptyCsvWithHeader": 2,
+    "rooms": 0
+  },
+  "server": {
+    "rolesReady": 6,
+    "cleanShutdown": 6,
+    "verifiedKeyCases": 9,
+    "repeatedTests": 433,
+    "performanceFiles": [
+      "s5-transport.json",
+      "s5-grid-load.json",
+      "s5-room-turnover.json"
+    ]
+  },
+  "python": {
+    "byStep": {
+      "boundaries": 16,
+      "cleanup": 1,
+      "new-game": 8,
+      "features": 11,
+      "game-tools": 4,
+      "config": 9,
+      "localization": 27,
+      "input-config": 6,
+      "agent-play": 10,
+      "evidence-checks": 19,
+      "screenshot-checks": 8
+    },
+    "passed": 119,
+    "failed": 0,
+    "skipped": 0
+  },
+  "grid": {
+    "verification": "main",
+    "nunit": {
+      "grid/reload-on/playmode.xml": {
+        "passed": 23,
+        "skipped": [
+          "TwoClientsFinishAcrossGateways"
+        ]
+      },
+      "grid/reload-off/playmode.xml": {
+        "passed": 23,
+        "skipped": [
+          "TwoClientsFinishAcrossGateways"
+        ]
+      },
+      "grid/play-cycles.xml": {
+        "passed": 2,
+        "skipped": []
+      }
+    },
+    "inputs": {
+      "grid.scenario.json": "a888f7ed5d204d4ffad523a352da11e6a1365d9921d190858810ff19bacba320",
+      "grid.commands.json": "4b1fea6956852402b8a77c95db7922b6b0a1d91de78f106eca03d1a61ba48acd"
+    },
+    "seed": 42,
+    "negativeControl": "CheckpointMismatch",
+    "checkpoints": {
+      "on-fast": 16,
+      "on-slow": 16,
+      "off-fast": 16,
+      "off-slow": 16
+    }
+  },
+  "gridOnline": {
+    "verification": "main",
+    "nunit": {
+      "grid-online/reload-on/playmode.xml": {
+        "passed": 24,
+        "skipped": []
+      },
+      "grid-online/reload-off/playmode.xml": {
+        "passed": 24,
+        "skipped": []
+      },
+      "grid-online/play-cycles.xml": {
+        "passed": 2,
+        "skipped": []
+      }
+    },
+    "cleanShutdown": 6,
+    "comparisons": {
+      "reload-on": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "workerCheckpoints": 13
+      },
+      "reload-off": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "workerCheckpoints": 13
+      }
+    }
+  },
+  "physicsPlayAdded": [
+    "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.DisposingDuringPreferenceNotificationStopsBothOldListenerLists",
+    "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.OptionalModulesReleaseOldDevicesAndProfilePreferences",
+    "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.RetiredInputCannotSaveBindingsIntoTheNextProfile",
+    "AiNative.UnityCore.Tests.CoreLifecycleTests.ConcurrentFailuresWaitAndUnwindInReverseDependencyOrder",
+    "AiNative.UnityCore.Tests.CoreLifecycleTests.CycleReportsTheClosedPathWithoutUnrelatedDependents",
+    "AiNative.UnityCore.Tests.CoreLifecycleTests.DiagnosticNameCannotChangeTheStartupGraph",
+    "AiNative.UnityCore.Tests.CoreLifecycleTests.DuplicateProviderNamesBothModulesAndPreservesFirstMapping",
+    "AiNative.UnityCore.Tests.CoreLifecycleTests.FailedRegistrationRollsBackRequirementsAndServices",
+    "AiNative.UnityCore.Tests.CoreLifecycleTests.MissingServiceFailsBeforeInitializationAndCanBeSuppliedLater",
+    "AiNative.UnityCore.Tests.CoreLifecycleTests.ReadyModulesUseRegistrationOrderAndOneProviderForTwoServices",
+    "AiNative.UnityCore.Tests.CoreLifecycleTests.UndeclaredBindingCannotReadAnAvailableService"
+  ],
+  "physics": {
+    "verification": "isolated",
+    "nunit": {
+      "physics/reload-on/play.xml": {
+        "passed": 96,
+        "skipped": []
+      },
+      "physics/reload-on/exit.xml": {
+        "passed": 28,
+        "skipped": []
+      },
+      "physics/reload-off/play.xml": {
+        "passed": 96,
+        "skipped": []
+      },
+      "physics/reload-off/exit.xml": {
+        "passed": 28,
+        "skipped": []
+      }
+    },
+    "inputs": {
+      "physics.scenario.json": "5fef1ca87a6d2071c6199e313149e6cbb82ccbfc90b0ddb7b113f0a3f1aac975",
+      "physics.commands.json": "92e330b383d0d176033d6dc22757393f8ff8045defa16152183d1d7e8c9b3dd0"
+    },
+    "seed": 42,
+    "workerThreads": 2,
+    "checkpoints": {
+      "on-uniform": 245,
+      "on-catchup": 245,
+      "on-from-90": 153,
+      "on-from-91": 150,
+      "off-uniform": 245,
+      "off-catchup": 245,
+      "off-from-90": 153,
+      "off-from-91": 150
+    },
+    "output": "physics-isolated"
+  },
+  "templatePlayAdded": [
+    "ApplicationPlayTests.ReopeningMainKeepsOneApplicationAndOneMenu"
+  ],
+  "template": {
+    "verification": "final",
+    "nunit": {
+      "template/play.xml": {
+        "passed": 5,
+        "skipped": []
+      }
+    },
+    "output": "final/template"
+  },
+  "additionalEditorChecks": {
+    "passed": {
+      "final/Physics.xml": 2,
+      "final/Realtime.xml": 2,
+      "final/Turn.xml": 2,
+      "final/assets/builtin-PlayMode-reload-Off.xml": 70,
+      "final/assets/builtin-PlayMode-reload-On.xml": 70,
+      "final/assets/clock-Off.xml": 19,
+      "final/template/save-reload-off.xml": 5,
+      "final/template/save-reload-on.xml": 5,
+      "network-final/EditMode-Off.xml": 1,
+      "network-final/EditMode-On.xml": 1,
+      "network-final/PlayMode-Off.xml": 35,
+      "network-final/PlayMode-On.xml": 35,
+      "probes/Minimal-0.xml": 1,
+      "probes/Minimal-1.xml": 1,
+      "probes/minimal.xml": 2,
+      "probes/newtemplate-0.xml": 1,
+      "probes/newtemplate-1.xml": 1,
+      "review-green.xml": 29
+    },
+    "added": {
+      "final/assets/builtin-PlayMode-reload-On.xml": [
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.ConcurrentFailuresWaitAndUnwindInReverseDependencyOrder",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.CycleReportsTheClosedPathWithoutUnrelatedDependents",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.DiagnosticNameCannotChangeTheStartupGraph",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.DuplicateProviderNamesBothModulesAndPreservesFirstMapping",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.FailedRegistrationRollsBackRequirementsAndServices",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.MissingServiceFailsBeforeInitializationAndCanBeSuppliedLater",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.ReadyModulesUseRegistrationOrderAndOneProviderForTwoServices",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.UndeclaredBindingCannotReadAnAvailableService"
+      ],
+      "final/assets/builtin-PlayMode-reload-Off.xml": [
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.ConcurrentFailuresWaitAndUnwindInReverseDependencyOrder",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.CycleReportsTheClosedPathWithoutUnrelatedDependents",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.DiagnosticNameCannotChangeTheStartupGraph",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.DuplicateProviderNamesBothModulesAndPreservesFirstMapping",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.FailedRegistrationRollsBackRequirementsAndServices",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.MissingServiceFailsBeforeInitializationAndCanBeSuppliedLater",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.ReadyModulesUseRegistrationOrderAndOneProviderForTwoServices",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.UndeclaredBindingCannotReadAnAvailableService"
+      ],
+      "network-final/PlayMode-On.xml": [
+        "AiNative.NetworkDemo.Tests.NetworkTests.HttpOnlyCannotSatisfyATcpConsumer"
+      ],
+      "network-final/PlayMode-Off.xml": [
+        "AiNative.NetworkDemo.Tests.NetworkTests.HttpOnlyCannotSatisfyATcpConsumer"
+      ]
+    },
+    "sourceChecks": {
+      "network-final/sources.json": {
+        "matched": 153,
+        "sha256": "4ff1f56634e8b0faeb18ad9ddb72400c329468c2c08f1fc0df3fca1e98abda6f"
+      },
+      "final/assets/sources.json": {
+        "matched": 452,
+        "sha256": "e9a8c6dc4bf511264d5f6f75907998201086b0a0e84944f3ae0febcaf006507c"
+      }
+    },
+    "assetsEditModeOn": {
+      "passed": 85,
+      "skipped": [],
+      "failed": [
+        "AiNative.UnityCore.Assets.Editor.Tests.AssetShaderRecordingTests.ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition",
+        "AiNative.UnityCore.Assets.Tests.BuildVersionTests.BackendFailureDoesNotAdvanceVersionAndReleasesSession",
+        "AiNative.UnityCore.Assets.Tests.BuildVersionTests.ConsecutiveBuildsPublishAndPersistNextVersion(Builtin)",
+        "AiNative.UnityCore.Assets.Tests.BuildVersionTests.ConsecutiveBuildsPublishAndPersistNextVersion(ScriptableBuildPipeline)",
+        "AiNative.UnityCore.Assets.Tests.BuildVersionTests.ExplicitOutputOverridesTemplateAndTransientVersionOnlyChangesInMemory",
+        "AiNative.UnityCore.Assets.Tests.BuildVersionTests.ValidationAndPublicationFailuresDoNotAdvanceVersion",
+        "AiNative.UnityCore.Assets.Tests.DeploymentTests.DeploysOnlyRuntimeFilesAndPreservesIndependentPlayerEvidence(Builtin)",
+        "AiNative.UnityCore.Assets.Tests.DeploymentTests.DeploysOnlyRuntimeFilesAndPreservesIndependentPlayerEvidence(ScriptableBuildPipeline)",
+        "AiNative.UnityCore.Assets.Tests.DeploymentTests.EvidenceDamageAndUnexpectedRuntimeFilesBlockPlayerBuild",
+        "AiNative.UnityCore.Assets.Tests.DeploymentTests.LinkedOldContentIsRejectedWithoutTouchingExternalDirectory",
+        "AiNative.UnityCore.Assets.Tests.DeploymentTests.MissingOrCorruptSourceLeavesOldContentIntact(False)",
+        "AiNative.UnityCore.Assets.Tests.DeploymentTests.MissingOrCorruptSourceLeavesOldContentIntact(True)",
+        "AiNative.UnityCore.Assets.Tests.DeploymentTests.NoLatestRecordRequiresBuildAndFailedBuildKeepsPreviousRecord",
+        "AiNative.UnityCore.Assets.Tests.DeploymentTests.OverlapAndLockedSourceAreRejectedWithoutReplacingContent",
+        "AiNative.UnityCore.Assets.Tests.ResourceCollectionTests.ReadableSharedNamesAreStableAndActuallyBuild",
+        "AiNative.UnityCore.Assets.Tests.ResourceCollectionTests.UnknownFileIsNotCollectedAsBundleSource",
+        "AiNative.UnityCore.Assets.Tests.SbpBuildTests.ActualDuplicatedSbpSourcesCannotPassValidation",
+        "AiNative.UnityCore.Assets.Tests.SbpBuildTests.BackendsProduceEquivalentCatalogSemantics(GroupName,FullPath)",
+        "AiNative.UnityCore.Assets.Tests.SbpBuildTests.BackendsProduceEquivalentCatalogSemantics(GroupName,GroupAndAssetName)",
+        "AiNative.UnityCore.Assets.Tests.SbpBuildTests.BackendsProduceEquivalentCatalogSemantics(StableHash,FullPath)",
+        "AiNative.UnityCore.Assets.Tests.SbpBuildTests.BackendsProduceEquivalentCatalogSemantics(StableHash,GroupAndAssetName)",
+        "AiNative.UnityCore.Assets.Tests.SbpBuildTests.CachedBuildTracksChangedMovedAndDeletedFolderAssets",
+        "AiNative.UnityCore.Assets.Tests.SbpBuildTests.MissingEvidenceMappingAndPreservationFailClosed",
+        "AiNative.UnityCore.Assets.Tests.SharedPackingTests.AB_AC_ABC_AreDistinctAndExplicitOwnerWins(Builtin)",
+        "AiNative.UnityCore.Assets.Tests.SharedPackingTests.AB_AC_ABC_AreDistinctAndExplicitOwnerWins(ScriptableBuildPipeline)",
+        "AiNative.UnityCore.Assets.Tests.SharedPackingTests.IncompleteRealReportCoverageCannotPass",
+        "AiNative.UnityCore.Assets.Tests.SharedPackingTests.RealDuplicatedDependenciesFailArtifactVerification"
+      ],
+      "identicalNamesAndResultsToBatch03": true,
+      "diagnostic": "Switching to WindowsStandaloneSupport is disabled",
+      "xml": "final/assets/builtin-EditMode-reload-On.xml"
+    }
+  },
+  "counterexampleRuns": {
+    "red": {
+      "passed": 0,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.RetiredInputCannotSaveBindingsIntoTheNextProfile",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.DuplicateProviderNamesBothModulesAndPreservesFirstMapping",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.UndeclaredBindingCannotReadAnAvailableService",
+        "AiNative.UnityCore.UI.Tests.UIOwnershipTests.CoreCloseUnbindsBeforeAssetsShutdownAndDestroysWindows"
+      ]
+    },
+    "freeze-red": {
+      "passed": 27,
+      "skipped": [],
+      "failed": [
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.DiagnosticNameCannotChangeTheStartupGraph"
+      ]
+    },
+    "review-red": {
+      "passed": 27,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.DisposingDuringPreferenceNotificationStopsBothOldListenerLists",
+        "AiNative.UnityCore.Tests.CoreLifecycleTests.DiagnosticNameCannotChangeTheStartupGraph"
+      ]
+    },
+    "red-template": [
+      "test_application_owns_startup_without_static_subscribers",
+      "test_device_and_language_packages_do_not_require_application_services"
+    ],
+    "red-wiring": [
+      "test_application_wiring_uses_game_owned_assembly_guids",
+      "test_application_owns_startup_without_static_subscribers"
+    ]
+  },
+  "migrationProbes": [
+    "ScoreScreen with GUID references",
+    "ChallengeScreen with name references"
+  ],
+  "firstRuns": {
+    "green": {
+      "passed": 26,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.OptionalModulesReleaseOldDevicesAndProfilePreferences"
+      ]
+    },
+    "green2": {
+      "passed": 28,
+      "skipped": [],
+      "failed": []
+    },
+    "physics": {
+      "passed": 92,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.InterruptedReplayReleasesItsCapturedStick",
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.ScriptedAgentDrivesMatchAndReleasesOwnership",
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.TimeoutAndReclaimCancelUnsubmittedMotion",
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.VirtualDevicesPlayAndRespectExitConfirmation"
+      ]
+    },
+    "physicsRetry": "No tests. Built the missing native bridge in the isolated checkout, then reran both modes.",
+    "assets": "Both initial and final built-in runs stopped at EditMode On. Off PlayMode and clock checks ran separately."
+  },
+  "commands": {
+    "agent-play": "python3 scripts/test_agent_play.py -v",
+    "architecture": "python3 scripts/check_architecture.py",
+    "arena-smoke": "python3 $RUN/arena-smoke.py",
+    "assets-off-clock": "unity test $RUN/assets/workspace/examples/unity/AssetsDemo --mode EditMode --filter TimeMachineTests --output $RUN/assets/clock-Off.xml --timeout 800 --format json -- -logFile $RUN/assets/clock-Off.log",
+    "assets-off-play": "unity test $RUN/assets/workspace/examples/unity/AssetsDemo --mode PlayMode --filter AiNative.UnityCore --output $RUN/assets/builtin-PlayMode-reload-Off.xml --timeout 800 --format json -- -logFile $RUN/assets/play-Off.log",
+    "assets-off-setup": "unity run $RUN/assets/workspace/examples/unity/AssetsDemo --timeout 800 --log-file $RUN/assets/set-Off.log --no-tail --format json -- -executeMethod AssetsDemoSetup.ReloadOff",
+    "assets": "python3 scripts/verify_unity_assets.py $RUN/assets --backend builtin",
+    "base-build": "dotnet build --no-restore",
+    "base-content": "unity run $TMP/repo/examples/unity/PhysicsSandbox --timeout 600 --format json --log-file $RUN/content-build.log --no-tail -- -executeMethod AiNative.Examples.PhysicsPlay.Editor.SandboxContent.BuildContent",
+    "base-native": "python3 scripts/build_native.py",
+    "base-physics": "python3 scripts/unity_physics.py prepare",
+    "base-restore": "dotnet restore --locked-mode",
+    "boundaries": "python3 -m unittest -v test_check_architecture test_unity_physics test_unity_packages test_player_baseline test_input_agent",
+    "build": "dotnet build --no-restore --no-incremental",
+    "cleanup": "python3 -m unittest -v test_verify_unity_assets.InjectedFailureTests.test_inner_injection_does_not_mask_cleanup_failure",
+    "config": "python3 scripts/test_config.py -v",
+    "cycle-Minimal-0": "unity test $TMP/Minimal/Unity --mode EditMode --filter ApplicationCycle --output $RUN/probes/Minimal-0.xml --timeout 600 --format json -- -logFile $RUN/probes/Minimal-0.log",
+    "cycle-Minimal-1": "unity test $TMP/Minimal/Unity --mode EditMode --filter ApplicationCycle --output $RUN/probes/Minimal-1.xml --timeout 600 --format json -- -logFile $RUN/probes/Minimal-1.log",
+    "cycle-newtemplate-0": "unity test $TMP/newtemplate/Game/Unity --mode EditMode --filter ApplicationCycle --output $RUN/probes/newtemplate-0.xml --timeout 600 --format json -- -logFile $RUN/probes/newtemplate-0.log",
+    "cycle-newtemplate-1": "unity test $TMP/newtemplate/Game/Unity --mode EditMode --filter ApplicationCycle --output $RUN/probes/newtemplate-1.xml --timeout 600 --format json -- -logFile $RUN/probes/newtemplate-1.log",
+    "evidence-checks": "python3 -m unittest -v test_verify_arena_contact test_verify_unity_ui",
+    "features": "python3 scripts/test_game_features.py",
+    "final-architecture": "python3 scripts/check_architecture.py",
+    "final-assets": "python3 scripts/verify_unity_assets.py $RUN/final/assets --backend builtin",
+    "final-features": "python3 scripts/test_game_features.py",
+    "final-game-tools": "python3 scripts/test_game_tools.py",
+    "final-new-game": "python3 scripts/test_new_game.py",
+    "final-off-clock": "unity test $RUN/final/assets/workspace/examples/unity/AssetsDemo --mode EditMode --filter TimeMachineTests --output $RUN/final/assets/clock-Off.xml --timeout 800 --format json -- -logFile $RUN/final/assets/clock-Off.log",
+    "final-off-play": "unity test $RUN/final/assets/workspace/examples/unity/AssetsDemo --mode PlayMode --filter AiNative.UnityCore --output $RUN/final/assets/builtin-PlayMode-reload-Off.xml --timeout 800 --format json -- -logFile $RUN/final/assets/play-Off.log",
+    "final-off-setup": "unity run $RUN/final/assets/workspace/examples/unity/AssetsDemo --timeout 800 --log-file $RUN/final/assets/set-Off.log --no-tail --format json -- -executeMethod AssetsDemoSetup.ReloadOff",
+    "final-template": "python3 scripts/verify_game_editor.py $TMP/newtemplate",
+    "format": "dotnet format --verify-no-changes --no-restore --verbosity diagnostic --report $RUN/format-report",
+    "freeze-red-unity": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'CoreLifecycleTests;AsyncShutdownTests;UIOwnershipTests;RetiredInputCannot;OptionalModulesReleaseOldDevices' --output $RUN/freeze-red.xml --timeout 600 --format json -- -logFile $RUN/freeze-red-editor.log",
+    "game-tools": "python3 scripts/test_game_tools.py",
+    "green-unity": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'CoreLifecycleTests;AsyncShutdownTests;UIOwnershipTests;RetiredInputCannot;OptionalModulesReleaseOldDevices' --output $RUN/green.xml --timeout 600 --format json -- -logFile $RUN/green-editor.log",
+    "green2-unity": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'CoreLifecycleTests;AsyncShutdownTests;UIOwnershipTests;RetiredInputCannot;OptionalModulesReleaseOldDevices' --output $RUN/green2.xml --timeout 600 --format json -- -logFile $RUN/green2-editor.log",
+    "grid-online": "python3 scripts/server/verify_unity.py --run-id batch04-online",
+    "grid": "python3 scripts/unity_grid.py verify --output $RUN/grid",
+    "input-config": "python3 scripts/test_input_config.py -v",
+    "isolated-native": "python3 scripts/build_native.py",
+    "localization": "python3 scripts/test_localization.py -v",
+    "make-Physics": "python3 scripts/game.py create $TMP/BoundaryPhysics --non-interactive --template realtime-physics --save",
+    "make-Realtime": "python3 scripts/game.py create $TMP/BoundaryRealtime --non-interactive --template realtime --save",
+    "make-Turn": "python3 scripts/game.py create $TMP/BoundaryTurn --non-interactive --template turn-based --save",
+    "make-minimal": "python3 scripts/game.py create $TMP/Minimal --non-interactive",
+    "migration": "python3 $RUN/verify-migration.py",
+    "minimal": "unity test $TMP/Minimal/Unity --mode PlayMode --output $RUN/probes/minimal.xml --timeout 600 --format json -- -logFile $RUN/probes/minimal.log",
+    "native": "python3 scripts/build_native.py",
+    "network-final": "python3 scripts/verify_unity_network.py $RUN/network-final --editor-only",
+    "network": "python3 scripts/verify_unity_network.py $RUN/network --editor-only",
+    "new-game": "python3 scripts/test_new_game.py",
+    "physics-isolated": "python3 scripts/unity_physics.py verify --output $RUN/physics-isolated",
+    "physics-retry": "python3 scripts/unity_physics.py verify --output $RUN/physics-retry",
+    "physics": "python3 scripts/unity_physics.py verify --output $RUN/physics",
+    "red-template": "python3 -m unittest -v test_new_game.StarterTests.test_application_owns_startup_without_static_subscribers test_new_game.StarterTests.test_device_and_language_packages_do_not_require_application_services",
+    "red-unity": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'CoreCloseUnbindsBeforeAssetsShutdownAndDestroysWindows;DuplicateProviderNamesBothModules;UndeclaredBindingCannot;RetiredInputCannot' --output $RUN/red.xml --timeout 600 --format json -- -logFile $RUN/red-editor.log",
+    "red-wiring": "python3 -m unittest -v test_new_game.StarterTests.test_application_wiring_uses_game_owned_assembly_guids test_new_game.StarterTests.test_application_owns_startup_without_static_subscribers",
+    "restore": "dotnet restore --locked-mode",
+    "review-green-unity": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'CoreLifecycleTests;AsyncShutdownTests;UIOwnershipTests;RetiredInputCannot;OptionalModulesReleaseOldDevices;DisposingDuringPreferenceNotification' --output $RUN/review-green.xml --timeout 600 --format json -- -logFile $RUN/review-green-editor.log",
+    "review-red-unity": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'CoreLifecycleTests;AsyncShutdownTests;UIOwnershipTests;RetiredInputCannot;OptionalModulesReleaseOldDevices;DisposingDuringPreferenceNotification' --output $RUN/review-red.xml --timeout 600 --format json -- -logFile $RUN/review-red-editor.log",
+    "saves": "python3 scripts/verify_saves.py Full --no-build --output $RUN/saves",
+    "screenshot-checks": "python3 -m unittest -v test_verify_unity_ui_native test_verify_unity_ui_players test_verify_unity_ui_shutdown",
+    "server": "python3 scripts/server/verify_server.py --no-build --run-id batch04-server",
+    "template": "python3 scripts/verify_game_editor.py $TMP/template",
+    "test-Physics": "unity test $TMP/BoundaryPhysics/Unity --mode PlayMode --output $RUN/final/Physics.xml --timeout 800 --format json -- -logFile $RUN/final/Physics.log",
+    "test-Realtime": "unity test $TMP/BoundaryRealtime/Unity --mode PlayMode --output $RUN/final/Realtime.xml --timeout 800 --format json -- -logFile $RUN/final/Realtime.log",
+    "test-Turn": "unity test $TMP/BoundaryTurn/Unity --mode PlayMode --output $RUN/final/Turn.xml --timeout 800 --format json -- -logFile $RUN/final/Turn.log",
+    "unit": "dotnet test --no-build --no-restore --logger trx --results-directory $RUN/unit",
+    "v2": "python3 scripts/verify_v2.py --output $RUN/v2"
+  },
+  "workingDirectories": {
+    "agent-play": "$TMP/main",
+    "architecture": "$TMP/main",
+    "arena-smoke": "$TMP/main",
+    "assets-off-clock": "$TMP/repo",
+    "assets-off-play": "$TMP/repo",
+    "assets-off-setup": "$TMP/repo",
+    "assets": "$TMP/repo",
+    "base-build": "$TMP/repo",
+    "base-content": "$TMP/repo",
+    "base-native": "$TMP/repo",
+    "base-physics": "$TMP/repo",
+    "base-restore": "$TMP/repo",
+    "boundaries": "$TMP/main/scripts",
+    "build": "$TMP/main",
+    "cleanup": "$TMP/main/scripts",
+    "config": "$TMP/main",
+    "cycle-Minimal-0": "$TMP/final",
+    "cycle-Minimal-1": "$TMP/final",
+    "cycle-newtemplate-0": "$TMP/final",
+    "cycle-newtemplate-1": "$TMP/final",
+    "evidence-checks": "$TMP/main/scripts",
+    "features": "$TMP/main",
+    "final-architecture": "$TMP/final",
+    "final-assets": "$TMP/final",
+    "final-features": "$TMP/final",
+    "final-game-tools": "$TMP/final",
+    "final-new-game": "$TMP/final",
+    "final-off-clock": "$TMP/final",
+    "final-off-play": "$TMP/final",
+    "final-off-setup": "$TMP/final",
+    "final-template": "$TMP/final",
+    "format": "$TMP/main",
+    "freeze-red-unity": "$TMP/repo",
+    "game-tools": "$TMP/main",
+    "green-unity": "$TMP/repo",
+    "green2-unity": "$TMP/repo",
+    "grid-online": "$TMP/main",
+    "grid": "$TMP/main",
+    "input-config": "$TMP/main",
+    "isolated-native": "$TMP/isolated",
+    "localization": "$TMP/main",
+    "make-Physics": "$TMP/final",
+    "make-Realtime": "$TMP/final",
+    "make-Turn": "$TMP/final",
+    "make-minimal": "$TMP/final",
+    "migration": "$TMP/final",
+    "minimal": "$TMP/final",
+    "native": "$TMP/main",
+    "network-final": "$TMP/main",
+    "network": "$TMP/repo",
+    "new-game": "$TMP/main",
+    "physics-isolated": "$TMP/isolated",
+    "physics-retry": "$TMP/isolated",
+    "physics": "$TMP/main",
+    "red-template": "$TMP/repo/scripts",
+    "red-unity": "$TMP/repo",
+    "red-wiring": "$TMP/repo/scripts",
+    "restore": "$TMP/main",
+    "review-green-unity": "$TMP/repo",
+    "review-red-unity": "$TMP/repo",
+    "saves": "$TMP/main",
+    "screenshot-checks": "$TMP/main/scripts",
+    "server": "$TMP/main",
+    "template": "$TMP/main",
+    "test-Physics": "$TMP/final",
+    "test-Realtime": "$TMP/final",
+    "test-Turn": "$TMP/final",
+    "unit": "$TMP/main",
+    "v2": "$TMP/main"
+  },
+  "nonzeroCommandExits": {
+    "assets": 1,
+    "final-assets": 1,
+    "freeze-red-unity": 8,
+    "green-unity": 8,
+    "physics-retry": 1,
+    "physics": 1,
+    "red-template": 1,
+    "red-unity": 8,
+    "red-wiring": 1,
+    "review-red-unity": 8
+  },
+  "unverified": [
+    "Windows, Linux, Player and mobile targets",
+    "Full AssetsDemo EditMode with domain reload Off",
+    "ROOM_UI_SMOKE Player and a live match between generated clients",
+    "Release evidence and remote CI"
+  ]
+}

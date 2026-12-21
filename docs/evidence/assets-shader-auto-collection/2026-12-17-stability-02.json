@@ -1,0 +1,623 @@
+{
+  "date": "2026-12-17",
+  "run": "TestResults/stability-02-dc46c19-20261217-1459",
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "machine": "Apple M4 Pro",
+    "rid": "osx-arm64",
+    "sdk": "10.0.202",
+    "python": "3.14.7",
+    "unityCli": "1.3.0",
+    "unityEditor": "6000.3.23f1",
+    "urp": "17.3.0",
+    "sbp": "2.6.2"
+  },
+  "baselineTree": "f236ec4efdabee419ff93d4e9cfd6ae3ff82c020",
+  "integrationTree": "2500758f151f013d7d81c6426ec9f3ac92a17879",
+  "finalCodeTree": "a441590c0e392f0c214139ad7ad7a4be74ab436e",
+  "changesAfterIntegration": [
+    ".github/workflows/build.yml",
+    ".github/workflows/unity.yml",
+    "scripts/verify_unity_assets.py"
+  ],
+  "patchSha256": "3cca7b2b4481107ba9f8d91eb259b3ec5e777d413281e8a67aea001775766019",
+  "codeSha256": {
+    "packages/com.ainative.unitycore.assets/Runtime/AssetBackend.cs": "31a86aa264e92b21ae0bd0953c21fada2eb46c2dcd3823c1ed83fc3e0a3e0039",
+    "packages/com.ainative.unitycore.assets/Runtime/AssetRuntime.cs": "e42417316dc683659ffd92dd079cb2e98050d1ed0754e75e69a66d6fd8feaffb",
+    "packages/com.ainative.unitycore.assets/Runtime/AssetScope.cs": "293a569a5c558118a98d025d2177aabc249540c3df2cd18a3f9fc686fb9ad198",
+    "packages/com.ainative.unitycore.assets/Runtime/AssetBatch.cs": "afc16ad268250a861a40d6d8c7f72d6f3a20407a35035197e0d14b2f76640f14",
+    "scripts/unity_packages.py": "60e06d6fa8432cc3fc77a62be9dd0de6baf52b06d6ec33060f770592fa957b83",
+    "scripts/test_unity_packages.py": "2e55dce98e551f7cbbd21fa3ff9b82789581235f2247f6ee308c5ab03ee215d2",
+    "scripts/verify_unity_assets.py": "b86977d09bb46aec356635135b39a469b866128c4db33ffb045bef15ed6d82fe",
+    "scripts/test_verify_unity_assets.py": "9f98235be03b9e867bd52fce7f52a6bc58562cc16fc89fa0cbac32f805fa7fc5",
+    "scripts/verify_shader_collection.py": "9f8c79d3b605ecf5a2499ac97e50d0565546b958d7ea197fee3a4be054ce603c",
+    "scripts/test_verify_shader_collection.py": "3f0ffc8c52e36a51a904b9b2b823cf56bf4b38a7913d08e42304cf8f61ca7ba4",
+    "scripts/unity/ShaderLifetimeTests.cs": "aef0bec3b3f7112449d7ee85e80f04a28cbd7812b427f5306d117b9a1e656cf5",
+    ".github/workflows/build.yml": "09ecc6884bafb9e5084ebdf875d1aa902fa8ee2f1c791fb2b71d2f0adc940260",
+    ".github/workflows/unity.yml": "abda8c2c66b9c62471a1a4e9aff73bce885fccf8a3c5d4303349ff34f35acc23"
+  },
+  "cold": [
+    {
+      "label": "cold-red",
+      "projectBytes": 142,
+      "includeBytes": 255,
+      "hlslSha256": "13e8dd540f95b80e0f5928704309bea8d423796b0323754d167df6b0ad4162ff",
+      "compilerErrors": [],
+      "protocolErrors": 0,
+      "exit": 0,
+      "logSha256": "9c2e13a5264058881d4f703260e515241b1a0d77c998ca3b83e1a1ab1a75e5a6"
+    },
+    {
+      "label": "path143",
+      "projectBytes": 143,
+      "includeBytes": 256,
+      "hlslSha256": "13e8dd540f95b80e0f5928704309bea8d423796b0323754d167df6b0ad4162ff",
+      "compilerErrors": [],
+      "protocolErrors": 0,
+      "exit": 0,
+      "logSha256": "09be125baf0c4244e8845a41f0376ed701b83aae20bfe44bb5c0fd90a61a84ae"
+    },
+    {
+      "label": "path146",
+      "projectBytes": 146,
+      "includeBytes": 259,
+      "hlslSha256": "13e8dd540f95b80e0f5928704309bea8d423796b0323754d167df6b0ad4162ff",
+      "compilerErrors": [],
+      "protocolErrors": 0,
+      "exit": 0,
+      "logSha256": "453679658ed74ffaf3f31ebbaaad501c51e9b41be4b3b135c0b05a9b10c668dd"
+    },
+    {
+      "label": "path147",
+      "projectBytes": 147,
+      "includeBytes": 260,
+      "hlslSha256": "13e8dd540f95b80e0f5928704309bea8d423796b0323754d167df6b0ad4162ff",
+      "compilerErrors": [
+        "Shader compiler: Compile Hidden/ProbeVolume/VoxelizeScene - VoxelizeMesh, Vertex Program",
+        "Shader compiler: Compile Hidden/ProbeVolume/VoxelizeScene - VoxelizeMeshInstanced, Vertex Program"
+      ],
+      "protocolErrors": 2,
+      "exit": 0,
+      "logSha256": "aac7a90f6d05086281a21a8b31b2a76fac1e8c541914f485f27200443340e6b1"
+    },
+    {
+      "label": "path148",
+      "projectBytes": 148,
+      "includeBytes": 261,
+      "hlslSha256": "13e8dd540f95b80e0f5928704309bea8d423796b0323754d167df6b0ad4162ff",
+      "compilerErrors": [
+        "Shader compiler: Compile Hidden/ProbeVolume/VoxelizeScene - VoxelizeMesh, Vertex Program",
+        "Shader compiler: Compile Hidden/ProbeVolume/VoxelizeScene - VoxelizeMeshInstanced, Vertex Program"
+      ],
+      "protocolErrors": 2,
+      "exit": 0,
+      "logSha256": "94d27ca41f0ab1a378dc2d3f7f818ac6747889714985741b1329767bb75e3bca"
+    },
+    {
+      "label": "full",
+      "projectBytes": 79,
+      "includeBytes": 192,
+      "hlslSha256": "13e8dd540f95b80e0f5928704309bea8d423796b0323754d167df6b0ad4162ff",
+      "compilerErrors": [],
+      "protocolErrors": 0,
+      "exit": 0,
+      "logSha256": "fd12f89db9035c101abfb61d9fb6eb3305dab238db9569eb2238adaa4812eff8"
+    },
+    {
+      "label": "collection",
+      "projectBytes": 79,
+      "includeBytes": 192,
+      "hlslSha256": "13e8dd540f95b80e0f5928704309bea8d423796b0323754d167df6b0ad4162ff",
+      "compilerErrors": [],
+      "protocolErrors": 0,
+      "exit": 0,
+      "logSha256": "a3ee66ab7c5e65502d4bdfb6b82d3648a8932353eaa887b2fc5f867d42c403f5"
+    }
+  ],
+  "directAsyncRelease": {
+    "inputBundleSha256": "ebf2e6aa6bd73aba9c008de1264f87609e133d7e8f3759168d76c1cdafa3b937",
+    "testSha256": "5088915c5423c8b335eff7d3baa7ca24ac94733a0b3c1c0472a4d5101ede357c",
+    "before": {
+      "exit": -11,
+      "stack": [
+        "GpuProgramMetal::PSOCacheEntry",
+        "::Erase",
+        "CreateGraphicsPSOJobFunc"
+      ],
+      "logSha256": "bc751b1c204a35ccb221022b740d77c9efcaf03b8a623a891c5ab39cddf2283c"
+    },
+    "after": {
+      "async-repeat-1": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "xmlSha256": "4f29a4a3abeae868295ef67ef62280d1976a0087797eefc1be94cdaf2b2c428a"
+      },
+      "async-repeat-2": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "xmlSha256": "cf331c6724d4e707bed19fc026fe6777fb5b8f37519d3261df1236df8f381eb4"
+      },
+      "async-repeat-3": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "xmlSha256": "69e6d4d2c1cd35003d2811cdd5f34b1d665cb8a25a2288b24ae79375c383fd77"
+      },
+      "async-load-green": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "xmlSha256": "6aed96e828aad01a9adf9f6a334e63e36d9c135c64ea86511880a9dcf07ecf08"
+      }
+    }
+  },
+  "negativeTests": {
+    "release-window-red": [
+      [
+        "CancelAfterFirstWarmup",
+        "Failed",
+        "  Expected: greater than or equal to 1000\n  But was:  14\n"
+      ],
+      [
+        "CloseOwnerAfterFirstWarmup",
+        "Failed",
+        "  Expected: greater than or equal to 1000\n  But was:  2\n"
+      ],
+      [
+        "ForceDuringClose",
+        "Failed",
+        "  Expected: True\n  But was:  False\n"
+      ],
+      [
+        "ImmediateRelease",
+        "Failed",
+        "  Expected: greater than or equal to 1000\n  But was:  6\n"
+      ],
+      [
+        "ShutdownAfterWarmup",
+        "Failed",
+        "  Expected: greater than or equal to 1000\n  But was:  5\n"
+      ]
+    ],
+    "startup-red": [
+      [
+        "RetireDuringModuleStart",
+        "Failed",
+        "  Retirement must settle before the next frame.\n  Expected: Canceled\n  But was:  Pending\n"
+      ]
+    ],
+    "guard-green": [
+      [
+        "ForceDuringClose",
+        "Failed",
+        "  Expected: True\n  But was:  False\n"
+      ]
+    ],
+    "force-gc": [
+      [
+        "ForceDuringClose",
+        "Failed",
+        "  Expected: False\n  But was:  True\n"
+      ]
+    ]
+  },
+  "initialProbeNotes": [
+    "Preloaded, logged trials did not consistently crash. The direct async trial crashed once after managed owners reached zero.",
+    "Early forced-exit assertions were sensitive to native load completion and managed references held by the test. Final forced cleanup test isolates references and checks instance identity after an explicit test-only sweep.",
+    "Cross-volume EXDEV was injected. Full runtime regression used an empty StreamingAssets output before the archive-only edit."
+  ],
+  "headless": {
+    "projects": 37,
+    "warnings": 0,
+    "errors": 0,
+    "dotnetRetained": 898,
+    "byAssembly": {
+      "ainative.fsm.tests.dll": 12,
+      "ainative.input.tests.dll": 56,
+      "ainative.save.tests.dll": 30,
+      "ainative.server.tests.dll": 437,
+      "ainative.tests.dll": 324,
+      "ainative.localization.tests.dll": 39
+    },
+    "comparison": "Assembly, test name, multiplicity. Normalized volatile IDs only in ServerRoutingTests.EveryMessageHasStrictPayloadAndAuthorizedRoundTrip, including the two nested IDs in roomEnvelope.",
+    "pythonPassed": 69,
+    "priorPython": 64,
+    "architecture": "passed"
+  },
+  "full": {
+    "builtin-EditMode-reload-On.xml": {
+      "passed": 114,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "296cf467e7f37f302e0ff3b0ca12d8521248460a30d7b7135cc7f047a1c76c75"
+    },
+    "builtin-PlayMode-reload-On.xml": {
+      "passed": 71,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "b863186d8db0e5a42c475f8bd9b0a61d1fe454c3a9cb704eb89439b82781ed4d"
+    },
+    "builtin-EditMode-reload-Off.xml": {
+      "passed": 114,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "2d64d28637f8a262f118c669d7ed5333f5fe9289c9fad39e947f5be7747b4c74"
+    },
+    "builtin-PlayMode-reload-Off.xml": {
+      "passed": 71,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "6adf51d308adef47b45f08bad51b20f87e20f512bb217767b4bd3c5c0e82cad8"
+    }
+  },
+  "collection": {
+    "On": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "3f8c7241849896c5c9c2b06607b4f70e8f3f450942f3190589799fa18b1847d5",
+      "warmups": [
+        {
+          "backend": "Builtin",
+          "platform": "StandaloneOSX",
+          "graphics": "Metal",
+          "retentionSeconds": 1,
+          "variants": 40,
+          "warmedUp": true,
+          "unloaded": true
+        },
+        {
+          "backend": "ScriptableBuildPipeline",
+          "platform": "StandaloneOSX",
+          "graphics": "Metal",
+          "retentionSeconds": 1,
+          "variants": 40,
+          "warmedUp": true,
+          "unloaded": true
+        }
+      ]
+    },
+    "Off": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "275da00cb7e227a5466be7f70c9c34aab67861784e66f8b8a14d5d994a69e983",
+      "warmups": [
+        {
+          "backend": "Builtin",
+          "platform": "StandaloneOSX",
+          "graphics": "Metal",
+          "retentionSeconds": 1,
+          "variants": 35,
+          "warmedUp": true,
+          "unloaded": true
+        },
+        {
+          "backend": "ScriptableBuildPipeline",
+          "platform": "StandaloneOSX",
+          "graphics": "Metal",
+          "retentionSeconds": 1,
+          "variants": 35,
+          "warmedUp": true,
+          "unloaded": true
+        }
+      ]
+    }
+  },
+  "lifetimes": {
+    "lifetime-Builtin-reload-On.xml": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "c0f5681363e60b441e145bbd1d70d7aa155d342a47000f2ab5976dcbe79e4913"
+    },
+    "lifetime-ScriptableBuildPipeline-reload-On.xml": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "0717190f03ebb3038b22ef81b1051d50b2d5ae21d8afe91f3c6841490d0002af"
+    },
+    "lifetime-Builtin-reload-Off.xml": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "2a4dcf8545276601e2c103d2cdd666cc95612d5e64d013a7e464b25b8271d957"
+    },
+    "lifetime-ScriptableBuildPipeline-reload-Off.xml": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "fd1daafd9aae7e746d8fc77674f7764a50ae22683bd3dda10934764fa1a0d22b"
+    }
+  },
+  "testNames": [
+    "ShaderLifetimeTests.CancelAfterFirstWarmup",
+    "ShaderLifetimeTests.CloseOwnerAfterFirstWarmup",
+    "ShaderLifetimeTests.ConcurrentWarmupsAndReload",
+    "ShaderLifetimeTests.ForceDuringClose",
+    "ShaderLifetimeTests.ImmediateRelease",
+    "ShaderLifetimeTests.RetireDuringModuleStart",
+    "ShaderLifetimeTests.ShutdownAfterWarmup"
+  ],
+  "load": "64 requests for one collection, concurrent close and reload for 3 cycles per run. Not a long soak.",
+  "additional": {
+    "constrained": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "5e637cde1e1fe7b496643ba6deeb0a605202f796b77b67a96e7d35aaacda3bf5"
+    },
+    "sync-control": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "862b5c6587aac0332e03848d91c0f92f50905782f7fcd6d2625a6e6d7a663d2f"
+    },
+    "split-Builtin": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "58d174717937ce814585fbef4384b4357c0b0d1bf77731493a1416c55450dd75",
+      "shared": "shared_3577e453fd8d8b9bb800d081d0ea00333c4cd5bb927e16bce576cf409e7c76f8.bundle",
+      "catalogSha256": "df70cf3b33191e81efe96b956531f092306ddd95c32f08775753e258bf43ce96"
+    },
+    "split-ScriptableBuildPipeline": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "f26b4538c510958fc1e0e549f11270ce54af3d3f0d32b1e5f69af6cf7dc7e8fd",
+      "shared": "shared_3577e453fd8d8b9bb800d081d0ea00333c4cd5bb927e16bce576cf409e7c76f8.bundle",
+      "catalogSha256": "3326d854976c9e641535e707907329242bc72447ba3e55fb505c50ff03f8074c"
+    }
+  },
+  "logsChecked": 28,
+  "risks": [
+    "One second is an empirically tested retention interval, not a native completion signal. Forced release can leave detached objects pending Unity reclamation.",
+    "CS4014 in DemoControlsLifecycle.cs is a pre-existing warning.",
+    "No physical cross-volume test, Windows, standalone/macOS Player, mobile, long-term memory or frame budget, CI or release sign-off."
+  ],
+  "commands": {
+    "CancelBetweenCollections-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.CancelBetweenCollections -testResults $RUN/CancelBetweenCollections-red.xml -logFile $RUN/CancelBetweenCollections-red.log",
+      "seconds": 13.03,
+      "exit": 0
+    },
+    "ClosePendingScope-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ClosePendingScope -testResults $RUN/ClosePendingScope-red.xml -logFile $RUN/ClosePendingScope-red.log",
+      "seconds": 16.94,
+      "exit": 0
+    },
+    "ForceShutdown-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ForceShutdown -testResults $RUN/ForceShutdown-red.xml -logFile $RUN/ForceShutdown-red.log",
+      "seconds": 16.52,
+      "exit": 0
+    },
+    "ImmediateRelease-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/ImmediateRelease-red.xml -logFile $RUN/ImmediateRelease-red.log",
+      "seconds": 13.34,
+      "exit": 0
+    },
+    "SharedConsumers-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.SharedConsumers -testResults $RUN/SharedConsumers-red.xml -logFile $RUN/SharedConsumers-red.log",
+      "seconds": 16.38,
+      "exit": 0
+    },
+    "ShutdownModule-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ShutdownModule -testResults $RUN/ShutdownModule-red.xml -logFile $RUN/ShutdownModule-red.log",
+      "seconds": 14.67,
+      "exit": 0
+    },
+    "all-green": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests -testResults $RUN/all-green.xml -logFile $RUN/all-green.log",
+      "seconds": 22.01,
+      "exit": 0
+    },
+    "architecture": {
+      "command": "python3 scripts/check_architecture.py",
+      "seconds": 0.35,
+      "exit": 0
+    },
+    "async-load-green": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/async-load-green.xml -logFile $RUN/async-load-green.log -job-worker-count 1 -max-async-pso-job-count 1",
+      "seconds": 14.35,
+      "exit": 0
+    },
+    "async-load-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/async-load-red.xml -logFile $RUN/async-load-red.log -job-worker-count 1 -max-async-pso-job-count 1",
+      "seconds": 13.52,
+      "exit": 0
+    },
+    "async-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/async-red.xml -logFile $RUN/async-red.log",
+      "seconds": 16.33,
+      "exit": -11
+    },
+    "async-repeat-1": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/async-repeat-1.xml -logFile $RUN/async-repeat-1.log",
+      "seconds": 22.62,
+      "exit": 0
+    },
+    "async-repeat-2": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/async-repeat-2.xml -logFile $RUN/async-repeat-2.log",
+      "seconds": 15.65,
+      "exit": 0
+    },
+    "async-repeat-3": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/async-repeat-3.xml -logFile $RUN/async-repeat-3.log",
+      "seconds": 15.39,
+      "exit": 0
+    },
+    "boundaries": {
+      "command": "python3 -m unittest -v test_check_architecture test_save_evidence test_unity_physics test_unity_packages test_player_baseline test_input_agent test_verify_unity_assets test_verify_shader_collection",
+      "seconds": 21.28,
+      "exit": 0
+    },
+    "build": {
+      "command": "dotnet build --no-restore",
+      "seconds": 5.52,
+      "exit": 0
+    },
+    "cold-red": {
+      "command": "unity run $RUN/cold/workspace/examples/unity/AssetsDemo --timeout 750 --no-tail --format json -- -executeMethod AssetsDemoSetup.ConfigureBuildSettings -logFile $RUN/cold-red.log",
+      "seconds": 50.07,
+      "exit": 0
+    },
+    "collection": {
+      "command": "python3 scripts/verify_shader_collection.py $RUN/collection-regression",
+      "seconds": 269.95,
+      "exit": 0
+    },
+    "constrained": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests -testResults $RUN/constrained.xml -logFile $RUN/constrained.log -job-worker-count 1 -max-async-pso-job-count 1",
+      "seconds": 22.46,
+      "exit": 0
+    },
+    "contract-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests -testResults $RUN/contract-red.xml -logFile $RUN/contract-red.log",
+      "seconds": 12.52,
+      "exit": 2
+    },
+    "cross-green": {
+      "command": "python3 $RUN/cross.py",
+      "seconds": 0.09,
+      "exit": 0
+    },
+    "cross-red": {
+      "command": "python3 $RUN/cross.py",
+      "seconds": 0.13,
+      "exit": 1
+    },
+    "fast-ForceShutdown": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ForceShutdown -testResults $RUN/fast-ForceShutdown.xml -logFile $RUN/fast-ForceShutdown.log",
+      "seconds": 12.66,
+      "exit": 0
+    },
+    "fast-ImmediateRelease": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/fast-ImmediateRelease.xml -logFile $RUN/fast-ImmediateRelease.log",
+      "seconds": 12.87,
+      "exit": 0
+    },
+    "fast-SharedConsumers": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.SharedConsumers -testResults $RUN/fast-SharedConsumers.xml -logFile $RUN/fast-SharedConsumers.log",
+      "seconds": 13.22,
+      "exit": 0
+    },
+    "fast-ShutdownModule": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ShutdownModule -testResults $RUN/fast-ShutdownModule.xml -logFile $RUN/fast-ShutdownModule.log",
+      "seconds": 14.08,
+      "exit": 0
+    },
+    "final-architecture": {
+      "command": "python3 scripts/check_architecture.py",
+      "seconds": 0.28,
+      "exit": 0
+    },
+    "final-boundaries": {
+      "command": "python3 -m unittest -v test_check_architecture test_save_evidence test_unity_physics test_unity_packages test_player_baseline test_input_agent test_verify_unity_assets test_verify_shader_collection",
+      "seconds": 11.56,
+      "exit": 0
+    },
+    "force-gc": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ForceDuringClose -testResults $RUN/force-gc.xml -logFile $RUN/force-gc.log",
+      "seconds": 12.88,
+      "exit": 2
+    },
+    "force-isolated": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ForceDuringClose -testResults $RUN/force-isolated.xml -logFile $RUN/force-isolated.log",
+      "seconds": 12.97,
+      "exit": 0
+    },
+    "full": {
+      "command": "python3 scripts/verify_unity_assets.py --backend builtin $RUN/assets-full-regression",
+      "seconds": 449.56,
+      "exit": 0
+    },
+    "green-tools": {
+      "command": "python3 -m unittest -v test_unity_packages test_verify_unity_assets test_verify_shader_collection",
+      "seconds": 0.11,
+      "exit": 0
+    },
+    "guard-green": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests -testResults $RUN/guard-green.xml -logFile $RUN/guard-green.log",
+      "seconds": 21.23,
+      "exit": 2
+    },
+    "locked": {
+      "command": "dotnet restore --locked-mode",
+      "seconds": 6.82,
+      "exit": 0
+    },
+    "native": {
+      "command": "python3 scripts/build_native.py",
+      "seconds": 8.95,
+      "exit": 0
+    },
+    "path143": {
+      "command": "unity run $RUN/mmmmm/workspace/examples/unity/AssetsDemo --timeout 750 --no-tail --format json -- -executeMethod AssetsDemoSetup.ConfigureBuildSettings -logFile $RUN/path143.log",
+      "seconds": 70.22,
+      "exit": 0
+    },
+    "path146": {
+      "command": "unity run $RUN/mmmmmmmm/workspace/examples/unity/AssetsDemo --timeout 750 --no-tail --format json -- -executeMethod AssetsDemoSetup.ConfigureBuildSettings -logFile $RUN/path146.log",
+      "seconds": 70.15,
+      "exit": 0
+    },
+    "path147": {
+      "command": "unity run $RUN/mmmmmmmmm/workspace/examples/unity/AssetsDemo --timeout 750 --no-tail --format json -- -executeMethod AssetsDemoSetup.ConfigureBuildSettings -logFile $RUN/path147.log",
+      "seconds": 61.51,
+      "exit": 0
+    },
+    "path148": {
+      "command": "unity run $RUN/mmmmmmmmmm/workspace/examples/unity/AssetsDemo --timeout 750 --no-tail --format json -- -executeMethod AssetsDemoSetup.ConfigureBuildSettings -logFile $RUN/path148.log",
+      "seconds": 60.36,
+      "exit": 0
+    },
+    "red-tools": {
+      "command": "python3 -m unittest -v test_unity_packages.VerificationPathTests test_verify_unity_assets.CompilerLogTests",
+      "seconds": 0.15,
+      "exit": 1
+    },
+    "release-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.ImmediateRelease -testResults $RUN/release-red.xml -logFile $RUN/release-red.log",
+      "seconds": 17.39,
+      "exit": 0
+    },
+    "release-window-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests -testResults $RUN/release-window-red.xml -logFile $RUN/release-window-red.log",
+      "seconds": 11.87,
+      "exit": 2
+    },
+    "split-Builtin": {
+      "command": "unity test $RUN/mmmmm/workspace/examples/unity/AssetsDemo --mode PlayMode --filter ShaderLifetimeTests --output $RUN/split-Builtin.xml --timeout 800 --format json -- -logFile $RUN/split-Builtin.log",
+      "seconds": 22.95,
+      "exit": 0
+    },
+    "split-ScriptableBuildPipeline": {
+      "command": "unity test $RUN/mmmmm/workspace/examples/unity/AssetsDemo --mode PlayMode --filter ShaderLifetimeTests --output $RUN/split-ScriptableBuildPipeline.xml --timeout 800 --format json -- -logFile $RUN/split-ScriptableBuildPipeline.log",
+      "seconds": 22.34,
+      "exit": 0
+    },
+    "split-group": {
+      "command": "unity test $RUN/mmmmm/workspace/examples/unity/AssetsDemo --mode EditMode --filter ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition --output $RUN/split-group.xml --timeout 800 --format json -- -logFile $RUN/split-group.log",
+      "seconds": 46.56,
+      "exit": 0
+    },
+    "startup-red": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests.RetireDuringModuleStart -testResults $RUN/startup-red.xml -logFile $RUN/startup-red.log",
+      "seconds": 14.76,
+      "exit": 2
+    },
+    "sync-control": {
+      "command": "$EDITOR -batchmode -projectPath $RUN/cold/workspace/examples/unity/AssetsDemo -runTests -testPlatform PlayMode -testFilter ShaderLifetimeTests -testResults $RUN/sync-control.xml -logFile $RUN/sync-control.log -max-async-pso-job-count 0",
+      "seconds": 15.38,
+      "exit": 0
+    },
+    "unit": {
+      "command": "dotnet test --no-build --no-restore --logger trx --results-directory $RUN/unit",
+      "seconds": 186.71,
+      "exit": 0
+    }
+  }
+}

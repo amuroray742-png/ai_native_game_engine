@@ -1,11 +1,16 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using AiNative.Hosting;
 using AiNative.Physics.Jolt;
+using AiNative.PhysicsSandbox;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol;
 using AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire;
 using AiNative.PhysicsSandbox.Server;
+using AiNative.Server.Lifecycle;
 using AiNative.Server.Rooms;
 using Google.Protobuf;
 using Xunit;
@@ -44,6 +49,153 @@ public sealed class ArenaRoomGameTests
     }
 
     private static World Frame(ArenaRoomGame room) => SandboxWire.ReadWorld(room.Capture(), out _);
+
+    [Fact]
+    public async Task LateInputDoesNotPublishIntermediateWorldsOrDuplicateDiagnosticTicks()
+    {
+        var output = new StringWriter();
+        var id = Guid.NewGuid();
+        await using (var trace = new ArenaTraceWriter(output))
+        using (var room = new ArenaRoomGame(new JoltWorldFactory(), [0, 1], 42, SandboxRoomSettings.Default, (trace, id)))
+        {
+            room.Step();
+            room.Step();
+            Send(room, 0, 1, 60, 0);
+            room.Step();
+            Assert.True(room.ReplayedSteps > 0);
+        }
+        string[] lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("room,tick,seat,x,y,z,replayed,contactStartedWithSeats", lines[0]);
+        Assert.Equal(7, lines.Length);
+        var rows = lines.Skip(1).Select(line => line.Split(',')).ToArray();
+        Assert.All(rows, row => Assert.Equal(id.ToString(), row[0]));
+        Assert.Equal(new[] { "1", "2", "3" }, rows.Where(row => row[2] == "0").Select(row => row[1]));
+        Assert.Equal(new[] { "1", "2", "3" }, rows.Where(row => row[2] == "1").Select(row => row[1]));
+        Assert.All(rows, row => Assert.Equal("2", row[6]));
+    }
+
+    [Fact]
+    public async Task ReplayingFromAnOlderCheckpointDoesNotPublishConfirmedPrefixTwice()
+    {
+        var output = new StringWriter();
+        await using (var trace = new ArenaTraceWriter(output))
+        using (var room = new ArenaRoomGame(new JoltWorldFactory(), [0, 1], 42, SandboxRoomSettings.Default,
+            (trace, Guid.NewGuid())))
+        {
+            for (int i = 0; i < 25; i++)
+            {
+                room.Step();
+            }
+            Send(room, 0, 2, 60, 0);
+            room.Step();
+            Assert.Equal(25, room.ReplayedSteps);
+        }
+        var rows = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+            .Skip(1).Select(line => line.Split(',')).Where(row => row[2] == "0").ToArray();
+        Assert.Equal(Enumerable.Range(1, 26).Select(tick => tick.ToString()), rows.Select(row => row[1]));
+        Assert.Equal("0", rows[0][6]);
+        Assert.Equal("25", rows[1][6]);
+    }
+
+    [Fact]
+    public async Task SlowDiagnosticWriterDoesNotBlockRoomProgress()
+    {
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var trace = new ArenaTraceWriter(new TestWriter(() =>
+        {
+            entered.TrySetResult();
+            release.Wait(TimeSpan.FromSeconds(10));
+        }));
+        Task stepping = Task.Run(() =>
+        {
+            using var room = new ArenaRoomGame(new JoltWorldFactory(), [0, 1], 42,
+                new SandboxRoomSettings(new ArenaRules(), milliseconds: 0), (trace, Guid.NewGuid()));
+            room.Step();
+            room.Step();
+            Assert.Equal(2, room.Tick);
+        });
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await stepping.WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            release.Set();
+            await stepping;
+        }
+    }
+
+    [Fact]
+    public async Task BlockedEvidenceDrainUsesRoleDeadlineAndReportsUncleanShutdown()
+    {
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var trace = new ArenaTraceWriter(new TestWriter(() =>
+        {
+            entered.TrySetResult();
+            release.Wait(TimeSpan.FromSeconds(10));
+        }));
+        var lifetime = new RoleLifetime();
+        lifetime.Register("worker-evidence", _ => trace.DisposeAsync().AsTask());
+        try
+        {
+            using (var room = new ArenaRoomGame(new JoltWorldFactory(), [0, 1], 42, SandboxRoomSettings.Default,
+                (trace, Guid.NewGuid())))
+            {
+                room.Step();
+            }
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            var result = await lifetime.StopAsync(TimeSpan.FromMilliseconds(100)).WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.False(result.Clean);
+            Assert.True(Assert.Single(result.Failures).TimedOut);
+            Assert.Equal(RoleState.Faulted, lifetime.State);
+        }
+        finally
+        {
+            release.Set();
+            await trace.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task DiagnosticWriteFailureCannotChangeSettlement()
+    {
+        var trace = new ArenaTraceWriter(new TestWriter(() => throw new IOException("diagnostic disk full")));
+        var error = await Assert.ThrowsAsync<IOException>(async () =>
+        {
+            await using (trace)
+            using (var room = new ArenaRoomGame(new JoltWorldFactory(), [0, 1], 42,
+                new SandboxRoomSettings(new ArenaRules(), milliseconds: 0), (trace, Guid.NewGuid())))
+            {
+                long? completed = null;
+                Send(room, 0, 1, 60, 0, (rejection, sequence) =>
+                {
+                    Assert.Null(rejection);
+                    completed = sequence;
+                });
+                room.Step();
+                Assert.Equal(1, completed);
+                Assert.Equal(1, room.Tick);
+                room.Step();
+                Assert.Equal(2, room.Tick);
+            }
+        });
+        Assert.Equal("diagnostic disk full", error.Message);
+    }
+
+    private sealed class TestWriter(System.Action write) : StringWriter
+    {
+        public override void WriteLine(string? value)
+        {
+            if (value?.StartsWith("room,", StringComparison.Ordinal) != true)
+            {
+                write();
+            }
+            base.WriteLine(value);
+        }
+    }
 
     [Fact]
     public void DelayedTurnAcrossRandomDropMatchesOnTimeWorldAndUnchangedSampleSkipsReplay()

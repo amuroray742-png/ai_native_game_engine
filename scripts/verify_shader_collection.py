@@ -11,12 +11,72 @@ from unity_packages import copy_verification_project, verification_workspace
 from verify_unity_assets import check_native_leaks
 
 ROOT = Path(__file__).resolve().parents[1]
+LIFETIME_TESTS = {
+    "ImmediateRelease", "CancelAfterFirstWarmup", "CloseOwnerAfterFirstWarmup", "ShutdownAfterWarmup",
+    "ForceDuringClose", "RestartDuringClose", "ConcurrentWarmupsAndReload", "RetireDuringModuleStart",
+    "HeldBatchReusedUntilLastClose",
+}
+COLLECTION_TESTS = {
+    "ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition",
+    "AutoConflictFailsWithoutPublishingAnAsset", "CompletedCandidateStillChecksExclusions",
+    "MissingRecordingFailsAndSessionCannotBeNested", "RecordingsAndManualDeclarationsMergeAndDeduplicate",
+    "StaleRecordedPassIsReportedInsteadOfClaimedAsCoverage", "StaticScanGeneratesWithoutManualDeclarations",
+    "TargetContextCannotRewriteAnExplicitRequirement", "TargetContextCompletesCandidatesWithoutEditingTheRecording",
+}
+
+
+def install_lifetime_tests(project):
+    # 单独的测试程序集仅存在于隔离工程，不改变交付包或示例 Player。
+    folder = project / "Assets/ShaderLifetimeTests"
+    folder.mkdir()
+    shutil.copyfile(ROOT / "scripts/unity/ShaderLifetimeTests.cs", folder / "ShaderLifetimeTests.cs")
+    assembly = {"name": "ShaderLifetimeTests", "autoReferenced": False,
+                "references": ["AiNative.UnityCore", "AiNative.UnityCore.TestSupport",
+                               "AiNative.UnityCore.Assets", "UniTask"],
+                "optionalUnityReferences": ["TestAssemblies"]}
+    (folder / "ShaderLifetimeTests.asmdef").write_text(json.dumps(assembly, indent=2), encoding="utf-8")
+
+
+def lifetime_result(xml):
+    root = ET.parse(xml).getroot()
+    cases = list(root.iter("test-case"))
+    if (root.get("result") != "Passed" or len(cases) != len(LIFETIME_TESTS) or
+            {case.get("methodname") for case in cases} != LIFETIME_TESTS or
+            any(case.get("result") != "Passed" for case in cases)):
+        raise RuntimeError(f"Missing, skipped or failed shader lifetime test: {xml}")
+    return dict(root.attrib)
+
+
+def collection_outputs(source):
+    outputs = {}
+    for path in source.glob("*/warmup.json"):
+        evidence = json.loads(path.read_bytes())
+        catalog = json.loads((path.parent / "catalog.json").read_bytes())
+        count = evidence.get("variants")
+        backend = evidence.get("backend")
+        if (evidence.get("warmedUp") is not True or evidence.get("unloaded") is not True or
+                type(count) is not int or count <= 0 or not catalog.get("Platform") or
+                evidence.get("platform") != catalog["Platform"] or not path.parent.name.startswith(f"{backend}-")):
+            raise RuntimeError(f"Incomplete shader warmup or platform mismatch: {path}")
+        if backend in outputs:
+            raise RuntimeError(f"Duplicate shader warmup for {backend}")
+        outputs[backend] = (path.parent, evidence, catalog)
+    if set(outputs) != {"Builtin", "ScriptableBuildPipeline"}:
+        raise RuntimeError(f"Expected one shader warmup per backend, found {list(outputs)}")
+    return outputs
+
+
+def archive_collection(source, destination):
+    collection_outputs(source)
+    # 两次域重载共用一个隔离工程。移出本轮产物，防止下次复用前一轮的证据。
+    shutil.move(source, destination)
 
 
 def verify(output):
     output.mkdir(parents=True, exist_ok=False)
     workspace = verification_workspace(output)
     project = copy_verification_project(ROOT / "examples/unity/AssetsDemo", workspace)
+    install_lifetime_tests(project)
     cli = shutil.which("unity")
     if not cli:
         raise RuntimeError("Unity CLI is required")
@@ -60,14 +120,25 @@ def verify(output):
         run(label, ["test", project, "--mode", "EditMode", "--filter", "AssetShader",
                     "--output", xml, "--timeout", "900", "--format", "json"])
         result = ET.parse(xml).getroot()
-        actual = [case for case in result.iter("test-case")
-                  if case.get("methodname") == "ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition"]
+        actual = list(result.iter("test-case"))
         if (result.get("result") != "Passed" or int(result.get("failed", 0)) or
-                int(result.get("skipped", 0)) or int(result.get("passed", 0)) < 6 or
-                len(actual) != 1 or actual[0].get("result") != "Passed"):
+                int(result.get("skipped", 0)) or int(result.get("passed", 0)) != len(actual) or
+                len(actual) != len(COLLECTION_TESTS) or {case.get("methodname") for case in actual} != COLLECTION_TESTS or
+                any(case.get("result") != "Passed" for case in actual)):
             raise RuntimeError("The actual AssetsDemo collection tests must pass, not be skipped")
         summary[mode] = dict(result.attrib)
-        shutil.copytree(project / "TestResults/ShaderAutoVerification", output / ("artifacts-" + mode))
+        archive = output / ("artifacts-" + mode)
+        archive_collection(project / "TestResults/ShaderAutoVerification", archive)
+        for report in sorted(archive.glob("*/warmup.json")):
+            backend = json.loads(report.read_bytes())["backend"]
+            label = f"lifetime-{backend}-reload-{mode}"
+            xml = output / (label + ".xml")
+            content = project / "TestResults/ShaderLifetime"
+            shutil.copytree(report.parent, content)
+            run(label, ["test", project, "--mode", "PlayMode", "--filter", "ShaderLifetimeTests",
+                        "--output", xml, "--timeout", "900", "--format", "json"])
+            summary[label] = lifetime_result(xml)
+            shutil.rmtree(content)
     (output / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
 

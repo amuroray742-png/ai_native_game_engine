@@ -3,6 +3,7 @@
   "references": [
     "AiNative.NetworkDemo",
     "AiNative.UnityCore",
+    "AiNative.UnityCore.TestSupport",
     "AiNative.UnityCore.Network",
     "UniTask"
   ],

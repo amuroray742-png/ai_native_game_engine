@@ -41,7 +41,7 @@ namespace AiNative.UnityCore.Assets.Tests
         public void DeploysOnlyRuntimeFilesAndPreservesIndependentPlayerEvidence(AssetBuildBackend backend)
         {
             _settings.BuildBackend = backend;
-            AssetBuilder.Build(_settings, _source);
+            AssetBuilder.Build(_settings, _source, TestBuild.ActiveTarget());
             string digest = _settings.LastBuildCatalogSha256;
             Assert.AreEqual(7, _settings.LastBuildVersion);
             Assert.IsFalse(Path.IsPathRooted(_settings.LastBuildPath));
@@ -72,12 +72,12 @@ namespace AiNative.UnityCore.Assets.Tests
                 if (backend == AssetBuildBackend.Builtin)
                 {
                     foreach (var bundle in catalog.Bundles) { Assert.IsTrue(File.Exists(Path.Combine(snapshot, bundle.Name + ".manifest"))); }
-                    Assert.Throws<UnityEditor.Build.BuildFailedException>(() => AssetPlayerBuildSupport.ValidatePlayerDeployment(new BuildPlayerOptions { target = BuildTarget.StandaloneWindows64 }));
-                    AssetPlayerBuildSupport.ValidatePlayerDeployment(new BuildPlayerOptions { target = BuildTarget.StandaloneWindows64, assetBundleManifestPath = Path.Combine(snapshot, metadata.PreservationFile) });
+                    Assert.Throws<UnityEditor.Build.BuildFailedException>(() => AssetPlayerBuildSupport.ValidatePlayerDeployment(new BuildPlayerOptions { target = EditorUserBuildSettings.activeBuildTarget }));
+                    AssetPlayerBuildSupport.ValidatePlayerDeployment(new BuildPlayerOptions { target = EditorUserBuildSettings.activeBuildTarget, assetBundleManifestPath = Path.Combine(snapshot, metadata.PreservationFile) });
                 }
                 else
                 {
-                    AssetPlayerBuildSupport.ValidatePlayerDeployment(new BuildPlayerOptions { target = BuildTarget.StandaloneWindows64 });
+                    AssetPlayerBuildSupport.ValidatePlayerDeployment(new BuildPlayerOptions { target = EditorUserBuildSettings.activeBuildTarget });
                     Assert.AreEqual(Path.Combine(snapshot, "link.xml"), AssetPlayerBuildSupport.LinkerFileForCurrentBuild());
                 }
             }
@@ -90,10 +90,10 @@ namespace AiNative.UnityCore.Assets.Tests
             var empty = ScriptableObject.CreateInstance<AssetGroups>();
             try { Assert.AreEqual("MissingLatestBuild", Assert.Throws<AssetException>(() => AssetDeployment.CopyLatestToStreamingAssets(empty)).Code); }
             finally { UnityEngine.Object.DestroyImmediate(empty); }
-            AssetBuilder.Build(_settings, _source);
+            AssetBuilder.Build(_settings, _source, TestBuild.ActiveTarget());
             string previous = _settings.LastBuildPath;
             string digest = _settings.LastBuildCatalogSha256;
-            Assert.Throws<IOException>(() => AssetBuilder.Build(_settings, _source));
+            Assert.Throws<IOException>(() => AssetBuilder.Build(_settings, _source, TestBuild.ActiveTarget()));
             Assert.AreEqual(previous, _settings.LastBuildPath);
             Assert.AreEqual(digest, _settings.LastBuildCatalogSha256);
             File.AppendAllText(Path.Combine(_source, "catalog.json"), " ");
@@ -104,7 +104,7 @@ namespace AiNative.UnityCore.Assets.Tests
         [TestCase(true)]
         public void MissingOrCorruptSourceLeavesOldContentIntact(bool missing)
         {
-            AssetBuilder.Build(_settings, _source);
+            AssetBuilder.Build(_settings, _source, TestBuild.ActiveTarget());
             AssetDeployment.CopyToStreamingAssets(_source);
             byte[] before = File.ReadAllBytes(Path.Combine(DeploymentFiles.Destination, "catalog.json"));
             var catalog = DeploymentFiles.ValidateRuntime(_source, false);
@@ -119,7 +119,7 @@ namespace AiNative.UnityCore.Assets.Tests
         [Test]
         public void EvidenceDamageAndUnexpectedRuntimeFilesBlockPlayerBuild()
         {
-            AssetBuilder.Build(_settings, _source);
+            AssetBuilder.Build(_settings, _source, TestBuild.ActiveTarget());
             AssetDeployment.CopyToStreamingAssets(_source);
             string snapshot = DeploymentSnapshot.ValidateDeployed();
             string link = Path.Combine(snapshot, "link.xml");
@@ -152,7 +152,7 @@ namespace AiNative.UnityCore.Assets.Tests
         public void OverlapAndLockedSourceAreRejectedWithoutReplacingContent()
         {
             Assert.AreEqual("DeploymentPathOverlap", Assert.Throws<AssetException>(() => AssetDeployment.CopyToStreamingAssets(DeploymentFiles.Destination)).Code);
-            AssetBuilder.Build(_settings, _source);
+            AssetBuilder.Build(_settings, _source, TestBuild.ActiveTarget());
             AssetDeployment.CopyToStreamingAssets(_source);
             using var locked = File.Open(Path.Combine(_source, "catalog.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             Assert.Throws<IOException>(() => AssetDeployment.CopyToStreamingAssets(_source));
@@ -162,19 +162,29 @@ namespace AiNative.UnityCore.Assets.Tests
         [Test]
         public void LinkedOldContentIsRejectedWithoutTouchingExternalDirectory()
         {
-            AssetBuilder.Build(_settings, _source);
+            AssetBuilder.Build(_settings, _source, TestBuild.ActiveTarget());
             Directory.CreateDirectory(DeploymentFiles.Destination);
             string external = Path.Combine(_root, "external");
             Directory.CreateDirectory(external);
             File.WriteAllText(Path.Combine(external, "keep"), "outside");
             string junction = Path.Combine(DeploymentFiles.Destination, "junction");
-            var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            var start = new System.Diagnostics.ProcessStartInfo
             {
-                FileName = "cmd.exe", Arguments = "/c mklink /J \"" + junction + "\" \"" + external + "\"",
-                UseShellExecute = false, CreateNoWindow = true
-            });
-            process.WaitForExit();
-            Assert.AreEqual(0, process.ExitCode);
+#if UNITY_EDITOR_WIN
+                FileName = "cmd.exe",
+                Arguments = "/c mklink /J \"" + junction + "\" \"" + external + "\"",
+#else
+                FileName = "/bin/ln",
+                Arguments = "-s \"" + external + "\" \"" + junction + "\"",
+#endif
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using (var process = System.Diagnostics.Process.Start(start))
+            {
+                process.WaitForExit();
+                Assert.AreEqual(0, process.ExitCode);
+            }
             try
             {
                 Assert.AreEqual("DeploymentPathLink", Assert.Throws<AssetException>(() => AssetDeployment.CopyToStreamingAssets(_source)).Code);

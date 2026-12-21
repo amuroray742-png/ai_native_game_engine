@@ -1,0 +1,798 @@
+{
+  "date": "2026-12-21",
+  "platform": "Apple M4 Pro, macOS 26.7.3 arm64",
+  "unity": "6000.3.31f1",
+  "revision": "52445af23368",
+  "unityCli": "1.4.0",
+  "frameworkHead": "dc46c19",
+  "resolvedInputTree": "71c344b76a05a87b6f1bf3ad6e39448357f09926",
+  "templateInputTree": "0f45834832c2cc91cf5116a0e78c8510fef0c955",
+  "dotnetPassed": 898,
+  "scriptTestsPassed": 106,
+  "projects": {
+    "GridGame": {
+      "packagesLockSha256": "b6d576e8c525477589f27d361d2046d6f037fa5f9fe624fd6d44f237f886ac15"
+    },
+    "UIDemo": {
+      "packagesLockSha256": "614fc5c9d7a3f771b9755d793c1d7d7fb7cdda1158b5a7f86561393f07d27a6f"
+    },
+    "AssetsDemo": {
+      "packagesLockSha256": "b88ada071d45a211275ca610f89916aa01ef7b84740e83dba209b0f641b23613"
+    },
+    "NetworkDemo": {
+      "packagesLockSha256": "7399fee70957f5259dd8953ea0b01469e1a13d2093c7c7866a434aebdc8a1a61"
+    },
+    "PhysicsSandbox": {
+      "packagesLockSha256": "8f3a0237146ef0fa93fe850b3f0e0c81a25d69cfe36a9be3b07b1158adfcc8a9"
+    },
+    "singleplayer": {
+      "packagesLockSha256": "32f2da3f76a83ea9237ee0c03cb7dc04da409e82d0dacfff8b64635d196cd6c4"
+    }
+  },
+  "reports": {
+    "grid": {
+      "reload-off/playmode.xml": {
+        "passed": 34,
+        "skipped": [
+          "TwoClientsFinishAcrossGateways"
+        ],
+        "sha256": "d549e7451f551d75f33438eba075948c28a47ef295123f47d9fc267781765d42"
+      },
+      "reload-on/playmode.xml": {
+        "passed": 34,
+        "skipped": [
+          "TwoClientsFinishAcrossGateways"
+        ],
+        "sha256": "92070f801de89bc8f1a9bba6156deaee8ba335e5bcdba8eea3e7b1e8900e504c"
+      }
+    },
+    "duel": {
+      "reload-off/playmode.xml": {
+        "passed": 35,
+        "sha256": "af2ac9707e28ea8080a3f81b2c72639da6bd2a167ef2eb23584990a898e0c771"
+      },
+      "reload-on/playmode.xml": {
+        "passed": 35,
+        "sha256": "bb592dd9dd6bb2e70f3f1aecafdab7b5b3a091bcba8db7edb64f3a958009591a"
+      }
+    },
+    "ui": {
+      "off-demo.xml": {
+        "passed": 15,
+        "sha256": "48b835156d16f943c7bccb934dff1468adb4f3654502e6a1adcf61152f957748"
+      },
+      "off-ui-edit.xml": {
+        "passed": 36,
+        "sha256": "8f15c83f23a5ab7f8cf8dc40c1c245ac7fd28901c90cbe2738ed502542ab82ef"
+      },
+      "off-ui-play.xml": {
+        "passed": 113,
+        "sha256": "b72578044778e838582e87ce048fcdf61252242b7b3e68f7b7727faad51ba7cb"
+      },
+      "on-demo.xml": {
+        "passed": 15,
+        "sha256": "a3e053c27178c44fbee5f204310fbe4f4f2b7318af700420eed67e0a9f165f96"
+      },
+      "on-ui-edit.xml": {
+        "passed": 36,
+        "sha256": "02f4af88f334f76ebb62aef7663236fe6e935b5a1211d738b857212a1473a521"
+      },
+      "on-ui-play.xml": {
+        "passed": 113,
+        "sha256": "fd7f753bfc54c0cb61a588b190014aef7c46e93c03c1699bc83dd458eb57af80"
+      }
+    },
+    "assets": {
+      "builtin-EditMode-reload-Off.xml": {
+        "passed": 117,
+        "sha256": "5102badbc59c10700be68bf31f78d3b8f446ebe8965fb9151e8bb8056f849815"
+      },
+      "builtin-EditMode-reload-On.xml": {
+        "passed": 117,
+        "sha256": "509812462ba7f7787b4d2e7dd48f523cca6bfb81cb8698179cd94c3c9e7f3130"
+      },
+      "builtin-PlayMode-reload-Off.xml": {
+        "passed": 71,
+        "sha256": "0be57365e9d399116d91750679c8b2c928df0e3c00f3e65f692bc2e6504df1b8"
+      },
+      "builtin-PlayMode-reload-On.xml": {
+        "passed": 71,
+        "sha256": "1bc45bb899e602f9dad61597cdb421079adfe1d05384b83cb2b4e18af88c8c40"
+      },
+      "sbp-EditMode-reload-Off.xml": {
+        "passed": 117,
+        "sha256": "93f495480ba4069d6758e9961c700e8b25c48d4fe0729a645adececc1b1397ea"
+      },
+      "sbp-EditMode-reload-On.xml": {
+        "passed": 117,
+        "sha256": "fbd35a5518243214848fb8674dc8eade641dea6812db6896b454d6893df71cf7"
+      },
+      "sbp-PlayMode-reload-Off.xml": {
+        "passed": 71,
+        "sha256": "95a4218263c35ef527c73f0a0cf2fd74f8bad79842d8540e545fbb062638e8e1"
+      },
+      "sbp-PlayMode-reload-On.xml": {
+        "passed": 71,
+        "sha256": "a7aa698f6a0257389bce53475606f269418eb8546832ebfbde06ffdb282644c4"
+      }
+    },
+    "collection": {
+      "collection-reload-Off.xml": {
+        "passed": 9,
+        "sha256": "b1026275160c09d59f37c9e449daa36669202a487ebe28c621e87770624ae503"
+      },
+      "collection-reload-On.xml": {
+        "passed": 9,
+        "sha256": "be4d0a0145c5f6e37ca27e90808c6e0714172da600a7f720c4bfe657c4c5abc4"
+      },
+      "lifetime-Builtin-reload-Off.xml": {
+        "passed": 9,
+        "sha256": "5194f47e6b1985037d15f271cc6b4a3fd464e3961f9e944095cc94fd56affca8"
+      },
+      "lifetime-Builtin-reload-On.xml": {
+        "passed": 9,
+        "sha256": "e322ab0017d280ef713b22b38a5e4400d36d822c3f23aedc5938c35fb6895f3f"
+      },
+      "lifetime-ScriptableBuildPipeline-reload-Off.xml": {
+        "passed": 9,
+        "sha256": "fa89145730c2510ae20c1a13cf9e62fe9fe97bf4193be9c5a4e5db76ddce8943"
+      },
+      "lifetime-ScriptableBuildPipeline-reload-On.xml": {
+        "passed": 9,
+        "sha256": "ceeb6fc5254989c0d865c8e8a1cc4d281b24dee96fc0f3e0c6ced1a449e6476d"
+      }
+    },
+    "network": {
+      "EditMode-Off.xml": {
+        "passed": 1,
+        "sha256": "b9ca7f576b0c52f04762f29b0167bf942e2b3db77a1fad5deee84d9bc1095646"
+      },
+      "EditMode-On.xml": {
+        "passed": 1,
+        "sha256": "d1b0e4675e42e0d34c4328f0f443603ec37e3b083c6d7a4b8274676f14b2f999"
+      },
+      "PlayMode-Off.xml": {
+        "passed": 35,
+        "sha256": "5b81a8bdb47b405555eb133a65c759dc69386ce354e8ed5e0f555dbfdf29a850"
+      },
+      "PlayMode-On.xml": {
+        "passed": 35,
+        "sha256": "8efd3dc1759727461c50b32c0e340286ff824112e8ce8215c7c7934dcf9a4181"
+      }
+    },
+    "template": {
+      "play.xml": {
+        "passed": 5,
+        "sha256": "2f11c4029ad2c2e208919014c92dda5dd076084a91fde7c9ab2826de71a5ef93"
+      },
+      "save-reload-off.xml": {
+        "passed": 5,
+        "sha256": "1e9ce73272c14b05da274ee9fb4ac75405ceeb6cf3fd8f2e6c1cc97a2897a7e4"
+      },
+      "save-reload-on.xml": {
+        "passed": 5,
+        "sha256": "5cd28d74235b11feb3a0daf95313e1a8eab19229137aab8a38a3d1abc8acc7f4"
+      }
+    },
+    "basic": {
+      "play.xml": {
+        "passed": 2,
+        "sha256": "48d36161179d1b6f1799abcf54741b5908da3b5d0adb83725444d668d1b0d211"
+      }
+    },
+    "physics": {
+      "reload-off/exit.xml": {
+        "passed": 30,
+        "sha256": "f57f0f4d7fd3a42b9904f67d57f2216fdc410b324b4244a04b83ef05c88fe22c"
+      },
+      "reload-off/play.xml": {
+        "passed": 104,
+        "sha256": "4bc8592afa634425d8ac158542a1e8272f6b322ef8533661ebb07065906f1324"
+      },
+      "reload-on/exit.xml": {
+        "passed": 30,
+        "sha256": "45c91ba4fad0c9854bb4b5779953159e31ed340571f8cec06d415de5ef500782"
+      },
+      "reload-on/play.xml": {
+        "passed": 104,
+        "sha256": "f5bd5d4f82e683a502db59af8d08ce16a6288343a4018c1e4673887c1b585af5"
+      }
+    }
+  },
+  "editorPassed": 1629,
+  "gridRemote": {
+    "reload-on": {
+      "frames": 16,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "roomId": "4ccb30b8-2281-46c9-bb88-cf129735a536",
+      "workerCheckpoints": 13
+    },
+    "reload-off": {
+      "frames": 16,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "roomId": "880335be-7d00-44f2-92ab-7de6f5556bbb",
+      "workerCheckpoints": 13
+    }
+  },
+  "catalogs": {
+    "grid": {
+      "catalog.json": "8139a950076fdbfd85594bfcdd0bd95653077d32fcb32cec14ef52d72e8aa7a6",
+      "group_1861befa760a624879a007e841fc8d41a922046fff02b53659e9949925c0b80a.bundle": "ae9ae1663e183aee4cd46796d9fdb500c704111cbd26d38ab20c707037d72630",
+      "group_e4af4ecb47149493eb711c7ae04dce1703e14cd0a347585734560e39322014fd.bundle": "f3f4f24fcb31571801e3bb1681bd624cfb747c0e3d29fd66df7d90bd6866e059",
+      "group_f99676caadc57c39159ac0a918dfb5feeb1177992a0262df772abe10c277035f.bundle": "f00444a7cbae6d576a50cb0c101d26d0253b4476396e0cd622828aad0f721c25"
+    },
+    "physics": {
+      "catalog.json": "ea36e43bde5d57336ade7d346a59bc75ad783a546cc05a78d84e7dff6ffa2cd5",
+      "group_1861befa760a624879a007e841fc8d41a922046fff02b53659e9949925c0b80a.bundle": "1655214aa3680ad4de002e7b82109cc580884ac6213a99ff9773ea4bbe670bab",
+      "group_842c9803f2e0dcec96c3ba1b0247d1ceb2e6adeacf782942a5b0befa5c03a51e.bundle": "b0a864bd7657d2a133e8fae9b3854fb35c8781355702e67ae3c6cc4767ed3250",
+      "group_bee0c9e3290f16c7ee62a50122bfb2a5b1b090b584bce4ad0ebcc8dbd89a08ab.bundle": "c94a3d63e1f94cf78d87d53ddae7b1fb232ed4f317b73c2917f6690164671a1b"
+    }
+  },
+  "firstMetalBuild": {
+    "ordinary": "built",
+    "acceptance": "failed",
+    "step": "IL2CPP_CodeGen",
+    "exit": 138,
+    "signal": "SIGBUS",
+    "logSha256": "9da602f97f458722ca711de9c3f080d028857b134501cfa4f8d7b90f25b9d815"
+  },
+  "metal": {
+    "batch": true,
+    "Ordinary": {
+      "binary": "9e91609e644d8fde2dd063ebf05375561881e8bf7c93ca3181e51777f8cb4b2a",
+      "metadata": "6a0a3a08c9f9ab2da7d54ae7cc18ad99dc04089ea02fee19eeb062c3b78b32ba",
+      "catalog": "0739fff7f678f86dd7c444beab920b514fc7885fa73c7d1a6c33017947bcb39b",
+      "gameAssembly": "ba3cfb606db234ca741a014fbc8f00ac765db28f4498002216b9b5a2767a2751",
+      "bundles": 10
+    },
+    "Acceptance": {
+      "binary": "1c4c873935240a4c9bdf149a820c717ae754123a3f825aa873cbfe04ffbd3fab",
+      "metadata": "da6fa349e59b284f67b0deab49d2e0fdccc2d9beabb895a8209e199438329286",
+      "catalog": "0739fff7f678f86dd7c444beab920b514fc7885fa73c7d1a6c33017947bcb39b",
+      "gameAssembly": "61c30ca8937aa42c6a9a31759e51fc15934ecce988ae672f3a7373ee774300f1",
+      "bundles": 10
+    },
+    "merged": {
+      "Builtin-Off": {
+        "catalog": "b35a40cabed18888322eaa23fb0067e08f03860afc37dc9c0d78b8df1e0e95df",
+        "variants": 34
+      },
+      "Builtin-On": {
+        "catalog": "51f9ff98c773d64c102f9076a4a675775d70ec96f7468682c06e48e4afdcd514",
+        "variants": 35
+      },
+      "ScriptableBuildPipeline-Off": {
+        "catalog": "34e41e0230a4cfb82e985ab74a7fc32acd3071e6fe719e2529550358616b3983",
+        "variants": 34
+      },
+      "ScriptableBuildPipeline-On": {
+        "catalog": "e5e07ed1691230c459af05e6689ce24030021312eb79d00e2f7683361ecebb14",
+        "variants": 35
+      }
+    },
+    "stressCatalog": "e5e07ed1691230c459af05e6689ce24030021312eb79d00e2f7683361ecebb14",
+    "stress": {
+      "normal": {
+        "variants": 35,
+        "rounds": 6,
+        "burst": 0,
+        "frameMs": {
+          "count": 310320,
+          "max": 7.382,
+          "p50": 0.1,
+          "p95": 0.107,
+          "p99": 0.129
+        },
+        "loopMs": 31496.204,
+        "forcedShaders": null,
+        "restarts": [
+          {
+            "round": 1,
+            "kind": "restart",
+            "time": 5122.897,
+            "ready": 7.7,
+            "action": 0.0,
+            "close": 1000.767,
+            "live": 0,
+            "allocated": 64536391,
+            "graphics": 0
+          },
+          {
+            "round": 6,
+            "kind": "restart",
+            "time": 31496.304,
+            "ready": 8.053,
+            "action": 0.0,
+            "close": 1000.838,
+            "live": 0,
+            "allocated": 64799879,
+            "graphics": 0
+          }
+        ],
+        "costsMs": {
+          "load": {
+            "ready": {
+              "count": 6,
+              "max": 8.336,
+              "p50": 3.471,
+              "p95": 8.336,
+              "p99": 8.336
+            },
+            "action": {
+              "count": 6,
+              "max": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            },
+            "close": {
+              "count": 6,
+              "max": 0.206,
+              "p50": 0.135,
+              "p95": 0.206,
+              "p99": 0.206
+            }
+          },
+          "immediate": {
+            "ready": {
+              "count": 6,
+              "max": 101.38,
+              "p50": 7.987,
+              "p95": 101.38,
+              "p99": 101.38
+            },
+            "action": {
+              "count": 6,
+              "max": 0.008,
+              "p50": 0.006,
+              "p95": 0.008,
+              "p99": 0.008
+            },
+            "close": {
+              "count": 6,
+              "max": 1000.564,
+              "p50": 1000.509,
+              "p95": 1000.564,
+              "p99": 1000.564
+            }
+          },
+          "cancel": {
+            "ready": {
+              "count": 6,
+              "max": 315.489,
+              "p50": 7.707,
+              "p95": 315.489,
+              "p99": 315.489
+            },
+            "action": {
+              "count": 6,
+              "max": 0.489,
+              "p50": 0.086,
+              "p95": 0.489,
+              "p99": 0.489
+            },
+            "close": {
+              "count": 6,
+              "max": 1000.472,
+              "p50": 1000.386,
+              "p95": 1000.472,
+              "p99": 1000.472
+            }
+          },
+          "shared64": {
+            "ready": {
+              "count": 6,
+              "max": 11.489,
+              "p50": 8.179,
+              "p95": 11.489,
+              "p99": 11.489
+            },
+            "action": {
+              "count": 6,
+              "max": 0.006,
+              "p50": 0.005,
+              "p95": 0.006,
+              "p99": 0.006
+            },
+            "close": {
+              "count": 6,
+              "max": 1000.62,
+              "p50": 1000.539,
+              "p95": 1000.62,
+              "p99": 1000.62
+            }
+          },
+          "held": {
+            "ready": {
+              "count": 6,
+              "max": 11.237,
+              "p50": 7.636,
+              "p95": 11.237,
+              "p99": 11.237
+            },
+            "action": {
+              "count": 6,
+              "max": 1050.12,
+              "p50": 1050.084,
+              "p95": 1050.12,
+              "p99": 1050.12
+            },
+            "close": {
+              "count": 6,
+              "max": 0.487,
+              "p50": 0.466,
+              "p95": 0.487,
+              "p99": 0.487
+            }
+          },
+          "restart": {
+            "ready": {
+              "count": 6,
+              "max": 202.748,
+              "p50": 7.7,
+              "p95": 202.748,
+              "p99": 202.748
+            },
+            "action": {
+              "count": 6,
+              "max": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            },
+            "close": {
+              "count": 6,
+              "max": 1000.934,
+              "p50": 1000.833,
+              "p95": 1000.934,
+              "p99": 1000.934
+            }
+          }
+        },
+        "peakAllocated": 64897935,
+        "peakGraphics": null,
+        "checkpoints": [
+          {
+            "round": 0,
+            "kind": "start",
+            "time": 0.1,
+            "ready": 0.0,
+            "action": 0.0,
+            "close": 0.0,
+            "live": 0,
+            "allocated": 62026279,
+            "graphics": 0
+          },
+          {
+            "round": 1,
+            "kind": "load",
+            "time": 6.767,
+            "ready": 5.392,
+            "action": 0.0,
+            "close": 0.206,
+            "live": 0,
+            "allocated": 63991711,
+            "graphics": 0
+          },
+          {
+            "round": 6,
+            "kind": "restart",
+            "time": 31496.304,
+            "ready": 8.053,
+            "action": 0.0,
+            "close": 1000.838,
+            "live": 0,
+            "allocated": 64799879,
+            "graphics": 0
+          },
+          {
+            "round": 7,
+            "kind": "beforeSweep",
+            "time": 32802.043,
+            "ready": 0.0,
+            "action": 0.0,
+            "close": 0.0,
+            "live": 0,
+            "allocated": 64794055,
+            "graphics": 0
+          },
+          {
+            "round": 7,
+            "kind": "sweep",
+            "time": 32803.691,
+            "ready": 0.0,
+            "action": 0.0,
+            "close": 1.328,
+            "live": 0,
+            "allocated": 64636831,
+            "graphics": 0
+          }
+        ],
+        "logSha256": "6231ed826a982d0896556543a54f713c1c3d5457303560f58dbb8369740e4c16",
+        "peakRssKiB": 190160
+      },
+      "mixed": {
+        "variants": 35,
+        "rounds": 6,
+        "burst": 2,
+        "frameMs": {
+          "count": 305700,
+          "max": 7.795,
+          "p50": 0.1,
+          "p95": 0.107,
+          "p99": 0.119
+        },
+        "loopMs": 30966.215,
+        "forcedShaders": 120,
+        "restarts": [
+          {
+            "round": 1,
+            "kind": "restart",
+            "time": 5126.677,
+            "ready": 7.508,
+            "action": 0.0,
+            "close": 1000.951,
+            "live": 0,
+            "allocated": 65097927,
+            "graphics": 0
+          },
+          {
+            "round": 6,
+            "kind": "restart",
+            "time": 30957.747,
+            "ready": 6.939,
+            "action": 0.0,
+            "close": 1000.771,
+            "live": 5,
+            "allocated": 77471895,
+            "graphics": 0
+          }
+        ],
+        "costsMs": {
+          "load": {
+            "ready": {
+              "count": 6,
+              "max": 23.062,
+              "p50": 3.392,
+              "p95": 23.062,
+              "p99": 23.062
+            },
+            "action": {
+              "count": 6,
+              "max": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            },
+            "close": {
+              "count": 6,
+              "max": 0.238,
+              "p50": 0.145,
+              "p95": 0.238,
+              "p99": 0.238
+            }
+          },
+          "immediate": {
+            "ready": {
+              "count": 6,
+              "max": 34.512,
+              "p50": 6.371,
+              "p95": 34.512,
+              "p99": 34.512
+            },
+            "action": {
+              "count": 6,
+              "max": 0.008,
+              "p50": 0.003,
+              "p95": 0.008,
+              "p99": 0.008
+            },
+            "close": {
+              "count": 6,
+              "max": 1000.621,
+              "p50": 1000.502,
+              "p95": 1000.621,
+              "p99": 1000.621
+            }
+          },
+          "cancel": {
+            "ready": {
+              "count": 6,
+              "max": 35.775,
+              "p50": 6.959,
+              "p95": 35.775,
+              "p99": 35.775
+            },
+            "action": {
+              "count": 6,
+              "max": 0.153,
+              "p50": 0.092,
+              "p95": 0.153,
+              "p99": 0.153
+            },
+            "close": {
+              "count": 6,
+              "max": 1000.471,
+              "p50": 1000.347,
+              "p95": 1000.471,
+              "p99": 1000.471
+            }
+          },
+          "shared64": {
+            "ready": {
+              "count": 6,
+              "max": 55.935,
+              "p50": 10.616,
+              "p95": 55.935,
+              "p99": 55.935
+            },
+            "action": {
+              "count": 6,
+              "max": 0.006,
+              "p50": 0.005,
+              "p95": 0.006,
+              "p99": 0.006
+            },
+            "close": {
+              "count": 6,
+              "max": 1000.589,
+              "p50": 1000.499,
+              "p95": 1000.589,
+              "p99": 1000.589
+            }
+          },
+          "held": {
+            "ready": {
+              "count": 6,
+              "max": 42.819,
+              "p50": 7.043,
+              "p95": 42.819,
+              "p99": 42.819
+            },
+            "action": {
+              "count": 6,
+              "max": 1050.107,
+              "p50": 1050.043,
+              "p95": 1050.107,
+              "p99": 1050.107
+            },
+            "close": {
+              "count": 6,
+              "max": 0.592,
+              "p50": 0.412,
+              "p95": 0.592,
+              "p99": 0.592
+            }
+          },
+          "restart": {
+            "ready": {
+              "count": 6,
+              "max": 7.508,
+              "p50": 6.8,
+              "p95": 7.508,
+              "p99": 7.508
+            },
+            "action": {
+              "count": 6,
+              "max": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            },
+            "close": {
+              "count": 6,
+              "max": 1000.951,
+              "p50": 1000.771,
+              "p95": 1000.951,
+              "p99": 1000.951
+            }
+          },
+          "force": {
+            "ready": {
+              "count": 8,
+              "max": 51.163,
+              "p50": 7.78,
+              "p95": 51.163,
+              "p99": 51.163
+            },
+            "action": {
+              "count": 8,
+              "max": 0.0,
+              "p50": 0.0,
+              "p95": 0.0,
+              "p99": 0.0
+            },
+            "close": {
+              "count": 8,
+              "max": 0.067,
+              "p50": 0.062,
+              "p95": 0.067,
+              "p99": 0.067
+            }
+          }
+        },
+        "peakAllocated": 84736527,
+        "peakGraphics": null,
+        "checkpoints": [
+          {
+            "round": 0,
+            "kind": "start",
+            "time": 0.119,
+            "ready": 0.0,
+            "action": 0.0,
+            "close": 0.0,
+            "live": 0,
+            "allocated": 62587815,
+            "graphics": 0
+          },
+          {
+            "round": 1,
+            "kind": "load",
+            "time": 7.175,
+            "ready": 5.573,
+            "action": 0.0,
+            "close": 0.238,
+            "live": 0,
+            "allocated": 64553247,
+            "graphics": 0
+          },
+          {
+            "round": 6,
+            "kind": "force",
+            "time": 30966.334,
+            "ready": 7.996,
+            "action": 0.0,
+            "close": 0.062,
+            "live": 6,
+            "allocated": 79889487,
+            "graphics": 0
+          },
+          {
+            "round": 7,
+            "kind": "beforeSweep",
+            "time": 32296.831,
+            "ready": 0.0,
+            "action": 0.0,
+            "close": 0.0,
+            "live": 8,
+            "allocated": 84734983,
+            "graphics": 0
+          },
+          {
+            "round": 7,
+            "kind": "sweep",
+            "time": 32302.424,
+            "ready": 0.0,
+            "action": 0.0,
+            "close": 5.298,
+            "live": 0,
+            "allocated": 65380959,
+            "graphics": 0
+          }
+        ],
+        "logSha256": "44209c8f5efab28df6d70334b7e4700900ea7e26c1ced873f5fdaf604d59a616",
+        "peakRssKiB": 211120
+      }
+    }
+  }
+}

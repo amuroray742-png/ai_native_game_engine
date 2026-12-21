@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using AiNative.Hosting;
@@ -18,9 +19,11 @@ namespace GameRooms
     public sealed partial class RoomApplication : MonoBehaviour
     {
         public static Func<AssetsModule> CreateAssets = () => new AssetsModule();
-        private static RoomApplication instance;
         internal GameSessionView Game { get; private set; }
         internal JsonRoomSession Session { get; private set; }
+#if ROOM_UI_SMOKE && UNITY_STANDALONE_OSX
+        public JsonRoomSession SmokeSession => Session;
+#endif
         internal event Action Attached;
         internal event Action LocalEnded;
         private void OnLocalEnded() => LocalEnded?.Invoke();
@@ -75,33 +78,33 @@ namespace GameRooms
         private EventSystem previousInput;
         private UIModule ui;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Register()
-        {
-            instance = null;
-            GameClient.GameApplication.Configure += Configure;
-            GameClient.GameApplication.OpenMenu += Open;
-        }
-
-        private static void Configure(Core core)
+        public static RoomApplication Configure(Core core)
         {
             var root = new GameObject("Game room UI");
-            DontDestroyOnLoad(root);
-            instance = root.AddComponent<RoomApplication>();
-            instance.Initialize(core);
-        }
-
-        private static void Open(GameSessionView game)
-        {
-            instance.Attach(game);
-            if (!instance.menuOpened)
+            try
             {
-                instance.menuOpened = true;
-                instance.OpenMenuAsync().Forget(Debug.LogException);
+                var instance = root.AddComponent<RoomApplication>();
+                instance.Initialize(core);
+                DontDestroyOnLoad(root);
+                return instance;
+            }
+            catch
+            {
+                Destroy(root);
+                throw;
             }
         }
 
-        private bool menuOpened;
+        public void Open(GameSessionView game)
+        {
+            Attach(game);
+            if (!openingMenu && !ui.TryGet<RoomMenu>(out _, out _))
+            {
+                OpenMenuAsync().Forget(Debug.LogException);
+            }
+        }
+
+        private bool openingMenu;
 
         private void Initialize(Core core)
         {
@@ -120,37 +123,62 @@ namespace GameRooms
 
         private async UniTask OpenMenuAsync()
         {
-            var opened = await ui.PushAsync<RoomMenu>(this.GetCancellationTokenOnDestroy());
-            if (!opened.Succeeded) { throw new InvalidOperationException("Room menu failed to open: " + opened.Error); }
+            openingMenu = true;
+            try
+            {
+                var opened = await ui.PushAsync<RoomMenu>(this.GetCancellationTokenOnDestroy());
+                if (!opened.Succeeded) { throw new InvalidOperationException("Room menu failed to open: " + opened.Error); }
+            }
+            finally { openingMenu = false; }
         }
 
         private void Attach(GameSessionView game)
         {
             if (Game != null) { Detach(); }
+            var module = game.Module;
+            Session = new JsonRoomSession(network, module.Id, module.Version.ToString(CultureInfo.InvariantCulture));
             Game = game;
             Game.Closing += Detach;
             Game.LocalEnded += OnLocalEnded;
             previousInput = EventSystem.current;
-            if (previousInput != null && previousInput != input) { previousInput.enabled = false; }
-            input.gameObject.SetActive(true);
-            var module = game.Module;
-            Session = new JsonRoomSession(network, module.Id, module.Version.ToString(CultureInfo.InvariantCulture));
-            ConfigurePrediction();
-            Attached?.Invoke();
+            try
+            {
+                ConfigurePrediction();
+                if (previousInput != null && previousInput != input) { previousInput.enabled = false; }
+                input.gameObject.SetActive(true);
+                Attached?.Invoke();
+            }
+            catch (Exception failure)
+            {
+                try { Detach(); }
+                catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+                throw;
+            }
         }
 
         private void Detach()
         {
-            if (Game != null) { Game.Closing -= Detach; Game.LocalEnded -= OnLocalEnded; }
-            preview?.Dispose();
+            if (Game != null)
+            {
+                Game.Closing -= Detach;
+                Game.LocalEnded -= OnLocalEnded;
+            }
+            var oldPreview = preview;
             preview = null;
             Game = null;
             var retired = Session;
             Session = null;
-            Attached?.Invoke();
-            retired?.Dispose();
             if (input != null) { input.gameObject.SetActive(false); }
             if (previousInput != null) { previousInput.enabled = true; }
+            previousInput = null;
+            var errors = new List<Exception>();
+            try { oldPreview?.Dispose(); }
+            catch (Exception error) { errors.Add(error); }
+            try { Attached?.Invoke(); }
+            catch (Exception error) { errors.Add(error); }
+            try { retired?.Dispose(); }
+            catch (Exception error) { errors.Add(error); }
+            if (errors.Count != 0) { throw new AggregateException(errors); }
         }
 
         private void OnDestroy()

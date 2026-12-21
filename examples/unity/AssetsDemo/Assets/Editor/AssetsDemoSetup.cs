@@ -91,7 +91,7 @@ public static class AssetsDemoSetup
         {
             if (backend.HasValue) { settings.BuildBackend = backend.Value; }
             ShaderProbeSetup.Include(settings);
-            AssetBuilder.Build(settings, output);
+            AssetBuilder.Build(settings, output, new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget });
             AssetDeployment.CopyLatestToStreamingAssets(settings);
         }
         finally { UnityEngine.Object.DestroyImmediate(settings); }
@@ -119,6 +119,7 @@ public static class AssetsDemoSetup
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/Bootstrap.unity" }, locationPathName = output,
+                extraScriptingDefines = new[] { "AINATIVE_ACCEPTANCE" },
                 target = BuildTarget.StandaloneWindows64,
                 options = backend == ScriptingImplementation.Mono2x ? BuildOptions.Development : BuildOptions.None
             };

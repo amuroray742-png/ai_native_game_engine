@@ -34,7 +34,7 @@ namespace AiNative.NetworkDemo.Tests
         [UnitySetUp]
         public IEnumerator SetUp() => UniTask.ToCoroutine(async () =>
         {
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             _core = Core.Inst;
             _network = new NetworkModule();
             _consumer.Pending = UniTask.CompletedTask;
@@ -50,7 +50,7 @@ namespace AiNative.NetworkDemo.Tests
             await _core.CloseAsync();
             _deadline.Cancel();
             _deadline.Dispose();
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
         });
 
         private sealed class HeldWriterPool : ArrayPool<byte>, IDisposable
@@ -141,7 +141,7 @@ namespace AiNative.NetworkDemo.Tests
                 var close = closing ? connection.CloseAsync().SuppressCancellationThrow() : UniTask.FromResult(false);
                 try
                 {
-                    Core.ResetForPlay();
+                    AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
                     Assert.AreEqual(UniTaskStatus.Succeeded, written.Status);
                     Assert.AreEqual(UniTaskStatus.Canceled, unwritten.Status);
                     Assert.AreEqual(1, notifications);
@@ -179,7 +179,7 @@ namespace AiNative.NetworkDemo.Tests
                 connection.Disconnected += _ =>
                 {
                     notifications++;
-                    if (fromDisconnect) { Core.ResetForPlay(); }
+                    if (fromDisconnect) { AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay(); }
                 };
                 var continuation = fromDisconnect ? UniTask.CompletedTask : RetireAfterSend(written);
                 var close = connection.CloseAsync().SuppressCancellationThrow();
@@ -201,7 +201,7 @@ namespace AiNative.NetworkDemo.Tests
         private static async UniTask RetireAfterSend(UniTask send)
         {
             await send;
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
         }
 
         [UnityTest]
@@ -285,10 +285,26 @@ namespace AiNative.NetworkDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator HttpOnlyCannotSatisfyATcpConsumer() => UniTask.ToCoroutine(async () =>
+        {
+            await _core.CloseAsync();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
+            _core = Core.Inst;
+            _core.RegisterModule(_consumer).RegisterModule(NetworkModule.HttpOnly());
+            var failure = Assert.Throws<UniCoreException>(() => _core.RunAsync());
+            StringAssert.Contains(nameof(IMessageClient), failure.Message);
+            StringAssert.Contains(_consumer.GetModuleName(), failure.Message);
+            Assert.IsNull(_core.RootGameObject);
+            _core.RegisterModule(NetworkModule.TcpOnly());
+            await _core.RunAsync();
+            Assert.IsTrue(_core.IsRunning);
+        });
+
+        [UnityTest]
         public IEnumerator CoreCanRegisterHttpAndTcpIndependently() => UniTask.ToCoroutine(async () =>
         {
             await _core.CloseAsync();
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             _core = Core.Inst;
             var http = NetworkModule.HttpOnly();
             var tcp = NetworkModule.TcpOnly();
@@ -547,7 +563,7 @@ namespace AiNative.NetworkDemo.Tests
             bool includeConsumer = false)
         {
             await _core.CloseAsync();
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             _core = Core.Inst;
             _network = pool == null ? NetworkModule.TcpOnly(maxMessageBytes, maxPendingSends, maxPendingSendBytes) :
                 (NetworkModule)Activator.CreateInstance(typeof(NetworkModule), BindingFlags.NonPublic | BindingFlags.Instance,
@@ -995,9 +1011,13 @@ namespace AiNative.NetworkDemo.Tests
             request.Timeout = TimeSpan.FromMilliseconds(150);
             try { await _network.SendAsync(request, _deadline.Token); Assert.Fail("Expected timeout"); }
             catch (TimeoutException) { }
-            using var unused = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-            unused.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-            var port = ((IPEndPoint)unused.LocalEndPoint).Port;
+            // macOS 上只绑定而不监听的套接字会让连接悬挂。先释放端口，才能验证拒绝而非超时。
+            int port;
+            using (var unused = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+            {
+                unused.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+                port = ((IPEndPoint)unused.LocalEndPoint).Port;
+            }
             try
             {
                 await _network.SendAsync(new HttpRequest("GET", new Uri("http://127.0.0.1:" + port)), _deadline.Token);
@@ -1184,7 +1204,7 @@ namespace AiNative.NetworkDemo.Tests
             connection.Disconnected += reasons.Add;
             var http = _network.SendAsync(new HttpRequest("GET", UriFor("/delay")));
             var connecting = _network.ConnectAsync("127.0.0.1", TcpPort);
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             Assert.AreEqual(UniTaskStatus.Canceled, http.Status);
             Assert.AreEqual(UniTaskStatus.Canceled, connecting.Status);
             Assert.IsTrue((await http.SuppressCancellationThrow()).IsCanceled);
@@ -1218,13 +1238,14 @@ namespace AiNative.NetworkDemo.Tests
         {
             internal UniTask Pending;
             internal bool SendFailedDuringShutdown;
+            private IMessageClient _client;
             public string GetModuleName() => "Network test consumer";
-            public void OnRegister(ICore core) { }
+            public void OnRegister(ICore core) => core.RequireModule<IMessageClient>();
             public UniTask<UniCoreException> Initialize(ICore core, CancellationToken token) => UniTask.FromResult<UniCoreException>(null);
-            public void AfterInitialize(ICore core) { }
+            public void AfterInitialize(ICore core) => _client = core.GetModule<IMessageClient>();
             public async UniTask<UniCoreException> Start(ICore core, CancellationToken token)
             {
-                try { await core.GetModule<IMessageClient>().ConnectAsync("127.0.0.1", 1, token); Assert.Fail("Network admitted I/O during Core startup"); }
+                try { await _client.ConnectAsync("127.0.0.1", 1, token); Assert.Fail("Network admitted I/O during Core startup"); }
                 catch (InvalidOperationException) { }
                 return null;
             }

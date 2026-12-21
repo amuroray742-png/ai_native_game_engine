@@ -259,7 +259,7 @@ Core 关闭和退出 Play 跳过动画，不能等待已停止派发的 TimeMach
 
 ## 9. UnityCore 生命周期、退出与重启
 
-显式先登记 Assets，再登记 UI；相同默认 ModuleOrder 下保留注册顺序，逆序退出时 UI 先清理。没有依赖自动拓扑排序，须验证实际顺序。
+UI 在 `OnRegister` 显式声明必需的 `IAssets`。即使 UI 先注册，UnityCore 仍先启动 Assets，再启动 UI，退出时先清理 UI。见[反向注册与解绑验证](architecture-batch-04.md#服务依赖)。
 
 - OnRegister：只登记 IUI。
 - Initialize：本地初始化，不调用 Assets；Core 会共同等待各模块 Initialize。

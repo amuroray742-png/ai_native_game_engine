@@ -38,28 +38,34 @@ namespace AiNative.PhysicsSandbox.Hosting
             writer.WriteEndObject();
         }
 
-        internal static ArenaCheckpoint ReadState(JsonElement value, string backend, ArenaRules rules, int[] seats)
+        internal static ArenaCheckpoint ReadState(JsonElement value, IPhysicsWorldFactory factory, int workers, ArenaRules rules, int[] seats)
         {
             ProtocolJson.Object(value, "$.state", "tick", "outcomeTick", "nextId", "randomState", "players",
                 "forfeits", "physics", "bodies", "removed", "added");
             long tick = Long(value, "tick");
             long? outcomeTick = value.GetProperty("outcomeTick").ValueKind == JsonValueKind.Null ? null : Long(value, "outcomeTick");
             ulong nextId = Unsigned(value, "nextId");
-            var players = ReadPlayers(value, seats, tick);
-            int survivors = players.Count(p => p.Lives > 0);
-            JsonData.Require(outcomeTick.HasValue == (survivors <= 1) && (!outcomeTick.HasValue || (outcomeTick > 0 && outcomeTick <= tick)),
-                "InvalidState", "$.state.outcomeTick");
+            var players = ReadPlayers(value, seats);
             int forfeits = Integer(value, "forfeits");
-            int participating = seats.Aggregate(0, (mask, seat) => mask | 1 << seat);
-            JsonData.Require((forfeits & ~participating) == 0, "InvalidState", "$.state.forfeits");
-            var physics = ReadPhysics(value.GetProperty("physics"), backend);
+            var physics = ReadPhysics(value.GetProperty("physics"), factory.Backend);
+            JsonData.Require(physics.WorkerThreads == workers, "PhysicsSettingsMismatch", "$.state.physics.workerThreads");
             var bodies = ReadPhysicalBodies(value.GetProperty("bodies"));
-            var (removed, added) = ReadPendingChanges(value, bodies, players, rules.NeutralLimit, nextId);
-            return new ArenaCheckpoint(rules, tick, outcomeTick, nextId, Unsigned(value, "randomState"), forfeits,
+            var removed = new List<ulong>();
+            foreach (var item in ProtocolJson.Array(value.GetProperty("removed"), "$.state.removed"))
+            {
+                removed.Add(ProtocolJson.UInt64(item, "$.state.removed[]"));
+            }
+            var added = new List<(ulong, ShapeKind, Vector3)>();
+            foreach (var item in ProtocolJson.Array(value.GetProperty("added"), "$.state.added"))
+            {
+                ProtocolJson.Object(item, "$.body", "id", "shape", "position");
+                added.Add((Unsigned(item, "id"), Shape(item.GetProperty("shape")), Vector(item.GetProperty("position"))));
+            }
+            return ArenaCheckpoint.FromSnapshot(factory, rules, tick, outcomeTick, nextId, Unsigned(value, "randomState"), forfeits,
                 players, physics, removed, added, bodies);
         }
 
-        private static IReadOnlyList<ArenaPlayer> ReadPlayers(JsonElement value, int[] seats, long tick)
+        private static IReadOnlyList<ArenaPlayer> ReadPlayers(JsonElement value, int[] seats)
         {
             var players = new List<ArenaPlayer>();
             foreach (var entry in ProtocolJson.Array(value.GetProperty("players"), "$.state.players"))
@@ -67,12 +73,6 @@ namespace AiNative.PhysicsSandbox.Hosting
                 ProtocolJson.Object(entry, "$.player", "seat", "lives", "bodyId", "stickX", "stickZ", "nextJumpTick");
                 var player = new ArenaPlayer(Integer(entry, "seat"), Integer(entry, "lives"), Unsigned(entry, "bodyId"),
                     Integer(entry, "stickX"), Integer(entry, "stickZ"), Long(entry, "nextJumpTick"));
-                _ = ArenaRules.StickImpulse(player.StickX, player.StickZ);
-                JsonData.Require(player.Lives >= 0 && player.Lives <= ArenaRules.StartingLives &&
-                    (player.NextJumpTick == 0 || (player.NextJumpTick > ArenaRules.JumpCooldownSteps &&
-                        player.NextJumpTick - ArenaRules.JumpCooldownSteps <= tick)) &&
-                    (player.Lives == 0 ? player.BodyId == 0 && player.StickX == 0 && player.StickZ == 0 : player.BodyId > 0),
-                    "InvalidState", "$.state.players");
                 players.Add(player);
             }
             JsonData.Require(players.Select(p => p.Seat).SequenceEqual(seats), "InvalidState", "$.state.players");
@@ -105,49 +105,6 @@ namespace AiNative.PhysicsSandbox.Hosting
                     Boolean(body.GetProperty("active")), Boolean(body.GetProperty("dynamic"))));
             }
             return bodies.AsReadOnly();
-        }
-
-        private static (IReadOnlyList<ulong> Removed, IReadOnlyList<BodyDefinition> Added) ReadPendingChanges(
-            JsonElement value, IReadOnlyList<BodyState> bodies, IReadOnlyList<ArenaPlayer> players, int neutralLimit, ulong nextId)
-        {
-            var visible = new HashSet<ulong>();
-            ulong previous = 0;
-            foreach (var body in bodies)
-            {
-                JsonData.Require(body.Id > previous && body.Id < nextId && body.Dynamic == (body.Id > ArenaRules.SceneryBodies),
-                    "InvalidState", "$.state.bodies");
-                visible.Add(body.Id);
-                previous = body.Id;
-            }
-            JsonData.Require(Enumerable.Range(1, ArenaRules.SceneryBodies).All(id => visible.Contains((ulong)id)),
-                "InvalidState", "$.state.bodies");
-            var removed = new List<ulong>();
-            foreach (var item in ProtocolJson.Array(value.GetProperty("removed"), "$.state.removed"))
-            {
-                ulong id = ProtocolJson.UInt64(item, "$.state.removed[]");
-                JsonData.Require(id > ArenaRules.SceneryBodies && visible.Remove(id), "InvalidState", "$.state.removed");
-                removed.Add(id);
-            }
-            var added = new List<BodyDefinition>();
-            foreach (var item in ProtocolJson.Array(value.GetProperty("added"), "$.state.added"))
-            {
-                ProtocolJson.Object(item, "$.body", "id", "shape", "position");
-                ulong id = Unsigned(item, "id");
-                JsonData.Require(id > previous && id < nextId, "InvalidState", "$.state.added");
-                previous = id;
-                var shape = Shape(item.GetProperty("shape"));
-                var position = Vector(item.GetProperty("position"));
-                bool player = players.Any(p => p.BodyId == id);
-                JsonData.Require(!player || shape == ShapeKind.Sphere, "InvalidState", "$.state.added");
-                var body = player ? ArenaSimulation.PlayerBall(id, position) : ArenaSimulation.NeutralBody(id, shape, position);
-                visible.Add(id);
-                added.Add(body);
-            }
-            var livingIds = players.Where(p => p.Lives > 0).Select(p => p.BodyId).ToArray();
-            JsonData.Require(livingIds.Distinct().Count() == livingIds.Length &&
-                livingIds.All(id => id > ArenaRules.SceneryBodies && visible.Contains(id)) &&
-                visible.Count - livingIds.Length - ArenaRules.SceneryBodies <= neutralLimit, "InvalidState", "$.state.players");
-            return (removed.AsReadOnly(), added.AsReadOnly());
         }
 
         internal static void WriteState(Utf8JsonWriter writer, ArenaCheckpoint state)

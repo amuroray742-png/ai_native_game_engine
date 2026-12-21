@@ -17,7 +17,7 @@ PACKAGES = ("com.ainative.unitycore", "com.ainative.unitycore.network")
 BUILDER = "AiNative.NetworkDemo.Editor.NetworkPlayerBuilder."
 
 
-def verify(output):
+def verify(output, *, editor_only=False):
     cli = shutil.which("unity")
     if not cli:
         raise RuntimeError("Unity CLI is required")
@@ -48,7 +48,7 @@ def verify(output):
                         "--log-file", log, "--", "-executeMethod", method])
             check_log(log)
             read_unity_version(log, version)
-            for mode, test_filter, minimum in (("PlayMode", suite, 34),
+            for mode, test_filter, minimum in (("PlayMode", suite, 35),
                     ("EditMode", "AiNative.UnityCore.Network.Tests.NetworkPlayCycleTests", 1)):
                 label = mode + "-" + reload
                 xml = output / (label + ".xml")
@@ -61,6 +61,12 @@ def verify(output):
                 read_unity_version(log, version)
         if any(tests[i]["tests"] != tests[i + 2]["tests"] for i in (0, 1)):
             raise RuntimeError("Editor test sets differ between Domain Reload settings")
+
+        if editor_only:
+            if source != fingerprint_project(ROOT, PROJECT, PACKAGES):
+                raise RuntimeError("Source changed during verification, run a fresh snapshot")
+            write_json(output / "summary.json", dict(unity=version, editor=tests, player="not run", ports=ports))
+            return
 
         exe = workspace / "NetworkPlayer/NetworkDemo.exe"
         os.environ["AINATIVE_NETWORK_PLAYER"] = str(exe)
@@ -90,4 +96,6 @@ def verify(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    verify(parser.parse_args().output)
+    parser.add_argument("--editor-only", action="store_true", help="Run both Editor reload modes without building the Windows Player")
+    args = parser.parse_args()
+    verify(args.output, editor_only=args.editor_only)

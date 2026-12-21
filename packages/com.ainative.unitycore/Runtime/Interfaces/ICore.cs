@@ -16,11 +16,13 @@ namespace AiNative.UnityCore.Interfaces
         Logger.Logger Logger { get; }
         ITimeMachine TimeMachine { get; }
 
-        /// <summary>仅停止时注册；OnRegister 失败会撤销本次注册的接口。</summary>
+        /// <summary>仅停止时注册。OnRegister 失败会撤销本次提供和依赖的所有声明。</summary>
         ICore RegisterModule(IModule module);
         ICore RegisterInterface<TService, TModule>(TModule module) where TModule : class, IModule, TService;
+        /// <summary>仅在 OnRegister 声明必需的服务接口。允许提供者后注册，RunAsync 在初始化前统一校验。</summary>
+        ICore RequireModule<TService>() where TService : class;
 
-        /// <summary>仅用于装配与 AfterInitialize 依赖绑定。缺失接口立即失败。</summary>
+        /// <summary>应用装配可查询接口。模块仅在 AfterInitialize 绑定已声明的依赖。</summary>
         T GetModule<T>() where T : class;
         ICore OnModulesInitException(Action<string, UniCoreException> callback);
         ICore OnModulesStartException(Action<string, UniCoreException> callback);

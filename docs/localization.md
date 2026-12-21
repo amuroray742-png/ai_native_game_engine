@@ -4,6 +4,12 @@ GridGame 和 PhysicsSandbox 的主菜单右上角显示下一种语言的名称�
 
 在 [Unity 管理窗口](localization-editor.md)编辑和试调，用[翻译工具](localization-agent.md)检查术语、生成候选并审核。设计取舍见[本地化工具设计](localization-proposal.md)与[交付计划](localization-review.md#交付顺序)。
 
+## 应用生命周期与档案
+
+[GameLanguage](../packages/com.ainative.unity.localization/Runtime/GameLanguage.cs) 可以独立创建并由游戏释放。省略 `profileId` 会继续使用原有游戏偏好。按玩家隔离时，构造时传入稳定的非空档案 ID。更换档案前先释放旧实例。旧语言实例不再保存选择，也不再向剩余监听者派发变化。
+
+需要统一启停时，在游戏程序集另引用 `AiNative.UnityCore.Localization`，注册 `new LanguageModule(() => new GameLanguage(gameId, profileId: activeProfile))`。依赖者声明 `RequireModule<IGameLanguage>()` 并在绑定阶段取回接口，使用其 `Current`。每轮要求工厂创建新实例，关闭时模块负责释放。仅在安装 UnityCore 时编译[语言模块](../packages/com.ainative.unity.localization/Runtime/UnityCore/LanguageModule.cs)。基础本地化程序集不依赖 UnityCore。已有独立托管的应用无需重复注册。
+
 ## 策划改文案
 
 | 游戏 | 编辑源 | 结构 | 刷新命令 |

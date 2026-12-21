@@ -10,5 +10,6 @@
     <Compile Include="../../templates/features/save/Unity/Assets/PlayerSave/ScoreProgress.cs" Link="ScoreProgress.cs" />
     <Compile Include="../../templates/features/save/Unity/Assets/PlayerSave/Editor/ScoreRecipe.cs" Link="ScoreRecipe.cs" />
     <Compile Include="../../templates/singleplayer/Unity/Assets/Game/Rules/Score*.cs" />
+    <Compile Include="../../templates/singleplayer/Unity/Assets/Game/Hosting/ScoreModule.cs" />
   </ItemGroup>
 </Project>

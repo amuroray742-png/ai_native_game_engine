@@ -50,7 +50,7 @@ namespace AiNative.Examples.GridGame.Play
 
         internal void Navigate(string scene)
         {
-            if (_navigation != null && !_navigation.isDone) { return; }
+            if (_switchingPlayer || (_navigation != null && !_navigation.isDone)) { return; }
             _navigation = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
         }
 
@@ -96,6 +96,8 @@ namespace AiNative.Examples.GridGame.Play
                 app.Initialize();
                 DontDestroyOnLoad(root);
                 root.SetActive(true);
+                // 开档会检查宿主是否仍处于活动状态，需在根节点激活后启动。
+                app._operation = app.StartAsync().AsTask();
                 return app;
             }
             catch
@@ -111,7 +113,7 @@ namespace AiNative.Examples.GridGame.Play
             var input = new GameObject("Grid UI EventSystem");
             input.transform.SetParent(transform, false);
             Events = input.AddComponent<EventSystem>();
-            Controls = new GameInput(Events, GameActions.All, "GridGame");
+            Controls = new GameInput(Events, GameActions.All, PreferenceId);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             Controls.Tick = () => _windowOwner is GridRemotePanel panel ?
                 panel.GetComponent<GridRemoteController>().Session?.Tick : _current?.Frame?.Tick;
@@ -130,12 +132,7 @@ namespace AiNative.Examples.GridGame.Play
             UI = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(900, 650)), Events);
             UI.Register(new UIWindowDefinition<GridHud>(HudAddress, UIRole.Hud,
                 (view, assets) => new GridHudPresenter(view, _presenterModel, this)));
-            string languageId = "GridGame";
-#if AINATIVE_ACCEPTANCE
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-languageProbe") >= 0)
-            { languageId = "GridGame.Acceptance"; }
-#endif
-            Language = new GameLanguage(languageId);
+            Language = new GameLanguage(PreferenceId);
             _originalLanguage = Language.Current;
             _originalBindings = Controls.Profiles.Save();
             UI.Register(new UIWindowDefinition<GridMenu>("Assets/UI/GridMenu", UIRole.Page,
@@ -149,7 +146,6 @@ namespace AiNative.Examples.GridGame.Play
             core.RegisterModule(Assets).RegisterModule(Configs).RegisterModule(UI).RegisterModule(network);
             Messages = network;
             Core = core;
-            _operation = StartAsync().AsTask();
         }
 
         private async UniTask StartAsync()

@@ -9,10 +9,10 @@ import sys
 import xml.etree.ElementTree as ET
 
 from game_features import (FEATURES, install_features, merge_unity_packages, read_json,
-                           update_play_assembly, upgrade_physics_runner)
+                           update_play_assembly)
 from game_files import Changes, exclusive
 from new_game import ROOT, create, git
-from prepare_game import stage_dependencies
+from prepare_game import record_installation, stage_dependencies
 
 
 def installed_features(root, *, upgrading=False):
@@ -51,8 +51,6 @@ def configure(root, requested):
                 stage_entry(changes)
             install_features(changes, additions)
         features = current | additions
-        if "physics" in current:
-            upgrade_physics_runner(changes)
         merge_unity_packages(changes, multiplayer="multiplayer" in features, save="save" in features)
         update_play_assembly(changes, additions)
         if "localization" in features:
@@ -63,11 +61,13 @@ def configure(root, requested):
             state = read_json(root, "game.json") if (root / "game.json").exists() else {"formatVersion": 1}
             state["features"] = sorted(features)
             changes.json("game.json", state)
-        def build_config():
+        def finish_installation():
             if (root / "Config/schema.json").exists():
                 import game_config
-                game_config.main(root, ["build"])
-        changes.apply(after_write=build_config)
+                game_config.main(root, ["build"], after_build=lambda: record_installation(root, features))
+            else:
+                record_installation(root, features)
+        changes.apply(after_write=finish_installation)
     print(f"Dependencies ready (features: {', '.join(sorted(features)) or 'none'})")
     for name in sorted(additions):
         print(f"Integration guide: docs/{name}.md")

@@ -16,6 +16,65 @@ namespace AiNative.Examples.GridGame.PlayTests
     public sealed class GridMenuTests
     {
         [UnityTest]
+        public IEnumerator MenuStartsWithTheDefaultProfileInstalled()
+        {
+            yield return SceneManager.LoadSceneAsync("GridGame");
+            yield return GridSmokeInput.Window<GridMenu>().ToCoroutine();
+            var app = Object.FindFirstObjectByType<GridUiApplication>();
+            Assert.AreEqual("default", app.Player?.Image.ProfileId);
+            Assert.NotNull(app.Language.RememberLanguage);
+            Assert.NotNull(app.Controls.RememberBindings);
+        }
+
+        [UnityTest]
+        public IEnumerator ProfileSwitchBlocksNavigationUntilPreferencesAreInstalled()
+        {
+            yield return SceneManager.LoadSceneAsync("GridGame");
+            yield return GridSmokeInput.Window<GridMenu>().ToCoroutine();
+            var app = Object.FindFirstObjectByType<GridUiApplication>();
+            var switching = app.SwitchPlayerAsync("navigation");
+            app.Navigate("GridGameSingle");
+            yield return new WaitUntil(() => switching.IsCompleted);
+            yield return null;
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, switching.Result);
+            Assert.AreEqual("GridGame", SceneManager.GetActiveScene().name);
+            var restore = app.SwitchPlayerAsync("default");
+            yield return new WaitUntil(() => restore.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, restore.Result);
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchingProfilesRetiresOldPreferenceCallbacks() => UniTask.ToCoroutine(async () =>
+        {
+            await SceneManager.LoadSceneAsync("GridGame");
+            await GridSmokeInput.Window<GridMenu>();
+            var app = Object.FindFirstObjectByType<GridUiApplication>();
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("alpha"));
+            Assert.IsTrue(app.Language.Select("en", remember: true));
+            var bindings = app.Controls.Profiles;
+            bindings.Rebind("cancel.key", "F6");
+            app.Controls.ApplyEdit(bindings);
+            app.Controls.SavePreferences();
+            var oldLanguage = app.Language.RememberLanguage;
+            var oldBindings = app.Controls.RememberBindings;
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("beta"));
+            Assert.IsTrue(app.Language.Select("zh-CN", remember: true));
+            var second = app.Controls.Profiles;
+            second.Rebind("cancel.key", "F7");
+            app.Controls.ApplyEdit(second);
+            app.Controls.SavePreferences();
+            oldLanguage!("en");
+            oldBindings!(bindings.Save());
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("alpha"));
+            Assert.AreEqual("en", app.Language.Current);
+            Assert.AreEqual(JsonUtility.ToJson(bindings.Save()), JsonUtility.ToJson(app.Controls.Profiles.Save()));
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("beta"));
+            Assert.AreEqual("zh-CN", app.Language.Current);
+            Assert.AreEqual(JsonUtility.ToJson(second.Save()), JsonUtility.ToJson(app.Controls.Profiles.Save()));
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, await app.SwitchPlayerAsync("default"));
+        });
+
+        [UnityTest]
         public IEnumerator LanguageSwitchRefreshesVisibleTextAndPreservesTheMatch() => SwitchLanguage().ToCoroutine();
 
         private static async UniTask SwitchLanguage()

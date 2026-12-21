@@ -4,9 +4,13 @@ import json
 import math
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+
+
+from check_unity_references import forbidden_player_dll
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,39 +25,78 @@ def revision(folder):
     return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=folder, text=True).strip()
 
 
-def player_report(project):
-    archived = (project / "framework.txt").is_file()
-    folder = project if archived else project / "TestResults"
-    cases = ET.parse(folder / "editor.xml").findall(".//test-case")
-    if not {"LaunchWithReload", "LaunchWithoutReload"} <= {c.get("name") for c in cases if c.get("result") == "Passed"}:
-        raise ValueError("Missing Editor launch evidence")
-    for build in ("ordinary", "acceptance"):
-        inventory = (folder / build / "assemblies.txt").read_text().splitlines()
-        if "AiNative.Save.dll" not in inventory or any(n.endswith((".Tools.dll", ".Editor.dll")) for n in inventory if "Save" in n):
-            raise ValueError("Player assembly isolation")
-    for phase in ("upgrade", "restart", "timing"):
-        text = (folder / f"{phase}.log").read_text(errors="replace")
-        if "SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text:
-            raise ValueError("Missing Player evidence for " + phase)
-    timing = json.loads((folder / "timing.json").read_bytes())
+def check_editor(path):
+    root = ET.parse(path)
+    cases = root.findall(".//test-case")
+    expected = {"SaveEditorProbe.LaunchWithReload", "SaveEditorProbe.LaunchWithoutReload"}
+    passed = [case.get("fullname") for case in cases if case.get("result") == "Passed"]
+    if (not all(passed.count(name) == 1 for name in expected)
+            or any(case.get("result") != "Passed" for case in cases)
+            or root.getroot().get("result", "Passed") != "Passed"):
+        raise ValueError("Missing or failed Editor launch evidence")
+
+
+def check_inventory(inventory):
+    required = {"AiNative.Save.dll", "AiNative.Save.Storage.dll", "AiNative.UnityCore.Save.dll", "Game.PlayerSave.dll"}
+    if not required.issubset(inventory) or any(forbidden_player_dll(name) for name in inventory):
+        raise ValueError("Player assembly isolation")
+
+
+def check_phase(path, phase):
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    markers = [line for line in lines if line.startswith("SAVE_")]
+    if not markers or markers[0] != "SAVE_CODEC_OK" or markers[-1] != "SAVE_OK " + phase:
+        raise ValueError("Missing or conflicting Player evidence for " + phase)
+    metrics = markers[1:-1]
+    if phase != "timing":
+        if metrics:
+            raise ValueError("Unexpected Player evidence for " + phase)
+        return []
+    if len(metrics) != 2 or any(not line.startswith("SAVE_PERF ") for line in metrics):
+        raise ValueError("Missing timing samples")
+    timing = [json.loads(line.removeprefix("SAVE_PERF ")) for line in metrics]
+    validate_timing(timing)
+    return timing
+
+
+def validate_timing(timing):
     if not isinstance(timing, list) or any(not isinstance(item, dict) for item in timing):
         raise ValueError("Expected timing rows")
-    if [item["mode"] for item in timing] != ["full", "incremental"] or any(item["samples"] != 200 for item in timing):
+    if [item.get("mode") for item in timing] != ["full", "incremental"] or any(
+            type(item.get("samples")) is not int or item["samples"] != 200 for item in timing):
         raise ValueError("Invalid timings")
     for item in timing:
         for key in ("captureMs", "endToEndMs", "applyMs", "captureAllocationBytes"):
-            values = item[key]
+            values = item.get(key)
             if (not isinstance(values, list) or len(values) != 3 or
                     any(type(x) not in (float, int) or not math.isfinite(x) for x in values) or sorted(values) != values):
                 raise ValueError("Invalid percentiles for " + key)
-            if key == "captureAllocationBytes" and values[0] <= 0:
-                item[key] = None
-            elif values[0] < 0:
+            if key != "captureAllocationBytes" and values[0] < 0:
                 raise ValueError("Negative timing")
         for key in ("queueDepth", "writeBytes", "sampledManagedPeakBytes"):
-            if type(item[key]) is not int or item[key] < 0 or (key == "writeBytes" and not item[key]):
+            if type(item.get(key)) is not int or item[key] < 0 or (key == "writeBytes" and not item[key]):
                 raise ValueError("Invalid counter " + key)
+
+
+def player_report(project):
+    archived = (project / "framework.txt").is_file()
+    folder = project if archived else project / "TestResults"
+    check_editor(folder / "editor.xml")
+    for build in ("ordinary", "acceptance"):
+        check_inventory((folder / build / "assemblies.txt").read_text().splitlines())
+    for phase in ("upgrade", "restart"):
+        check_phase(folder / f"{phase}.log", phase)
+    measured = check_phase(folder / "timing.log", "timing")
+    timing = json.loads((folder / "timing.json").read_bytes())
+    if timing != measured:
+        raise ValueError("Timing report does not match the Player log")
+    validate_timing(timing)
+    for item in timing:
+        if item["captureAllocationBytes"][0] <= 0:
+            item["captureAllocationBytes"] = None
     sha = (project / "framework.txt").read_text().strip() if archived else revision(project / "Framework")
+    if not re.fullmatch("[0-9a-f]{40}", sha):
+        raise ValueError("Missing framework revision")
     return {"revision": sha, "modes": ["reload-on", "reload-off"],
             "builds": ["ordinary", "acceptance"], "timing": timing}
 
@@ -84,7 +127,7 @@ def run(args):
                    "--logger", "trx", "--results-directory", str(output / "unit")]
         if args.level == "Quick":
             command += ["--filter", "FullyQualifiedName!~StorageTests"]
-            report["skipped"].append("File store and process termination tests require Full")
+            report["skipped"].append("StorageTests including process termination require Full")
         check("unit", command)
         trx = list((output / "unit").glob("*.trx"))
         tests = [case for path in trx for case in ET.parse(path).findall(".//{*}UnitTestResult")]

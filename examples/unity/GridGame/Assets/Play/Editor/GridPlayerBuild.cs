@@ -11,6 +11,10 @@ namespace AiNative.Examples.GridGame.Play.Editor
         public static void RemoteIl2Cpp() => Build(ScriptingImplementation.IL2CPP);
         public static void MacIl2Cpp() => Build(ScriptingImplementation.IL2CPP, BuildTarget.StandaloneOSX);
 
+        public static void MacRelease() => StandaloneAcceptanceBuild.Build(
+            new[] { "Assets/Scenes/GridGame.unity", "Assets/Scenes/GridGameSingle.unity", "Assets/Scenes/GridGameRemote.unity" },
+            ScriptingImplementation.IL2CPP, BuildTarget.StandaloneOSX, acceptance: false);
+
         public static void RunRemoteEditor()
         {
             EditorSceneManager.OpenScene("Assets/Scenes/GridGame.unity");

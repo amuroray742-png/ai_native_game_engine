@@ -1,8 +1,12 @@
 # GridGame
 
-使用 Unity 6000.3.23f1、URP 17.3.0、3D Forward。入口为 `Assets/Scenes/GridGame.unity`。打开该场景并按 Play，或直接启动打包后的游戏，在主菜单选择「单机游戏」或「联机游戏」。单机可以离线玩，在棋盘上点己方棋子移动或攻击，点「返回菜单」可切换模式。单机分出胜负后，棋盘显示结果 3 秒，然后自动回到主菜单。正交相机、SpriteRenderer、排序层和运行时棋子纹理保持原有行为；GridBoard 显式接收 `Assets/Rendering/GridSprite.mat`，支持纹理、顶点色与透明混合。
+使用 Unity 6000.3.31f1、URP 17.3.0、3D Forward。入口为 `Assets/Scenes/GridGame.unity`。打开该场景并按 Play，或直接启动打包后的游戏，在主菜单选择「单机游戏」或「联机游戏」。单机可以离线玩，在棋盘上点己方棋子移动或攻击，点「返回菜单」可切换模式。单机分出胜负后，棋盘显示结果 3 秒，然后自动回到主菜单。正交相机、SpriteRenderer、排序层和运行时棋子纹理保持原有行为；GridBoard 显式接收 `Assets/Rendering/GridSprite.mat`，支持纹理、顶点色与透明混合。
 
 `python scripts/unity_grid.py prepare` 准备托管插件；`python scripts/unity_grid.py verify --output TestResults/grid-new` 在独立工程验证快慢表现、双 Domain Reload、重入及 CLI 权威轨迹。输出目录不得已存在，隔离工程位置记录在 `workspace.txt`。
+
+验证命令也会编译当前桌面目标的普通与验收两组 Player 脚本。查看 `player-scripts.log` 核对程序集和启动参数。普通 Player 无论是否带 `-runTests`、`-languageProbe` 都打开 `saves/grid-game/profile-default`。`AINATIVE_ACCEPTANCE` 使用 `grid-game-acceptance` 和 `GridGame.Acceptance` 偏好。只有验收语言探针可跳过默认档案。macOS 普通 IL2CPP 构建入口为 `AiNative.Examples.GridGame.Play.Editor.GridPlayerBuild.MacRelease`，用 `-playerOutput` 指定新的 `.app` 路径，先按下文构建本平台的 UI 资源。
+
+主菜单切换档案时需等 `SwitchPlayerAsync` 返回，再进入对局。`SaveTurnAsync` 只保存已稳定的正式回合。`LoadTurnAsync` 返回 `GridTurnLoad`，先看 `Installed`，再看 `ContinueStatus`。若已进入棋盘但续玩位置未更新，保留该结果并调用 `RetryContinueAsync()`，避免再次安装。详见[续玩与未知提交](../../../docs/save.md#08-gridgame-回合与偏好)。
 
 单机和联机都支持鼠标和触屏。按下与抬起均属于棋盘、且没有拖动或取消时才处理点击。动画期间的操作不会延迟到下一回合。改键、手柄导航和新游戏接入见 [Input 指南](../../../docs/input.md#棋盘接入)。
 
@@ -24,7 +28,7 @@
 
 ## 在 Mac 上打包和测试
 
-在 Apple Silicon Mac 上安装 Unity 6000.3.23f1（含 Mac IL2CPP）、Xcode、.NET SDK 10.0.202、Python 3 和 OpenSSL。仓库根目录执行以下命令，使用新的 run-id。脚本创建隔离的 Unity 工程，部署 macOS 资源包，并生成使用 Metal 的 arm64 应用。
+在 Apple Silicon Mac 上安装 Unity 6000.3.31f1（含 Mac IL2CPP）、Xcode、.NET SDK 10.0.202、Python 3 和 OpenSSL。仓库根目录执行以下命令，使用新的 run-id。脚本创建隔离的 Unity 工程，部署 macOS 资源包，并生成使用 Metal 的 arm64 应用。
 
 ```sh
 python3 scripts/server/verify_remote_clients.py --clients macos --run-id mac-duel-01

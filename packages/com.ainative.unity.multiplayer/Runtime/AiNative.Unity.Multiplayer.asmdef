@@ -3,5 +3,12 @@
   "references": [
     "AiNative.UnityCore.Network",
     "UniTask"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "AiNative.Multiplayer.Protocol.dll",
+    "Google.Protobuf.dll",
+    "AiNative.Hosting.dll",
+    "System.Text.Json.dll"
   ]
 }

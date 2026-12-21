@@ -21,7 +21,14 @@ namespace AiNative.Examples.PhysicsPlay
 
     public sealed class SandboxApplication : MonoBehaviour
     {
-        internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService("physics-sandbox");
+#if AINATIVE_ACCEPTANCE
+        private const string PreferenceId = "PhysicsSandbox.Acceptance";
+        private const string SaveDirectory = "physics-sandbox-acceptance";
+#else
+        private const string PreferenceId = "PhysicsSandbox";
+        private const string SaveDirectory = "physics-sandbox";
+#endif
+        internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService(SaveDirectory);
         private readonly AssetsModule _assets = new AssetsModule();
         private UIModule _ui = null!;
         private AppCore _core = null!;
@@ -61,12 +68,12 @@ namespace AiNative.Examples.PhysicsPlay
         private void Initialize()
         {
             var input = gameObject.AddComponent<EventSystem>();
-            Controls = new GameInput(input, GameActions.All, "PhysicsSandbox");
+            Controls = new GameInput(input, GameActions.All, PreferenceId);
             _ui = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(1000, 510),
                 matchWidthOrHeight: .55f), input);
             _ui.Register(new UIWindowDefinition<SandboxFrontView>("Assets/Presentation/SandboxFrontView", UIRole.Page,
                 (view, _) => new SandboxFrontPresenter(view, _owner!, this)));
-            Language = new GameLanguage("PhysicsSandbox");
+            Language = new GameLanguage(PreferenceId);
             var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
             Messages = network;
             var core = AppCore.Inst;

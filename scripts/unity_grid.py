@@ -12,6 +12,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from input_config import prepare_input
+from unity_plugins import managed_layout, publish_example
 from localization import prepare_localization
 from unity_packages import copy_verification_project, local_packages, verification_workspace
 
@@ -33,42 +34,31 @@ PLUGINS = (*SIMULATION_PLUGINS, "AiNative.Save", "AiNative.Save.Storage", "AiNat
 
 def prepare():
     local_packages(PROJECT)
-    subprocess.run([os.sys.executable, "scripts/game.py", "config", "build"], cwd=ROOT, check=True)
     target = PROJECT / "Assets/Plugins/AiNative"
-    target.mkdir(parents=True, exist_ok=True)
-    expected = {name + ".dll" for name in PLUGINS} | {"AiNative.Input.dll", "AiNative.Localization.dll"}
-    extra = {path.name for path in target.glob("*.dll")} - expected
-    if extra:
-        raise ValueError(f"Unexpected Editor plugins in {target}: {sorted(extra)}")
-    subprocess.run(["dotnet", "restore", str(GRID_WIRE), "--locked-mode"], cwd=ROOT, check=True)
-    with tempfile.TemporaryDirectory() as publish:
-        subprocess.run(["dotnet", "publish", str(GRID_WIRE), "-c", "Release", "--no-restore",
-                        "-o", publish], cwd=ROOT, check=True)
-        subprocess.run(["dotnet", "publish", "src/AiNative.Config", "-p:RestoreLockedMode=true", "-c", "Release",
-                        "-o", publish], cwd=ROOT, check=True)
-        subprocess.run(["dotnet", "publish", "src/AiNative.Save.Storage", "-p:RestoreLockedMode=true", "-c", "Release",
-                        "-o", publish], cwd=ROOT, check=True)
-        subprocess.run(["dotnet", "publish", "src/AiNative.Save.Tools", "-p:RestoreLockedMode=true", "-c", "Release",
-                        "-o", publish], cwd=ROOT, check=True)
-        editor = target / "Editor"
-        editor.mkdir(exist_ok=True)
-        shutil.copyfile(Path(publish) / "AiNative.Save.Tools.dll", editor / "AiNative.Save.Tools.dll")
-        for name in PLUGINS:
-            filename = name + ".dll"
-            source, dest = Path(publish) / filename, target / filename
-            if not dest.exists() or source.read_bytes() != dest.read_bytes():
-                shutil.copyfile(source, dest)
-    prepare_input(PROJECT)
-    prepare_localization(PROJECT, strict=True)
-    # 只清除上一次 Editor 专用准备生成的文件。
-    legacy = PROJECT / "Assets/Editor/Plugins"
-    for filename in expected:
-        for name in (filename, filename + ".meta"):
-            (legacy / name).unlink(missing_ok=True)
-    for directory in (legacy, legacy.parent):
-        if directory.is_dir() and not any(directory.iterdir()):
-            directory.rmdir()
-            directory.with_suffix(".meta").unlink(missing_ok=True)
+    layout = managed_layout(target, (*PLUGINS, "AiNative.Input", "AiNative.Localization", "AiNative.Save.Tools"))
+    with publish_example(PROJECT, layout):
+        subprocess.run([os.sys.executable, "scripts/game.py", "config", "build"], cwd=ROOT, check=True)
+        target.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["dotnet", "restore", str(GRID_WIRE), "--locked-mode"], cwd=ROOT, check=True)
+        with tempfile.TemporaryDirectory() as publish:
+            subprocess.run(["dotnet", "publish", str(GRID_WIRE), "-c", "Release", "--no-restore",
+                            "-o", publish], cwd=ROOT, check=True)
+            subprocess.run(["dotnet", "publish", "src/AiNative.Config", "-p:RestoreLockedMode=true", "-c", "Release",
+                            "-o", publish], cwd=ROOT, check=True)
+            subprocess.run(["dotnet", "publish", "src/AiNative.Save.Storage", "-p:RestoreLockedMode=true", "-c", "Release",
+                            "-o", publish], cwd=ROOT, check=True)
+            subprocess.run(["dotnet", "publish", "src/AiNative.Save.Tools", "-p:RestoreLockedMode=true", "-c", "Release",
+                            "-o", publish], cwd=ROOT, check=True)
+            editor = target / "Editor"
+            editor.mkdir(exist_ok=True)
+            shutil.copyfile(Path(publish) / "AiNative.Save.Tools.dll", editor / "AiNative.Save.Tools.dll")
+            for name in PLUGINS:
+                filename = name + ".dll"
+                source, dest = Path(publish) / filename, target / filename
+                if not dest.exists() or source.read_bytes() != dest.read_bytes():
+                    shutil.copyfile(source, dest)
+        prepare_input(PROJECT)
+        prepare_localization(PROJECT, strict=True)
     for name in ("grid.scenario.json", "grid.commands.json"):
         source = DATA / name
         bundled = PROJECT / "Assets/StreamingAssets" / name
@@ -100,6 +90,16 @@ def run_play_tests(output, gateway_ports=None):
         (output / "ui-content.command.json").write_text(json.dumps({"command": build_command, "exitCode": build.returncode}, indent=2))
         if build.returncode != 0:
             raise RuntimeError(f"UI bundle build failed; see {output / 'ui-content.log'}")
+        if gateway_ports is None:
+            audit = output / "player-scripts.log"
+            subprocess.run(["unity", "run", str(project), "--timeout", "600", "--format", "json",
+                            "--log-file", str(audit), "--no-tail", "--", "-executeMethod",
+                            "AiNative.Examples.GridGame.Play.Editor.GridPlayerAudit.Verify"],
+                           cwd=ROOT, timeout=630, check=True)
+            verified = [line for line in audit.read_text(errors="replace").splitlines()
+                        if line.startswith("Grid profile isolation verified:")]
+            if not all(any(line.endswith("acceptance=" + flag) for line in verified) for flag in ("False", "True")):
+                raise RuntimeError(f"Missing GridGame Player assembly checks in {audit}")
         settings = project / "ProjectSettings/EditorSettings.asset"
         original = settings.read_text(encoding="utf-8")
         for reload in ("on", "off"):
@@ -123,6 +123,13 @@ def run_play_tests(output, gateway_ports=None):
                            env=env, cwd=ROOT, timeout=360, check=True)
             cases = ET.parse(xml).findall(".//test-case")
             required = {"LanguageSwitchRefreshesVisibleTextAndPreservesTheMatch",
+                        "MenuStartsWithTheDefaultProfileInstalled", "ProfileSwitchBlocksNavigationUntilPreferencesAreInstalled",
+                        "PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch",
+                        "LeavingTurnStillAllowsConfirmationOfTheOriginalCommit",
+                        "LoadingIsExclusiveUntilTheFirstContinuationCompletes", "RetryingContinuationCannotRaceAnotherTurn",
+                        "SwitchingProfilesRetiresOldPreferenceCallbacks", "TrialCannotOverwriteTurnAfterRecordingStops",
+                        "InstalledTurnSurvivesFailedContinuation", "UnknownContinuationIsConfirmedWithoutReinstalling",
+                        "InvalidTurnAndExpiredRetryPreserveTheCurrentMatch",
                         "VirtualPointerRespectsHudAndPresentation", "DamageTrialRestoresPositionAndReplaysEachBranch",
                         "BothModesStartFromMenuAndReleaseTheirWindows", "CatalogRequiresMatchingPlayerPlatform",
                         "FastPresentationMatchesActualOperations", "SlowPresentationMatchesActualOperations",
@@ -191,6 +198,7 @@ def verify(output, gateway_ports=None):
                "seed": 42, "accepted": run["accepted"], "rejected": run["rejected"],
                "winner": run["observation"]["winner"], "playTests": play_tests, "comparisons": {}}
     ticks = [cp for cp in run["checkpoints"] if cp["result"]["kind"] == "tick"]
+    summary["plugins"] = json.loads((PROJECT / "artifacts/unity-plugins.json").read_bytes())
     summary["tickHashes"] = {cp["runtime"]["tick"]: cp["stateHash"] for cp in ticks}
     if len(ticks) != 8 or (run["accepted"], run["rejected"], summary["winner"]) != (6, 1, "A"):
         raise RuntimeError("CLI did not complete the expected match")

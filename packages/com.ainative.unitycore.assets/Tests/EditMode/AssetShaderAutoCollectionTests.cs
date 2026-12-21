@@ -119,6 +119,60 @@ namespace AiNative.UnityCore.Assets.Editor.Tests
             Assert.IsTrue(report.Notes.Any(x => x.Contains("Rejected recording") && x.Contains("PROBE_GREEN")));
         }
 
+        [Test]
+        public void TargetContextCompletesCandidatesWithoutEditingTheRecording()
+        {
+            var old = new ShaderVariantCollection();
+            old.Add(Variant());
+            AssetDatabase.CreateAsset(old, Root + "/Original.shadervariants");
+            _settings.RuntimeCollections = new[] { old };
+            _settings.KeywordContexts = new[] { GreenContext() };
+            string path = Root + "/Target.shadervariants";
+            var merged = AssetShaderAutoCollection.Generate(_groups, path);
+            Assert.IsTrue(merged.Contains(Variant("PROBE_GREEN")));
+            Assert.IsFalse(merged.Contains(Variant()));
+            Assert.IsTrue(old.Contains(Variant()));
+            Assert.IsFalse(old.Contains(Variant("PROBE_GREEN")));
+            var report = JsonUtility.FromJson<AssetShaderGenerationReport>(File.ReadAllText(path + ".generation.json"));
+            Assert.AreEqual(1, report.MaterialCompletions);
+            Assert.AreEqual(1, report.RecordedCompletions);
+            Assert.IsTrue(report.Notes.Any(x => x.Contains("Original.shadervariants") && x.Contains("[] -> [PROBE_GREEN]")));
+            Assert.IsTrue(report.Notes.Any(x => x.Contains("Material.mat") && x.Contains("[] -> [PROBE_GREEN]")));
+            Assert.AreEqual(1, merged.variantCount);
+        }
+
+        [Test]
+        public void CompletedCandidateStillChecksExclusions()
+        {
+            _settings.KeywordContexts = new[] { GreenContext() };
+            _settings.Exclusions = new[] { new AssetShaderExclusion { Shader = _shader,
+                RequiredKeywords = new[] { "PROBE_GREEN" } } };
+            string path = Root + "/Excluded.shadervariants";
+            Assert.AreEqual("CollectedShaderExcluded", Assert.Throws<AssetException>(() =>
+                AssetShaderAutoCollection.Generate(_groups, path)).Code);
+            Assert.IsFalse(File.Exists(path));
+        }
+
+        [Test]
+        public void TargetContextCannotRewriteAnExplicitRequirement()
+        {
+            _settings.KeywordContexts = new[] { GreenContext() };
+            _settings.RequiredVariants = new[] { new AssetShaderVariant
+            {
+                Shader = _shader, PassType = PassType.ScriptableRenderPipelineDefaultUnlit
+            } };
+            string path = Root + "/Explicit.shadervariants";
+            Assert.AreEqual("ShaderContextConflict", Assert.Throws<AssetException>(() =>
+                AssetShaderAutoCollection.Generate(_groups, path)).Code);
+            Assert.IsFalse(File.Exists(path));
+        }
+
+        private AssetShaderKeywordContext GreenContext() => new AssetShaderKeywordContext
+        {
+            Shader = _shader, PassType = PassType.ScriptableRenderPipelineDefaultUnlit,
+            Keywords = new[] { "PROBE_GREEN" }
+        };
+
         private ShaderVariantCollection.ShaderVariant Variant(params string[] keywords)
             => new ShaderVariantCollection.ShaderVariant(_shader, PassType.ScriptableRenderPipelineDefaultUnlit, keywords);
     }

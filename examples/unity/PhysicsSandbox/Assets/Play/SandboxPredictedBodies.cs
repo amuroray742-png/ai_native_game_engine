@@ -111,7 +111,7 @@ namespace AiNative.Examples.PhysicsPlay
             if (_localBody == 0) { return; }
             _stickX = command.StickX;
             _stickZ = command.StickZ;
-            if ((command.Buttons & SandboxInputFrame.JumpMask) != 0 && command.TargetTick >= _nextJumpTick)
+            if ((command.Buttons & SandboxInputFrame.JumpMask) != 0 && ArenaRules.JumpReady(command.TargetTick, _nextJumpTick))
             {
                 World.ApplyImpulse(_localBody, ArenaRules.JumpImpulse);
                 LastPredictedJump = _tick + 1;

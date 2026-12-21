@@ -221,6 +221,27 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
         [UnityTest]
+        public IEnumerator RemoteJumpUsesTheActualTargetIncludingInputLead()
+        {
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link, inputSlackSteps: 4);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.CreateRoomAsync().ToCoroutine();
+            var world = ArenaFrame();
+            world.Players[0].NextJumpTick = 301;
+            link.Snapshot(world.ToByteString(), ByteString.Empty, 297, 0, true);
+            Assert.NotNull(client.PredictThrough(300));
+            Assert.AreEqual(301, client.ArenaInputTarget);
+            Assert.AreEqual(0, client.JumpCooldownSeconds);
+            client.PressButton(Action.Jump);
+            client.PollHeldButtons();
+            var sent = SandboxWire.ReadCommand(link.Requests.Single(r => r.SubmitCommand != null).SubmitCommand.Command);
+            Assert.AreEqual(301, sent.TargetTick);
+            Assert.IsTrue(SandboxInputFrame.Has(sent, Action.Jump));
+        }
+
+        [UnityTest]
         public IEnumerator RejectedPipelinedWriteDrainsRepliesAndRecoversTheServersSequence()
         {
             var link = new Link();
@@ -334,6 +355,35 @@ namespace AiNative.Examples.PhysicsPlayTests
             Reply(retry);
             Assert.False(client.LatencyProbeTimedOut);
             Assert.NotNull(client.RoundTripMilliseconds);
+        }
+
+        [UnityTest]
+        public IEnumerator JumpButtonUnlocksWhenPredictionReservesThePreviousStep()
+        {
+            yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return new WaitUntil(() => UnityEngine.Object.FindFirstObjectByType<SandboxFrontView>() != null);
+            var view = UnityEngine.Object.FindFirstObjectByType<SandboxFrontView>();
+            var front = UnityEngine.Object.FindFirstObjectByType<SandboxFrontend>();
+            var link = new Link();
+            front.Online(link);
+            try
+            {
+                var client = front.Session;
+                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+                link.Hello();
+                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+                var world = ArenaFrame();
+                world.Players[0].NextJumpTick = 301;
+                link.Snapshot(world.ToByteString(), ByteString.Empty, 297, 0, true);
+                Assert.IsFalse(view.arenaJump.interactable);
+                Assert.NotNull(client.PredictThrough(300));
+                front.Update();
+                Assert.AreEqual(301, client.ArenaInputTarget);
+                Assert.IsTrue(view.arenaJump.interactable);
+            }
+            finally { front.enabled = false; }
+            var app = UnityEngine.Object.FindFirstObjectByType<SandboxApplication>();
+            yield return new WaitUntil(() => app.Idle);
         }
 
         [UnityTest]

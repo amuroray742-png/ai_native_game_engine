@@ -4,23 +4,22 @@ using AiNative.Core;
 using AiNative.GridGame.Hosting;
 using AiNative.GridGame.Multiplayer.Protocol;
 using AiNative.Server.Diagnostics;
-using AiNative.Server.Protocol.Messages;
 using AiNative.Server.Rooms;
 using Google.Protobuf;
 
 namespace AiNative.GridGame.Server
 {
     /// <summary>只在 DedicatedThreadActor 的线程访问，包括创建、编码公开观察与释放。</summary>
-    internal sealed class GridGameRoomState : PlayerRoomState
+    internal sealed class GridGameRoomState : TurnRoomGame
     {
         private readonly Func<GridHost> _createHost;
         private readonly GridRoomTrace? _trace;
         private readonly JsonElement _configuration;
         private GridHost? _host;
 
-        internal GridGameRoomState(PlayerRoom room, RoomRoute route, ByteString board, Func<GridHost> createHost,
-            TimeProvider clock, GridRoomTrace? trace, JsonElement configuration)
-            : base(room, route, board, clock)
+        internal GridGameRoomState(ByteString board, Func<GridHost> createHost,
+            GridRoomTrace? trace, JsonElement configuration)
+            : base(board)
         {
             _createHost = createHost;
             _trace = trace;
@@ -34,18 +33,18 @@ namespace AiNative.GridGame.Server
                 _host = _createHost();
                 if (_host.Tick != 0 || _host.Submitted != 0 || _host.Processed != 0 || _host.Pending != 0)
                 {
-                    Terminate("SimulationFaulted", faulted: true);
+                    Fail("SimulationFaulted");
                     return null;
                 }
             }
-            catch { Terminate("SimulationFaulted", faulted: true); return null; }
+            catch { Fail("SimulationFaulted"); return null; }
             try
             {
                 var observation = GridWire.EncodeObservation(_host.CaptureObservation().State);
                 _trace?.Start(_configuration, _host);
                 return observation;
             }
-            catch { Terminate("ResultEncodingFailed", faulted: true); return null; }
+            catch { Fail("ResultEncodingFailed"); return null; }
         }
 
         protected override void DisposeGame() => _host?.Dispose();
@@ -54,7 +53,7 @@ namespace AiNative.GridGame.Server
         protected override void FinishTrace(bool faulted) => _trace?.Finish(faulted);
         protected override void PublishTrace(string? failure) => _trace?.Publish(failure);
 
-        protected override RoomCommandReply Apply(RoomInput input, int seat, Action<RoomCommandReply> complete)
+        protected override RoomCommandReply Apply(RoomInput input, int seat)
         {
             var request = (GridRoomRequest)input;
             if (request.Prepare(seat == 0 ? Side.A : Side.B) is not GridCommand command)
@@ -63,7 +62,7 @@ namespace AiNative.GridGame.Server
             { return Reject(request, "StaleTick", consumed: true); }
             if (_trace != null && !_trace.CanSubmit())
             {
-                Terminate("RoomOverloaded", faulted: true);
+                Fail("RoomOverloaded");
                 return Reject(request, "RoomLost");
             }
             return Advance(request, command, seat);
@@ -87,20 +86,14 @@ namespace AiNative.GridGame.Server
             }
             catch
             {
-                Terminate("ResultEncodingFailed", faulted: true);
+                Fail("ResultEncodingFailed");
                 throw;
             }
             InputResult input = frame.Inputs[0];
-            if (input.Result.Succeeded)
-            { RecordActivity(); }
-            if (frame.Observation.State.Winner.HasValue)
-            {
-                FinishGame("GameWon");
-            }
-            PublishFrame(frame.Tick, observation);
-            return new RoomCommandReply(request.RequestId, request.RequestSequence,
-                input.Result.Succeeded ? "Ok" : "RuleRejected", true, input.Sequence, Tick,
-                input.Result.Succeeded, input.Result.Error, Revision, events, observation, actorSeat, Status, EndReason);
+            Commit(frame.Tick, observation, input.Result.Succeeded, frame.Observation.State.Winner.HasValue ? "GameWon" : null);
+            return RoomCommandReply.Turn(request, inputSequence: input.Sequence, tick: frame.Tick,
+                ruleError: input.Result.Error, revision: Revision, events: events, observation: observation,
+                actorSeat: actorSeat, endReason: EndReason);
         }
     }
 }

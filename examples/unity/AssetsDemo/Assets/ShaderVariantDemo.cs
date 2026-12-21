@@ -22,10 +22,14 @@ public sealed class ShaderVariantDemo : MonoBehaviour
     private string _status = "Loading bundle content...";
     private bool _ready;
     private bool _green;
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
     private bool _checkingGreen;
+#endif
     private System.Threading.Tasks.Task _closeTask;
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
     private int _missingErrors;
     private string _unexpectedError;
+#endif
     public bool Ready => _ready;
     public bool Green => _green;
     public string Source => _source;
@@ -33,12 +37,14 @@ public sealed class ShaderVariantDemo : MonoBehaviour
     private async UniTaskVoid Start()
     {
         Application.runInBackground = true;
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
         Application.logMessageReceived += ObserveLog;
+#endif
         try
         {
             _source = Path.Combine(Application.streamingAssetsPath, "AiNativeAssets");
 #if UNITY_EDITOR
-            var groups = UnityEditor.AssetDatabase.LoadAssetAtPath<AiNative.UnityCore.Assets.Editor.AssetGroups>("Assets/ShaderVariantDemo/Groups.asset");
+            var groups = UnityEditor.AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/ShaderVariantDemo/Groups.asset") as IEditorAssetGroups;
             if (groups == null || string.IsNullOrEmpty(groups.LastBuildPath))
             { throw new InvalidOperationException("Build Shader Variant Demo bundles first. There is no AssetDatabase fallback."); }
             _source = Path.GetFullPath(groups.LastBuildPath);
@@ -70,8 +76,10 @@ public sealed class ShaderVariantDemo : MonoBehaviour
             _status += "\nEditor preview: use the strict Windows Player to verify missing variants.";
 #endif
             _controls.Show($"Shader variant demo - content version {ContentVersion}\nBundle source: {_source}\n{_status}", true);
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             string expectation = Argument("-variantExpect");
             if (expectation != null) { await Verify(expectation, token); }
+#endif
         }
         catch (OperationCanceledException) { }
         catch (Exception error)
@@ -80,11 +88,13 @@ public sealed class ShaderVariantDemo : MonoBehaviour
             Debug.LogException(error);
             await CloseAsync();
             ShowResult(error.ToString());
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             if (Argument("-variantResult") != null)
             {
                 WriteResult(false, error.ToString());
                 Application.Quit(1);
             }
+#endif
         }
     }
 
@@ -96,6 +106,7 @@ public sealed class ShaderVariantDemo : MonoBehaviour
         else { _keyword.DisableKeyword("PROBE_GREEN"); }
     }
 
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
     private void ObserveLog(string message, string stack, LogType type)
     {
         if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) { return; }
@@ -162,7 +173,7 @@ public sealed class ShaderVariantDemo : MonoBehaviour
             Destroy(pixels);
         }
     }
-
+#endif
     public UniTask CloseAsync()
     {
         _closeTask ??= CloseOperationAsync().AsTask();
@@ -199,11 +210,14 @@ public sealed class ShaderVariantDemo : MonoBehaviour
     private void OnDestroy()
     {
         _controls?.Disconnect();
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
         Application.logMessageReceived -= ObserveLog;
+#endif
         if (_keyword != null) { Destroy(_keyword); }
         if (_core != null) { _core.CloseAsync().Forget(Debug.LogException); }
     }
 
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
     private static string Argument(string name)
     {
         var args = Environment.GetCommandLineArgs();
@@ -221,4 +235,5 @@ public sealed class ShaderVariantDemo : MonoBehaviour
         if (path != null) { File.WriteAllText(path, JsonUtility.ToJson(new Result { success = success, message = message,
             contentVersion = ContentVersion, source = _source, expectedMissingErrors = _missingErrors }, true)); }
     }
+#endif
 }

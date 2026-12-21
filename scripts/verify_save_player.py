@@ -5,13 +5,13 @@ import shutil
 import subprocess
 import sys
 
+from verify_saves import check_editor, check_inventory, check_phase
+
 
 def audit_player(player, kind):
     backup = player.parent / "Game_BackUpThisFolder_ButDontShipItWithYourGame"
     managed = {p.name for p in (backup / "Managed").glob("*.dll")}
-    if "AiNative.Save.dll" not in managed or managed.intersection({
-            "AiNative.Save.Tools.dll", "AiNative.UnityCore.Save.Editor.dll", "Game.PlayerSave.Editor.dll"}):
-        raise RuntimeError(f"Unexpected {kind} assembly inventory")
+    check_inventory(managed)
     generated = backup / "il2cppOutput"
     if not (generated / "Game.PlayerSave.cpp").is_file():
         raise RuntimeError(f"Missing {kind} IL2CPP evidence")
@@ -46,11 +46,7 @@ def verify(folder):
 def run_checks(folder, output):
     subprocess.run(["unity", "test", str(folder / "Unity"), "--mode", "EditMode", "--timeout", "600",
                     "--output", str(output / "editor.xml"), "--format", "json"], check=True)
-    import xml.etree.ElementTree as ET
-    cases = ET.parse(output / "editor.xml").findall(".//test-case")
-    if not {"LaunchWithReload", "LaunchWithoutReload"}.issubset(
-            {c.get("name") for c in cases if c.get("result") == "Passed"}):
-        raise RuntimeError("Missing Domain Reload evidence")
+    check_editor(output / "editor.xml")
     for kind in ("ordinary", "acceptance"):
         player = output / kind / "Game.exe"
         subprocess.run(["unity", "build", str(folder / "Unity"), "--target", "StandaloneWindows64",
@@ -63,15 +59,9 @@ def run_checks(folder, output):
         log = output / f"{phase}.log"
         subprocess.run([str(player), "-batchmode", "-logFile", str(log)], timeout=660 if phase == "timing" else 100, check=True,
                        env=dict(os.environ, AINATIVE_SAVE_PHASE=phase))
-        text = log.read_text(errors="replace")
-        if "SAVE_OK " + phase not in text or "SAVE_CODEC_OK" not in text:
-            raise RuntimeError(f"Missing success marker in {log}")
+        measurements = check_phase(log, phase)
         if phase == "timing":
             import json
-            measurements = [json.loads(line.removeprefix("SAVE_PERF ")) for line in text.splitlines()
-                            if line.startswith("SAVE_PERF ")]
-            if [r["mode"] for r in measurements] != ["full", "incremental"] or any(r["samples"] != 200 for r in measurements):
-                raise RuntimeError("Missing timing samples")
             (output / "timing.json").write_text(json.dumps(measurements, indent=2) + "\n", encoding="utf-8")
         print("SAVE_OK", phase)
 

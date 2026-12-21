@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from game_native import host_library, valid_native
+from prepare_game import installed_plugins
 from new_game import git
 from unity_packages import local_packages
 
@@ -59,7 +60,7 @@ def record(path, data):
         json.dump(data, out, ensure_ascii=False, indent=2)
 
 
-def doctor(root, features, headless):
+def doctor(root, features, headless, *, player=None):
     required = ["git", "dotnet"]
     if not headless:
         required.append("unity")
@@ -68,6 +69,7 @@ def doctor(root, features, headless):
     checks = {name: shutil.which(name) for name in required}
     checks["sdk"] = subprocess.check_output(["dotnet", "--version"], text=True, cwd=root).strip()
     checks["packages"] = sorted(local_packages(root / "Unity"))
+    checks["plugins"] = installed_plugins(root, features, player=player)
     plugins = root / "Unity/Assets/Plugins/Framework"
     dlls = ["AiNative.Core", "AiNative.Hosting"]
     if "multiplayer" in features:
@@ -105,8 +107,6 @@ def invoke(root, *args):
 def play_tests(root, out, args):
     replay = out / "unity.replay.json"
     compare = args.action == "verify"
-    if compare and not (root / "Unity/Assets/Tests/ReplayPlayTests.cs").is_file():
-        raise ValueError("Unity replay test missing. See Framework/docs/game-tools.md for upgrade steps.")
     env = os.environ.copy()
     if compare:
         env.update(AINATIVE_SCENE=str((root / args.scenario).resolve()), AINATIVE_SEED=str(args.seed),
@@ -130,6 +130,8 @@ def check(root, features, args):
               "features": sorted(features), "platform": platform.platform(), "seed": args.seed,
               "passed": False, "unity": None}
     try:
+        if args.action == "verify" and not args.headless and not (root / "Unity/Assets/Tests/ReplayPlayTests.cs").is_file():
+            raise ValueError("Unity replay test missing. See Framework/docs/game-tools.md for upgrade steps.")
         compile_game(root, features)
         for key in ("scenario", "commands"):
             path = root / getattr(args, key)
@@ -168,6 +170,7 @@ def check(root, features, args):
                     raise ValueError("Restored observation differs")
                 report["replay"] = matched["code"]
             if not args.headless:
+                report["plugins"] = installed_plugins(root, features)
                 report["unity"] = play_tests(root, out, args)
         report["passed"] = True
     finally:
@@ -188,7 +191,7 @@ def build(root, features, args):
     if 'localization' in features:
         from game_localization import validate_prepared
         validate_prepared(root)
-    doctor(root, features, False)
+    doctor(root, features, False, player=args.target)
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     command = ["unity", "build", str(root / "Unity"), "--target", target, "--timeout", "1800",

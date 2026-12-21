@@ -60,7 +60,7 @@ namespace AiNative.Hosting
                 : position.ValueKind == JsonValueKind.Null, "InvalidReplay", "$.operationIndex");
             JsonElement runtime = checkpoint.GetProperty("runtime"), state = checkpoint.GetProperty("state");
             StateCodec.ValidateRuntime(runtime, initial.Module);
-            state = initial.Module.ReadState(initial.Configuration, state, StateCodec.Long(runtime, "processed"));
+            state = StateCodec.ReadGameState(initial.Module, initial.Configuration, state, runtime);
             string hash = StateCodec.Digest(initial.Module, initial.Json.GetProperty("configHash").GetString()!, runtime, state);
             JsonData.Require(hash == ProtocolJson.Hash(checkpoint.GetProperty("stateHash"), "$.stateHash"), "InvalidReplay", "$.stateHash");
             return JsonData.WithProperty(checkpoint, "state", state);

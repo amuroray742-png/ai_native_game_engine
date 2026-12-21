@@ -97,7 +97,7 @@ namespace AiNative.Unity.Input
                 return;
             }
             _device = context.control.device;
-            double time = _session.Now;
+            double time = _session.SampleTime();
             if (_device is Keyboard && _session.TextFocused()) { return; }
             if (_session.Player.History is InputHistory history)
             {

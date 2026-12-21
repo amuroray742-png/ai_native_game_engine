@@ -18,6 +18,61 @@ namespace AiNative.Examples.PhysicsPlayTests
 {
     public sealed class ArenaReplayTests
     {
+#if UNITY_EDITOR
+        [Test]
+        public void TrialCannotExportProgressEvenAfterRecordingStops()
+        {
+            using var match = new LocalArenaMatch(42);
+            var trial = SwitchDrop(match);
+            match.Update(1d / 60, Vector2Int.zero);
+            match.Trials.Verify(trial.Export());
+            bool during = match.CanCapture;
+            match.Trials.End();
+            Assert.IsFalse(during);
+            Assert.IsFalse(match.CanCapture);
+            Assert.Throws<InvalidOperationException>(() => match.Capture());
+            var second = match.Trials.Begin();
+            Assert.AreEqual(1, second.Value);
+            match.Trials.Switch(second.Tick, second.ConfigHash, null);
+            match.Trials.End();
+            Assert.IsFalse(match.CanCapture, "A new trial cannot promote its experimental checkpoint.");
+        }
+
+        private static MatchTrials SwitchDrop(LocalArenaMatch match)
+        {
+            var trial = match.Trials.Begin();
+            match.Trials.Switch(trial.Tick, trial.ConfigHash, trial.WithValue(1));
+            return trial;
+        }
+
+        [Test]
+        public void TrialCanRestoreTheOriginalCheckpointForSaving()
+        {
+            using var match = new LocalArenaMatch(42);
+            byte[] before = match.Capture();
+            var trial = SwitchDrop(match);
+            match.Trials.Switch(trial.Tick, trial.ConfigHash, null);
+            match.Trials.End();
+            CollectionAssert.AreEqual(before, match.Capture());
+        }
+#endif
+
+        [Test]
+        public void LocalJumpUsesTheUpcomingStep()
+        {
+            using var match = new LocalArenaMatch(42);
+            match.Jump();
+            for (int i = 1; i <= 299; i++) { match.Update(1d / 60, Vector2Int.zero); }
+            Assert.AreEqual(301, match.Seats[0].NextJumpTick);
+            match.Jump();
+            Assert.IsTrue(match.CanCapture, "Target 300 is still cooling down.");
+            match.Update(1d / 60, Vector2Int.zero);
+            match.Jump();
+            Assert.IsFalse(match.CanCapture, "Target 301 must queue a jump.");
+            match.Update(1d / 60, Vector2Int.zero);
+            Assert.AreEqual(601, match.Seats[0].NextJumpTick);
+        }
+
         [Test]
         public void StoredMatchRejectsBufferedJumpAndContinuesTheSameTick()
         {
@@ -61,14 +116,25 @@ namespace AiNative.Examples.PhysicsPlayTests
             }
             Assert.AreEqual(350, grouped.State.Tick);
 
-            // 胜负可能在整批的中途确定，后续补步不能把本地终局的 Tick 推过 OutcomeTick。
-            while (!uniform.State.OutcomeTick.HasValue && uniform.State.Tick < 36000)
+            // 冷却首个合法步就能起跳，种子 42 的静止对局可能超过十分钟。上限只防止测试死循环。
+            const int stepLimit = 15 * 60 * ArenaRules.TicksPerSecond;
+            bool jumpedOnReadyStep = false;
+            while (!uniform.State.OutcomeTick.HasValue && uniform.State.Tick < stepLimit)
             {
-                for (int i = 0; i < 4; i++) { uniform.Update(1d / 60, Vector2Int.zero); }
+                for (int i = 0; i < 4; i++)
+                {
+                    long ready = uniform.Seats[1].NextJumpTick;
+                    uniform.Update(1d / 60, Vector2Int.zero);
+                    if (uniform.State.Tick == ready && uniform.Seats[1].NextJumpTick == ready + ArenaRules.JumpCooldownSteps)
+                    { jumpedOnReadyStep = true; }
+                }
                 grouped.Update(4d / 60, Vector2Int.zero);
                 Assert.AreEqual(uniform.State.Tick, grouped.State.Tick);
             }
+            Assert.IsTrue(jumpedOnReadyStep, "Seat 1 should jump on a cooldown boundary in this match.");
+            // 胜负可能在整批的中途确定，后续补步不能把本地终局的 Tick 推过 OutcomeTick。
             Assert.IsTrue(uniform.State.OutcomeTick.HasValue);
+            CollectionAssert.AreEqual(uniform.State.Players, grouped.State.Players);
             Assert.AreEqual(uniform.State.OutcomeTick, grouped.State.Tick);
             Assert.AreEqual(grouped.State.OutcomeTick, grouped.State.Tick);
             Assert.AreEqual(uniform.State.WinnerSeat, grouped.State.WinnerSeat);

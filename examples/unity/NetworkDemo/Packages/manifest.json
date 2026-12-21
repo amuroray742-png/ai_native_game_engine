@@ -16,6 +16,7 @@
     }
   ],
   "testables": [
+    "com.ainative.unitycore",
     "com.ainative.unitycore.network"
   ]
 }

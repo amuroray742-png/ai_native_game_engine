@@ -36,7 +36,7 @@ namespace AiNative.Examples.PhysicsPlay
                 float length = offset.Length();
                 Vector2 heading = length > 0.00001f ? offset / length : Vector2.Zero;
                 SandboxInputFrame.QuantizeStick(heading.X, heading.Y, out int x, out int z);
-                bool jump = nearest < 4 && state.Tick >= player.NextJumpTick;
+                bool jump = nearest < 4 && ArenaRules.JumpReady(state.Tick + 1, player.NextJumpTick);
                 if (jump || x != player.StickX || z != player.StickZ)
                 { commands.Add(new ArenaInput(player.Seat, x, z, jump)); }
             }

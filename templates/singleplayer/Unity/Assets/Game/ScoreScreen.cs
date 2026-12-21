@@ -9,6 +9,12 @@ namespace ClickGame
 {
     public sealed class ScoreScreen : GameSessionView
     {
+        protected override void Start()
+        {
+            SetPlaying(false);
+            GameClient.GameApplication.Open(this);
+        }
+
         [SerializeField] private Button clickButton;
         [SerializeField] private Text scoreLabel;
         private readonly ScoreModule module = new ScoreModule();

@@ -137,6 +137,44 @@ class FeatureTests(unittest.TestCase):
         if cls.supports_physics:
             native_files(ROOT)
 
+    def test_prepare_restores_dll_without_migrating_owned_files(self):
+        if not self.supports_physics:
+            self.skipTest("Desktop Jolt required")
+        from game_upgrade import prepare as upgrade
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp).resolve() / "Physical Game"
+            run(game.parent, sys.executable, str(ROOT / "scripts/game.py"), "create", str(game),
+                "--framework-url", ORIGIN, "--non-interactive", "--physics")
+            templates = Path("templates/features/physics/Runner")
+            for name in ("GamePhysicsLoader.cs", "AiNative.Physics.targets"):
+                old = subprocess.check_output(["git", "show", "2d96cb5:" + (templates / name).as_posix()], cwd=ROOT)
+                (game / "Runner" / name).write_bytes(old.replace(b"\n", b"\r\n"))
+            custom = game / "Unity/Assets/Game/Custom.cs"
+            custom.write_bytes(b"// game-owned\r\n")
+            files = [path for folder in ("Runner", "Rules", "Hosting", "Unity/Assets")
+                     for path in (game / folder).rglob("*")
+                     if path.suffix in {".cs", ".asmdef", ".csproj", ".targets", ".unity"} and
+                     "obj" not in path.parts and "bin" not in path.parts]
+            original = {path: path.read_bytes() for path in files}
+            plugin = game / "Unity/Assets/Plugins/Framework/AiNative.Physics.Jolt.dll"
+            from unity_plugins import manifest_path
+            plugin.unlink()
+            for _ in range(2):
+                run(game, sys.executable, GAME, "prepare")
+                report = json.loads(manifest_path(game / "Unity").read_bytes())
+                restored = next(entry for entry in report["managed"].values() if entry["path"].endswith(plugin.name))
+                self.assertTrue(restored["identity"].startswith("AiNative.Physics.Jolt,"))
+                self.assertEqual(restored["sha256"], hashlib.sha256(plugin.read_bytes()).hexdigest())
+                self.assertEqual([], [str(path.relative_to(game)) for path in files if path.read_bytes() != original[path]])
+            with mock.patch("game_upgrade.subprocess.run", side_effect=subprocess.CalledProcessError(1, "prepare")):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    upgrade(game)
+            self.assertEqual([], [path for path in files if path.read_bytes() != original[path]])
+            upgrade(game)
+            for name in ("GamePhysicsLoader.cs", "AiNative.Physics.targets"):
+                self.assertEqual((ROOT / templates / name).read_bytes(), (game / "Runner" / name).read_bytes())
+            self.assertEqual(custom.read_bytes(), original[custom])
+
     def test_installed_physics_upgrade_respects_custom_loader(self):
         from game_features import upgrade_physics_runner
         with tempfile.TemporaryDirectory() as tmp:
@@ -422,6 +460,10 @@ class FeatureTests(unittest.TestCase):
             self.assertEqual(json.loads((game / "game.json").read_bytes())["features"], selected)
             for path in ("Unity/Assets/Game/ScoreScreen.cs", "Unity/Assets/Tests/ScorePlayTests.cs"):
                 self.assertEqual((game / path).read_bytes(), (game / "Framework/templates/singleplayer" / path).read_bytes())
+            tests = json.loads((game / "Unity/Assets/Tests/ScorePlayTests.asmdef").read_bytes())
+            self.assertIn("Game.Hosting", tests["references"])
+            self.assertIn("AiNative.Hosting.dll", tests["precompiledReferences"])
+            self.assertIn("System.Text.Json.dll", tests["precompiledReferences"])
             self.assertNotEqual(legacy_json, json_dll.read_bytes())
             self.assertEqual(readme, (game / "README.md").read_bytes())
             self.assertEqual(run(game / "Framework", "git", "status", "--porcelain"), "")

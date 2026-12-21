@@ -128,8 +128,7 @@ internal sealed class RealtimeRoomState(PlayerRoom room, RoomRoute route, Func<I
                 }
             }
             long? tick = _closing && error != null ? Tick : game.Tick;
-            complete(new RoomCommandReply(request.RequestId, request.RequestSequence, error ?? "Ok",
-                true, input, tick, error == null, error, Revision));
+            complete(RoomCommandReply.Realtime(request, inputSequence: input, tick: tick, error: error, revision: Revision));
         }
     }
 }

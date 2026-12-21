@@ -1,5 +1,6 @@
 {
   "name": "AiNative.Unity.Multiplayer.Acceptance",
   "references": ["UniTask"],
-  "autoReferenced": false
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_EDITOR || AINATIVE_ACCEPTANCE || ROOM_UI_SMOKE"]
 }

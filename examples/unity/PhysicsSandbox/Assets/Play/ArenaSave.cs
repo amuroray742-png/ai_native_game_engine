@@ -22,7 +22,7 @@ namespace AiNative.Examples.PhysicsPlay
         public async Task<SaveStatus> SaveMatchAsync()
         {
             ProfileSession? session = _app.Saves.Current;
-            if (OnlineMode || Local == null || session == null || _jumpQueued || Devices.Player.Buffer.Pending(GameActions.Jump) != 0 || !Local.CanCapture)
+            if (OnlineMode || Local == null || session == null || HasPendingJump || !Local.CanCapture)
             {
                 return SaveStatus.Busy;
             }

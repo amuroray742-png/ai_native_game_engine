@@ -39,7 +39,7 @@ namespace AiNative.Unity.Input
             {
                 phase = ContactPhase.Cancel;
             }
-            double time = _session.Now;
+            double time = _session.SampleTime();
             var point = new Vec(position.x, position.y);
             PointerTracker tracker = _session.Pointers;
             string? owner = tracker.Owner(id);
@@ -74,7 +74,11 @@ namespace AiNative.Unity.Input
                     { history.Add(new InputRecord { Stage = InputStage.Hit, Time = time, Contact = id, Detail = owner }); }
                 }
             }
-            if (owner == "Scene") { _binding.Set(new PointerSample(id, owner, phase, point, time), _session.Now); }
+            if (owner == "Scene")
+            {
+                // 触点通知可能同步提交其他输入，保留触点原始时间，按最新设备时间入队。
+                _binding.Set(new PointerSample(id, owner, phase, point, time), _session.Now);
+            }
         }
 
         internal void Reset() => _active.Clear();
@@ -88,7 +92,7 @@ namespace AiNative.Unity.Input
             }
             foreach (int id in _removed)
             {
-                _session.Pointers.Cancel(id, _session.Now);
+                _session.Pointers.Cancel(id, _session.SampleTime());
                 _active.Remove(id);
             }
             if (_removed.Count != 0) { _binding.Cancel("Disconnect", false); }

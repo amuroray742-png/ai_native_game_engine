@@ -31,6 +31,7 @@ namespace AiNative.UIDemo.Editor
                 {
                     scenes = new[] { "Assets/Bootstrap.unity", "Assets/Other.unity" },
                     locationPathName = output, target = BuildTarget.StandaloneWindows64,
+                    extraScriptingDefines = new[] { "AINATIVE_ACCEPTANCE" },
                     options = BuildOptions.None
                 });
                 if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
@@ -239,7 +240,7 @@ namespace AiNative.UIDemo.Editor
             {
                 settings.BuildBackend = AssetBuildBackend.ScriptableBuildPipeline;
                 string output = Path.GetFullPath("BuildArtifacts/UIContent/" + Guid.NewGuid().ToString("N"));
-                AssetBuilder.Build(settings, output);
+                AssetBuilder.Build(settings, output, new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget });
                 AssetDeployment.CopyLatestToStreamingAssets(settings);
                 if (original.Version != version) { throw new InvalidOperationException("Development version changed."); }
                 Debug.Log("UIDemo content published: " + output);

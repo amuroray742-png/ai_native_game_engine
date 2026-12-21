@@ -19,14 +19,14 @@ namespace AiNative.GridGame.Server
 
         /// <summary>工厂在第二次成功占席时在房间线程调用一次，须以传入的规范配置创建仅归本局所有的全新 GridHost。</summary>
         public GridGameRoom(RoomRoute route, JsonElement configuration, Func<JsonElement, GridHost> createHost, TimeProvider? clock = null, GridRoomTraceOptions? trace = null)
-            : base(route, Prepare(route, configuration, createHost, clock ?? TimeProvider.System, trace)) { }
+            : base(route, Prepare(route, configuration, createHost, trace), clock ?? TimeProvider.System) { }
 
-        private static Func<PlayerRoom, PlayerRoomState> Prepare(RoomRoute route, JsonElement configuration,
-            Func<JsonElement, GridHost> createHost, TimeProvider clock, GridRoomTraceOptions? trace)
+        private static Func<TurnRoomGame> Prepare(RoomRoute route, JsonElement configuration,
+            Func<JsonElement, GridHost> createHost, GridRoomTraceOptions? trace)
         {
             ArgumentNullException.ThrowIfNull(createHost);
             JsonElement ownedConfiguration = configuration.Clone();
-            return room =>
+            return () =>
             {
                 var roomTrace = trace == null ? null : new GridRoomTrace(route, trace);
                 JsonElement validated;
@@ -43,8 +43,8 @@ namespace AiNative.GridGame.Server
                     height = validated.GetProperty("height"),
                     obstacles = validated.GetProperty("obstacles")
                 });
-                return new GridGameRoomState(room, route, GridWireJson.EncodeConfiguration(board), () => createHost(validated),
-                    clock, roomTrace, validated);
+                return new GridGameRoomState(GridWireJson.EncodeConfiguration(board), () => createHost(validated),
+                    roomTrace, validated);
             };
         }
     }

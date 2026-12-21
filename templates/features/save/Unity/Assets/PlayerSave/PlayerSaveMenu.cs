@@ -32,8 +32,7 @@ namespace GameClient
         private static readonly SavePoint B = new SavePoint("story", "b");
         private static readonly SavePoint Auto = new SavePoint("story", "auto");
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Register()
+        public static Action<GameSessionView> Configure(AiNative.UnityCore.Core core)
         {
             var saves = new SaveService("game");
 #if UNITY_EDITOR
@@ -43,8 +42,8 @@ namespace GameClient
             saves.UseTestStore = launch.Length == 3;
             bool pendingLaunch = saves.UseTestStore;
 #endif
-            GameApplication.Configure += core => core.RegisterModule(saves);
-            GameApplication.ViewReady += view =>
+            core.RegisterModule(saves);
+            return view =>
             {
                 if (view.Module.Id is "click-game" or "relay-run" or "last-stone" or "puck-rush")
                 {
@@ -193,13 +192,13 @@ namespace GameClient
         }
         private void AutoSave()
         {
-            if (game.IsLocal && generation == game.LocalGeneration && game.LocalRevision > savedRevision && !busy) { Run(() => Save(Auto)).Forget(Debug.LogException); }
+            if (game.CanSaveLocal && generation == game.LocalGeneration && game.LocalRevision > savedRevision && !busy) { Run(() => Save(Auto)).Forget(Debug.LogException); }
         }
 
         private async Task<string> Save(SavePoint point)
         {
             ProfileSession session = service.Current;
-            if (session == null || !game.IsLocal) { return "Not ready"; }
+            if (session == null || !game.CanSaveLocal) { return "Not ready"; }
             long sessionGeneration = game.LocalGeneration;
             long revision = game.LocalRevision;
             SaveChange change;

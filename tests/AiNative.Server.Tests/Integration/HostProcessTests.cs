@@ -92,6 +92,71 @@ namespace AiNative.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task FailedFinalStatusCannotReturnACleanStop()
+        {
+            using var certificate = AuthenticatedServerStreamTests.Certificate("lobby-1");
+            var root = DeploymentConfigurationTests.Sample();
+            root["services"]![3]!["internalPort"] = FreePort();
+            root["services"]![3]!["certificateSha256"] = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+            var deployment = DeploymentConfiguration.Parse(JsonSerializer.SerializeToUtf8Bytes(root));
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var host = new RoleHost(deployment, deployment.Select("lobby-1", "lobby"), certificate, status =>
+            {
+                if (status.Event == "live")
+                { stop.Cancel(); }
+                if (status.Event == "stopped")
+                { throw new IOException("lost final status"); }
+            });
+            var result = await host.RunAsync(stop.Token);
+            Assert.False(result.Clean);
+            Assert.Equal(RoleState.Faulted, host.State);
+            Assert.Equal("lost final status", Assert.Single(result.Failures).Error?.Message);
+        }
+
+        [Fact]
+        public async Task WorkerStartupAndEvidenceFailuresAreBothReported()
+        {
+            using var certificate = AuthenticatedServerStreamTests.Certificate("worker-1");
+            JsonObject root = DeploymentConfigurationTests.Sample();
+            // 启动时 Lobby 尚未监听，Worker 不能进入就绪态。
+            root["services"]![3]!["internalPort"] = FreePort();
+            root["services"]![4]!["certificateSha256"] = certificate.GetCertHashString(HashAlgorithmName.SHA256);
+            var configuration = DeploymentConfiguration.Parse(JsonSerializer.SerializeToUtf8Bytes(root));
+            var host = new RoleHost(configuration, configuration.Services[4], certificate, status =>
+                {
+                    if (status.Event == "startup-or-admission-failed")
+                    { throw new IOException("report failed"); }
+                    if (status.Event == "unclean-stop")
+                    { throw new IOException("final report failed"); }
+                },
+                (_, _, _, _) => throw new InvalidOperationException("Unexpected worker construction."));
+            var evidence = new FailingEvidence();
+            host.RegisterWorkerEvidence(evidence);
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var result = await host.RunAsync(stop.Token);
+            Assert.False(result.Clean);
+            Assert.Equal(1, evidence.Disposals);
+            Assert.Collection(result.Failures,
+                first => Assert.Equal("startup-or-admission", first.Resource),
+                second => Assert.Equal("report failed", second.Error?.Message),
+                third => Assert.Equal("worker-evidence", third.Resource),
+                last => Assert.Equal("final report failed", last.Error?.Message));
+            Assert.IsType<SocketException>(result.Failures[0].Error);
+            Assert.Equal("evidence flush failed", Assert.IsType<IOException>(result.Failures[2].Error).Message);
+            Assert.DoesNotContain("evidence flush failed", JsonSerializer.Serialize(result));
+        }
+
+        private sealed class FailingEvidence : IAsyncDisposable
+        {
+            public int Disposals { get; private set; }
+            public ValueTask DisposeAsync()
+            {
+                Disposals++;
+                return ValueTask.FromException(new IOException("evidence flush failed"));
+            }
+        }
+
+        [Fact]
         public async Task AuthStartsBeforeWorkersAndDirectDrainStopsAdmission()
         {
             using var lobbyCertificate = AuthenticatedServerStreamTests.Certificate("lobby-1");

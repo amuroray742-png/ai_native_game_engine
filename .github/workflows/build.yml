@@ -46,10 +46,10 @@ jobs:
         run: python scripts/check_architecture.py
       - name: Check reference boundaries and reject invalid Unity bridges
         working-directory: scripts
-        run: python -m unittest -v test_check_architecture test_unity_physics test_unity_packages test_player_baseline test_input_agent
-      - name: Reject masked AssetsDemo cleanup failures
+        run: python -m unittest -v test_check_architecture test_save_evidence test_unity_physics test_unity_packages test_player_baseline test_input_agent
+      - name: Check AssetsDemo cleanup, compiler logs and shader evidence
         working-directory: scripts
-        run: python -m unittest -v test_verify_unity_assets.InjectedFailureTests.test_inner_injection_does_not_mask_cleanup_failure
+        run: python -m unittest -v test_verify_unity_assets test_verify_shader_collection test_verify_assets_metal test_verify_metal_reuse
       - name: Create and relocate a standalone game
         run: python scripts/test_new_game.py
       - name: Build pinned joltc bridge and verify thread-start failures

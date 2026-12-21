@@ -63,9 +63,9 @@ namespace AiNative.Server.Rooms
         public override Task<RoomCommandReply> SubmitAsync(RoomInput request)
         {
             ArgumentNullException.ThrowIfNull(request);
-            return _actor.Ask(room => room.Submit(request), control: false, bytes: request.RetainedBytes,
-                onRejected: result => Task.FromResult(new RoomCommandReply(request.RequestId, request.RequestSequence,
-                    result == PostResult.Full ? "Busy" : "RoomLost", false, null, null, null, null, 0))).Unwrap();
+            return _actor.AskDeferred(room => room.Submit(request), control: false, bytes: request.RetainedBytes,
+                onRejected: result => RoomCommandReply.Rejected(request,
+                    result == PostResult.Full ? "Busy" : "RoomLost", consumed: false, tick: null, revision: 0));
         }
 
         /// <summary>停止接纳、在房间线程排空并释放游戏，等待线程退出。取消仅取消等待。</summary>

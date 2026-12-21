@@ -52,6 +52,19 @@ def play(project, editor, output, reload):
     require(catalog.read_bytes() == original, "PlayMode tests did not restore the asset catalog")
     tests = ET.parse(output / "play.xml").findall(".//test-case")
     required = {"LanguageSwitchUpdatesTheMenuScoreAndExitDialog",
+                "PendingJumpCannotCrossAnExperimentalBoundary", "JumpButtonUnlocksWhenPredictionReservesThePreviousStep",
+                "TrialCannotExportProgressEvenAfterRecordingStops", "TrialCanRestoreTheOriginalCheckpointForSaving",
+                "ExperimentalMatchNeverWritesThePlayerProfile", "LocalJumpUsesTheUpcomingStep",
+                "RemoteJumpUsesTheActualTargetIncludingInputLead",
+                "ReadyModulesUseRegistrationOrderAndOneProviderForTwoServices",
+                "DiagnosticNameCannotChangeTheStartupGraph", "CycleReportsTheClosedPathWithoutUnrelatedDependents",
+                "ConcurrentFailuresWaitAndUnwindInReverseDependencyOrder",
+                "OptionalModulesReleaseOldDevicesAndProfilePreferences", "RetiredInputCannotSaveBindingsIntoTheNextProfile",
+                "DisposingDuringPreferenceNotificationStopsBothOldListenerLists",
+                "BothHostsKeepFractionalTimePauseAndCatchUpFourAtATime", "RecursivePumpCannotObtainAnotherFrameBudget",
+                "PresentationFailuresDoNotInvalidateCommittedSimulationSteps", "TypedHostCanEndOrReplaceOnlyAfterTheStepHasCommitted",
+                "ClosingFromUpdateStopsTheCurrentSnapshot", "ClosingFromTimerStopsTheCurrentSnapshot",
+                "DetachWhileProfileIsOpeningDoesNotPublishTheOldMenu",
                 "BindingTrialKeepsUiAndGameplayTogetherAndReverts", "InterruptedReplayReleasesItsCapturedStick",
                 "ZeroStepCommandsKeepRequestAndActualSettlement",
                 "ScriptedAgentDrivesMatchAndReleasesOwnership", "TimeoutAndReclaimCancelUnsubmittedMotion",
@@ -141,6 +154,7 @@ def verify(output):
     editor = next(x["location"] for x in inventory["data"]["items"] if x["version"] == version)
     if Path(editor).suffix == ".app":
         editor = str(Path(editor) / "Contents/MacOS/Unity")
+    summary["plugins"] = json.loads((PROJECT / "artifacts/unity-plugins.json").read_bytes())
     summary["editor"] = version
     with contextlib.nullcontext(verification_workspace(output)) as tmp:
         project = copy_verification_project(PROJECT, Path(tmp))

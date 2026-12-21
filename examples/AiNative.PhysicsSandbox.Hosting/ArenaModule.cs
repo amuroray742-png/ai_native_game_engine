@@ -8,7 +8,7 @@ using AiNative.Physics;
 
 namespace AiNative.PhysicsSandbox.Hosting
 {
-    public sealed class ArenaModule : IGameModule, ITrialField
+    public sealed class ArenaModule : IGameModule, ITrialField, IRuntimeStateValidator
     {
         private readonly IPhysicsWorldFactory _factory;
         public ArenaModule(IPhysicsWorldFactory factory, params string[] nativeLibraries)
@@ -112,13 +112,23 @@ namespace AiNative.PhysicsSandbox.Hosting
         public JsonElement ReadState(JsonElement configuration, JsonElement state, long processed) =>
             JsonData.Write(writer => ArenaData.WriteState(writer, ReadCheckpoint(configuration, state)));
 
+        void IRuntimeStateValidator.ValidateRuntime(JsonElement state, long tick, ulong randomState)
+        {
+            RequireMatchingState(tick, randomState,
+                ProtocolJson.Int64(state.GetProperty("tick"), "$.state.tick"),
+                ProtocolJson.UInt64(state.GetProperty("randomState"), "$.state.randomState"));
+        }
+
+        private static void RequireMatchingState(long tick, ulong randomState, long gameTick, ulong gameRandomState)
+        {
+            JsonData.Require(tick == gameTick, "InvalidState", "$.runtime.tick");
+            JsonData.Require(randomState == gameRandomState, "InvalidState", "$.runtime.randomState");
+        }
+
         private ArenaCheckpoint ReadCheckpoint(JsonElement configuration, JsonElement state) => Input(() =>
         {
-            var checkpoint = ArenaData.ReadState(state, _factory.Backend, ReadRules(configuration), ArenaData.Seats(configuration));
-            JsonData.Require(checkpoint.Physics.WorkerThreads == ReadWorkerThreads(configuration),
-                "PhysicsSettingsMismatch", "$.state.physics.workerThreads");
-            _factory.ValidateSnapshot(checkpoint.Physics, checkpoint.PhysicalBodies);
-            return checkpoint;
+            return ArenaData.ReadState(state, _factory, ReadWorkerThreads(configuration), ReadRules(configuration),
+                ArenaData.Seats(configuration));
         }, "InvalidState");
 
         public void ValidateResult(JsonElement result) => ArenaData.ValidateResult(result);
@@ -143,8 +153,7 @@ namespace AiNative.PhysicsSandbox.Hosting
         {
             var runtime = checkpoint.Runtime;
             JsonData.Require(runtime.Timing.TicksPerSecond == ArenaRules.TicksPerSecond, "TimingMismatch", "$.runtime.ticksPerSecond");
-            JsonData.Require(runtime.Tick == checkpoint.Game.Tick && runtime.RandomState == checkpoint.Game.RandomState,
-                "InvalidState", "$.runtime");
+            RequireMatchingState(runtime.Tick, runtime.RandomState, checkpoint.Game.Tick, checkpoint.Game.RandomState);
             return new ArenaHost(SimulationRuntime<ArenaInput, ArenaView, ArenaCheckpoint>.Restore(
                 checkpoint, data => ArenaSimulation.Restore(_factory, data)));
         }
@@ -177,7 +186,7 @@ namespace AiNative.PhysicsSandbox.Hosting
                 yield return Encode(-100, 0, false);
                 yield return Encode(0, 100, false);
                 yield return Encode(0, -100, false);
-                if (view.Tick >= player.NextJumpTick)
+                if (ArenaRules.JumpReady(view.Tick + 1, player.NextJumpTick))
                 {
                     yield return Encode(player.StickX, player.StickZ, true);
                 }

@@ -23,7 +23,7 @@ namespace AiNative.UIDemo.Tests
         [UnitySetUp]
         public IEnumerator SetUp() => UniTask.ToCoroutine(async () =>
         {
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             _host = new GameObject("Test demo host").AddComponent<UIDemoBootstrap>();
             _host.AutoStart = false;
             _host.Events = new GameObject("Demo EventSystem", typeof(EventSystem)).GetComponent<EventSystem>();
@@ -82,7 +82,7 @@ namespace AiNative.UIDemo.Tests
             Assert.Zero(_host.Assets.GetDiagnostics().PendingOperations);
             UnityEngine.Object.Destroy(_host.gameObject);
             await UniTask.Yield();
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
         });
 
         [UnityTest]

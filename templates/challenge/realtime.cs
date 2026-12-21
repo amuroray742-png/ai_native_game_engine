@@ -1,8 +1,7 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using AiNative.Core;
-using AiNative.Hosting;
 
 namespace Challenge
 {
@@ -10,8 +9,6 @@ namespace Challenge
     {
         public const string Id = "relay-run", Objective = "Collect all flags before time runs out", Left = "Left", Right = "Right";
         public const int Hz = 20;
-        public static IReadOnlyList<Type> Types => new[] { typeof(Round) };
-        public static IReadOnlyList<string> Libraries => Array.Empty<string>();
         private readonly int _goal;
         private int _position, _remaining = Hz * 20, _direction;
 
@@ -53,26 +50,5 @@ namespace Challenge
     public struct RoundState
     {
         public int Position, Remaining, Direction;
-    }
-
-    internal static class RoundCodec
-    {
-        public static RoundState Read(JsonElement state, int goal, long processed)
-        {
-            ProtocolJson.Object(state, "$.state", "position", "remaining", "direction");
-            int position = ChallengeModule.Number(state, "position", 0, goal);
-            int remaining = ChallengeModule.Number(state, "remaining", 0, Round.Hz * 20);
-            int direction = ChallengeModule.Number(state, "direction", -1, 1);
-            return new RoundState { Position = position, Remaining = remaining, Direction = direction };
-        }
-
-        public static JsonElement Write(RoundState state) => JsonData.Write(w =>
-        {
-            w.WriteStartObject();
-            w.WriteNumber("position", state.Position);
-            w.WriteNumber("remaining", state.Remaining);
-            w.WriteNumber("direction", state.Direction);
-            w.WriteEndObject();
-        });
     }
 }

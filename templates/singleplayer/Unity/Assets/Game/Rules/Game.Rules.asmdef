@@ -1,4 +1,9 @@
 {
   "name": "Game.Rules",
+  "references": [],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "AiNative.Core.dll"
+  ],
   "noEngineReferences": true
 }

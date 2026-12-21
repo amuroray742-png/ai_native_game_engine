@@ -12,8 +12,18 @@ namespace AiNative.UnityCore.Assets.Editor
         public Shader[] AdditionalShaders = Array.Empty<Shader>();
         [Tooltip("Saved Editor play-session recordings merged with scanned materials and Required Variants.")]
         public ShaderVariantCollection[] RuntimeCollections = Array.Empty<ShaderVariantCollection>();
+        [Tooltip("Target pipeline keyword sets for automatic collection. Each set applies to one shader and pass type. Unlisted passes are unchanged.")]
+        public AssetShaderKeywordContext[] KeywordContexts = Array.Empty<AssetShaderKeywordContext>();
         public AssetShaderVariant[] RequiredVariants = Array.Empty<AssetShaderVariant>();
         public AssetShaderExclusion[] Exclusions = Array.Empty<AssetShaderExclusion>();
+    }
+
+    [Serializable]
+    public sealed class AssetShaderKeywordContext
+    {
+        public Shader Shader;
+        public PassType PassType = PassType.ScriptableRenderPipeline;
+        public string[] Keywords = Array.Empty<string>();
     }
 
     [Serializable]

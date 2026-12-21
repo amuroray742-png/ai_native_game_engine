@@ -1,6 +1,6 @@
 # NetworkDemo
 
-独立的 Unity 6000.3.23f1 工程，演示 UnityCore 启停期间的 HTTP 请求与 TCP 消息连接。工程通过相对路径引用仓库内的 UnityCore 和 Network 源码包。交互界面使用 Unity 内置 IMGUI。
+独立的 Unity 6000.3.31f1 工程，演示 UnityCore 启停期间的 HTTP 请求与 TCP 消息连接。工程通过相对路径引用仓库内的 UnityCore 和 Network 源码包。交互界面使用 Unity 内置 IMGUI。
 
 ## 启动
 

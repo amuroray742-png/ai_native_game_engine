@@ -1,0 +1,13 @@
+{
+  "name": "Game.Hosting",
+  "references": [
+    "Game.Rules"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "AiNative.Core.dll",
+    "AiNative.Hosting.dll",
+    "System.Text.Json.dll"
+  ],
+  "noEngineReferences": true
+}

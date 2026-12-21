@@ -54,15 +54,6 @@
         "com.cysharp.unitask": "2.5.11"
       }
     },
-    "com.ainative.unitycore.save": {
-      "version": "file:../../../../packages/com.ainative.unitycore.save",
-      "depth": 0,
-      "source": "local",
-      "dependencies": {
-        "com.ainative.unitycore": "0.1.0",
-        "com.cysharp.unitask": "2.5.11"
-      }
-    },
     "com.ainative.unitycore.input": {
       "version": "file:../../../../packages/com.ainative.unitycore.input",
       "depth": 0,
@@ -101,6 +92,15 @@
         "com.unity.modules.unitywebrequest": "1.0.0"
       }
     },
+    "com.ainative.unitycore.save": {
+      "version": "file:../../../../packages/com.ainative.unitycore.save",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.ainative.unitycore": "0.1.0",
+        "com.cysharp.unitask": "2.5.11"
+      }
+    },
     "com.ainative.unitycore.ui": {
       "version": "file:../../../../packages/com.ainative.unitycore.ui",
       "depth": 0,
@@ -120,7 +120,7 @@
       "url": "https://package.openupm.com"
     },
     "com.unity.burst": {
-      "version": "1.8.30",
+      "version": "1.8.31",
       "depth": 2,
       "source": "registry",
       "dependencies": {
@@ -130,7 +130,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.collections": {
-      "version": "2.6.8",
+      "version": "2.7.1",
       "depth": 2,
       "source": "registry",
       "dependencies": {
@@ -249,7 +249,7 @@
       "source": "builtin",
       "dependencies": {
         "com.unity.render-pipelines.core": "17.3.0",
-        "com.unity.searcher": "4.9.3"
+        "com.unity.searcher": "4.9.5"
       }
     },
     "com.unity.test-framework": {
@@ -263,7 +263,7 @@
       }
     },
     "com.unity.test-framework.performance": {
-      "version": "3.5.0",
+      "version": "3.7.0",
       "depth": 3,
       "source": "registry",
       "dependencies": {

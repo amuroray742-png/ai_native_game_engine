@@ -35,6 +35,7 @@
     "com.ainative.unitycore.localization.assets": "file:../../../../packages/com.ainative.unitycore.localization.assets"
   },
   "testables": [
+    "com.ainative.unity",
     "com.ainative.unitycore",
     "com.ainative.unity.multiplayer"
   ]

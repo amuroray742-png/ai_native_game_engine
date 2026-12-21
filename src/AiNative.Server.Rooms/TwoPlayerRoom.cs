@@ -7,6 +7,12 @@ namespace AiNative.Server.Rooms
     /// <summary>双人自动开局的兼容入口。</summary>
     public class TwoPlayerRoom : PlayerRoom
     {
+        /// <summary>在房间线程创建回合制适配。外部代码不接触成员绑定和消息队列。</summary>
+        protected TwoPlayerRoom(RoomRoute route, Func<TurnRoomGame> create, TimeProvider clock)
+            : base(route, room => new TurnRoomGame.Adapter(room, route, create(), clock))
+        {
+        }
+
         internal TwoPlayerRoom(RoomRoute route, Func<PlayerRoom, PlayerRoomState> createState) : base(route, createState) { }
 
         internal static Func<RoomRoute, Action, TwoPlayerRoom> RealtimeFactory(Func<IRealtimeRoomGame> create,

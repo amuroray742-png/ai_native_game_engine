@@ -27,7 +27,7 @@ namespace AiNative.UnityCore.UI.Tests
         [SetUp]
         public void SetUp()
         {
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             _core = Core.Inst;
             _probes.Clear();
             NavigationView.Activation = null;
@@ -66,7 +66,7 @@ namespace AiNative.UnityCore.UI.Tests
             UnityEngine.Object.DestroyImmediate(_eventObject);
             UnityEngine.Object.DestroyImmediate(_groups);
             AssetDatabase.DeleteAsset(Folder);
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
         });
 
         private ResourceAddress Prefab<T>() where T : UIView

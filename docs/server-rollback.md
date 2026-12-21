@@ -24,6 +24,12 @@
 
 假设服务器已经走完第 21 步，下一步要结算到 22。玩家发来的跳跃目标步是 8，且在回算窗口内。房间先验证玩家、世界代次和请求序号，再选择第 8 步之前的检查点。在独立世界里重放原有输入，把这次跳跃插入第 8 步，算到第 22 步。全部成功后一次发布修订的当前世界。玩家只收到这次新请求的一份回执，回执中的结算步是 22。其他玩家下次收到的是经过修订、按各自可见性投影的画面。
 
+## 球赛轨迹何时写出
+
+开启基准轨迹时，[球赛适配器](../examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaRoomGame.cs)在模拟和重演中只采集座位、位置与接触次数。结算成功后，按 Tick 替换窗口内的采样。只有不再允许修订的步才交给 [ArenaTraceWriter](../examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaTraceWriter.cs)。从较早检查点重演时跳过已经输出的前缀。房间释放时补交剩余已结算的采样。关闭回算的房间每步都可交付。
+
+每个 Worker 共用一个容量为 1,024 帧的队列，后台单独写入 CSV。房间线程不等待磁盘。队列满或写入失败时证据不完整，已确认的模拟结果保持有效。停服按角色的共同期限排空队列。[慢写、失败、跨窗口重演和收尾验证](../tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs)
+
 ## 谁负责什么
 
 | 所有者 | 接口与责任 |

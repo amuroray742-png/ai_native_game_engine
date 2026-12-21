@@ -11,7 +11,7 @@
 | GridGame | netstandard2.1 · [grid.proto](../examples/AiNative.GridGame.Multiplayer.Protocol/grid.proto) | 命令、棋盘配置、单位观察和事件。Gateway 将这些 bytes 交给对应的游戏端解析。 |
 | PhysicsSandbox | netstandard2.1 · [sandbox.proto](../examples/AiNative.PhysicsSandbox.Multiplayer.Protocol/sandbox.proto) | 物体操作、房主控制和世界观察。复用公开的房间信封。 |
 
-构建从 schema 生成 C#，运行库为锁定的 Google.Protobuf，Grpc.Tools 仅在构建时运行。Unity 准备脚本将公开协议、GridGame 协议及运行库部署到插件目录。部署配置、CLI 标准输入输出、回放和命令规范摘要继续使用现有 JSON 表示。
+构建从 schema 生成 C#，运行库为锁定的 Google.Protobuf，Grpc.Tools 仅在构建时运行。Unity 准备脚本按游戏部署公开协议、相应玩法协议及运行库。部署配置、CLI 标准输入输出、回放和命令规范摘要继续使用现有 JSON 表示。
 
 公开房间字段最多承载八名不同玩家，seat 为 0～7，按 seat 升序排列。游戏单独决定人数与开局条件，GridGame 仍为双人。超过两席的游戏需使用支持八席的客户端、网关与服务端。
 
@@ -22,6 +22,21 @@ UUID 按网络字节序传输 16 字节，计数用非负 int64。字段要求�
 客户端登录后可发送 `request_id = uplink-probe-v1` 的 Ping，nonce 取客户端发送时的 Unix 毫秒。Gateway 在 Pong 中回显 nonce，并附上收包时间 `gateway_received_unix_ms`。这两个时间之差是客户端到 Gateway 的上行估值，精度取决于两台机器的时钟同步。普通心跳仍只回显 nonce。旧 Gateway 的 Pong 缺少时间戳时，上行估值显示为 `--`。客户端仍可用本机时钟测出发起探测到收到匹配回复的往返耗时，包括双向模拟延迟。收到回复约 2 秒后再次探测，等待 5 秒超时后清除读数并重试。
 
 提交命令的外层错误由 Gateway 处理。Worker 在投递房间前读取游戏正文，未知字段、冲突分支或缺少必填参数返回 InvalidMessage，不消费序号。结构正确的无效意图仍由房间返回 InvalidCommand 并缓存；规则拒绝消耗输入并完成 Tick。Worker 根据 match、expectedTick 和类型化命令映射出原有规范摘要，同义字段重排或换 Gateway 重发仍命中缓存。
+
+### 命令结果与故障
+
+对使用请求序号的房间，分别表达请求消费、玩法判定和交付结果。下列约束沿用 [client.proto](../src/AiNative.Multiplayer.Protocol/client.proto#L61) 的现有消息。参见[通用房间故障验证](../tests/AiNative.Server.Tests/Game/HostedRoomCommitTests.cs)。
+
+| 已知事实 | 对外含义 |
+| --- | --- |
+| 已确认该请求的处理结果 | `CommandResult.consumed` 表示请求序号是否消费，`accepted` 表示玩法是否接受。规则拒绝可消耗序号。 |
+| 请求可能已执行，无法确认结果 | `Error` 的 `code` 为 `OutcomeUnknown`。不返回断言未消费的命令回执，先核对服务端记录。 |
+| 房间因模拟或结果生成故障停止 | `RoomStatus` 表达 `Faulted` 并携带原因。房间状态不能代替单条请求的处理结果。 |
+| 已缓存回执，连接投递失败 | 保留确认结果。相同序号和摘要命中最后回执时不重做模拟，不重播事件。同序号不同摘要按冲突处理。 |
+
+通用房间在发布前准备同一步的全部席位投影、回执和修订。用实际编解码器检查回执、带事件的推送和不带事件的查询快照。后者按最长请求 ID 和本次将缓存的回执校验 64 KiB 上限，包括房主手动开局。编码超限时房间以 `ResultEncodingFailed` 结束。失败归档保留最后可信的同一 Tick 及各席自己的观察和回执。首帧未提交时 Tick 仍为空。
+
+Worker 先处理已登记的命令答复，再发送关房通知。已进入故障步且无法确认结果的请求及其待决重试收到 `OutcomeUnknown`。连接中断仍可能导致答复丢失，恢复时须核对最后回执。故障房间不继续推进。
 
 ### 两人实时房间
 

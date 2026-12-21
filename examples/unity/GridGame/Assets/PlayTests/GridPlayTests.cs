@@ -30,6 +30,283 @@ namespace AiNative.Examples.GridGame.PlayTests
         private string _output = "";
         private string _inputs = "";
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator TrialCannotOverwriteTurnAfterRecordingStops()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "trial");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var player = open.Result.Session!;
+            var image = player.Image;
+            var controls = _game.TrialControls!;
+            var trial = controls.Begin();
+            controls.Switch(trial.Tick, trial.ConfigHash, trial.WithValue(3));
+            var during = _game.SaveTurnAsync(player, "story", "trial");
+            yield return new WaitUntil(() => during.IsCompleted);
+            controls.Verify(trial.Export());
+            controls.End();
+            var after = _game.SaveTurnAsync(player, "story", "trial");
+            yield return new WaitUntil(() => after.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Busy, during.Result);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Busy, after.Result);
+            Assert.AreSame(image, player.Image);
+            _game.Restart();
+            var regular = _game.SaveTurnAsync(player, "story", "regular");
+            yield return new WaitUntil(() => regular.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, regular.Result);
+        }
+#endif
+
+        private sealed class LostReceipt : AiNative.Save.ISaveStore
+        {
+            private readonly AiNative.Save.MemorySaveStore _store = new();
+            internal bool Offline;
+            internal bool ThrowOnPublish;
+            internal int Writes;
+            internal Guid LastId;
+
+            public AiNative.Save.SaveResult Read(string id) => Offline
+                ? new AiNative.Save.SaveResult(AiNative.Save.SaveStatus.Unavailable)
+                : _store.Read(id);
+
+            public AiNative.Save.SaveResult Publish(AiNative.Save.ProfileImage candidate,
+                AiNative.Save.Durability durability, System.Threading.CancellationToken cancellation)
+            {
+                Writes++;
+                LastId = candidate.CommitId;
+                var result = _store.Publish(candidate, durability, cancellation);
+                if (ThrowOnPublish && result.Succeeded) { throw new IOException("Lost publication receipt"); }
+                return Offline && result.Succeeded
+                    ? new AiNative.Save.SaveResult(AiNative.Save.SaveStatus.OutcomeUnknown, LastId) : result;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator UnknownContinuationIsConfirmedWithoutReinstalling()
+        {
+            var store = new LostReceipt();
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "receipt");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var player = open.Result.Session!;
+            var save = _game.SaveTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.Result);
+            store.Offline = true;
+            var previous = _game.Session;
+            var load = _game.LoadTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.AreNotSame(previous, _game.Session);
+            Assert.AreEqual(store.LastId, player.UnresolvedCommit);
+            Assert.IsTrue(load.Result.Installed);
+            Assert.AreEqual(AiNative.Save.SaveStatus.OutcomeUnknown, load.Result.ContinueStatus);
+            Assert.AreEqual(store.LastId, load.Result.UnconfirmedCommit);
+            int writes = store.Writes;
+            var installed = _game.Session;
+            var unresolved = load.Result.RetryContinueAsync();
+            yield return new WaitUntil(() => unresolved.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.OutcomeUnknown, unresolved.Result);
+            store.Offline = false;
+            var confirm = load.Result.RetryContinueAsync();
+            yield return new WaitUntil(() => confirm.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, confirm.Result);
+            Assert.AreEqual(store.LastId, player.Image.CommitId);
+            Assert.IsNull(load.Result.UnconfirmedCommit);
+            Assert.AreEqual(writes, store.Writes);
+            Assert.AreSame(installed, _game.Session);
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingTurnStillAllowsConfirmationOfTheOriginalCommit()
+        {
+            var store = new LostReceipt();
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "departure");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var player = open.Result.Session!;
+            var save = _game.SaveTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.Result);
+            store.Offline = true;
+            var load = _game.LoadTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.AreEqual(store.LastId, load.Result.UnconfirmedCommit);
+            int writes = store.Writes;
+            yield return SceneManager.LoadSceneAsync("GridGame");
+            Assert.IsTrue(_game == null);
+            store.Offline = false;
+            var resolve = load.Result.RetryContinueAsync();
+            yield return new WaitUntil(() => resolve.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, resolve.Result);
+            Assert.IsNull(player.UnresolvedCommit);
+            Assert.AreEqual(writes, store.Writes);
+        }
+
+        [UnityTest]
+        public IEnumerator PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch()
+        {
+            var store = new LostReceipt();
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "exception");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var player = open.Result.Session!;
+            var save = _game.SaveTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.Result);
+            store.ThrowOnPublish = true;
+            var load = _game.LoadTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.IsTrue(load.Result.Installed);
+            Assert.AreEqual(store.LastId, load.Result.UnconfirmedCommit);
+            Assert.IsInstanceOf<IOException>(load.Result.ContinueError);
+            int writes = store.Writes;
+            var resolve = load.Result.RetryContinueAsync();
+            yield return new WaitUntil(() => resolve.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, resolve.Result);
+            Assert.AreEqual(writes, store.Writes);
+        }
+
+        [UnityTest]
+        public IEnumerator RetryingContinuationCannotRaceAnotherTurn()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "retry");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var player = open.Result.Session!;
+            foreach (var point in new[] { "one", "two" })
+            {
+                var save = _game.SaveTurnAsync(player, "story", point);
+                yield return new WaitUntil(() => save.IsCompleted);
+                Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.Result);
+            }
+            store.BeforePublish = _ => AiNative.Save.SaveStatus.Unavailable;
+            var load = _game.LoadTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Unavailable, load.Result.ContinueStatus);
+            using var entered = new System.Threading.ManualResetEventSlim();
+            using var release = new System.Threading.ManualResetEventSlim();
+            store.BeforePublish = _ =>
+            {
+                entered.Set();
+                return release.Wait(TimeSpan.FromSeconds(10)) ? AiNative.Save.SaveStatus.Success : AiNative.Save.SaveStatus.Unavailable;
+            };
+            var retry = load.Result.RetryContinueAsync();
+            try
+            {
+                yield return new WaitUntil(() => entered.IsSet || retry.IsCompleted);
+                Assert.IsTrue(entered.IsSet);
+                var other = _game.LoadTurnAsync(player, "story", "two");
+                Assert.IsTrue(other.IsCompleted, "A retry owns the same turn as the initial write.");
+                Assert.AreEqual(AiNative.Save.SaveStatus.Busy, other.Result.LoadStatus);
+            }
+            finally { release.Set(); }
+            yield return new WaitUntil(() => retry.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, retry.Result);
+        }
+
+        [UnityTest]
+        public IEnumerator LoadingIsExclusiveUntilTheFirstContinuationCompletes()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "exclusive");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var player = open.Result.Session!;
+            var save = _game.SaveTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.Result);
+            using var entered = new System.Threading.ManualResetEventSlim();
+            using var release = new System.Threading.ManualResetEventSlim();
+            store.BeforePublish = _ =>
+            {
+                entered.Set();
+                return release.Wait(TimeSpan.FromSeconds(10)) ? AiNative.Save.SaveStatus.Success : AiNative.Save.SaveStatus.Unavailable;
+            };
+            var first = _game.LoadTurnAsync(player, "story", "one");
+            try
+            {
+                yield return new WaitUntil(() => entered.IsSet || first.IsCompleted);
+                Assert.IsTrue(entered.IsSet);
+                var other = _game.LoadTurnAsync(player, "story", "one");
+                Assert.IsTrue(other.IsCompleted, "The second operation must not begin installing another turn.");
+                Assert.AreEqual(AiNative.Save.SaveStatus.Busy, other.Result.LoadStatus);
+            }
+            finally { release.Set(); }
+            yield return new WaitUntil(() => first.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, first.Result.ContinueStatus);
+        }
+
+        [UnityTest]
+        public IEnumerator InstalledTurnSurvivesFailedContinuation()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "resume");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var player = open.Result.Session!;
+            var save = _game.SaveTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.Result);
+            var previous = _game.Session;
+            store.BeforePublish = _ => AiNative.Save.SaveStatus.Unavailable;
+            var load = _game.LoadTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.AreNotSame(previous, _game.Session);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, load.Result.LoadStatus);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Unavailable, load.Result.ContinueStatus);
+            var installed = _game.Session;
+            long revision = player.Image.Revision;
+            store.BeforePublish = null;
+            var retry = load.Result.RetryContinueAsync();
+            yield return new WaitUntil(() => retry.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, retry.Result);
+            var again = load.Result.RetryContinueAsync();
+            yield return new WaitUntil(() => again.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, again.Result);
+            Assert.AreEqual(revision + 1, player.Image.Revision);
+            Assert.AreSame(installed, _game.Session);
+        }
+
+        [UnityTest]
+        public IEnumerator InvalidTurnAndExpiredRetryPreserveTheCurrentMatch()
+        {
+            var store = new AiNative.Save.MemorySaveStore();
+            var open = AiNative.Save.ProfileSession.CreateProfileAsync(store,
+                new AiNative.Save.SaveRegistry(GridUiApplication.Turn), "bad");
+            yield return new WaitUntil(() => open.IsCompleted);
+            var player = open.Result.Session!;
+            var point = new AiNative.Save.SavePoint("story", "invalid");
+            var corrupt = player.CommitAsync(player.Begin(point).Set(GridUiApplication.Turn, new byte[] { 123, 125 }).Describe("bad"));
+            yield return new WaitUntil(() => corrupt.IsCompleted);
+            Assert.IsTrue(corrupt.Result.Succeeded);
+            var original = _game.Session;
+            var invalid = _game.LoadTurnAsync(player, "story", "invalid");
+            yield return new WaitUntil(() => invalid.IsCompleted);
+            Assert.IsFalse(invalid.Result.Installed);
+            Assert.IsNull(invalid.Result.ContinueStatus);
+            Assert.AreSame(original, _game.Session);
+
+            var save = _game.SaveTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => save.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, save.Result);
+            store.BeforePublish = _ => AiNative.Save.SaveStatus.Unavailable;
+            var load = _game.LoadTurnAsync(player, "story", "one");
+            yield return new WaitUntil(() => load.IsCompleted);
+            Assert.IsTrue(load.Result.Installed);
+            store.BeforePublish = null;
+            _game.Restart();
+            var restarted = _game.Session;
+            var before = player.Image;
+            var retry = load.Result.RetryContinueAsync();
+            yield return new WaitUntil(() => retry.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Conflict, retry.Result);
+            Assert.AreSame(before, player.Image);
+            Assert.AreSame(restarted, _game.Session);
+        }
+
         [UnityTest]
         public IEnumerator SaveTurnAndRestoreWithCandidate()
         {
@@ -43,7 +320,8 @@ namespace AiNative.Examples.GridGame.PlayTests
             var previous = _game.Session;
             var load = _game.LoadTurnAsync(session, "test", "turn");
             yield return new WaitUntil(() => load.IsCompleted);
-            Assert.AreEqual(AiNative.Save.SaveStatus.Success, load.GetAwaiter().GetResult());
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, load.Result.LoadStatus);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Success, load.Result.ContinueStatus);
             Assert.AreNotSame(previous, _game.Session);
             Assert.AreEqual(0, _game.Session.Tick);
         }

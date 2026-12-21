@@ -3,6 +3,7 @@
   "references": [
     "Game.Play",
     "Game.Rules",
+    "Game.Hosting",
     "UnityEngine.UI",
     "AiNative.Unity"
   ],

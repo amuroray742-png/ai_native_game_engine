@@ -16,20 +16,25 @@ internal static class WorkerWire
 
     internal static ClientEnvelope Left(RoomRoute route) => new() { RoomLeft = new MatchRequest { Match = Match(route) } };
 
-    internal static ServerEnvelope Envelope(RoomRoute route, ConnectionRoute target, string? requestId, ClientEnvelope message)
+    internal static ByteString Encode(string? requestId, ClientEnvelope message)
     {
         message.ProtocolVersion = MultiplayerCodec.Version;
         if (requestId != null)
         { message.RequestId = requestId; }
         byte[] bytes = MultiplayerCodec.Encode(message, MessageDirection.ServerToClient);
         // 编解码器刚创建此数组，后续只有不可变的 ByteString 会持有它。
+        return UnsafeByteOperations.UnsafeWrap(bytes);
+    }
+
+    internal static ServerEnvelope Envelope(RoomRoute route, ConnectionRoute target, string? requestId, ClientEnvelope message)
+    {
         return new ServerEnvelope
         {
             RoomEnvelope = new RoomEnvelopeBody
             {
                 Route = route.ToWire(),
                 Connection = target.ToWire(),
-                Message = UnsafeByteOperations.UnsafeWrap(bytes)
+                Message = Encode(requestId, message)
             }
         };
     }

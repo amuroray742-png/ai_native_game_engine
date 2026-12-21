@@ -1,0 +1,425 @@
+{
+  "date": "2026-12-17",
+  "platform": "macOS Editor / Metal",
+  "localRun": "TestResults/stability-shader-dc46c19-20261217-1431",
+  "batch08": "6c590f93318903297fed199f707d649de897bb1b",
+  "verifiedCodeTree": "f236ec4efdabee419ff93d4e9cfd6ae3ff82c020",
+  "deltaSha256": "fafa14918dc03a7d4d5a74b79576b04d72f0aa78e42d1a1759e76293604cc701",
+  "files": {
+    "packages/com.ainative.unitycore.assets/Tests/EditMode/AssetShaderRecordingTests.cs": "0f418882603363f6486a98b84bb2467dc6364cee7f549e1c7e9de5c5ad474796",
+    "scripts/verify_shader_collection.py": "ab010b845719cd80edfcda219e42ce5ac8fe91a7e28cc2310752c58da909a426",
+    "scripts/test_verify_shader_collection.py": "172a7d58707ffc1900530fb19d0058710f3a931dcec22d1ff3326d42beb95c31"
+  },
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "machine": "Apple M4 Pro",
+    "rid": "osx-arm64",
+    "sdk": "10.0.202",
+    "python": "3.14.7",
+    "unityCli": "1.3.0",
+    "unityEditor": "6000.3.23f1",
+    "urp": "17.3.0",
+    "sbp": "2.6.2"
+  },
+  "reproduction": {
+    "baseline": "Switching to WindowsStandaloneSupport is disabled",
+    "activeTarget": "SBP warmed and unloaded, SIGSEGV on Metal worker",
+    "stack": [
+      "GpuProgramMetal::PSOCacheEntry",
+      "::Erase",
+      "CreateGraphicsPSOJobFunc"
+    ],
+    "probe": "Same SBP bundle, separate Editors, no recording or second build. CountZero alone runs with -max-async-pso-job-count 0.",
+    "probeSha256": "87023c3c6fd65fd7813e838adfb81994c154e1ddd269b49d2d105f43f723c3cf",
+    "probes": {
+      "baseline": {
+        "processExit": 8,
+        "logSha256": "3c0e7bf4c5c6fe1d89a602facf33ac0e486bb8daf84f0c8802a64b00caa95e00",
+        "markersUtc": []
+      },
+      "metal": {
+        "processExit": 6,
+        "logSha256": "44f7c80ec3c8f79e620048e0b7e26194bc111e4403e90c43dd8be8e8f689f8b2",
+        "markersUtc": [
+          "MARK 06:33:09.434 ScriptableBuildPipeline build",
+          "MARK 06:33:22.160 ScriptableBuildPipeline built",
+          "MARK 06:33:22.163 ScriptableBuildPipeline pre-warm",
+          "MARK 06:33:22.166 ScriptableBuildPipeline warmed",
+          "MARK 06:33:22.167 ScriptableBuildPipeline unload",
+          "MARK 06:33:22.168 ScriptableBuildPipeline unloaded",
+          "MARK 06:33:22.168 Builtin build"
+        ]
+      },
+      "ControlLoad": {
+        "processExit": 0,
+        "logSha256": "2862044a00e7a84c70d6a79bd432a956186507a5172df8aa14cbf24937f42e6a",
+        "markersUtc": [
+          "METAL 06:34:20.661 loaded 35 Metal parallel=True",
+          "METAL 06:34:20.668 unloaded",
+          "METAL 06:34:22.168 finished"
+        ]
+      },
+      "ImmediateRelease": {
+        "processExit": -11,
+        "logSha256": "c7741e8245fa5c26a6cb943a6eb7fe63be1819ac2dd9a83f00830c99be8457a9",
+        "markersUtc": [
+          "METAL 06:34:30.490 loaded 35 Metal parallel=True",
+          "METAL 06:34:30.498 warmed=True count=35 compiling=False",
+          "METAL 06:34:30.499 unloaded"
+        ]
+      },
+      "RetainedRelease": {
+        "processExit": 0,
+        "logSha256": "12f4efd35f2ef534f8361ce111d9ddafde7c9e6ae3441543f172047d97a0b1a1",
+        "markersUtc": [
+          "METAL 06:34:38.162 loaded 35 Metal parallel=True",
+          "METAL 06:34:38.170 warmed=True count=35 compiling=False",
+          "METAL 06:34:39.171 unloaded",
+          "METAL 06:34:39.671 finished"
+        ]
+      },
+      "CountZero": {
+        "processExit": 0,
+        "logSha256": "7f9eeeaef87dce78d62b4a0c1ed31de47ea4e694975b0c1a6bcc540d3da67df6",
+        "markersUtc": [
+          "METAL 06:35:14.447 loaded 35 Metal parallel=False",
+          "METAL 06:35:14.461 warmed=True count=35 compiling=False",
+          "METAL 06:35:14.462 unloaded",
+          "METAL 06:35:15.961 finished"
+        ]
+      }
+    }
+  },
+  "headless": {
+    "projects": 37,
+    "warnings": 0,
+    "errors": 0,
+    "dotnetRetained": 898,
+    "byAssembly": {
+      "ainative.localization.tests.dll": 39,
+      "ainative.tests.dll": 324,
+      "ainative.input.tests.dll": 56,
+      "ainative.server.tests.dll": 437,
+      "ainative.save.tests.dll": 30,
+      "ainative.fsm.tests.dll": 12
+    },
+    "comparison": "Assembly, test name, multiplicity. Normalized volatile IDs only in ServerRoutingTests.EveryMessageHasStrictPayloadAndAuthorizedRoundTrip, including the two nested IDs in roomEnvelope.",
+    "pythonPassed": 64,
+    "pythonScope": "60 boundary checks + 1 Assets injection + 3 shader evidence tests. Initial doctor test used the old clone HEAD before the snapshot was committed. Rerun on the isolated final tree passed."
+  },
+  "assetsDemo": {
+    "backend": "builtin",
+    "baselineXml": {
+      "asset-play.xml": {
+        "sha256": "569d361d616cca003d7520ebe22e9c00bd1b192ba03dbca8d10ee5078e1dd0de",
+        "counts": {
+          "Passed": 71
+        }
+      },
+      "asset-final.xml": {
+        "sha256": "541a641f4982859664234713f2b4e003239943cef749ba113d0b2759462fd0ea",
+        "counts": {
+          "Passed": 113,
+          "Failed": 1
+        }
+      }
+    },
+    "regression": {
+      "builtin-PlayMode-reload-On.xml": {
+        "total": 71,
+        "passed": 71,
+        "failed": 0,
+        "skipped": 0,
+        "xmlSha256": "d31eb1ede9d905bf92bd4680b4db99e6eeb66bad57c49aac43f1a33c1d335e10"
+      },
+      "builtin-PlayMode-reload-Off.xml": {
+        "total": 71,
+        "passed": 71,
+        "failed": 0,
+        "skipped": 0,
+        "xmlSha256": "95e061b61530e698474c29fed5afb00e681842809996eea007ffa60ec42d8af4"
+      },
+      "builtin-EditMode-reload-On.xml": {
+        "total": 114,
+        "passed": 114,
+        "failed": 0,
+        "skipped": 0,
+        "xmlSha256": "6851f54a395f888346cfb19fee8a15e2dcadf8646c6d56267c1c3e0c4cbdf65c"
+      },
+      "builtin-EditMode-reload-Off.xml": {
+        "total": 114,
+        "passed": 114,
+        "failed": 0,
+        "skipped": 0,
+        "xmlSha256": "00edfbfb23ab4c36c854c05376e2e1cbc89db6fa4d7c9aafcab5b30cd8276531"
+      }
+    }
+  },
+  "collection": {
+    "On": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "397998f76d582b9ba8492e6bad6f25c0311c65b22938edefab64db0da53e56fe",
+      "generation": {
+        "FormatVersion": 1,
+        "UnityVersion": "6000.3.23f1",
+        "MaterialVariants": 23,
+        "RecordedVariants": 26,
+        "RejectedRecordedVariants": 0,
+        "ManualVariants": 0,
+        "Duplicates": 9,
+        "Variants": 40,
+        "Notes": [
+          "Static material combinations are candidates, not proof of runtime coverage. Record each renderer/quality configuration you use.",
+          "Recordings include all Editor rendering since Begin, including Scene view and shaders outside the resource groups.",
+          "SVC stores PassType, not PassName; variants with identical shader/type/keywords are merged."
+        ]
+      },
+      "warmups": [
+        {
+          "backend": "Builtin",
+          "platform": "StandaloneOSX",
+          "graphics": "Metal",
+          "retentionSeconds": 1,
+          "variants": 40,
+          "warmedUp": true,
+          "unloaded": true
+        },
+        {
+          "backend": "ScriptableBuildPipeline",
+          "platform": "StandaloneOSX",
+          "graphics": "Metal",
+          "retentionSeconds": 1,
+          "variants": 40,
+          "warmedUp": true,
+          "unloaded": true
+        }
+      ],
+      "artifactSha256": {
+        "Forward.png": "7f6b4b5de4f5d189103380a6caf905e6485c69791446b2e9eee8f6761bb92f5e",
+        "ForwardPlus.png": "7f6b4b5de4f5d189103380a6caf905e6485c69791446b2e9eee8f6761bb92f5e",
+        "Recorded.shadervariants": "740a8dada3f46fa3c8698a17c10044ce9cb6ad63f306d291fcffdf310e4c1aa3",
+        "Merged.shadervariants": "b2f4a9464d50129cf49d6e1b4b48e81cdf349a200364095128d26e9a9dc2edd8"
+      }
+    },
+    "Off": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "9d6f4216bdb124b604735d51b328bae3503938d3e5b1820c52065df447835417",
+      "generation": {
+        "FormatVersion": 1,
+        "UnityVersion": "6000.3.23f1",
+        "MaterialVariants": 23,
+        "RecordedVariants": 21,
+        "RejectedRecordedVariants": 1,
+        "ManualVariants": 0,
+        "Duplicates": 8,
+        "Variants": 35,
+        "Notes": [
+          "Rejected recording Assets/ShaderRecordingTests-e08d9a2901894bc8844a855ea1ac62de/Recorded.shadervariants: Hidden/Lit/ProbeGraph/ShadowCaster/_CASTING_PUNCTUAL_LIGHT_SHADOW _EMISSION: passed shader keyword variant not found in shader Hidden/Lit/ProbeGraph pass type 8",
+          "Static material combinations are candidates, not proof of runtime coverage. Record each renderer/quality configuration you use.",
+          "Recordings include all Editor rendering since Begin, including Scene view and shaders outside the resource groups.",
+          "SVC stores PassType, not PassName; variants with identical shader/type/keywords are merged."
+        ]
+      },
+      "warmups": [
+        {
+          "backend": "Builtin",
+          "platform": "StandaloneOSX",
+          "graphics": "Metal",
+          "retentionSeconds": 1,
+          "variants": 35,
+          "warmedUp": true,
+          "unloaded": true
+        },
+        {
+          "backend": "ScriptableBuildPipeline",
+          "platform": "StandaloneOSX",
+          "graphics": "Metal",
+          "retentionSeconds": 1,
+          "variants": 35,
+          "warmedUp": true,
+          "unloaded": true
+        }
+      ],
+      "artifactSha256": {
+        "Forward.png": "7f6b4b5de4f5d189103380a6caf905e6485c69791446b2e9eee8f6761bb92f5e",
+        "ForwardPlus.png": "7f6b4b5de4f5d189103380a6caf905e6485c69791446b2e9eee8f6761bb92f5e",
+        "Recorded.shadervariants": "345eb373136fe3a6e4139053427227db8b621803f6a34e28a14983885a5080ff",
+        "Merged.shadervariants": "338552e2504664107d0a7e540653b14393321f85f4c5a0c406908db8a7d88877"
+      }
+    }
+  },
+  "archiveCounts": {
+    "before": {
+      "On": 2,
+      "Off": 4,
+      "overlap": 2
+    },
+    "after": {
+      "On": 2,
+      "Off": 2,
+      "overlap": 0
+    }
+  },
+  "repeat": [
+    {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "d2e6e6fc23b99add8928380ff538f313f19ddd890ca5567756fd45d6c8cd71ac"
+    },
+    {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "424d2ceafdc268d462270a9cf199c22d9ba7f98d7424e027843754b74b4443c6"
+    },
+    {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "xmlSha256": "c38fc3b627d8d864a6ac94aa14c399bc5838014eed338cdb282b0c656ee64ea4"
+    }
+  ],
+  "coldImportMessages": {
+    "assets/select-renderer.log": [
+      "Shader compiler: Compile Hidden/ProbeVolume/VoxelizeScene - VoxelizeMesh, Vertex Program",
+      "Shader compiler: Compile Hidden/ProbeVolume/VoxelizeScene - VoxelizeMeshInstanced, Vertex Program"
+    ],
+    "collection/configure.log": [
+      "Shader compiler: Compile Hidden/ProbeVolume/VoxelizeScene - VoxelizeMesh, Vertex Program",
+      "Shader compiler: Compile Hidden/ProbeVolume/VoxelizeScene - VoxelizeMeshInstanced, Vertex Program"
+    ]
+  },
+  "verifiedLogCount": 18,
+  "limitations": [
+    "Only this Editor fixture retains the Metal bundle for one second. This does not confirm native completion. Runtime unchanged.",
+    "Hidden/ProbeVolume/VoxelizeScene compiler IPC error observed on cold import, including unmodified baseline.",
+    "No Windows or Player run, real devices, long-duration or manual graphics validation, remote CI or release approval."
+  ],
+  "commands": {
+    "ControlLoad": {
+      "cmd": "$EDITOR -batchmode -projectPath $RUN/diagnosis/workspace/examples/unity/AssetsDemo -runTests -testPlatform EditMode -testFilter MetalProbe.ControlLoad -testResults $RUN/ControlLoad.xml -logFile $RUN/ControlLoad.log",
+      "exit": 0,
+      "seconds": 12.34
+    },
+    "CountZero": {
+      "cmd": "$EDITOR -batchmode -projectPath $RUN/diagnosis/workspace/examples/unity/AssetsDemo -runTests -testPlatform EditMode -testFilter MetalProbe.ImmediateRelease -testResults $RUN/CountZero.xml -logFile $RUN/CountZero.log -max-async-pso-job-count 0",
+      "exit": 0,
+      "seconds": 9.69
+    },
+    "ImmediateRelease": {
+      "cmd": "$EDITOR -batchmode -projectPath $RUN/diagnosis/workspace/examples/unity/AssetsDemo -runTests -testPlatform EditMode -testFilter MetalProbe.ImmediateRelease -testResults $RUN/ImmediateRelease.xml -logFile $RUN/ImmediateRelease.log",
+      "exit": -11,
+      "seconds": 7.79
+    },
+    "RetainedRelease": {
+      "cmd": "$EDITOR -batchmode -projectPath $RUN/diagnosis/workspace/examples/unity/AssetsDemo -runTests -testPlatform EditMode -testFilter MetalProbe.RetainedRelease -testResults $RUN/RetainedRelease.xml -logFile $RUN/RetainedRelease.log",
+      "exit": 0,
+      "seconds": 9.69
+    },
+    "architecture": {
+      "cmd": "python3 scripts/check_architecture.py",
+      "exit": 0,
+      "seconds": 0.31
+    },
+    "archive-green": {
+      "cmd": "python3 -m unittest -v test_verify_shader_collection",
+      "exit": 0,
+      "seconds": 0.06
+    },
+    "archive-red": {
+      "cmd": "python3 -m unittest -v test_verify_shader_collection",
+      "exit": 1,
+      "seconds": 0.07
+    },
+    "baseline": {
+      "cmd": "unity test $RUN/diagnosis/workspace/examples/unity/AssetsDemo --mode EditMode --filter ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition --output $RUN/baseline.xml --timeout 750 --format json -- -logFile $RUN/baseline.log",
+      "exit": 8,
+      "seconds": 62.43
+    },
+    "before-script": {
+      "cmd": "python3 scripts/verify_shader_collection.py $RUN/before-collection",
+      "exit": 0,
+      "seconds": 140.46
+    },
+    "boundaries": {
+      "cmd": "python3 -m unittest -v test_check_architecture test_save_evidence test_unity_physics test_unity_packages test_player_baseline test_input_agent test_verify_unity_assets test_verify_shader_collection",
+      "exit": 1,
+      "seconds": 9.18
+    },
+    "build": {
+      "cmd": "dotnet build --no-restore",
+      "exit": 0,
+      "seconds": 5.59
+    },
+    "collection": {
+      "cmd": "python3 scripts/verify_shader_collection.py $RUN/collection",
+      "exit": 0,
+      "seconds": 135.91
+    },
+    "final-boundaries": {
+      "cmd": "python3 -m unittest -v test_check_architecture test_save_evidence test_unity_physics test_unity_packages test_player_baseline test_input_agent test_verify_unity_assets test_verify_shader_collection",
+      "exit": 0,
+      "seconds": 14.24
+    },
+    "first-green": {
+      "cmd": "$EDITOR -batchmode -projectPath $RUN/diagnosis/workspace/examples/unity/AssetsDemo -runTests -testPlatform EditMode -testFilter ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition -testResults $RUN/first-green.xml -logFile $RUN/first-green.log",
+      "exit": 0,
+      "seconds": 17.87
+    },
+    "full": {
+      "cmd": "python3 scripts/verify_unity_assets.py --backend builtin $RUN/assets",
+      "exit": 0,
+      "seconds": 405.19
+    },
+    "locked": {
+      "cmd": "dotnet restore --locked-mode",
+      "exit": 0,
+      "seconds": 6.4
+    },
+    "metal": {
+      "cmd": "unity test $RUN/diagnosis/workspace/examples/unity/AssetsDemo --mode EditMode --filter ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition --output $RUN/metal.xml --timeout 750 --format json -- -logFile $RUN/metal.log",
+      "exit": 6,
+      "seconds": 57.03
+    },
+    "native": {
+      "cmd": "python3 scripts/build_native.py",
+      "exit": 0,
+      "seconds": 10.46
+    },
+    "repeat-1": {
+      "cmd": "unity test $RUN/before-collection/workspace/examples/unity/AssetsDemo --mode EditMode --filter ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition --output $RUN/repeat-1.xml --timeout 750 --format json -- -logFile $RUN/repeat-1.log",
+      "exit": 0,
+      "seconds": 20.23
+    },
+    "repeat-2": {
+      "cmd": "unity test $RUN/before-collection/workspace/examples/unity/AssetsDemo --mode EditMode --filter ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition --output $RUN/repeat-2.xml --timeout 750 --format json -- -logFile $RUN/repeat-2.log",
+      "exit": 0,
+      "seconds": 17.59
+    },
+    "repeat-3": {
+      "cmd": "unity test $RUN/before-collection/workspace/examples/unity/AssetsDemo --mode EditMode --filter ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition --output $RUN/repeat-3.xml --timeout 750 --format json -- -logFile $RUN/repeat-3.log",
+      "exit": 0,
+      "seconds": 16.59
+    },
+    "serial-worker": {
+      "cmd": "$EDITOR -batchmode -projectPath $RUN/diagnosis/workspace/examples/unity/AssetsDemo -runTests -testPlatform EditMode -testFilter ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition -testResults $RUN/serial-worker.xml -logFile $RUN/serial-worker.log -max-async-pso-job-count 1",
+      "exit": 0,
+      "seconds": 18.6
+    },
+    "unit": {
+      "cmd": "dotnet test --no-build --no-restore --logger trx --results-directory $RUN/unit",
+      "exit": 0,
+      "seconds": 172.08
+    }
+  }
+}

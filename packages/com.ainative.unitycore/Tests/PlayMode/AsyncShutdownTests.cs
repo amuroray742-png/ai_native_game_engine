@@ -22,6 +22,62 @@ namespace AiNative.UnityCore.Tests
             await UniTask.Yield();
         });
         [UnityTest]
+        public IEnumerator ClosingFromUpdateStopsTheCurrentSnapshot() => CloseDuringDispatch(false);
+
+        [UnityTest]
+        public IEnumerator ClosingFromTimerStopsTheCurrentSnapshot() => CloseDuringDispatch(true);
+
+        private IEnumerator CloseDuringDispatch(bool timer) => UniTask.ToCoroutine(async () =>
+        {
+            var trace = new List<string>();
+            var gate = new UniTaskCompletionSource();
+            var module = new Module("consumer", trace) { Gate = gate };
+            _core.RegisterModule(module);
+            await _core.RunAsync();
+            var time = _core.TimeMachine;
+            int calls = 0;
+            void Dispatch()
+            {
+                if (timer) { time.OnTimerUpdate(1); }
+                else { time.OnUpdate(1); }
+            }
+            void Close()
+            {
+                _core.CloseAsync().Forget();
+                _core.CloseAsync().Forget();
+            }
+            if (timer)
+            {
+                time.RegisterTimer(_ => Close(), 1, "close", order: 10);
+                time.RegisterTimer(_ => calls++, 1, "old");
+            }
+            else
+            {
+                time.RegisterUpdate(_ => Close(), "close", 10);
+                time.RegisterUpdate(_ => calls++, "old");
+            }
+            try
+            {
+                Dispatch();
+                Assert.AreEqual(CoreState.Closing, _core.State);
+                Assert.Zero(calls, "The remaining callback ran during shutdown");
+            }
+            finally
+            {
+                gate.TrySetResult();
+                await _core.CloseAsync();
+            }
+            CollectionAssert.AreEqual(new[] { "drain-consumer", "shut-consumer" }, trace);
+            await _core.RunAsync();
+            Dispatch();
+            Assert.Zero(calls);
+            Assert.True(_core.IsRunning);
+            time.RegisterUpdate(_ => calls++, "new");
+            time.OnUpdate(1);
+            Assert.AreEqual(1, calls);
+        });
+
+        [UnityTest]
         public IEnumerator CloseWaitsForDrainBeforeShutAndPreservesReverseOrder() => UniTask.ToCoroutine(async () =>
         {
             var trace = new List<string>();

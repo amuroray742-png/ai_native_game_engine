@@ -10,19 +10,18 @@ namespace AiNative.Unity
     public sealed class PlayHost<TCommand, TObservation> : IDisposable
     {
         private IPlaySession<TCommand, TObservation>? _session;
-        private double _pendingSteps;
-        private bool _pumping;
+        private readonly FixedStepDriver _clock = new FixedStepDriver();
         private bool _disposed;
         private bool _faulted;
         public SequentialPresentationQueue<TObservation>? Sequential { get; private set; }
         public RealtimePresentationBuffer<TObservation>? Realtime { get; private set; }
-        public double Interpolation => Math.Min(1, _pendingSteps);
+        public double Interpolation => _clock.Interpolation;
         public bool IsFaulted => _faulted;
 
         /// <summary>工厂交付新会话的所有权。初始观察或队列创建失败时保留旧对局。</summary>
         public void Replace(Func<IPlaySession<TCommand, TObservation>> create)
         {
-            EnsureOutsidePump();
+            _clock.EnsureBetweenSteps();
             if (_disposed)
             {
                 throw new ObjectDisposedException(nameof(PlayHost<TCommand, TObservation>));
@@ -46,13 +45,15 @@ namespace AiNative.Unity
                     realtime = new RealtimePresentationBuffer<TObservation>(initial);
                 }
             }
-            catch
+            catch (Exception preparation)
             {
-                next.Dispose();
+                try { next.Dispose(); }
+                catch (Exception cleanup) { throw new AggregateException(preparation, cleanup); }
                 throw;
             }
             var previous = _session;
             // 先使旧帧及回调失效，再释放原对局并发布候选。
+            _clock.Reset();
             InvalidateFrames();
             try
             {
@@ -78,13 +79,12 @@ namespace AiNative.Unity
             _session = next;
             Sequential = sequential;
             Realtime = realtime;
-            _pendingSteps = 0;
             _faulted = false;
         }
 
         public long Submit(TCommand command)
         {
-            EnsureOutsidePump();
+            _clock.EnsureOutsideFrame();
             return SubmitInput(command);
         }
 
@@ -102,7 +102,7 @@ namespace AiNative.Unity
 
         public TickResult<TObservation> AdvanceManual()
         {
-            EnsureOutsidePump();
+            _clock.EnsureOutsideFrame();
             if (Current.Timing.TicksPerSecond != 0)
             {
                 throw new InvalidOperationException("Fixed sessions advance in Pump.");
@@ -117,53 +117,35 @@ namespace AiNative.Unity
             Pump(deltaSeconds, paused, stepCompleted, null);
 
         /// <summary>每个实际固定步前从上一步观察生成附加输入，排在已提交输入之后。
-        /// 每步前先判断是否停止，停止时保留积压。回调期间不可重入，异常使本局故障。</summary>
+        /// 每步前先判断是否停止，停止时保留积压。提交后回调可切局或关闭，不能递归推进。
+        /// 回调异常中止本批并向调用方传播，已经提交的 Tick 仍有效。</summary>
         public void Pump(double deltaSeconds, bool paused, Action<TickResult<TObservation>>? stepCompleted,
             Func<TObservation, IReadOnlyList<TCommand>>? collectStepInputs, Predicate<TObservation>? shouldStop = null)
         {
-            EnsureOutsidePump();
-            int frequency = Current.Timing.TicksPerSecond;
-            if (frequency == 0 || paused)
+            using var batch = _clock.BeginFrame(deltaSeconds, Current.Timing.TicksPerSecond, paused);
+            while (batch.TryBeginStep())
             {
-                return;
-            }
-            if (deltaSeconds < 0 || double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds))
-            {
-                throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
-            }
-            _pendingSteps += deltaSeconds * frequency;
-            _pumping = true;
-            try
-            {
-                for (int count = 0; count < 4 && _pendingSteps >= 1; count++)
+                if (shouldStop != null && shouldStop(Realtime!.Current.State)) { break; }
+                if (collectStepInputs != null)
                 {
-                    if (shouldStop != null && shouldStop(Realtime!.Current.State)) { break; }
-                    if (collectStepInputs != null)
+                    var inputs = collectStepInputs(Realtime!.Current.State);
+                    try
                     {
-                        var inputs = collectStepInputs(Realtime!.Current.State);
                         for (int index = 0; index < inputs.Count; index++)
                         {
                             SubmitInput(inputs[index]);
                         }
                     }
-                    var frame = Step();
-                    _pendingSteps -= 1;
-                    stepCompleted?.Invoke(frame);
+                    catch
+                    {
+                        // 部分输入可能已经入队，不能重试这批采样。
+                        _faulted = true;
+                        throw;
+                    }
                 }
-            }
-            catch
-            {
-                _faulted = true;
-                throw;
-            }
-            finally { _pumping = false; }
-        }
-
-        private void EnsureOutsidePump()
-        {
-            if (_pumping)
-            {
-                throw new InvalidOperationException("Cannot modify the host inside its fixed step.");
+                var frame = Step();
+                batch.Commit();
+                stepCompleted?.Invoke(frame);
             }
         }
 
@@ -207,12 +189,13 @@ namespace AiNative.Unity
 
         public void Dispose()
         {
-            EnsureOutsidePump();
+            _clock.EnsureBetweenSteps();
             if (_disposed)
             {
                 return;
             }
             _disposed = true;
+            _clock.Reset();
             InvalidateFrames();
             Sequential = null;
             Realtime = null;

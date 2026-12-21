@@ -90,7 +90,7 @@ namespace AiNative.UnityCore.Input.UI
             _game = game;
             _session = game.History!.Session = ++game.SessionNumber;
             _overflows = game.History.Overflows;
-            _lease = Devices.Now + 30;
+            _lease = Devices.SampleTime() + 30;
         }
 
         public void Send(string json)
@@ -125,18 +125,18 @@ namespace AiNative.UnityCore.Input.UI
             if (Devices.IsDisposed || _game.History == null) { Close("Unavailable"); return; }
             if (Idle)
             {
-                if (Devices.Now > _lease) { Close("LeaseExpired"); }
+                if (Devices.SampleTime() > _lease) { Close("LeaseExpired"); }
                 return;
             }
             if (_active == null)
             {
                 _active = _requests.Dequeue();
                 _phase = 0;
-                _deadline = Devices.Now + (_active.timeoutMs == 0 ? 5 : _active.timeoutMs / 1000d);
+                _deadline = Devices.SampleTime() + (_active.timeoutMs == 0 ? 5 : _active.timeoutMs / 1000d);
                 _game.History.Request = _active.id;
                 _game.History.Add(new InputRecord { Stage = InputStage.Request, Time = Devices.Now });
             }
-            if (Devices.Now > _deadline) { Close("Timeout"); return; }
+            if (Devices.SampleTime() > _deadline) { Close("Timeout"); return; }
             if (_game.History.Overflows != _overflows)
             { Close("Overflow"); return; }
             try { Execute(_active); }
@@ -194,7 +194,7 @@ namespace AiNative.UnityCore.Input.UI
             { Close("Denied"); return; }
             if (_claimed.Add(key)) { Player.SetControl(InputSource.Test, ControlMode.Exclusive, key); }
             var source = Devices.Source(key, InputSource.Test);
-            double time = Devices.Now;
+            double time = Devices.SampleTime();
             bool ok;
             if (r.op == "tap" && key is ButtonAction) { ok = source.Set(true, time) && source.Set(false, time); }
             else if (r.op == "set" && r.value?.Length == 2 && key is VectorAction)
@@ -316,7 +316,7 @@ namespace AiNative.UnityCore.Input.UI
             if (_button != null) { _button.onClick.RemoveListener(Clicked); }
             _button = null;
             _active = null;
-            _lease = Devices.Now + 30;
+            _lease = Devices.SampleTime() + 30;
             if (_game.History != null) { _game.History.Request = 0; }
         }
 

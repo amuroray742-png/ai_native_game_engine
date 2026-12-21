@@ -69,6 +69,24 @@ class GameToolsTests(unittest.TestCase):
                         self.assertNotEqual(subprocess.run([*TOOL, "verify", "--headless", "--output", "TestResults/bench"],
                                                           cwd=game, capture_output=True).returncode, 0)
 
+    def test_legacy_test_assembly_with_guids_is_not_mixed_with_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = create(Path(tmp) / "Game", URL)
+            tests = game / "Unity/Assets/Tests"
+            (tests / "ReplayPlayTests.cs").unlink()
+            (tests / "ReplayPlayTests.cs.meta").unlink()
+            path = tests / "ScorePlayTests.asmdef"
+            assembly = json.loads(path.read_bytes())
+            from game_features import assembly_guid
+            guid = assembly_guid(game / "Unity/Assets/Game/Rules/Game.Rules.asmdef.meta")
+            assembly["references"] = [guid]
+            path.write_text(json.dumps(assembly))
+            before = path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "GUID"):
+                game_upgrade.prepare(game)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertFalse((tests / "ReplayPlayTests.cs").exists())
+
     def test_bootstrap_from_old_game_and_rollback(self):
         with tempfile.TemporaryDirectory(prefix="bootstrap-") as tmp:
             parent = Path(tmp).resolve()
@@ -90,6 +108,15 @@ class GameToolsTests(unittest.TestCase):
             target = run(ROOT, "git", "rev-parse", "HEAD")
             run(game / "Framework", "git", "fetch", "--quiet", str(ROOT), target)
             run(game / "Framework", "git", "checkout", "--detach", target)
+            module = game / "Unity/Assets/Game/Rules/ScoreModule.cs"
+            renamed = module.with_name("CustomScore.cs")
+            module.rename(renamed)
+            try:
+                with self.assertRaisesRegex(ValueError, "Game.Hosting"):
+                    game_upgrade.prepare(game)
+            finally:
+                renamed.rename(module)
+            guid = module.with_suffix(".cs.meta").read_bytes()
             with mock.patch("game_upgrade.subprocess.run", side_effect=subprocess.CalledProcessError(1, "prepare")):
                 with self.assertRaises(subprocess.CalledProcessError):
                     game_upgrade.prepare(game)
@@ -108,6 +135,8 @@ class GameToolsTests(unittest.TestCase):
             self.assertEqual(run(game / "Framework", "git", "rev-parse", "HEAD"), target)
             check_unitycore(self, game)
             self.assertEqual(rules.read_bytes(), custom)
+            self.assertFalse(module.exists())
+            self.assertEqual((game / "Unity/Assets/Game/Hosting/ScoreModule.cs.meta").read_bytes(), guid)
             self.assertTrue(probe.is_file())
 
     def test_upgrade_preview_and_rejected_target_preserve_project(self):

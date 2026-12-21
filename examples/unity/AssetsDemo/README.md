@@ -1,10 +1,16 @@
 # AssetsDemo
 
-当前渲染配置为 URP 17.3.0 的 3D Forward（Editor 6000.3.23f1）；`Assets/Rendering/ForwardPlus.asset` 提供 Forward+ 验收。材质 GUID、共享贴图与地址保持不变。Shader 探针初始化用 `ShaderProbeSetup.Create`，集合和探针随 `BuildContent*` 的配置克隆分包。不要复用迁移前 Built-in 渲染内容作为 URP 验收材料。
+普通 Player 不包含本示例的命令行验收控制。示例的专项构建方法显式传入 `AINATIVE_ACCEPTANCE`。在仓库根目录运行 `python scripts/verify_demo_players.py TestResults/demo-scripts` 可在独立副本中编译两种 Player 脚本并核对程序集和参数。请使用新的输出目录。完整构建和运行结果见[验收索引](../../../docs/acceptance-index.md)。
+
+macOS ARM64 IL2CPP 可运行 `python3 scripts/verify_assets_metal.py TestResults/assets-metal-new` 构建两种 Player，检查部署并运行专项压力测试。普通版按下述步骤点击清理按钮验证。追加 `--rounds 1440 --burst 0` 可单独长测正常循环，保留启动故障、退出与渲染检查。默认混合组验证强退和回收。使用 `--recording` 传入本示例的 `Recorded.shadervariants` 可单独构建实录对照。使用 `--recorded` 可按原包验证已有目录。双渲染器合并请先运行 `python3 scripts/verify_shader_collection.py TestResults/collection-new`，再为 Metal 脚本追加 `--merged TestResults/collection-new`。脚本先检查两种域重载模式与两种构建后端的四个包，再对域重载开启的 SBP 包施压。配置与结果见[第五轮原生内存专项](../../../docs/assets-metal-native.md)。计时口径及资源要求见[第三轮预验收](../../../docs/assets-metal-player.md)和[第四轮资源回收专项](../../../docs/assets-metal-reclamation.md)。
+
+[第六轮 Metal 对照](../../../docs/assets-metal-reuse.md#复验方法)给出同一源集合跨补丁重打、30 次自动释放池采样及连续两小时对照的命令。使用本轮专项 Player 运行 `scripts/verify_metal_reuse.py`，两组分别持有首批次和逐次关闭重载。普通版不接受这些测试参数。
+
+当前渲染配置为 URP 17.3.0 的 3D Forward（Editor 6000.3.31f1）；`Assets/Rendering/ForwardPlus.asset` 提供 Forward+ 验收。材质 GUID、共享贴图与地址保持不变。Shader 探针初始化用 `ShaderProbeSetup.Create`，集合和探针随 `BuildContent*` 的配置克隆分包。不要复用迁移前 Built-in 渲染内容作为 URP 验收材料。
 
 本轮接口、生产规则、重建与验收范围见 [资源增强与 URP 示例](../../../docs/assets-enhancement-urp.md)。两种构建后端、两种渲染配置和 Windows Player 的完整命令使用 `--backend both --renderers both --baseline-fixture --players`。Builtin/SBP 表示构建后端。历史验收不能代表本轮结果。
 
-Unity 6000.3.23f1，Windows x64，直接引用仓库中的 UnityCore、Assets 和 UI 包。打开 `Assets/Bootstrap.unity`，示例显示 A/B 两个共享材质、贴图的对象；点击 **Run cleanup checks** 执行池、场景、重启与关闭检查。`Assets/ResourceGroups.asset` 是可编辑配置。
+Unity 6000.3.31f1，Windows x64 与 macOS ARM64，直接引用仓库中的 UnityCore、Assets 和 UI 包。打开 `Assets/Bootstrap.unity`，示例显示 A/B 两个共享材质、贴图的对象；点击 **Run cleanup checks** 执行池、场景、重启与关闭检查。`Assets/ResourceGroups.asset` 是可编辑配置。
 
 Editor 中选中 `Assets/ResourceGroups.asset`，通过 **Editor Load Mode** 切换：`AssetDatabase` 直接读取源资源，无需构建或部署；默认的 `AssetBundle` 读取已部署内容。示例启动时调用 `EditorAssets.CreateConfigured(groups)`，切换后需退出并重新进入 Play。此开关不改变打包后端，Player 始终加载 Bundle。
 

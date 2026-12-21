@@ -117,7 +117,7 @@ namespace AiNative.UnityCore.Input.UI
         {
             InputContext rule = _session.Player.SetContext(owner, context, priority, false);
             _blocked++;
-            _session.Pointers.CancelAll(_session.Now, "Scene");
+            _session.Pointers.CancelAll(_session.SampleTime(), "Scene");
             return new BlockScope(this, rule);
         }
 

@@ -8,7 +8,7 @@ namespace AiNative.UnityCore.Interfaces
     public interface IModule
     {
         string GetModuleName();
-        /// <summary>只声明接口映射，不获取运行资源或读取其他模块。</summary>
+        /// <summary>通过 RegisterInterface 和 RequireModule 声明提供及必需接口，不获取运行资源或读取其他模块。</summary>
         void OnRegister(ICore core);
         /// <summary>
         /// 并行初始化自身资源，成功返回 null。响应取消并释放尚未交付的资源；
