@@ -20,7 +20,7 @@ GridGame 和 PhysicsSandbox 的主菜单右上角显示下一种语言的名称�
 1. 在 Excel 的 Strings 工作表第 7 行起修改。保留前 6 行的中文列名、字段、类型、约束、目标端和说明。第一列 id 是代码使用的键，修改文字时保持原键。新增键用大写英文字母开头，后面允许英文、数字和下划线。不要用 TextKeys。
 2. 参数从 `{0}` 连续编号到最多 `{9}`，允许调换顺序、重复使用和在单元格内换行。字面量花括号用 `{{` 和 `}}`。例如棋盘的 Turn 以阵营和回合数为参数，英文可以写成 `Turn {1} · {0} to play`。
 3. 本机 Editor 已开启 Watch Excel 时，保存现有文案即可在同一局查看。改参数、加键或调整语言列表后先退出 Play，执行表中命令。准备正式包时重新生成词表，等 Unity 导入后用相应游戏菜单的 Build and deploy 项重新构建业务资源。切换已装入的语言时无需重载场景。
-4. 项目原有的 `python3 scripts/unity_grid.py prepare` 和 `python3 scripts/unity_physics.py prepare` 都会准备本地化数据。提交工作簿、结构、生成的 `Assets/Play/TextKeys.g.cs` 以及 Unity 的 meta 文件。生成的资源和 DLL 由准备脚本安装。
+4. 项目原有的 `python3 scripts/unity_grid.py prepare` 和 `python3 scripts/unity_physics.py prepare` 都会准备本地化数据。提交工作簿、结构、生成的 `Assets/Play/TextKeys.g.cs` 以及 Unity 的 meta 文件。生成的资源和 DLL 由准备脚本安装。单独执行表中命令时会同步更新已有的 `artifacts/unity-plugins.json`，安装后被手动改过的 DLL 仍会被拒绝。
 
 默认语言由 schema 中 id 之后的第一个语言字段决定。默认翻译不能为空。其余语言的字段声明为可空，留空时开发构建会提示具体单元格并回退到默认语言。`--strict` 拒绝漏译。重复主键、公式、错误表头、无效参数和参数集合不匹配都阻止安装。所有语言同时改变参数数量时，重新生成的方法签名会改变，必须同步修改 C# 调用并编译 Unity 工程。
 

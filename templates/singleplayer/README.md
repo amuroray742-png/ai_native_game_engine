@@ -42,7 +42,7 @@ python Framework/scripts/game.py add multiplayer
 
 两项可以一次添加。安装完成后，`docs/physics.md` 提供创建、推进和释放 Jolt 世界的代码，`docs/multiplayer.md` 说明如何启动本地服务、用两个客户端建房以及更换房间界面。选择的功能记录在 `game.json`；把它和新增的源码、配置一起提交。此前用 `new_game.py` 创建的游戏升级到含此工具的框架提交后可直接使用相同命令。
 
-装好物理后，Unity 和 Runner 的游戏代码都可以这样执行一个物理步：
+装好物理后，可以在 `Assets/Game/Hosting` 中创建 Jolt 世界，由 Unity 和 Runner 共用。`Assets/Game/Rules` 只引用 `AiNative.Physics` 接口：
 
 ```csharp
 using (var world = new AiNative.Physics.Jolt.JoltWorldFactory().Create())

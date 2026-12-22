@@ -164,10 +164,27 @@ def scan(project, managed, native=None, *, complete=False, player=None):
     return result
 
 
+def stage_managed_plugin(changes, project, relative, source):
+    """单独更新一个框架 DLL 时，在同一批写入中刷新已有清单。清单外的手动改动仍会被拒绝。"""
+    manifest = manifest_path(project)
+    if not manifest.is_file():
+        return
+    report = json.loads(manifest.read_bytes())
+    entry = next((info for info in report["managed"].values() if info["path"] == relative), None)
+    if entry is None:
+        return
+    installed, digest = project / relative, _sha(source)
+    if installed.is_file() and _sha(installed) not in (entry["sha256"], digest):
+        raise ValueError(f"Modified installed assembly: {installed}")
+    if entry["sha256"] != digest:
+        entry.update(identity=_identities([source])[str(source)], sha256=digest)
+        changes.write(manifest, (json.dumps(report, indent=2, sort_keys=True) + "\n").encode())
+
+
 @contextmanager
 def publish_example(project, managed, native=None, *, player=None):
     scan(project, managed, native, player=player)
-    files = list(managed.values())
+    files = [*managed.values(), manifest_path(project)]
     if native:
         files.append(native[0])
     before = {p: p.read_bytes() if p.exists() else None for p in files}

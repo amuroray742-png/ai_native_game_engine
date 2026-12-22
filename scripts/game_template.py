@@ -83,7 +83,7 @@ OLD_CHALLENGE = {
 
 
 def migrate_layers(changes):
-    from game_features import assembly_guid, staged
+    from game_features import assembly_guid, staged, wire_physics_layers
 
     root = changes.root
     templates = root / "Framework/templates"
@@ -170,3 +170,6 @@ def migrate_layers(changes):
         if path.startswith("Server/") and b"AiNative.Config.csproj" not in content:
             reference += b"\n" + b'    <ProjectReference Include="../Framework/src/AiNative.Config/AiNative.Config.csproj" Condition="Exists(\'Generated/GameConfigs.g.cs\')" />'
         changes.write(path, content.replace(old, reference))
+
+    if (root / "game.json").is_file() and "physics" in staged(changes, "game.json").get("features", []):
+        wire_physics_layers(changes, direct=score)
