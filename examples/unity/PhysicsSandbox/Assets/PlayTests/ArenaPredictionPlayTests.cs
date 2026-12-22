@@ -575,11 +575,132 @@ namespace AiNative.Examples.PhysicsPlayTests
                 for (int tick = 1; tick <= lead; tick++) { arena.Step(tick == lead ? 1 : 0); }
                 Assert.Less(V.Distance(jumped.Position, arena.Bodies.Single(b => b.Id == id).Position), .001f);
                 Assert.Greater(jumped.Velocity.Y, 1f);
-                // 新快照可能先于迟到命令到达。断言同一次跳跃只应用一次。
+                // 未含这次跳跃的快照可能先于迟到命令的补算到达。一个前瞻窗口内沿用预测，超出后以快照为准。
+                // 两种情况下，同一次跳跃都只应用一次。
                 link.Snapshot(world.ToByteString(), ByteString.Empty, lead + 1, 0, false);
                 yield return null;
-                Assert.Less(client.PredictThrough(lead + 2)!.Single(b => b.Id == id).Velocity.Y, .2f);
+                float rising = client.PredictThrough(lead + 2)!.Single(b => b.Id == id).Velocity.Y;
+                arena.Step(0);
+                arena.Step(0);
+                if (lead < SandboxInputFrame.MaximumLead)
+                { Assert.AreEqual(arena.Bodies.Single(b => b.Id == id).Velocity.Y, rising, .001f); }
+                else { Assert.Less(rising, .2f); }
             }
+        }
+
+        // 每 3 步发布一次的快照可能恰好落在迟到输入的目标步，此时服务端还没有补算。
+        [UnityTest]
+        public IEnumerator ArenaSnapshotSentBeforeALateJumpIsRewoundKeepsTheJumpInFlight()
+        {
+            const int target = 24, shown = target + 20;
+            var link = new Link();
+            using var client = new SandboxRemoteSession(link);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            using var unrevised = ArenaSimulation.Create(new JoltWorldFactory(), new[] { 0, 1 }, 42, new ArenaRules());
+            using var revised = ArenaSimulation.Create(new JoltWorldFactory(), new[] { 0, 1 }, 42, new ArenaRules());
+            ulong id = revised.Players[0].BodyId;
+            link.Snapshot(ArenaFrame(unrevised).ToByteString(), ByteString.Empty, 0, 0, true);
+            client.PredictThrough(target - 1);
+            client.PressButton(Action.Jump);
+            client.UpdateNetwork();
+            Assert.AreEqual(target, SandboxWire.ReadCommand(
+                link.Requests.Single(r => r.SubmitCommand != null).SubmitCommand.Command).TargetTick);
+            client.PredictThrough(shown);
+            yield return null;
+
+            void AssertInFlight(long tick)
+            {
+                while (revised.Tick < tick) { revised.Step(revised.Tick + 1 == target ? 1 : 0); }
+                var expected = revised.Bodies.Single(b => b.Id == id).Position;
+                var actual = client.PredictThrough(tick)!.Single(b => b.Id == id).Position;
+                Assert.Greater(expected.Y, 1.5f);
+                Assert.Less(V.Distance(actual, expected), .001f, $"Tick {tick}");
+            }
+
+            while (unrevised.Tick < target) { unrevised.Step(0); }
+            link.Snapshot(ArenaFrame(unrevised).ToByteString(), ByteString.Empty, target, 0, false);
+            AssertInFlight(shown + 1);
+            yield return null;
+
+            // 修订后的快照包含这次跳跃，应与本机预测一致，不再重放。
+            using var settled = ArenaSimulation.Create(new JoltWorldFactory(), new[] { 0, 1 }, 42, new ArenaRules());
+            while (settled.Tick < target + 3) { settled.Step(settled.Tick + 1 == target ? 1 : 0); }
+            link.Ack(1, true, target + 1);
+            link.Snapshot(ArenaFrame(settled).ToByteString(), ByteString.Empty, target + 3, 1, false);
+            AssertInFlight(shown + 4);
+            Assert.AreEqual(0, client.CorrectionSteps);
+        }
+
+        [UnityTest]
+        public IEnumerator SnapshotThatSettlesTheJumpOrChangesBodiesIsReconciledAtOnce()
+        {
+            foreach (bool settled in new[] { true, false })
+            {
+                const int target = 24;
+                var link = new Link();
+                using var client = new SandboxRemoteSession(link);
+                yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+                link.Hello();
+                yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+                using var arena = ArenaSimulation.Create(new JoltWorldFactory(), new[] { 0, 1 }, 42, new ArenaRules());
+                link.Snapshot(ArenaFrame(arena).ToByteString(), ByteString.Empty, 0, 0, true);
+                client.PredictThrough(target - 1);
+                client.PressButton(Action.Jump);
+                client.UpdateNetwork();
+                client.PredictThrough(target + 20);
+                yield return null;
+
+                // 前者按到达步执行，与预测不同但已结算。后者未含跳跃，同时少了一个物体。
+                while (arena.Tick < target + 3) { arena.Step(settled && arena.Tick + 1 == target + 2 ? 1 : 0); }
+                var frame = ArenaFrame(arena);
+                if (!settled)
+                {
+                    frame = SandboxWire.CreateWorld(arena.Bodies.Skip(1).ToArray(), 1, false, prediction: true);
+                    frame.Players.Add(ArenaFrame(arena).Players);
+                }
+                long rebased = client.RebasedSnapshots;
+                link.Snapshot(frame.ToByteString(), ByteString.Empty, target + 3, settled ? 1 : 0, false);
+                Assert.AreEqual(rebased + 1, client.RebasedSnapshots, $"settled={settled}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator LateResendOfTheSameStickDoesNotDelayAnUnrelatedCorrection()
+        {
+            var link = new Link();
+            var held = new Command { Buttons = SandboxInputFrame.MoveMask, StickX = 100 };
+            using var client = new SandboxRemoteSession(link, resendIntervalSteps: 3, readHeldInput: () => held);
+            yield return client.ConnectAsync("fixture", 1).ToCoroutine();
+            link.Hello();
+            yield return client.JoinRoomAsync(link.Epoch.ToString("D"), link.Room.ToString("D")).ToCoroutine();
+            var world = ArenaFrame();
+            ulong id = world.Players[0].BodyId;
+            link.Snapshot(world.ToByteString(), ByteString.Empty, 0, 0, true);
+            client.UpdateNetwork();
+            link.Ack(1, true, 1);
+            World Predicted(long tick)
+            {
+                var frame = SandboxWire.CreateWorld(client.PredictThrough(tick)!, 1, false, prediction: true);
+                frame.Players.Add(world.Players);
+                return frame;
+            }
+            world.Players[0].StickX = 100;
+            link.Snapshot(Predicted(6).ToByteString(), ByteString.Empty, 6, 1, false);
+            Assert.AreEqual(1, client.MatchedSnapshots);
+            client.UpdateNetwork();
+            var resend = link.Requests.Last(r => r.SubmitCommand != null).SubmitCommand;
+            Assert.AreEqual(2, resend.RequestSequence);
+            long late = SandboxWire.ReadCommand(resend.Command).TargetTick + 1;
+            var struck = Predicted(late);
+            client.PredictThrough(late + 5);
+            yield return null;
+            struck.PredictionMotion[struck.Ids.IndexOf(id) * 9 + 2] += 2f;
+            long rebased = client.RebasedSnapshots;
+            link.Snapshot(struck.ToByteString(), ByteString.Empty, late, 1, false);
+            Assert.AreEqual(rebased + 1, client.RebasedSnapshots);
+            Assert.Greater(client.PredictThrough(late + 5)!.Single(b => b.Id == id).Velocity.Z, 1f);
         }
 
         [UnityTest]
@@ -1097,10 +1218,16 @@ namespace AiNative.Examples.PhysicsPlayTests
         private static World ArenaFrame()
         {
             using var arena = ArenaSimulation.Create(new JoltWorldFactory(), new[] { 0, 1 }, 42, new ArenaRules());
+            return ArenaFrame(arena);
+        }
+
+        private static World ArenaFrame(ArenaSimulation arena)
+        {
             var frame = SandboxWire.CreateWorld(arena.Bodies, 1, false, prediction: true);
             foreach (var player in arena.Players)
             {
-                frame.Players.Add(new ArenaSeat { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Lives });
+                frame.Players.Add(new ArenaSeat { Seat = player.Seat, BodyId = player.BodyId, Lives = player.Lives,
+                    NextJumpTick = player.NextJumpTick });
             }
             return frame;
         }

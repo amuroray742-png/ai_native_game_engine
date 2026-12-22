@@ -71,6 +71,52 @@ namespace AiNative.Tests
         }
 
         [Fact]
+        public void FrameSentBeforeALateInputIsRewoundKeepsThePredictedInput()
+        {
+            using var prediction = new RealtimePrediction<TestWorld, int>((w, v) => w.Total += v, _ => { }, 10, true);
+            prediction.Correct(0, 0, () => new TestWorld(), null, true);
+            prediction.Predict(1, 5, 3);
+            prediction.AdvanceTo(8);
+            Assert.False(prediction.HoldUnrevisedFrame(2, 1)); // 目标步还没到，该帧可以正常校正。
+            Assert.True(prediction.HoldUnrevisedFrame(3, 1));
+            prediction.AdvanceTo(9);
+            Assert.Equal(5, prediction.World!.Total);
+            Assert.Equal(0, prediction.ReplaySteps);
+
+            // 同一画面内先校正、再收到未修订的帧时，世界尚未重建，这笔输入仍要保留。
+            prediction.Correct(2, 0, () => new TestWorld(), null, true);
+            Assert.Null(prediction.World);
+            Assert.True(prediction.HoldUnrevisedFrame(3, 1));
+            prediction.AdvanceTo(9);
+            Assert.Equal(5, prediction.World!.Total);
+
+            prediction.SetEnabled(false);
+            Assert.False(prediction.HoldUnrevisedFrame(3, 1));
+            prediction.SetEnabled(true);
+            prediction.Confirm(1, false, null);
+            Assert.False(prediction.HoldUnrevisedFrame(6, 1));
+            prediction.AdvanceTo(9);
+            Assert.Equal(0, prediction.World!.Total);
+        }
+
+        [Fact]
+        public void UnrevisedFramesAreHeldForAtMostOneLeadWindow()
+        {
+            using var prediction = new RealtimePrediction<TestWorld, int>((w, v) => w.Total += v, _ => { }, 10, true);
+            prediction.Correct(0, 0, () => new TestWorld(), null, true);
+            prediction.Predict(1, 5, 3);
+            prediction.AdvanceTo(8);
+            Assert.True(prediction.HoldUnrevisedFrame(10, 1));
+            prediction.AdvanceTo(20);
+            Assert.Equal(20, prediction.Tick);
+            Assert.False(prediction.HoldUnrevisedFrame(11, 1));
+            prediction.Correct(11, 0, () => new TestWorld(), null, true);
+            Assert.False(prediction.HoldUnrevisedFrame(12, 1)); // 越过的输入不会再执行，也不再等待。
+            prediction.AdvanceTo(20);
+            Assert.Equal(0, prediction.World!.Total);
+        }
+
+        [Fact]
         public void CappedImmediateInputsKeepTheirOrderAndResumeDeferredRebuilds()
         {
             long frame = 0;
