@@ -44,6 +44,8 @@
 
 [Mac 存档周期性尖峰对照](save-spikes-macos.md)在 `2b18ac8` 同一验收包完成两轮一小时。后台应用运行时 72,620 笔发布 P95 为 42.78 毫秒、11 笔超过 250 毫秒。退出后 73,300 笔 P95 为 42.63 毫秒、无超过 250 毫秒的发布。[运行时记录](evidence/save-spikes-macos-2026-12-21/hour/summary.json) · [退出后记录](evidence/save-spikes-macos-2026-12-21/control/summary.json) · [分钟趋势](evidence/save-spikes-macos-2026-12-21/trend.svg)
 
+[Mac 可控后台压力复验](save-pressure-macos.md)用 `ef8064c` 的 64 点验收包与 `26046d1` 控制器核对每次 33.75 GiB 复制。两组各 1,200 笔，后台进程继承启动级别时有 4 笔超过 250 毫秒，Utility 组为 0。正式存储实现与其他应用的调度未改动。[机器记录](evidence/save-pressure-macos-2026-12-22/comparison.json)
+
 [配置构建与运行时验收](configuration.md#验收)
 
 [玩家存档复验与 Windows 实测基线](save.md#12-回归与发布报告) · [按目标平台检查发布证据](save-tools.md#分平台发布判定)

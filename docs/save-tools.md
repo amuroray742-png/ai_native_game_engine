@@ -115,6 +115,24 @@ caffeinate -is python3 scripts/verify_save_soak.py /private/tmp/SaveCheckMacUniq
 
 [长测脚本](../scripts/verify_save_soak.py)复核构建、程序集和哨兵，启动一个验收进程，按默认周期运行至少 60 分钟，结束于完整维护周期。保留 soak.log、process.csv、run.json、commits.csv 和 summary.json。检查进程退出、采样连续性、修订序列和回收时点，按每 10 分钟和全程分别计算耗时与内存统计。进程采样间隔超过 3 秒或时钟偏差超限时，该轮不能作为连续运行证据。成功退出仅表示采集与一致性检查通过，内存趋势和延迟目标需要对照[首轮长测](save-soak-macos.md)和[周期尖峰对照](save-spikes-macos.md)判断。核对尖峰还需分别统计超过 250 毫秒的发布笔数和相邻 elapsedMs 之差减去当笔 publishMs 后超过 250 毫秒的次数。脚本测试可运行 `python3 -m unittest discover -s scripts -p test_save_soak.py`。
 
+## Mac 存档压力复验
+
+用含 pressure 探针的[完整生成项目](#分平台发布判定)测试。仅在接电、允许短时占用多核 CPU 与内存带宽时运行。下面各组串行执行，各用全新的输出目录。可先试 `--mode idle`，然后用 `--mode cpu --workers 48` 只做计算。
+
+```sh
+project=/private/tmp/SaveCheckMacUnique
+for qos in inherit utility
+do
+    caffeinate -is python3 scripts/verify_save_pressure.py "$project" --mode copy --workers 48 --qos "$qos" --output "TestResults/copy-48-$qos" || exit 1
+done
+```
+
+[控制脚本](../scripts/verify_save_pressure.py)每次启动一个验收进程，默认运行 3 轮，每轮预热 10 笔、测量 400 笔，每 10 笔维护。每笔重开核对 64 个点。[负载进程](../scripts/save_pressure_worker.py)默认在预热后间隔 1,500 毫秒发起 12 次 500 毫秒的计算或内存复制。inherit 沿用启动时的 QoS，utility 仅将各负载子进程自己的线程设为 Utility。运行时可有短暂卡顿，脚本不调整 Player 或其他应用的优先级。
+
+- `--workers` 最多 48，`--runs` 为 1～10。用 `--burst-ms`、`--period-ms` 和 `--bursts` 设置时长、起点间隔和次数。每次最长 1 秒，间隔至少为时长的两倍，首末负载总跨度最多 18 秒。
+- copy 模式每次复制 2 MiB。指定正数 `--copies-per-worker` 后，每个进程每个窗口达到指定次数即停，时间上限内未完成则该组失败。进程执行区间没有公共交集，或某个交集没覆盖存储调用，也判定覆盖不足，保留现场。
+- 成功输出每轮日志、逐笔 CSV、工作进程原始计数和 summary.json。检查 `all.over250Ms`、`overlapping` 与 `over250Revisions`，另核对相邻 endNs 之差减去发布耗时。idle 的 overlapping 是同等时段的空载参照。成功退出表示采集和一致性检查通过，不能单凭退出码判定每笔低于 250 毫秒。[本机对照报告](save-pressure-macos.md)给出判定范围。用 `python3 -m unittest discover -s scripts -p test_save_pressure.py` 复验脚本反例。
+
 ## 待核对的工具写入
 
 写入失败返回 `profile`、`commit`、`baseline` 和 `targets`。调用 `{"op":"status","profile":"p"}` 只查询待核对标识。用 `{"op":"resolve","profile":"p","commit":"原提交的 GUID"}` 核对实际发布结果。检查 `data.status`，结果未明时继续保留现场。核对不重放加分或其他编辑。
