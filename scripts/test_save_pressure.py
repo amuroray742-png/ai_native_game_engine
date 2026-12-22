@@ -140,3 +140,24 @@ class PressureTests(unittest.TestCase):
             self.assertEqual(dict(plan=self.plan, startNs=253, workers=[]),
                              json.loads((output / "workers-1.json").read_bytes()))
             self.assertFalse((output / "summary.json").exists())
+
+    def test_broken_signal_pipe_does_not_skip_remaining_children_or_player(self):
+        from unittest.mock import Mock, patch
+        from verify_save_pressure import launch
+
+        first, second, player = Mock(), Mock(), Mock()
+        for process in (first, second, player):
+            process.poll.return_value = None
+        first.stdin.flush.side_effect = [None, BrokenPipeError("signal")]
+        first.stdin.close.side_effect = BrokenPipeError("cleanup")
+        player.stdin = player.stdout = None
+        log = Mock()
+        log.read_bytes.return_value = b"SAVE_CYCLE 11 "
+        with (patch("verify_save_pressure.subprocess.Popen", side_effect=[first, second, player]),
+              patch("verify_save_pressure.time.sleep")):
+            with self.assertRaisesRegex(BrokenPipeError, "signal"):
+                launch("Player", log, self.plan)
+        for process in (first, second, player):
+            process.kill.assert_called_once()
+            process.wait.assert_called_once()
+        second.stdout.close.assert_called_once()

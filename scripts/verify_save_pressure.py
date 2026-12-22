@@ -1,5 +1,6 @@
 """Bounded macOS CPU or memory-copy bursts during the 64-point save acceptance probe."""
 import argparse
+from contextlib import suppress
 import csv
 import json
 import os
@@ -116,6 +117,14 @@ def launch(binary, log, plan):
         start = time.monotonic_ns() + 500 * MS
         for child in children:
             print(start, file=child.stdin, flush=True)
+        # A single timer avoids coalescing individual Utility timers by different amounts.
+        for i in range(plan["bursts"]):
+            due = start + i * plan["periodMs"] * MS
+            time.sleep(max(0, due - time.monotonic_ns()) / 1e9)
+            if player.poll() is not None:
+                raise RuntimeError("Player exited before scheduled burst")
+            for child in children:
+                print(due, file=child.stdin, flush=True)
         if player.wait(timeout=120):
             raise RuntimeError("Pressure Player failed")
         traces = []
@@ -126,14 +135,17 @@ def launch(binary, log, plan):
             traces.append(json.loads(output))
         return start, traces
     finally:
-        for process in children + ([player] if player else []):
+        processes = children + ([player] if player else [])
+        for process in processes:
             if process.poll() is None:
                 process.kill()
+        for process in processes:
             process.wait()
-            if process.stdin:
-                process.stdin.close()
-            if process.stdout:
-                process.stdout.close()
+        for child in children:
+            # A failed signal flush can leave the same broken pipe buffered on close.
+            with suppress(BrokenPipeError):
+                child.stdin.close()
+            child.stdout.close()
 
 
 def run(project, output, plan, runs):

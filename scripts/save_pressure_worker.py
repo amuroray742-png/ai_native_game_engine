@@ -11,7 +11,8 @@ def pulse(mode, start, width, period, count, limit):
     result = []
     for i in range(count):
         due = start + period * i
-        time.sleep(max(0, due - time.monotonic_ns()) / 1e9)
+        if int(input()) != due:
+            raise RuntimeError("Unexpected burst signal")
         begin = time.monotonic_ns()
         cpu = time.process_time_ns()
         copies = 0
