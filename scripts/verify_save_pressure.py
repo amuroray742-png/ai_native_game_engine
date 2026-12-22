@@ -17,7 +17,9 @@ MS = 1_000_000
 WORKER = Path(__file__).with_name("save_pressure_worker.py")
 
 
-def schedule(mode, workers, width, period, count, qos="inherit"):
+def schedule(mode, workers, width, period, count, qos="inherit", copies=0):
+    if copies < 0 or (mode != "copy" and copies):
+        raise ValueError("A fixed copy count requires copy mode")
     if qos not in ("inherit", "utility") or mode == "idle" and qos != "inherit":
         raise ValueError("QoS applies to workers only")
     if mode not in ("idle", "cpu", "copy") or not 0 <= workers <= 48 or (mode == "idle") != (workers == 0):
@@ -25,7 +27,7 @@ def schedule(mode, workers, width, period, count, qos="inherit"):
     if not (100 <= width <= 1000 and period >= 2 * width and 1 <= count <= 20
             and (count - 1) * period + width <= 18000):
         raise ValueError("Use 1–20 bursts of 100–1000 ms, at most 50% duty and 18 s total span")
-    return dict(mode=mode, qos=qos, workers=workers, burstMs=width, periodMs=period, bursts=count)
+    return dict(mode=mode, qos=qos, copiesPerWorker=copies, workers=workers, burstMs=width, periodMs=period, bursts=count)
 
 
 def worker_classes(plan, workers):
@@ -43,15 +45,18 @@ def windows(plan, start, traces):
     for i in range(plan["bursts"]):
         due = start + i * plan["periodMs"] * MS
         workers = [trace[i] for trace in traces]
+        limit = plan["copiesPerWorker"]
         for begin, end, cpu, copies in workers:
-            if not (due <= begin < due + width <= end and 0 < cpu <= end - begin + MS and
+            if limit and (copies != limit or end > due + width):
+                raise ValueError("Fixed work not completed within the burst budget")
+            if not (due <= begin < end and (limit or begin < due + width <= end) and 0 < cpu <= end - begin + MS and
                     (copies > 0 if plan["mode"] == "copy" else copies == 0)):
                 raise ValueError("Missed burst or invalid worker counters")
         if workers:
             starts, ends, cpus, copies = zip(*workers)
         else:
             starts, ends, cpus, copies = [due], [due + width], [0], [0]
-        if max(starts) > due + width // 2 or max(ends) > due + width * 2:
+        if max(starts) >= min(ends) or max(starts) > due + width // 2 or max(ends) > due + width * 2:
             raise ValueError("Load workers failed to overlap or overran their interval")
         result.append(dict(number=i + 1, dueNs=due, firstNs=min(starts), lastNs=max(ends),
                            commonStartNs=max(starts), commonEndNs=min(ends), cpuMs=sum(cpus) / MS,
@@ -96,7 +101,7 @@ def analyze(lines, product, bursts):
 def launch(binary, log, plan):
     children = []
     args = [sys.executable, "-S", str(WORKER), plan["mode"], plan["qos"], str(plan["burstMs"] * MS),
-            str(plan["periodMs"] * MS), str(plan["bursts"])]
+            str(plan["periodMs"] * MS), str(plan["bursts"]), str(plan["copiesPerWorker"])]
     player = None
     try:
         for _ in range(plan["workers"]):
@@ -160,6 +165,8 @@ def run(project, output, plan, runs):
         check()
         start, workers = launch(binary, log, plan)
         check()
+        counters = output / f"workers-{i}.json"
+        counters.write_text(json.dumps(dict(plan=plan, startNs=start, workers=workers)) + "\n")
         classes = worker_classes(plan, workers)
         bursts = windows(plan, start, [w["trace"] for w in workers])
         rows, summary = analyze(log.read_text(errors="replace").splitlines(), product, bursts)
@@ -168,8 +175,6 @@ def run(project, output, plan, runs):
             writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
-        counters = output / f"workers-{i}.json"
-        counters.write_text(json.dumps(workers) + "\n")
         results.append(dict(run=i, logSha256=digest(log), csvSha256=digest(table),
                             workersSha256=digest(counters), qosClasses=classes, windows=bursts, **summary))
         print(i, summary["all"], flush=True)
@@ -184,10 +189,12 @@ if __name__ == "__main__":
     parser.add_argument("--mode", choices=["idle", "cpu", "copy"], required=True)
     parser.add_argument("--qos", choices=["inherit", "utility"], default="inherit")
     parser.add_argument("--workers", type=int, default=0)
+    parser.add_argument("--copies-per-worker", type=int, default=0,
+                        help="2 MiB copies per worker per burst. Zero runs for the full burst duration.")
     parser.add_argument("--burst-ms", type=int, default=500)
     parser.add_argument("--period-ms", type=int, default=1500)
     parser.add_argument("--bursts", type=int, default=12)
     parser.add_argument("--runs", type=int, default=3)
     args = parser.parse_args()
-    plan = schedule(args.mode, args.workers, args.burst_ms, args.period_ms, args.bursts, args.qos)
+    plan = schedule(args.mode, args.workers, args.burst_ms, args.period_ms, args.bursts, args.qos, args.copies_per_worker)
     run(args.project.resolve(), args.output.resolve(), plan, args.runs)

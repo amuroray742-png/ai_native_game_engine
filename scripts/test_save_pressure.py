@@ -100,3 +100,43 @@ class PressureTests(unittest.TestCase):
         self.assertEqual([17], worker_classes(plan, [{"qos": 17}, {"qos": 17}]))
         with self.assertRaises(ValueError):
             worker_classes(plan, [{"qos": 17}, {"qos": 33}])
+
+    def test_fixed_work_requires_all_copies_and_overlapping_workers(self):
+        plan = schedule("copy", 2, 500, 1500, 1, copies=8)
+        counter = [[500 * MS, 700 * MS, 80 * MS, 8]]
+        self.assertEqual(16, windows(plan, 500 * MS, [counter, counter])[0]["copies"])
+        for trial in [[500, 700, 7], [500, 1001, 8], [700, 900, 8]]:
+            start, end, copies = trial
+            with self.assertRaises(ValueError):
+                windows(plan, 500 * MS, [counter, [[start * MS, end * MS, 80 * MS, copies]]])
+        with self.assertRaises(ValueError):
+            schedule("cpu", 2, 500, 1500, 1, copies=8)
+
+    def test_failure_keeps_requested_schedule_and_worker_records(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import verify_save_pressure as verify
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            sentinel = root / "saves/game"
+            sentinel.parent.mkdir()
+            sentinel.write_bytes(b"probe")
+            store = root / "TestResults/acceptance"
+            store.mkdir(parents=True)
+            (store / "build.json").write_text(json.dumps(dict(executable="exe", assembly="lib")))
+            output = root / "out"
+            with (patch.object(verify, "TARGET", "macos-arm64"),
+                  patch.object(verify, "player_report", return_value={"isolation": {"acceptance": "probe"}}),
+                  patch.object(verify, "profile_root", return_value=root),
+                  patch.object(verify, "player_binaries", return_value=("exe", "lib")),
+                  patch.object(verify.os, "access", return_value=False),
+                  patch.object(verify, "digest", side_effect=str),
+                  patch.object(verify, "launch", return_value=(253, []))):
+                with self.assertRaisesRegex(ValueError, "Missing worker"):
+                    verify.run(root, output, self.plan, 1)
+            self.assertEqual(dict(plan=self.plan, startNs=253, workers=[]),
+                             json.loads((output / "workers-1.json").read_bytes()))
+            self.assertFalse((output / "summary.json").exists())

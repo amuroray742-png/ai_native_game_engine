@@ -5,7 +5,7 @@ import sys
 import time
 
 
-def pulse(mode, start, width, period, count):
+def pulse(mode, start, width, period, count, limit):
     source = bytes(2 * 1024 * 1024) if mode == "copy" else b""
     target = bytearray(len(source))
     result = []
@@ -19,6 +19,8 @@ def pulse(mode, start, width, period, count):
             while time.monotonic_ns() < due + width:
                 target[:] = source
                 copies += 1
+                if copies == limit:
+                    break
         else:
             while time.monotonic_ns() < due + width:
                 pass
