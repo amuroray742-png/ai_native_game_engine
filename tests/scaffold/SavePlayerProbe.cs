@@ -21,7 +21,8 @@ public sealed class SavePlayerProbe : MonoBehaviour
         string mode = Environment.GetEnvironmentVariable("AINATIVE_SAVE_PHASE");
         var probe = new GameObject("Acceptance probe").AddComponent<SavePlayerProbe>();
         DontDestroyOnLoad(probe.gameObject);
-        probe.deadline = Time.realtimeSinceStartup + (mode == "timing" ? 600 : 45);
+        int timeout = mode == "soak" ? 4200 : mode == "timing" || mode == "maintenance" || mode == "pressure" ? 600 : 45;
+        probe.deadline = Time.realtimeSinceStartup + timeout;
         probe.phase = mode;
         var codec = SaveAcceptance.SaveSampleCodec.Create(v => v.Score >= 0 && v.Score <= 999);
         var sample = codec.Encode(new SaveAcceptance.SaveSample { Score = 7 });
@@ -108,6 +109,13 @@ public sealed class SavePlayerProbe : MonoBehaviour
             Application.Quit();
             yield break;
         }
+        if (phase == "maintenance" || phase == "soak" || phase == "pressure")
+        {
+            yield return SaveTiming.MeasurePoints(64, maintenance: true, soak: phase == "soak", pressure: phase == "pressure");
+            Debug.Log("SAVE_OK " + phase);
+            Application.Quit(0);
+            yield break;
+        }
         if (phase == "timing")
         {
             yield return SaveTiming.Measure(false);
@@ -144,6 +152,8 @@ public sealed class SavePlayerProbe : MonoBehaviour
             yield return new WaitUntil(() => Status() == "Loaded " + other + "    Best " + best);
             if (GameObject.Find("Score").GetComponent<Text>().text != other.ToString()) { Application.Quit(3); yield break; }
         }
+        if (GameObject.Find("Upgrade reward").GetComponent<Text>().text != "Coins 10    Grants 1")
+        { throw new InvalidOperationException("Incorrect upgrade credit"); }
         Debug.Log("SAVE_OK " + phase);
         Application.Quit(0);
     }

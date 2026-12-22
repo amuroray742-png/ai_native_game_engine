@@ -26,6 +26,8 @@ namespace AiNative.UnityCore.TimeMachine
 
         private readonly Dictionary<int, Entry> _entries = new Dictionary<int, Entry>();
         private readonly Dictionary<Action<T>, int> _ids = new Dictionary<Action<T>, int>();
+        // 一批内保持旧数组，注销按注册编号立即生效。变更只使下一批重新排序。
+        private Entry[]? _snapshot;
         private bool _dispatching;
 
         internal void Register(int id, Action<T> action, string sample, int order)
@@ -33,14 +35,24 @@ namespace AiNative.UnityCore.TimeMachine
             Remove(action);
             _entries.Add(id, new Entry(id, action, sample, order));
             _ids.Add(action, id);
+            _snapshot = null;
         }
 
-        internal bool Contains(int id) { return _entries.ContainsKey(id); }
+        internal bool Contains(int id)
+        {
+            return _entries.ContainsKey(id);
+        }
 
         internal void Remove(Action<T> action)
         {
-            if (action == null) { throw new ArgumentNullException(nameof(action)); }
-            if (_ids.TryGetValue(action, out int id)) { Remove(id); }
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
+            }
+            if (_ids.TryGetValue(action, out int id))
+            {
+                Remove(id);
+            }
         }
 
         internal void Remove(int id)
@@ -49,6 +61,7 @@ namespace AiNative.UnityCore.TimeMachine
             {
                 _entries.Remove(id);
                 _ids.Remove(entry.Action);
+                _snapshot = null;
             }
         }
 
@@ -56,30 +69,54 @@ namespace AiNative.UnityCore.TimeMachine
         {
             _entries.Clear();
             _ids.Clear();
+            _snapshot = null;
         }
 
         internal void Dispatch(T argument)
         {
-            if (_dispatching) { throw new InvalidOperationException("Cannot reenter a callback phase."); }
-            if (_entries.Count == 0) { return; }
-            var snapshot = new List<Entry>(_entries.Values);
-            snapshot.Sort((left, right) =>
+            if (_dispatching)
             {
-                int comparison = right.Order.CompareTo(left.Order);
-                return comparison != 0 ? comparison : left.Id.CompareTo(right.Id);
-            });
+                throw new InvalidOperationException("Cannot reenter a callback phase.");
+            }
+            if (_entries.Count == 0)
+            {
+                return;
+            }
+            if (_snapshot == null)
+            {
+                _snapshot = new Entry[_entries.Count];
+                _entries.Values.CopyTo(_snapshot, 0);
+                Array.Sort(_snapshot, (left, right) =>
+                {
+                    int comparison = right.Order.CompareTo(left.Order);
+                    return comparison != 0 ? comparison : left.Id.CompareTo(right.Id);
+                });
+            }
+            Entry[] snapshot = _snapshot;
             _dispatching = true;
             try
             {
                 foreach (Entry entry in snapshot)
                 {
-                    if (!Contains(entry.Id)) { continue; }
+                    if (!Contains(entry.Id))
+                    {
+                        continue;
+                    }
                     Profiler.BeginSample(entry.Sample);
-                    try { entry.Action(argument); }
-                    finally { Profiler.EndSample(); }
+                    try
+                    {
+                        entry.Action(argument);
+                    }
+                    finally
+                    {
+                        Profiler.EndSample();
+                    }
                 }
             }
-            finally { _dispatching = false; }
+            finally
+            {
+                _dispatching = false;
+            }
         }
     }
 }

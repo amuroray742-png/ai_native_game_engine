@@ -1,10 +1,58 @@
 """Verify that isolated Editor projects resolve their own package source copies."""
 import json
+import os
+import re
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from unity_packages import copy_verification_project, local_packages
+from unity_packages import copy_verification_project, local_packages, verification_workspace
+
+
+class EditorVersionTests(unittest.TestCase):
+    def test_examples_virtual_players_and_ci_match_template(self):
+        root = Path(__file__).resolve().parents[1]
+        examples = root / "examples/unity"
+        template = (root / "templates/singleplayer/Unity/ProjectSettings/ProjectVersion.txt").read_text().splitlines()
+        version = template[0].removeprefix("m_EditorVersion: ")
+        self.assertTrue(template[1].startswith(f"m_EditorVersionWithRevision: {version} ("))
+        for manifest in examples.glob("*/Packages/manifest.json"):
+            with self.subTest(project=manifest.parents[1].name):
+                settings = manifest.parents[1] / "ProjectSettings"
+                self.assertEqual(template, (settings / "ProjectVersion.txt").read_text().splitlines())
+        virtual = json.loads((examples / "GridGame/ProjectSettings/VirtualProjectsConfig.json").read_bytes())
+        self.assertEqual(version, virtual["version"])
+        workflow = (root / ".github/workflows/unity.yml").read_text(encoding="utf-8")
+        self.assertRegex(workflow, rf"(?m)^ +runs-on:.*\bunity-{re.escape(version)}(?=[,\] ])")
+
+
+class VerificationPathTests(unittest.TestCase):
+    def test_macos_shader_paths_use_short_isolated_directories(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("sys.platform", "darwin"):
+            root = Path(tmp).resolve()
+            output = root / ("资源" * 24)
+            output.mkdir()
+            with patch.dict(os.environ, AINATIVE_CI_WORKSPACE=str(root)):
+                workspace = verification_workspace(output)
+            self.assertEqual(workspace, Path((output / "workspace.txt").read_text().strip()))
+            self.assertTrue(workspace.is_dir())
+            self.assertLess(len(os.fsencode(workspace / "examples/unity/AssetsDemo")), 147)
+            self.assertNotEqual(workspace, root)
+
+    def test_short_workspace_remains_beside_logs(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("sys.platform", "darwin"):
+            output = Path(tmp).resolve()
+            self.assertEqual(output / "workspace", verification_workspace(output))
+
+    def test_macos_rejects_long_override_before_opening_editor(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("sys.platform", "darwin"):
+            output = Path(tmp) / ("x" * 130)
+            output.mkdir()
+            with patch.dict(os.environ, AINATIVE_CI_WORKSPACE=str(output)):
+                with self.assertRaisesRegex(ValueError, "AINATIVE_CI_WORKSPACE"):
+                    verification_workspace(output)
+            self.assertEqual([], list(output.iterdir()))
 
 
 class InputPackageTests(unittest.TestCase):

@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using AiNative.Save.Storage;
 using Xunit;
@@ -163,6 +167,90 @@ public sealed partial class StorageTests
         Assert.True((await session.CommitAsync(session.Begin(Point).Set(Score, 5))).Succeeded);
         Assert.Equal(SaveStatus.Success, store.LastMaintenanceStatus);
         Assert.False(File.Exists(Block(1)));
+    }
+
+    [Fact]
+    public void MaintenanceRechecksSharedContentAfterPublicationAndOnEveryCollection()
+    {
+        bool damage = false;
+        var store = new FileSaveStore(_root, stage =>
+        {
+            if (damage && stage == PublishStage.Published)
+            { File.WriteAllText(Block(7), "bad"); }
+        }, policy: new StoragePolicy(1));
+        var first = new ProfileImage("p", Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>
+        {
+            ["shared/a"] = Score.Encode(7),
+            ["shared/b"] = Score.Encode(7)
+        });
+        Assert.True(store.Publish(first, Durability.Normal, default).Succeeded);
+        string orphan = Path.Combine(Folder, Guid.NewGuid().ToString("N") + ".tmp");
+        File.WriteAllText(orphan, "interrupted");
+        damage = true;
+        var next = first.Next(first.Blocks);
+        Assert.True(store.Publish(next, Durability.Normal, default).Succeeded);
+        Assert.Equal(SaveStatus.Corrupt, store.LastMaintenanceStatus);
+        Assert.True(File.Exists(orphan));
+
+        File.WriteAllBytes(Block(7), Score.Encode(7).CopyBytes());
+        Assert.True(store.Collect("p") > 0);
+        Assert.False(File.Exists(orphan));
+        Assert.Equal(next.CommitId, store.Read("p").CommitId);
+        File.WriteAllText(Block(7), "bad again");
+        Assert.Throws<InvalidDataException>(() => store.Collect("p"));
+        Assert.Equal(SaveStatus.Corrupt, store.LastMaintenanceStatus);
+    }
+
+    [Fact]
+    public async Task FormerManifestRemainsVerifiedAsPayloadAfterLeavingHistory()
+    {
+        var store = new FileSaveStore(_root, policy: new StoragePolicy(1));
+        var session = await WriteScores(store, 7);
+        string hash = File.ReadAllText(Path.Combine(Folder, "head-0"))[..64];
+        string path = Path.Combine(Folder, hash);
+        byte[] payload = File.ReadAllBytes(path);
+        var blocks = new Dictionary<string, SaveBlock> { ["shared/data"] = new SaveBlock(1, payload) };
+        var image = session.Image;
+        for (int i = 0; i < 3; i++)
+        {
+            image = image.Next(blocks);
+            Assert.True(store.Publish(image, Durability.Normal, default).Succeeded);
+            Assert.Equal(SaveStatus.Success, store.LastMaintenanceStatus);
+        }
+
+        Assert.False(File.Exists(Block(7)));
+        Assert.Equal(payload, store.Read("p").Image!.Blocks["shared/data"].CopyBytes());
+        File.WriteAllText(path, "bad");
+        Assert.Throws<InvalidDataException>(() => store.Collect("p"));
+        Assert.Equal(SaveStatus.Corrupt, store.LastMaintenanceStatus);
+    }
+
+    [Fact]
+    public void CaseVariantOfAlreadyVerifiedHashCannotBypassValidation()
+    {
+        var store = new FileSaveStore(_root);
+        var image = new ProfileImage("p", Guid.NewGuid(), Guid.Empty, 1, new Dictionary<string, SaveBlock>
+        {
+            ["shared/a"] = Score.Encode(7),
+            ["shared/b"] = Score.Encode(7)
+        });
+        Assert.True(store.Publish(image, Durability.Normal, default).Succeeded);
+
+        // Only the second reference differs. The manifest and head themselves have valid digests.
+        string head = Path.Combine(Folder, "head-1");
+        string original = Path.Combine(Folder, File.ReadAllText(head)[..64]);
+        var manifest = JsonNode.Parse(File.ReadAllBytes(original))!;
+        manifest["blocks"]!["shared/b"]!["hash"] = Path.GetFileName(Block(7)).ToLowerInvariant();
+        byte[] changed = Encoding.UTF8.GetBytes(manifest.ToJsonString());
+        string hash = Convert.ToHexString(SHA256.HashData(changed));
+        File.WriteAllBytes(Path.Combine(Folder, hash), changed);
+        File.WriteAllText(head, hash + Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(hash))));
+
+        Assert.Equal(SaveStatus.Corrupt, store.Read("p").Status);
+        Exception? error = Record.Exception(() => store.Collect("p"));
+        Assert.True(error is InvalidDataException or FileNotFoundException);
+        Assert.Equal(SaveStatus.Corrupt, store.LastMaintenanceStatus);
+        Assert.True(File.Exists(original));
     }
 
     [Fact]

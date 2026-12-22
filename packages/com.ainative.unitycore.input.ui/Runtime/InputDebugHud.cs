@@ -51,7 +51,7 @@ namespace AiNative.UnityCore.Input.UI
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint || Game == null || Game.Devices.IsDisposed) { return; }
-            if (Game.Devices.Now >= _next)
+            if (Game.Devices.SampleTime() >= _next)
             {
                 _next = Game.Devices.Now + .2;
                 var player = Game.Devices.Player;

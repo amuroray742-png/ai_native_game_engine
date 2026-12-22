@@ -18,8 +18,8 @@ public sealed class GridWorkerService : RoomWorkerService
     public GridWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
         ServiceConfiguration service, JsonElement configuration, ulong seed, GridRoomTraceOptions? trace = null, ServerLog? log = null)
         : base(local, epoch, lobby, send, service,
-            (route, _) => GridGameRoom.Create(route, configuration, seed, trace: trace),
-            GridRoomRequest.FromRelay, publishFrames: false, log)
+            route => GridGameRoom.Create(route, configuration, seed, trace: trace),
+            GridRoomRequest.FromRelay, log)
     { _trace = trace; }
 
     public override async Task StopAsync(CancellationToken token)

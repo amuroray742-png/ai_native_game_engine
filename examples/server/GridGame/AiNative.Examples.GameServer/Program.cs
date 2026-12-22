@@ -72,9 +72,7 @@ namespace AiNative.Examples.GameServer
                     Environment.GetEnvironmentVariable(variable) ?? throw new ArgumentException("证书密码环境变量未设置。") : null;
                 using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12FromFile(options["--certificate"], password);
                 RoomEvidenceWriter? evidence = null;
-                using var arenaTrace = options.TryGetValue("--arena-benchmark-file", out string? arenaPath)
-                    ? TextWriter.Synchronized(new StreamWriter(File.Open(arenaPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read))) : null;
-                arenaTrace?.WriteLine("room,tick,seat,x,y,z,replayed,contactStartedWithSeats");
+                ArenaTraceWriter? arenaTrace = null;
                 using var log = ServerLog.Open(service.ServiceId, options);
                 var host = new RoleHost(deployment, service, certificate, status => Console.WriteLine(JsonSerializer.Serialize(status)),
                     (local, epoch, lobby, send) =>
@@ -92,42 +90,8 @@ namespace AiNative.Examples.GameServer
                                 {
                                     if (arenaTrace != null)
                                     {
-                                        return new ArenaRoomGame(new JoltWorldFactory(), seats, seed, settings, (world, replayed) =>
-                                        {
-                                            var bodies = world.Bodies;
-                                            var players = world.Players;
-                                            foreach (var player in players)
-                                            {
-                                                if (player.BodyId == 0)
-                                                { continue; }
-                                                int starts = 0;
-                                                foreach (var contact in world.LastStepContacts)
-                                                {
-                                                    if (!contact.Started)
-                                                    {
-                                                        continue;
-                                                    }
-
-                                                    ulong other = contact.First == player.BodyId ? contact.Second :
-                                                        contact.Second == player.BodyId ? contact.First : 0;
-                                                    if (other == 0)
-                                                    {
-                                                        continue;
-                                                    }
-
-                                                    foreach (var peer in players)
-                                                    {
-                                                        if (peer.BodyId == other)
-                                                        {
-                                                            starts |= 1 << peer.Seat;
-                                                        }
-                                                    }
-                                                }
-                                                var p = bodies.First(b => b.Id == player.BodyId).Position;
-                                                arenaTrace.WriteLine(FormattableString.Invariant(
-                                                    $"{roomId},{world.Tick},{player.Seat},{p.X:R},{p.Y:R},{p.Z:R},{replayed},{starts}"));
-                                            }
-                                        }, physicsWorkers);
+                                        return new ArenaRoomGame(new JoltWorldFactory(), seats, seed, settings,
+                                            trace: (arenaTrace, roomId), workerThreads: physicsWorkers);
                                     }
                                     byte[] id = roomId.ToByteArray();
                                     ulong roomSeed = seed ^ BinaryPrimitives.ReadUInt64LittleEndian(id) ^
@@ -140,6 +104,11 @@ namespace AiNative.Examples.GameServer
                             ? new GridRoomTraceOptions(WorkerEnvironment(module), evidence = new RoomEvidenceWriter(path)) : null;
                         return new GridWorkerService(local, epoch, lobby, send, service, configuration, seed, trace, log);
                     }, log);
+                if (options.TryGetValue("--arena-benchmark-file", out string? arenaPath))
+                {
+                    arenaTrace = new ArenaTraceWriter(new StreamWriter(File.Open(arenaPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read)));
+                    host.RegisterWorkerEvidence(arenaTrace);
+                }
                 using var stop = new CancellationTokenSource();
                 ConsoleCancelEventHandler cancel = (_, eventArgs) => { eventArgs.Cancel = true; stop.Cancel(); };
                 Console.CancelKeyPress += cancel;
@@ -152,6 +121,10 @@ namespace AiNative.Examples.GameServer
                         _ = Task.Run(() => ReadControl(host, stop));
                     }
                     RoleStopResult result = await running;
+                    if (result.Failures.Any(failure => failure.Resource == "worker-evidence"))
+                    {
+                        Console.Error.WriteLine(JsonSerializer.Serialize(new { error = "EvidenceIncomplete", source = "arena" }));
+                    }
                     if (evidence?.IncompleteCount > 0)
                     {
                         Console.Error.WriteLine(JsonSerializer.Serialize(new { error = "EvidenceIncomplete", count = evidence.IncompleteCount }));

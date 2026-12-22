@@ -128,6 +128,35 @@ namespace AiNative.UnityCore.Assets
             catch (Exception error) { RecordError(error); pin.Settled = true; pin.Completion.TrySetException(error); }
             finally { Pending--; Collect(pin); }
         }
+        internal double RetainWarmedShaders(string address)
+        {
+            if (Backend is not BundleBackend bundles ||
+                SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Metal ||
+                !SystemInfo.supportsParallelPSOCreation)
+            {
+                return 0;
+            }
+
+            // 6000.3.23f1 上 WarmUp 返回后 PSO 作业仍可能引用依赖包中的 Shader。
+            // 这是实测的保留窗口，不代表 Unity 提供了原生作业完成通知。
+            const double retentionMilliseconds = 1000;
+            double until = AssetOwnershipTracker.Now + retentionMilliseconds;
+            Retain(_bundles[_assets[address].Bundle]);
+            return until;
+
+            void Retain(BundlePin pin)
+            {
+                if (!bundles.RetainShaderObjects(pin.Bundle, until))
+                {
+                    return;
+                }
+                foreach (var dependency in pin.Dependencies)
+                {
+                    Retain(dependency);
+                }
+            }
+        }
+
         internal void Release(BundlePin pin, Func<AssetPriority> priority = null)
         {
             pin.References--;

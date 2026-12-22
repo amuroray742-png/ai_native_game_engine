@@ -27,7 +27,11 @@ namespace AiNative.UnityCore.UI
         }
 
         public string GetModuleName() => "AiNative.UnityCore.UI";
-        public void OnRegister(ICore core) { core.RegisterInterface<IUI, UIModule>(this); }
+        public void OnRegister(ICore core)
+        {
+            core.RegisterInterface<IUI, UIModule>(this);
+            core.RequireModule<AiNative.UnityCore.Assets.IAssets>();
+        }
         public UniTask<UniCoreException> Initialize(ICore core, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();

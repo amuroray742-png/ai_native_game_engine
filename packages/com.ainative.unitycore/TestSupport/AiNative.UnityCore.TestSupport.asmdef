@@ -1,0 +1,10 @@
+{
+  "name": "AiNative.UnityCore.TestSupport",
+  "references": [
+    "AiNative.UnityCore"
+  ],
+  "autoReferenced": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

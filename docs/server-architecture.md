@@ -1,6 +1,6 @@
 # 服务器端架构设计
 
-GridGame 联机已完成 S1–S6，公开和内部传输均已迁移至 Protobuf v2。六进程故障隔离与双网关恢复有本机记录，双 Windows Editor 和双 Windows x64 IL2CPP Player 分别完成了同一场重连对局。第 10 节列出生产演进目标，后续先补齐六进程端到端性能对照。[验收总索引](acceptance-index.md#gridgame-联机服务器) · [工程路线图](roadmap.md)
+GridGame 联机已完成 S1–S6，公开和内部传输均已迁移至 Protobuf v2。六进程故障隔离与双网关恢复有本机记录，双 Windows Editor 和双 Windows x64 IL2CPP Player 分别完成了同一场重连对局。第 10 节列出生产演进目标。[六进程端到端对照](server-protocol-load-comparison.md)已有实测结果。下文首期分工以 GridGame 为例，PhysicsSandbox 的实时房间及模板房间另见[联机契约](server-protocol.md)。[验收总索引](acceptance-index.md#gridgame-联机服务器) · [工程路线图](roadmap.md)
 
 采用独立权威服务器、Actor 状态隔离和多进程部署。首期双人 GridGame 验证客户端断线与跨网关重连；每个 Game 进程承载多个 Room Actor，每个房间独占一条线程。最近的线程评估未改变该约定，未来调整执行策略须另行修订。**房间 Actor、房间线程和 Game 进程是三个不同层级，不采用每房间一个进程。**
 
@@ -32,7 +32,7 @@ GridGame 联机已完成 S1–S6，公开和内部传输均已迁移至 Protobuf
 
 网络观察、完整快照和回放证据严格区分。观察仅包含可公开状态；恢复快照仍要求匹配环境；回放不包含完整的跨进程成员事务与在线身份，不能直接作为生产恢复日志。物理同环境复现不构成跨平台帧同步承诺。
 
-首期不建设预测回滚、增量同步、兴趣管理、观战、自动匹配、数据库或远程 Actor 自动发现。进程划分已经落入首期；账号运营体系、持久化和高可用仍为后续阶段。
+GridGame 首期未采用预测和回算。后续 PhysicsSandbox 已接入[本地预测](realtime-prediction.md)和[服务器回算](server-rollback.md)。兴趣管理、观战、自动匹配、数据库、远程 Actor 自动发现、账号运营体系、服务器持久化和高可用均超出该首期范围。
 
 ## 3. 多进程部署与所有权
 
@@ -76,6 +76,10 @@ flowchart LR
 
 每个进程另有本地 LifecycleSupervisor 与 DiagnosticsActor。日志归本进程输出，部署层统一收集；诊断不额外建设必需的网络服务。
 
+球赛基准模式启动前通过 [RoleHost.RegisterWorkerEvidence](../src/AiNative.Server/Lifecycle/RoleHost.cs) 登记[轨迹写入器](server-rollback.md#球赛轨迹何时写出)。逆序关闭时 Worker 先结束房间，再在剩余停服时间内排空写入队列。输出失败或超时要报告 `EvidenceIncomplete`，不能把缺失的证据计为验收通过。
+
+`RoleStopResult.Failures` 先列每个来源的首次关键故障，再列各资源的清理故障。最终状态发布失败须追加 `final-status` 并返回 `Clean=false`。`RoleStopFailure.Error` 只供本地诊断，JSON 不序列化原异常。连接与断开清理同时失败时保留两者，日志仅记录异常类型。见[启动与收尾故障注入](architecture-batch-03.md#异步任务与故障证据)。
+
 首期验收拓扑为 **2 Gateway + 1 AuthSession + 1 LobbyCoordinator + 2 GameWorker，共 6 个进程**。这样才能验证跨网关重连、Worker 故障隔离及多 Worker 分配。单 Gateway + 单 Worker 可用于快速调试，但不能替代多进程验收矩阵。
 
 ### 3.2 控制路径与玩法路径
@@ -90,13 +94,24 @@ flowchart LR
 
 ### 3.3 模块依赖与构建
 
-通用角色启动程序为 `AiNative.Server.Host`，按显式配置分别启动 gateway、auth、lobby 三种进程；游戏工作进程由 `AiNative.Examples.GameServer` 显式注册 GridGame 适配。不同角色始终分别启动，不在一个 Host 进程里合并四种角色。
+通用角色启动程序为 `AiNative.Server.Host`，按显式配置分别启动 gateway、auth、lobby 三种进程。`AiNative.Examples.GameServer` 按配置装配 GridGame 或 PhysicsSandbox 房间。不同角色始终分别启动，不在一个 Host 进程里合并四种角色。
 
 ```mermaid
 flowchart TD
     Host[Server.Host / 单一角色入口] --> Server[AiNative.Server / Actor 与角色实现]
     GameHost[Examples.GameServer] --> Headless[AiNative.Headless / 回放入口]
     GameHost --> Adapter[GridGame.Server]
+    GameHost --> Arena[PhysicsSandbox.Server]
+    GameHost --> ArenaHost[PhysicsSandbox.Hosting]
+    GameHost --> Jolt[Physics.Jolt]
+    Arena --> ArenaWire[PhysicsSandbox.Multiplayer.Protocol]
+    Arena --> ArenaRules[PhysicsSandbox]
+    Arena --> Rooms[Server.Rooms]
+    Rooms --> Server
+    Rooms --> Hosting
+    ArenaWire --> ClientProtocol
+    ArenaWire --> Hosting
+    Adapter --> Rooms
     Adapter --> Server
     Adapter --> GridHosting[GridGame.Hosting]
     Adapter --> GridWire[GridGame.Multiplayer.Protocol]
@@ -124,7 +139,9 @@ flowchart TD
 | [Server.Protocol](../src/AiNative.Server.Protocol/AiNative.Server.Protocol.csproj) | net10.0。内部信封、握手及路由，引用公开协议以校验嵌套的客户端消息。 |
 | [GridGame.Multiplayer.Protocol](../examples/AiNative.GridGame.Multiplayer.Protocol/AiNative.GridGame.Multiplayer.Protocol.csproj) | netstandard2.1。引用公开协议、Hosting、GridGame.Hosting，在玩法正文与游戏表示之间转换。 |
 | [Server](../src/AiNative.Server/AiNative.Server.csproj) · [Server.Host](../src/AiNative.Server.Host/AiNative.Server.Host.csproj) | net10.0。Server 实现 Actor、TCP/TLS、认证、目录、网关、房间接口、配置、生命周期和诊断，直接引用两个通用协议项目。Host 引用 Server，显式启动一个角色。 |
-| [GridGame.Server](../examples/server/GridGame/AiNative.GridGame.Server/AiNative.GridGame.Server.csproj) · [Examples.GameServer](../examples/server/GridGame/AiNative.Examples.GameServer/AiNative.Examples.GameServer.csproj) | net10.0。GridGame.Server 将游戏适配接入 Server。GameServer 引用 GridGame.Server 和 Headless，提供 Worker 与离线回放入口。 |
+| [Server.Rooms](../src/AiNative.Server.Rooms/AiNative.Server.Rooms.csproj) | 服务端通用房间、投递、固定步回算及目标步输入队列。引用 Server 和 Hosting。 |
+| [GridGame.Server](../examples/server/GridGame/AiNative.GridGame.Server/AiNative.GridGame.Server.csproj) · [PhysicsSandbox.Server](../examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/AiNative.PhysicsSandbox.Server.csproj) | 分别适配棋盘与球赛。球赛使用[专属协议](../examples/AiNative.PhysicsSandbox.Multiplayer.Protocol/AiNative.PhysicsSandbox.Multiplayer.Protocol.csproj)映射输入和观察。 |
+| [Examples.GameServer](../examples/server/GridGame/AiNative.Examples.GameServer/AiNative.Examples.GameServer.csproj) | 示例 Worker 与离线回放入口。装配两款游戏适配、物理宿主、Jolt 工厂和 Headless。 |
 | [Server.TestClient](../tests/AiNative.Server.TestClient/AiNative.Server.TestClient.csproj) · [Server.Tests](../tests/AiNative.Server.Tests/AiNative.Server.Tests.csproj) | net10.0。TestClient 读取 JSON 行，通过公开与 GridGame 协议连接 Gateway。测试项目构建两个服务入口、运行独立子进程并覆盖角色、集成和负载场景。 |
 
 六进程部署模板、对局命令与操作说明位于[服务器示例](../examples/server/GridGame/README.md)。[运维与验证脚本](../scripts/server)管理启停、服务验收和 Unity 双客户端。每轮运行清单和房间回放在 `artifacts/server/<run-id>/`，验证报告在 `TestResults/server/<run-id>/`。Unity 远程控制器使用 UnityCore Network、公开协议和 GridGame 协议。服务器测试可独立构建与运行，无需 Jolt。
@@ -309,6 +326,8 @@ Worker 本地控制恢复期到期后终止其全部房间并退出；Lobby 到 
 GameWorker 显式装配服务器场景和种子，客户端不能上传存档、文件路径或 seed。房间唯一拥有 IHostedGame，所有准入完成的新命令依次执行：验证路由／代次 → 去重 → 状态与意图校验 → expectedTick → Submit → Advance → Observe → 缓存最终结果 → 更新 revision → 向 Gateway 发送不可变更新。
 
 每条新命令最多一次 Submit 和一次 Advance。准入拒绝不调用模拟；玩法拒绝沿当前契约仍消耗输入并完成 Tick。首期不执行空输入 Tick，不按网络或 Unity 帧率推进，EndTurn 才改变玩法回合。
+
+[RoomCommandReply](../src/AiNative.Server.Rooms/RoomCommandReply.cs) 按请求类型构造。回合游戏通过 `Turn` 提交裁决、事件和观察，由工厂推导结果码与终局状态。`Consumed` 表示请求是否已消费，`Accepted` 的空值和明确拒绝分开处理。多个在途请求乱序完成时，按发送顺序返回，报告步数不倒退并保留各自的输入序号和裁决。重放已确认的回执不重播画面。
 
 Worker 收到经过认证及路由校验的 RelayCommand 后，在投递前提取玩家、房间、连接、请求序号、预期 Tick 和 GridGame 命令。按 8.2 计算摘要，房间只接收不可变请求。重发结果使用本次 requestId。
 

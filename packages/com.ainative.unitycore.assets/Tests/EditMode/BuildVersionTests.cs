@@ -75,7 +75,7 @@ namespace AiNative.UnityCore.Assets.Tests
         public void InvalidTemplatesFailBeforeBuild(string template)
         {
             _settings.OutputDirectory = template;
-            Assert.Throws<ArgumentException>(() => AssetBuilder.Build(_settings));
+            Assert.Throws<ArgumentException>(() => AssetBuilder.Build(_settings, TestBuild.ActiveTarget()));
             Assert.AreEqual(1, _settings.Version);
         }
 
@@ -85,7 +85,7 @@ namespace AiNative.UnityCore.Assets.Tests
         public void InvalidVersionsFailBeforeBuild(int version)
         {
             _settings.Version = version;
-            Assert.Throws<ArgumentOutOfRangeException>(() => AssetBuilder.Build(_settings, _root));
+            Assert.Throws<ArgumentOutOfRangeException>(() => AssetBuilder.Build(_settings, _root, TestBuild.ActiveTarget()));
             Assert.AreEqual(version, _settings.Version);
             Assert.IsFalse(Directory.Exists(_root));
         }
@@ -98,7 +98,7 @@ namespace AiNative.UnityCore.Assets.Tests
             AssetDatabase.CreateAsset(_settings, _assetPath);
             for (int version = 1; version <= 2; version++)
             {
-                AssetBuilder.Build(_settings, new AssetBuildOptions { UseCache = version == 1 });
+                AssetBuilder.Build(_settings, new AssetBuildOptions { Target = EditorUserBuildSettings.activeBuildTarget, UseCache = version == 1 });
                 string output = Path.Combine(_root, version.ToString());
                 var metadata = JsonUtility.FromJson<AssetBuildMetadata>(File.ReadAllText(Path.Combine(output, "build-metadata.json")));
                 Assert.AreEqual(version, metadata.ContentVersion);
@@ -124,11 +124,11 @@ namespace AiNative.UnityCore.Assets.Tests
         public void ExplicitOutputOverridesTemplateAndTransientVersionOnlyChangesInMemory()
         {
             _settings.OutputDirectory = "invalid template";
-            AssetBuilder.Build(_settings, _root);
+            AssetBuilder.Build(_settings, _root, TestBuild.ActiveTarget());
             Assert.AreEqual(2, _settings.Version);
             Assert.AreEqual("", AssetDatabase.GetAssetPath(_settings));
             Assert.AreEqual(1, JsonUtility.FromJson<AssetBuildMetadata>(File.ReadAllText(Path.Combine(_root, "build-metadata.json"))).ContentVersion);
-            Assert.Throws<IOException>(() => AssetBuilder.Build(_settings, _root));
+            Assert.Throws<IOException>(() => AssetBuilder.Build(_settings, _root, TestBuild.ActiveTarget()));
             Assert.AreEqual(2, _settings.Version);
         }
 
@@ -137,13 +137,13 @@ namespace AiNative.UnityCore.Assets.Tests
         {
             var groups = _settings.Groups;
             _settings.Groups = new[] { new ResourceGroup { Id = "" } };
-            Assert.Catch(() => AssetBuilder.Build(_settings));
+            Assert.Catch(() => AssetBuilder.Build(_settings, TestBuild.ActiveTarget()));
             Assert.AreEqual(1, _settings.Version);
             _settings.Groups = groups;
             Directory.CreateDirectory(_root);
             string blocker = Path.Combine(_root, "parent-file");
             File.WriteAllText(blocker, "keep");
-            Assert.Catch<IOException>(() => AssetBuilder.Build(_settings, Path.Combine(blocker, "child")));
+            Assert.Catch<IOException>(() => AssetBuilder.Build(_settings, Path.Combine(blocker, "child"), TestBuild.ActiveTarget()));
             Assert.AreEqual(1, _settings.Version);
             Assert.AreEqual("keep", File.ReadAllText(blocker));
         }
@@ -153,7 +153,7 @@ namespace AiNative.UnityCore.Assets.Tests
         {
             using (AssetBuildSession.Begin(_settings, _root))
             {
-                Assert.Throws<InvalidOperationException>(() => AssetBuilder.Build(_settings, _root));
+                Assert.Throws<InvalidOperationException>(() => AssetBuilder.Build(_settings, _root, TestBuild.ActiveTarget()));
             }
             using (var retry = AssetBuildSession.Begin(_settings, _root)) { Assert.AreEqual(1, retry.Version); }
         }
@@ -163,7 +163,7 @@ namespace AiNative.UnityCore.Assets.Tests
         {
             AssetDatabase.CreateAsset(_settings, _assetPath);
             File.SetAttributes(_assetPath, FileAttributes.ReadOnly);
-            Assert.Throws<IOException>(() => AssetBuilder.Build(_settings));
+            Assert.Throws<IOException>(() => AssetBuilder.Build(_settings, TestBuild.ActiveTarget()));
             Assert.AreEqual(1, _settings.Version);
             Assert.IsFalse(Directory.Exists(_root));
         }
@@ -184,7 +184,7 @@ namespace AiNative.UnityCore.Assets.Tests
             try
             {
                 _settings.BuildBackend = AssetBuildBackend.ScriptableBuildPipeline;
-                Assert.AreEqual("SbpBuildFailed", Assert.Throws<AssetException>(() => AssetBuilder.Build(_settings)).Code);
+                Assert.AreEqual("SbpBuildFailed", Assert.Throws<AssetException>(() => AssetBuilder.Build(_settings, TestBuild.ActiveTarget())).Code);
                 Assert.IsTrue(reachedBackend);
                 Assert.AreEqual(1, _settings.Version);
                 Assert.IsFalse(Directory.Exists(_root));

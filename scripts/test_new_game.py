@@ -38,6 +38,80 @@ def check_unitycore(test, game):
 
 
 class StarterTests(unittest.TestCase):
+    def test_application_owns_startup_without_static_subscribers(self):
+        entry = ROOT / "templates/singleplayer/Unity/Assets/Game/GameApplication.cs"
+        view = ROOT / "packages/com.ainative.unity/Runtime/GameSessionView.cs"
+        self.assertNotIn("static event", entry.read_text(encoding="utf-8"))
+        self.assertNotIn("GameSessionView.Opening", entry.read_text(encoding="utf-8"))
+        self.assertNotIn("static event Action<GameSessionView> Opening", view.read_text(encoding="utf-8"))
+        for feature, folder in (("save", "PlayerSave"), ("multiplayer", "Multiplayer")):
+            assets = ROOT / "templates/features" / feature / "Unity/Assets"
+            assembly = next((assets / folder).glob("*.asmdef"))
+            self.assertNotIn("Game.Play", json.loads(assembly.read_bytes())["references"])
+            self.assertNotIn("AiNative.Unity.Multiplayer.Acceptance", json.loads(assembly.read_bytes())["references"])
+            for script in (assets / folder).glob("*.cs"):
+                self.assertNotIn("GameApplication.", script.read_text(encoding="utf-8"), script)
+
+    def test_application_wiring_uses_game_owned_assembly_guids(self):
+        from game_features import update_play_assembly, ASSEMBLY
+        from game_files import Changes
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            core = root / "Framework/packages/com.ainative.unitycore/Runtime/AiNative.UnityCore.asmdef.meta"
+            core.parent.mkdir(parents=True)
+            core.write_text("guid: " + "b" * 32 + "\n")
+            play = root / ASSEMBLY
+            play.parent.mkdir(parents=True)
+            play.write_text(json.dumps({"references": ["GUID:" + "0" * 32]}))
+            local = root / "Unity/Assets/PlayerSave/Game.PlayerSave.asmdef.meta"
+            local.parent.mkdir()
+            guid = "a" * 32
+            local.write_text("fileFormatVersion: 2\nguid: " + guid + "\n")
+            changes = Changes(root)
+            update_play_assembly(changes, {"save"})
+            refs = json.loads(changes.edits[play][1])["references"]
+            self.assertIn("GUID:" + guid, refs)
+
+    def test_device_and_language_packages_do_not_require_application_services(self):
+        for package, adapter in (("com.ainative.unitycore.input", "Input"),
+                                 ("com.ainative.unity.localization", "Localization")):
+            root = ROOT / "packages" / package
+            self.assertNotIn("com.ainative.unitycore", json.loads((root / "package.json").read_bytes())["dependencies"])
+            runtime = root / "Runtime"
+            standalone = json.loads(next(runtime.glob("*.asmdef")).read_bytes())
+            self.assertNotIn("AiNative.UnityCore", standalone["references"])
+            module = runtime / "UnityCore" / f"AiNative.UnityCore.{adapter}.asmdef"
+            self.assertTrue(module.is_file(), module)
+            assembly = json.loads(module.read_bytes())
+            self.assertIn("AINATIVE_HAS_UNITYCORE", assembly["defineConstraints"])
+            self.assertIn(standalone["name"], assembly["references"])
+
+    def test_save_upgrade_installs_navigation_and_preserves_custom_scripts(self):
+        import shutil
+        from game_features import migrate_save_companions
+        from game_files import Changes
+        base = ROOT / "templates/features/save"
+        folder = "Unity/Assets/PlayerSave/"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            shutil.copytree(base / folder, root / folder)
+            nav = "PlayerSaveNavigation.cs"
+            for name in (nav, nav + ".meta"):
+                (root / folder / name).unlink()
+            changes = Changes(root)
+            migrate_save_companions(changes, base, folder)
+            changes.apply()
+            for name in (nav, nav + ".meta"):
+                self.assertEqual((base / folder / name).read_bytes(), (root / folder / name).read_bytes())
+            for name in (nav, "ScoreProgress.cs", "Editor/ScoreRecipe.cs", "Editor/RegisterScoreTools.cs"):
+                path = root / folder / name
+                original = path.read_bytes()
+                path.write_bytes(b"custom")
+                with self.assertRaisesRegex(ValueError, "Custom"):
+                    migrate_save_companions(Changes(root), base, folder)
+                self.assertEqual(b"custom", path.read_bytes())
+                path.write_bytes(original)
+
     def test_custom_entry_is_preserved(self):
         from game_features import stage_entry
         from game_files import Changes
@@ -48,9 +122,11 @@ class StarterTests(unittest.TestCase):
             template.parent.mkdir(parents=True)
             template.write_bytes(b"template")
             (root / entry).parent.mkdir(parents=True)
+            (root / "Hosting").mkdir()
+            (root / "Hosting/Game.Hosting.csproj").write_text("<Project/>")
             (root / entry).write_bytes(b"custom")
             changes = Changes(root)
-            with self.assertRaisesRegex(ValueError, "Custom"):
+            with self.assertRaisesRegex(ValueError, "Custom Unity/Assets/Game/GameApplication.cs"):
                 stage_entry(changes)
             self.assertEqual((root / entry).read_bytes(), b"custom")
             self.assertFalse(changes.edits)
@@ -101,7 +177,7 @@ class StarterTests(unittest.TestCase):
                 package = json.loads((game / "Framework/packages" / name / "package.json").read_bytes())
                 self.assertEqual(entries[name]["dependencies"], package["dependencies"])
             self.assertIn(current_ui, entries[prompts]["dependencies"])
-            self.assertNotIn(old, lock.read_text())
+            self.assertNotIn(old, lock.read_text(encoding="utf-8"))
             play["references"][-1] = "AiNative.UnityCore.Input.UI"
             self.assertEqual(json.loads(assembly.read_bytes()), play)
             before = manifest.read_bytes(), lock.read_bytes(), assembly.read_bytes()

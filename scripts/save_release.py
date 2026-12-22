@@ -7,6 +7,7 @@ import subprocess
 import uuid
 import xml.etree.ElementTree as ET
 
+from check_unity_references import forbidden_player_dll
 from verify_save_history import FIXTURES
 
 
@@ -65,6 +66,39 @@ def input_digest(inputs):
     return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
 
 
+def check_editor(path):
+    editor = ET.parse(path).getroot()
+    cases = editor.findall(".//test-case")
+    if (editor.get("result") != "Passed" or editor.get("failed") != "0" or
+            any(c.get("result") != "Passed" for c in cases) or
+            sorted(c.get("fullname", "") for c in cases) != sorted("SaveEditorProbe." + n for n in EDITOR_CASES) or
+            any(c.get("fullname") != "SaveEditorProbe." + c.get("name", "") for c in cases)):
+        raise ValueError("Missing or failed Editor launch evidence")
+
+
+def check_inventory(names):
+    required = {"AiNative.Save.dll", "AiNative.Save.Storage.dll", "AiNative.UnityCore.Save.dll", "Game.PlayerSave.dll"}
+    if not required.issubset(names) or any(forbidden_player_dll(n) for n in names):
+        raise ValueError("Player assembly isolation")
+
+
+def check_phase(path, phase, product):
+    markers = [line for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
+               if line.startswith("SAVE_")]
+    expected = ["SAVE_CODEC_OK", "SAVE_ROOT " + product + " saves/acceptance"]
+    if phase == "upgrade":
+        expected.append("SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json"))
+    expected.extend("SAVE_HIT " + hit for hit in PLAYER_HITS[phase])
+    if phase == "timing":
+        metrics = markers[len(expected):-1]
+        if [row.split(" ", 1)[0] for row in metrics] != ["SAVE_PERF"] * 2 + ["SAVE_SCALE"] * 4:
+            raise ValueError("Missing point scale measurements or timing samples")
+        expected.extend(metrics)
+    if markers != expected + ["SAVE_OK " + phase]:
+        raise ValueError("Missing Player evidence or unexpected markers for " + phase)
+    return [json.loads(row[10:]) for row in markers if row.startswith("SAVE_PERF ")]
+
+
 def timing_report(folder):
     timing = json.loads((folder / "timing.json").read_bytes())
     measured = [json.loads(line[10:]) for line in (folder / "timing.log").read_text(errors="replace").splitlines()
@@ -81,7 +115,7 @@ def timing_report(folder):
     for item in timing + scale:
         durations = ("publishMs",) if item in scale else ("endToEndMs", "applyMs")
         for key in ("captureMs", "captureAllocationBytes", *durations):
-            values = item[key]
+            values = item.get(key)
             if (not isinstance(values, list) or len(values) != 3 or
                     any(type(x) not in (float, int) or not math.isfinite(x) for x in values) or sorted(values) != values):
                 raise ValueError("Invalid percentiles for " + key)
@@ -90,7 +124,7 @@ def timing_report(folder):
             elif values[0] < 0 or values[1] == 0:
                 raise ValueError("Invalid timing for " + key)
         for key in ("queueDepth", "writeBytes", "sampledManagedPeakBytes"):
-            if type(item[key]) is not int or item[key] < 0 or (key != "queueDepth" and not item[key]):
+            if type(item.get(key)) is not int or item[key] < 0 or (key != "queueDepth" and not item[key]):
                 raise ValueError("Invalid counter " + key)
         if item in scale:
             continue
@@ -99,7 +133,22 @@ def timing_report(folder):
     return timing, scale
 
 
-def player_report(project):
+def player_binaries(directory, target):
+    if target == "windows-x64":
+        return directory / "Game.exe", directory / "GameAssembly.dll"
+    if target == "macos-arm64":
+        import plistlib
+        contents = directory / "Game.app/Contents"
+        name = plistlib.loads((contents / "Info.plist").read_bytes())["CFBundleExecutable"]
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or name in (".", ".."):
+            raise ValueError("Invalid Player executable")
+        return contents / "MacOS" / name, contents / "Frameworks/GameAssembly.dylib"
+    raise ValueError("Unsupported Player target")
+
+
+def player_report(project, *, target="windows-x64"):
+    if target not in ("windows-x64", "macos-arm64"):
+        raise ValueError("Unsupported Player target")
     archived = (project / "framework.txt").is_file()
     folder = project if archived else project / "TestResults"
     if archived:
@@ -127,20 +176,14 @@ def player_report(project):
             not re.fullmatch("SaveSmoke-[a-f0-9]{32}", isolation["ordinary"]) or
             isolation["protectedPhases"] != list(PLAYER_HITS)):
         raise ValueError("Incomplete root isolation evidence")
-    editor = ET.parse(folder / "editor.xml").getroot()
-    cases = editor.findall(".//test-case")
-    if (editor.get("result") != "Passed" or editor.get("failed") != "0" or
-            any(c.get("result") != "Passed" for c in cases) or
-            sorted(c.get("name") for c in cases) != sorted(EDITOR_CASES)):
-        raise ValueError("Missing or failed Editor launch evidence")
+    check_editor(folder / "editor.xml")
     identities = {}
     for build in ("ordinary", "acceptance"):
         inventory = folder / build / "assemblies.txt"
         names = inventory.read_text().splitlines()
-        if "AiNative.Save.dll" not in names or any(n.endswith((".Tools.dll", ".Editor.dll")) for n in names if "Save" in n):
-            raise ValueError("Player assembly isolation")
+        check_inventory(names)
         result = json.loads((folder / build / "build.json").read_bytes())
-        if (result["revision"] != sha or result["kind"] != build or result["target"] != "windows-x64"
+        if (result["revision"] != sha or result["kind"] != build or result["target"] != target
                 or result["inputs"] != digest(folder / "inputs.json") or result["product"] != isolation[build]
                 or result["probe"] is not (build == "acceptance")
                 or result["inventory"] != digest(inventory) or not re.fullmatch("[0-9a-f]{64}", result["assembly"])
@@ -150,9 +193,10 @@ def player_report(project):
             raise ValueError("Missing Player settings")
         if not archived and build == "acceptance" and result["settings"] != digest(project / "Unity/ProjectSettings/ProjectSettings.asset"):
             raise ValueError("Changed Player settings")
-        if not archived and (result["assembly"] != digest(folder / build / "GameAssembly.dll")
-                             or result["executable"] != digest(folder / build / "Game.exe")):
-            raise ValueError("Changed Player binaries")
+        if not archived:
+            executable, assembly = player_binaries(folder / build, target)
+            if result["assembly"] != digest(assembly) or result["executable"] != digest(executable):
+                raise ValueError("Changed Player binaries")
         identities[build] = result["assembly"]
     if identities["ordinary"] == identities["acceptance"]:
         raise ValueError("The ordinary and acceptance builds must be distinct")
@@ -165,15 +209,8 @@ def player_report(project):
             or commit["profile"] != "player" or commit["revision"] != 1 or not uuid.UUID(commit["id"]).int
             or (ordinary / "head-1").read_bytes() != key + hashlib.sha256(key).hexdigest().upper().encode()):
         raise ValueError("Ordinary Player startup or initial profile failed")
-    for phase, expected in PLAYER_HITS.items():
-        text = (folder / f"{phase}.log").read_text(errors="replace")
-        lines = text.splitlines()
-        if (lines.count("SAVE_ROOT " + product + " saves/acceptance") != 1 or
-                lines.count("SAVE_OK " + phase) != 1 or lines.count("SAVE_CODEC_OK") != 1 or
-                [line[9:] for line in lines if line.startswith("SAVE_HIT ")] != expected):
-            raise ValueError("Missing Player evidence for " + phase)
-        if phase == "upgrade" and "SAVE_FROZEN_V1 " + digest(FIXTURES / "basic-v1.json") not in lines:
-            raise ValueError("Player used a different historical sample")
+    for phase in PLAYER_HITS:
+        check_phase(folder / f"{phase}.log", phase, product)
     timing, scale = timing_report(folder)
     return {"revision": sha, "modes": ["reload-on", "reload-off"], "builds": list(identities),
             "inputs": input_digest(inputs["source"]), "isolation": isolation,

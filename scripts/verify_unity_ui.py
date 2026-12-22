@@ -6,6 +6,7 @@ Screen captures are a separate visible-Editor check; see the UIDemo README.
 import argparse
 import json
 from pathlib import Path
+import platform
 import shutil
 
 from unity_packages import copy_verification_project, local_packages, verification_workspace
@@ -46,10 +47,19 @@ def fingerprint(root, project):
     return fingerprint_project(root, project, PACKAGES, exclude_streaming_assets=True)
 
 
+def check_catalog(catalog, system, version):
+    target = {"Darwin": "StandaloneOSX", "Windows": "StandaloneWindows64"}.get(system)
+    if not target or catalog["Platform"] != target or catalog["UnityVersion"] != version:
+        raise RuntimeError(f"Expected UIDemo content for {system} {version}, "
+                           f"found {catalog['Platform']} {catalog['UnityVersion']}")
+
+
 def verify(output):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    summary = dict(status="Running", platform="Windows Editor", tests=[],
+    system = platform.system()
+    host = "macOS" if system == "Darwin" else system
+    summary = dict(status="Running", platform=f"{host} Editor", tests=[],
                    unverified=["Performance", "Device safe area", "Player/IL2CPP", "Remote CI"],
                    screenshots=dict(status="Pending visible Editor verification"))
     try:
@@ -87,6 +97,7 @@ def verify(output):
         method("create", "Create")
         method("build-sbp", "BuildContentSbp")
         catalog = json.loads((content / "catalog.json").read_bytes())
+        check_catalog(catalog, system, expected_unity)
         expected = {"catalog.json", *(bundle["Name"] for bundle in catalog["Bundles"])}
         actual = {path.name for path in content.iterdir() if path.is_file() and path.suffix != ".meta"}
         if actual != expected or not catalog["Bundles"]:

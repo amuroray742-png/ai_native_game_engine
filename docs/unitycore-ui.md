@@ -16,7 +16,7 @@ GridGame 与 PhysicsSandbox 均通过 UnityCore UI 和 Assets 加载 HUD，Prese
 
 ## 边界与依赖
 
-模块单向依赖 UnityCore、Assets、UniTask 2.5.11 和 uGUI 2.0.0，使用 Unity 6000.3.23f1。它是应用表现服务，不引用模拟内核、Hosting 或游戏示例，不推进权威 Tick。宿主提供 EventSystem 和显式 Presenter 工厂，不增加全局单例、反射扫描或依赖注入容器。
+模块单向依赖 UnityCore、Assets、UniTask 2.5.11 和 uGUI 2.0.0，使用 Unity 6000.3.31f1。它是应用表现服务，不引用模拟内核、Hosting 或游戏示例，不推进权威 Tick。宿主提供 EventSystem 和显式 Presenter 工厂，不增加全局单例、反射扫描或依赖注入容器。
 
 `UIPresenter` 是连接业务与窗口实例生命周期的必要抽象，提供同步 `Bind()`、`Resume()`、`Suspend()`、`Unbind()`。业务依赖由工厂闭包显式传入，不经全局事件总线查找。
 

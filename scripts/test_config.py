@@ -154,7 +154,10 @@ class ConfigTests(unittest.TestCase):
             return subprocess.check_output(args, cwd=game, text=True, encoding="utf-8")
         subprocess.run([sys.executable, ENGINE/"scripts/game.py", "create", game, "--mode", "multiplayer",
                         "--non-interactive"], cwd=ENGINE, check=True, stdout=subprocess.DEVNULL)
+        rules = game / "Rules/Game.Rules.csproj"
+        original = rules.read_bytes()
         run(sys.executable, script, "config", "init")
+        self.assertEqual(original, rules.read_bytes())
         (game/"Config/settings.json").write_text('[{"id":"default","initialScore":10}]')
         run(sys.executable, script, "config", "build")
         result = json.loads(run(sys.executable, script, "run").strip().splitlines()[-1])
@@ -169,6 +172,36 @@ class ConfigTests(unittest.TestCase):
             run(sys.executable, script, "config", "build", "--target", "server")
         self.assertEqual(json.loads((game/"artifacts/server-config/game.scenario.json").read_bytes()),
                          json.loads((game/"Unity/Assets/StreamingAssets/Config/game.scenario.json").read_bytes()))
+
+    @mock.patch.dict(os.environ, {"MSBUILDDISABLENODEREUSE": "1"})
+    def test_failed_report_rolls_back_new_server_config_and_allows_retry(self):
+        game = self.folder / "game"
+        tool = [sys.executable, "Framework/scripts/game.py"]
+        subprocess.run([sys.executable, ENGINE / "scripts/game.py", "create", game,
+                        "--non-interactive"], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([*tool, "config", "init"], cwd=game, check=True, stdout=subprocess.DEVNULL)
+        report = game / "artifacts/unity-plugins.json"
+        before = report.read_bytes()
+        add = [*tool, "add", "multiplayer"]
+        inject = """import sys
+from pathlib import Path
+sys.path.insert(0, 'Framework/scripts')
+import game
+def fail(root, features):
+    assert (root / 'Server/Generated/GameConfigs.g.cs').is_file()
+    raise OSError('cannot publish plugin report')
+game.record_installation = fail
+game.configure(Path.cwd(), ['multiplayer'])
+"""
+        failed = subprocess.run([sys.executable, "-c", inject], cwd=game, capture_output=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn(b"cannot publish plugin report", failed.stdout + failed.stderr)
+        generated = game / "Server/Generated/GameConfigs.g.cs"
+        self.assertFalse(generated.exists())
+        self.assertEqual(report.read_bytes(), before)
+        subprocess.run(add, cwd=game, check=True, stdout=subprocess.DEVNULL)
+        self.assertTrue(generated.is_file())
+        self.assertTrue(report.is_file())
 
     def test_types_indexes_and_runtime(self):
         fields = [dict(name="owner", type="int"), dict(name="level", type="int"),

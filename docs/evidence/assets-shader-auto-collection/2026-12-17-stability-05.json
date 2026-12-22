@@ -1,0 +1,1261 @@
+{
+  "date": "2026-12-17",
+  "run": "stability-05-dc46c19-20261217-2015",
+  "baseline": "stability-04-dc46c19-20261217-1702",
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "machine": "Apple M4 Pro",
+    "rid": "osx-arm64",
+    "sdk": "10.0.202",
+    "python": "3.14.7",
+    "unityCli": "1.3.0",
+    "unityEditor": "6000.3.23f1",
+    "urp": "17.3.0",
+    "sbp": "2.6.2",
+    "xcode": "27.2 (27B52)",
+    "architecture": "arm64",
+    "graphics": "Metal",
+    "il2cpp": true,
+    "development": false,
+    "signature": "adhoc"
+  },
+  "gitBase": "dc46c1946950c536dcc589f7f9ce8d0afff4cba0",
+  "testedCodeTree": "e08fa1ffe48f7d71d14abfa2e8b400231c91def4",
+  "codeSha256": {
+    "packages/com.ainative.unitycore.assets/Editor/AssetBuilder.cs": "03476775c6a9aafeed0c163da78a6fa8409af9edd67f208da5bad1c7dd9a4cfb",
+    "packages/com.ainative.unitycore.assets/Editor/AssetShaderAutoCollection.cs": "933585cd896f7abe15ed0e43aaf0d0adf63ec68a824fd68f1ed75f6a239498c4",
+    "packages/com.ainative.unitycore.assets/Editor/AssetShaderSettings.cs": "2b4d79902c55007343162b8cdf97a1151e0f04c4854461dcb6a9921c18e35ca7",
+    "packages/com.ainative.unitycore.assets/Tests/EditMode/AssetShaderAutoCollectionTests.cs": "64f7c359398011430f01a70cf7e2697d5e79a02aab4a18c3b5e2df02df649cd7",
+    "packages/com.ainative.unitycore.assets/Tests/EditMode/AssetShaderRecordingTests.cs": "a71e61f981f7de5f0c80effb5a3bd260f1b39dfd4678a5756b55c6c1dd014441",
+    "scripts/test_verify_assets_metal.py": "3796d37c5d0f2c1a6b88848c28049ee4bf108d4fc8745d29007e3b135fe15970",
+    "scripts/test_verify_shader_collection.py": "bee74c71a18424926dec5373696a7daa66362b2a35ba9ec64b5d4371a89cf338",
+    "scripts/unity/AssetsMetalRecording.cs": "8949c683928b40714984a7ed7d3c63756e3f2f61e966f61b0991fb23b9ee9b70",
+    "scripts/unity/AssetsMetalStress.cs": "2768b069a5922606cdff6168c685d551a621ac292a148e559eb4d15591544528",
+    "scripts/unity/ShaderLifetimeTests.cs": "8903032b1f8d36bf79e50948404fbfa236118f21df95ee1d44de85b15f35f52f",
+    "scripts/verify_assets_metal.py": "4c0ca670bcd5d62081c36e4000b4b4a3de9f40edc512695bb3424e9f07563e9d",
+    "scripts/verify_shader_collection.py": "ff88c3fb73d415d10ec9c94ef16b8a75e12f4a0108f7ec007e112c6879d52564"
+  },
+  "unchangedAssetsDemoAndPackageFiles": 449,
+  "reproduction": {
+    "strictMissingLogLinesPerRound": {
+      "Builtin-On": {
+        "lines": 80,
+        "variants": 40,
+        "log": "829801df9207abb485fde53ee8ac62978bd1d53ae92da31bc2582201a59db1e4"
+      },
+      "ScriptableBuildPipeline-On": {
+        "lines": 80,
+        "variants": 40,
+        "log": "e4a5c45cffa2ee9fd946bc46cd9c023b8e80ea9484354b592dce51510bd5fa07"
+      },
+      "Builtin-Off": {
+        "lines": 50,
+        "variants": 35,
+        "log": "8f1687724e68803713fa8a8cb1160d309ac869f56df15ac77c38a4f8c872d6be"
+      },
+      "ScriptableBuildPipeline-Off": {
+        "lines": 50,
+        "variants": 35,
+        "log": "7ce138c2ac369279f7b3517b9980d78421fcdecaa828fa2fc565aa42dd6ddfdd"
+      }
+    },
+    "previousMergedRepackedSbp": {
+      "dual-On": {
+        "lines": 50,
+        "bundle": "a1a303f2025fa00924ba2cd3af1ed963e241e005503f19d1b284313c244d60bb",
+        "log": "c2746fb6d69caf2fd84771b7a2c905ac58730f111804abb0e0e0e5bd5057ab8a"
+      },
+      "dual-Off": {
+        "lines": 30,
+        "bundle": "4c18d71199f7598a0034b87570de78dac4ef6f95c61a44a4ca52dabd63078e9d",
+        "log": "32dae85ec66a526bdc85bec4fbca1c05b764af68b512e28c6d6470aec1af63f4"
+      },
+      "shadow-On": {
+        "lines": 50,
+        "bundle": "a1a303f2025fa00924ba2cd3af1ed963e241e005503f19d1b284313c244d60bb",
+        "log": "6661e101c14900c3af3d6bc980b63e2b3f5fa47dd10624c13502c8cbe1fe08b1"
+      },
+      "uncached": {
+        "lines": 40,
+        "bundle": "05d3242e606c28cf52bcfc22fa6366021153098cd6fa8d3ba4a875f5b857e8c7",
+        "log": "df3dd5c822a4cc19cd8888a7609df457ec367b47c7ec80b2bac6b3f6e3139693"
+      }
+    }
+  },
+  "testsBeforeFix": {
+    "red-merge": {
+      "sha256": "0a6534c1e9fb3ac0029dc09cca08849a31820b735872715d3181261b3215586f",
+      "failed": {
+        "ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition": "Lit\n  Expected: collection containing \"REFLECTION_PROBE_ROTATION\"\n  But was:  <empty>"
+      }
+    },
+    "red-target": {
+      "sha256": "f4cbdfd17d093acdc1767c81d9c45f405a5bb917eb815013cb647d7c5b0aae2e",
+      "failed": {
+        "CompletedCandidateStillChecksExclusions": "Expected: <AiNative.UnityCore.Assets.AssetException>\n  But was:  null",
+        "TargetContextCannotRewriteAnExplicitRequirement": "Expected: <AiNative.UnityCore.Assets.AssetException>\n  But was:  null",
+        "TargetContextCompletesCandidatesWithoutEditingTheRecording": "Expected: True\n  But was:  False"
+      }
+    },
+    "red-cache": {
+      "sha256": "52db32f20bee549b3ec11074cccd26c38c3fc07da25b6691f2e414d089f21b2c",
+      "failed": {
+        "ActualUrpFramesRecordRuntimeKeywordsAndSurvivePlayTransition": "Target pipeline changes must not reuse cached shader output.\n  Expected: False\n  But was:  True"
+      }
+    }
+  },
+  "negativeScriptCases": {
+    "red-reuse": "Previous suite accepted without held owner. New merged-input reader did not exist yet.",
+    "red-modes": "Different recording paths under the same reload were accepted. Repeated On directory was also accepted in an isolated control.",
+    "green-modes": 20
+  },
+  "native": {
+    "binaryUuidArm64": "E9E99FCF-682A-3D38-8CD7-A9AF28E31B72",
+    "diagnosticSourceSha256": {
+      "heap-control.cs": "688ab58c3725340f2cf65c496c40df2458c1bc1d97f04213814b02cc793c960f",
+      "heap-hold.cs": "56f61908b2066c453e54c382b6a28d5d5757df2adbb0d78639099d22da4c74f6"
+    },
+    "stages": [
+      "after initial load and one warmup",
+      "load-only or shared",
+      "per-call reload + warm",
+      "load-only or shared",
+      "after diagnostic sweep"
+    ],
+    "arrayStack": "CreateGraphicsPSOJobFunc -> CreateRenderPipeline -> AGXG16XFamilyDevice newRenderPipelineStateWithDescriptor:error:",
+    "arrayClass": "NSMutableArray",
+    "stringClass": "NSTaggedPointerStringCStringContainer",
+    "symbols": [
+      "Thread::RunThreadWrapper(void*) (in UnityPlayer.dylib) (Thread.cpp:117)",
+      "worker_thread_routine(void*) (in UnityPlayer.dylib) (ujobs.cpp:1395)",
+      "lane_guts(ujob_control_t*, ujob_lane_t*, int, int, ujob_dependency_chain const*) (in UnityPlayer.dylib) (ujobs.cpp:1358)",
+      "ujob_execute_job(ujob_control_t*, ujob_lane_t*, ujob_job_t*, ujob_handle_t, unsigned int) (in UnityPlayer.dylib) (ujobs.cpp:1162)",
+      "CreateGraphicsPSOJobFunc(CreateGraphicsPSOJobData*) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:1334)",
+      "(anonymous namespace)::CreateRenderPipeline(metal::PipeKey const&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:1273)",
+      "GpuProgramMetal::GetShaderGenerateFunctionConstants(MetalIORemapState const&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:695)",
+      "GpuProgramMetal::CreateFunctionAndCache(MetalIORemapState const&, MTLFunctionConstantValues*) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:595)",
+      "GpuProgramMetal::LoadBinary(id<MTLLibrary>, char const*, MTLFunctionConstantValues*) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:150)"
+    ],
+    "discarded": [
+      "First class/size filter had no matching call tree.",
+      "First merged held series ended before final array trace. Repeated the whole series with the array trace alone."
+    ],
+    "arrayTrace": {
+      "alloc-trace": {
+        "variants": 21,
+        "operationsPerPhase": 60,
+        "shaderCount": [
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "collectionCount": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "log": "4ca8c954c91c27d59242d4b8a9e1a643fd5bb66e0b89e917bbb847f687f9d906",
+        "arraysOnStack": [
+          128,
+          128,
+          7808,
+          7808,
+          7808
+        ],
+        "hashes": [
+          "db2c96b0549b3e6aeb3b094483a08f2975930a89ecad05cc7d7bda695689804c",
+          "330f1c01ffbd4be3a150f1cffd74c8217b6d5c02f7e3df50660cc8f9b82bd2c5",
+          "012fd158c26fc432c05f648f8277fac65343324a5401638fa43f1debdab513fd",
+          "3ca38d1f53269c40dd206bdcb240aa8c6c48f55f37294a0012702e8baac110f5",
+          "cf3983e3dfc55a051b529c657b4e11c61be8749447742568036e051b4c054794"
+        ]
+      },
+      "shared-trace": {
+        "variants": 21,
+        "operationsPerPhase": 25,
+        "shaderCount": [
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "collectionCount": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "log": "a5142fa0855740eec64d54c1ee64f08929263aaff0b0bbeeb9181634345a9cab",
+        "arraysOnStack": [
+          128,
+          256,
+          3456,
+          3584,
+          3584
+        ],
+        "hashes": [
+          "df27303c711485037405c3de40d2f5a0780174ee26ff724684594cd89f308793",
+          "d483072b9bc03baf57f2de050d8e522843f00b3dcdc7b256e062e8c501911d63",
+          "9d610cd0088b8f72f1abd8b08befe2354b845af6993b886593ac740c760640ee",
+          "8e17ae561ec45a7a8de89f45677a3405b5eb47949261919f9bd4154ff0b98272",
+          "a430d0cf47070f9583d24083a676e07b776a46c28fe8611d0159a0055edfb178"
+        ]
+      },
+      "merged-trace": {
+        "variants": 34,
+        "operationsPerPhase": 60,
+        "shaderCount": [
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "collectionCount": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "log": "cb0379467370174b8628efb2431469065d3759b37d059da5f14553ba8ff1ea9a",
+        "arraysOnStack": [
+          176,
+          176,
+          10736,
+          10736,
+          10736
+        ],
+        "hashes": [
+          "442a8c07236179c635346f76cb5a6b13b039a8d47999566dac88a557f7e93f0c",
+          "f3fbb37dc9d791a25f2493b6b2d8d717b9fc060569a3e6c572f890226109233d",
+          "c4cabad301e6830e05c52f0111c598dc2421375ba94fce02d623f474af77f664",
+          "33e0d26c2266920fb2d15aa0d2e6d4a960a1dc466dfc1c848d05226e4f48c600",
+          "31b72369a7b4e5002b8a88314fc2b9bebd4e07965c0d22d90e0ca41768095442"
+        ]
+      },
+      "held-repeat": {
+        "variants": 34,
+        "operationsPerPhase": 25,
+        "shaderCount": [
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "collectionCount": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "log": "e295fdd23b3c75e47e7d2af1dff779ae758753bc60c3522b9cc41c9efaa4ebcf",
+        "arraysOnStack": [
+          176,
+          352,
+          4752,
+          4928,
+          4928
+        ],
+        "hashes": [
+          "989828fd2c8e946db33be5bd4d61e8e5adaaef75752a0a54f6abab882a07dc14",
+          "300d55a0c81b6d5d18a375254687ea8667e17022a9a1ebca373ae82de7aee662",
+          "1b5d3c4b36cda21595aa59ecf1b067a68b46f9e930aabde537a35958f13c40a3",
+          "4fcc8016890e0308b65fb9ee6e895ef593f87f4bc223a51a966ba0949e283e4b",
+          "7d09bb4da88987608f12f1b3db8aded91ab8edf5bf8e0a16abadc13762dfb326"
+        ]
+      }
+    },
+    "workerPools": {
+      "pools-reload": {
+        "variants": 34,
+        "operationsPerPhase": 25,
+        "shaderCount": [
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "collectionCount": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "log": "c6b35f48ff51b6ec0aeefe6df387717ef43a6bbed86ef48f78b90957b8104c2a",
+        "uniqueWorkerPoolAddresses": [
+          [
+            176,
+            197
+          ],
+          [
+            176,
+            202
+          ],
+          [
+            4575,
+            5163
+          ],
+          [
+            4575,
+            5168
+          ],
+          [
+            4575,
+            5168
+          ]
+        ],
+        "samples": [
+          {
+            "type": "NSTaggedPointerStringCStringContainer",
+            "worker": "Job.Worker 2",
+            "unityFrames": [
+              "GpuProgramMetal::LoadBinary(id<MTLLibrary>, char const*, MTLFunctionConstantValues*) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:150)",
+              "GpuProgramMetal::CreateFunctionAndCache(MetalIORemapState const&, MTLFunctionConstantValues*) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:595)",
+              "GpuProgramMetal::GetShaderGenerateFunctionConstants(MetalIORemapState const&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:695)",
+              "GpuProgramMetal::CreateFromShaderLabSource(ShaderGpuProgramType, char const*, char const*, unsigned long, CreateGpuProgramOutput&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:127)",
+              "CreateMetalShaderShaderLab(ShaderGpuProgramType, core::vector<unsigned char, core::allocator<unsigned char, 0ul>> const&, CreateGpuProgramOutput&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:764)"
+            ]
+          },
+          {
+            "type": "NSMutableArray",
+            "worker": "Job.Worker 2",
+            "unityFrames": [
+              "(anonymous namespace)::CreateRenderPipeline(metal::PipeKey const&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:1273)",
+              "CreateGraphicsPSOJobFunc(CreateGraphicsPSOJobData*) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:1334)"
+            ]
+          }
+        ],
+        "stackHistorySha256": "fd9c1e505ec9806ee8bb2a11027bdd6c94b53704823f2803c0742d7464b28de7",
+        "hashes": [
+          "8dd487e46f59878c757b2d0043479df6239c881b394a85b7c93f28749000c49a",
+          "faa69b57053ebb228146e8ace74b9356ed29e389a742acc839523b6dcdbfba45",
+          "8269b3d22b93a79bf06202aec914959376bdd8c4209ac321f4136f9204859fad",
+          "d7485cf5312f465de4b710ac0281d430c4c402c44c25e8c3d0f665826b9a5266",
+          "b1676d81edf5ab410e1bc6606fc685a138dbf864023d6a2a7c75339d0d788631"
+        ]
+      },
+      "pools-held": {
+        "variants": 34,
+        "operationsPerPhase": 25,
+        "shaderCount": [
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "collectionCount": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "log": "ae4e6c070027aa909e4886a1c3dcd8f349fa27f83e9eb3bd9d34259857b79c3d",
+        "uniqueWorkerPoolAddresses": [
+          [
+            176,
+            194
+          ],
+          [
+            352,
+            395
+          ],
+          [
+            4750,
+            5369
+          ],
+          [
+            4926,
+            5569
+          ],
+          [
+            4926,
+            5569
+          ]
+        ],
+        "samples": [
+          {
+            "type": "NSMutableArray",
+            "worker": "Job.Worker 2",
+            "unityFrames": [
+              "(anonymous namespace)::CreateRenderPipeline(metal::PipeKey const&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:1273)",
+              "CreateGraphicsPSOJobFunc(CreateGraphicsPSOJobData*) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:1334)"
+            ]
+          },
+          {
+            "type": "NSTaggedPointerStringCStringContainer",
+            "worker": "Job.Worker 2",
+            "unityFrames": [
+              "CreateMTLLibraryFromSource(char const*, unsigned long, bool, MetalTessLibTarget) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:819)",
+              "GpuProgramMetal::CreateFromShaderLabSource(ShaderGpuProgramType, char const*, char const*, unsigned long, CreateGpuProgramOutput&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:78)",
+              "CreateMetalShaderShaderLab(ShaderGpuProgramType, core::vector<unsigned char, core::allocator<unsigned char, 0ul>> const&, CreateGpuProgramOutput&) (in UnityPlayer.dylib) (GpuProgramsMetal.mm:764)"
+            ]
+          }
+        ],
+        "stackHistorySha256": "8ed7eaecfd5653281b27565a1c818febc3b99e2537e6b8891c9cbd575ab6f177",
+        "hashes": [
+          "186850e25b2044086a4807c185d1e62f1c7dcae81a11718a21f3f96119080933",
+          "be79789c4f19682394a8932650d2b6f7772aeca0bccc5481cd0a61ff1fd8f593",
+          "3f536e3338d0f7331f1733e6b0c179795ab5cc8cedc74f63ec098f44937484c7",
+          "cf4e19176665f1b9156ab389807ebaeb057043be8463918a85d2bf0908579762",
+          "3d9ed03401dcdc0f67074e92beea99de15ac80ab433d0b8455a8609069683012"
+        ]
+      }
+    },
+    "poolColumns": [
+      "NSMutableArray",
+      "NSTaggedPointerStringCStringContainer"
+    ],
+    "tools": [
+      "MallocStackLogging=1",
+      "malloc_history <pid> -callTree -noContent NSMutableArray",
+      "leaks --autoreleasePools --noContent --nostacks <pid>",
+      "malloc_history <pid> -fullStacks <addresses>",
+      "atos -arch arm64 -o <dSYM> -l <base> <frames>"
+    ]
+  },
+  "stagesSec": {
+    "architecture-final": 1.52,
+    "scripts-final": 21.75,
+    "locked-final": 2.1,
+    "native-final": 6.36,
+    "build-final": 6.52,
+    "unit-final": 203.34,
+    "collection-policy": 294.69,
+    "full-policy": 443.28,
+    "raw-check": 16.29,
+    "raw-replay": 10.51,
+    "sign-Ordinary": 0.07,
+    "sign-Acceptance": 0.07,
+    "verified": 1227.01,
+    "final-matrix": 35.07,
+    "abrupt": 15.3,
+    "policy-mixed": 828.27
+  },
+  "headless": {
+    "dotnet": 898,
+    "dotnetComparedByAssemblyAndNameWithRoutingIDsNormalized": true,
+    "priorScripts": 83,
+    "scripts": 85,
+    "projects": 37,
+    "warnings": 0,
+    "errors": 0
+  },
+  "full": {
+    "builtin-EditMode-reload-Off": {
+      "before": 114,
+      "passed": 117,
+      "sha256": "8b33f0445fb5445b74c4f2e73601531962b0bddf861bab36ebea3abf22857de3"
+    },
+    "builtin-EditMode-reload-On": {
+      "before": 114,
+      "passed": 117,
+      "sha256": "38a4515b013fb6679ce8c0b330db2a75054d6e1e557f5683cc5b723336a730d0"
+    },
+    "builtin-PlayMode-reload-Off": {
+      "before": 71,
+      "passed": 71,
+      "sha256": "87100b7ddde551d32f51ea7056bbb965391cfc8057c58e3047d2600a6f390182"
+    },
+    "builtin-PlayMode-reload-On": {
+      "before": 71,
+      "passed": 71,
+      "sha256": "0d096d0095aa55ec2f2c1c702ee3771db94ce75ba4e053e7d0755e82fb18398c"
+    }
+  },
+  "collection": {
+    "collection-reload-Off": {
+      "before": 6,
+      "passed": 9,
+      "sha256": "e1091cb70cc6d06773603ceaef84e29bc3b1aca6e6576416ce368df1f7e800a7"
+    },
+    "collection-reload-On": {
+      "before": 6,
+      "passed": 9,
+      "sha256": "0f516d0a3012477c1ff5b764f54eb2b7481be96e2405553b1521fc2b85f7c76d"
+    },
+    "lifetime-Builtin-reload-Off": {
+      "before": 8,
+      "passed": 9,
+      "sha256": "1e111ee31c28b404f8a1d07a0a0e75472eb6ce61445f9a627da30bc289b3b6df"
+    },
+    "lifetime-Builtin-reload-On": {
+      "before": 8,
+      "passed": 9,
+      "sha256": "53da2d1c84ca3f7935ad49d0e7b7870433420b992bbccbdcfacd18aef023b244"
+    },
+    "lifetime-ScriptableBuildPipeline-reload-Off": {
+      "before": 8,
+      "passed": 9,
+      "sha256": "3992c7eec525f62a1152144d11eb8fc37a41db6e4304d6fa1464e1d7e1a62da4"
+    },
+    "lifetime-ScriptableBuildPipeline-reload-On": {
+      "before": 8,
+      "passed": 9,
+      "sha256": "06aa3e5e8f4955fb1545eba44f483107d44fe29416f8620f8482a4a4986f2a47"
+    }
+  },
+  "unityEditorWarning": "Assets/Tests/Editor/DemoControlsLifecycle.cs(15,9) CS4014",
+  "player": {
+    "batch": true,
+    "Ordinary": {
+      "binary": "2bd4da6f0a099f9abedcff5e2a57e3ec9a56a89b4c3edf4d650e65bf5b00f14c",
+      "metadata": "c989f8673faaaf4829b2c7ddf755165014a459a578c7eafa4286f9b2acd93693",
+      "catalog": "a93b8cb7f7d382b2e5041100753a2e086aa7135710d2cf28c0772987bd27150e",
+      "gameAssembly": "0d8d38eb394fa894b8d3ae93a55ffc946c680c32b23ea7ca132c1e0b8e076682",
+      "bundles": 10
+    },
+    "Acceptance": {
+      "binary": "323c79d76f54785ff6157ba870a313d434eef9050fa8f950af3f0da4fca8e0e4",
+      "metadata": "aa7eab9fc11fe7cb482d7b131ec7d806780df03cfd96d41aa52e320d9adbdc05",
+      "catalog": "a93b8cb7f7d382b2e5041100753a2e086aa7135710d2cf28c0772987bd27150e",
+      "gameAssembly": "0bd8046ca9e73888e22985e4b0042fb557d7150529fa40f5ebbb9af07cc083a7",
+      "bundles": 10
+    },
+    "merged": {
+      "Builtin-Off": {
+        "catalog": "f52ed371b95888e4dff859e3b857da2793171e9ce9e09744f81c30a344dfd9c1",
+        "variants": 34
+      },
+      "Builtin-On": {
+        "catalog": "6d1ba4b099026f00f0bfa36985d8b1267ac04ce1c87f7526411b1dc63cd3fb37",
+        "variants": 35
+      },
+      "ScriptableBuildPipeline-Off": {
+        "catalog": "00ddf56582c132ee0453899bd9b9a3f64fc1987bccb7856983759e5706eade59",
+        "variants": 34
+      },
+      "ScriptableBuildPipeline-On": {
+        "catalog": "07b582cbd4475af1bd9d9f15e735e6a43c2ed41c8830e95ddcb0b97edd94c38e",
+        "variants": 35
+      }
+    },
+    "stressCatalog": "07b582cbd4475af1bd9d9f15e735e6a43c2ed41c8830e95ddcb0b97edd94c38e",
+    "stress": [
+      "normal",
+      "mixed"
+    ]
+  },
+  "ordinary": {
+    "firstAttempt": {
+      "startup": "Metal initialized with test switches, no acceptance files",
+      "button": "Mac locked, could not click",
+      "exit": -15,
+      "termination": "own test process terminated after UI unavailable"
+    },
+    "retrySameApp": {
+      "exit": 0,
+      "manualClick": "PASS",
+      "acceptanceFiles": 0,
+      "sha256": "5ff8c567ecd90a4129b138d032326ec8724f450d6fe783171b17955722216ed2"
+    }
+  },
+  "processRestarts": [
+    {
+      "exit": -9,
+      "restart": 0
+    },
+    {
+      "exit": -9,
+      "restart": 0
+    },
+    {
+      "exit": -9,
+      "restart": 0
+    }
+  ],
+  "recordingOnlyCheck": {
+    "variants": 21,
+    "strict": true,
+    "log": "87c24f6a3f051a96e20d109043f618bca3813d6b6f66202c7b001343fa7d5329"
+  },
+  "finalMatrix": {
+    "Builtin-Off": {
+      "catalog": "57952f4cdb73ea249e590ff760370094a42a32bcc02b9b352e7392ab7c4d3b52",
+      "variants": 34,
+      "strict": true,
+      "useCache": false,
+      "reason": "",
+      "log": "4f066f254412eb5fa2e4b2bd20af49761dd88b35b8df5fa0a65cdfbb8db0c3a9"
+    },
+    "Builtin-On": {
+      "catalog": "b27ee4ed226e84dddace7e12f95e47fce2eb0c93bd0a9744ea914d4f6f1979b6",
+      "variants": 35,
+      "strict": true,
+      "useCache": false,
+      "reason": "",
+      "log": "202058ee053af2943ffe317f8724175f1c159f17dd973884a5812b43009f3fd5"
+    },
+    "ScriptableBuildPipeline-Off": {
+      "catalog": "cb0200cf4c97595c2d5ad9e42c5ea2d5ae46d58eb92abaa466c4fff0a1120f13",
+      "variants": 34,
+      "strict": true,
+      "useCache": false,
+      "reason": "Explicit keyword contexts require fresh compilation for the target quality pipelines.",
+      "log": "3e0da2d0b2132eb37a01cd7de5c68fa7b5617088820acba3ca2f92e6822bafb6"
+    },
+    "ScriptableBuildPipeline-On": {
+      "catalog": "70bb47feed0938abde3df8e565e01514371f64811037491ad098810b42514ce6",
+      "variants": 35,
+      "strict": true,
+      "useCache": false,
+      "reason": "Explicit keyword contexts require fresh compilation for the target quality pipelines.",
+      "log": "ee2bde425572eb59c0b4905a89991b77ca5ff0e59dd34d290750c2a2b5ec8550"
+    }
+  },
+  "merge": {
+    "On": {
+      "FormatVersion": 1,
+      "UnityVersion": "6000.3.23f1",
+      "MaterialVariants": 23,
+      "RecordedVariants": 26,
+      "RejectedRecordedVariants": 0,
+      "ManualVariants": 0,
+      "MaterialCompletions": 8,
+      "RecordedCompletions": 4,
+      "Duplicates": 18,
+      "Variants": 35,
+      "Notes": [
+        "Completed material Assets/Rendering/Graph.mat/Graph Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [_EMISSION] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _EMISSION _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/Graph.mat/Graph Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [_EMISSION] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _EMISSION _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/GraphEmission.mat/GraphEmission Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [_EMISSION] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _EMISSION _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/GraphEmission.mat/GraphEmission Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [_EMISSION] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _EMISSION _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/Lit.mat/Lit Universal Render Pipeline/Lit/ScriptableRenderPipeline: [] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/Lit.mat/Lit Universal Render Pipeline/Lit/ScriptableRenderPipeline: [] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/ProbeGraph.shadergraph/ProbeGraph Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/ProbeGraph.shadergraph/ProbeGraph Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS]",
+        "Completed recording Assets/ShaderRecordingTests-<id>/Recorded.shadervariants Universal Render Pipeline/Lit/ScriptableRenderPipeline: [_ADDITIONAL_LIGHTS _MAIN_LIGHT_SHADOWS] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS]",
+        "Completed recording Assets/ShaderRecordingTests-<id>/Recorded.shadervariants Universal Render Pipeline/Lit/ScriptableRenderPipeline: [_CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS]",
+        "Completed recording Assets/ShaderRecordingTests-<id>/Recorded.shadervariants Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _MAIN_LIGHT_SHADOWS] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS]",
+        "Completed recording Assets/ShaderRecordingTests-<id>/Recorded.shadervariants Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [REFLECTION_PROBE_ROTATION _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS]",
+        "Static material combinations are candidates, not proof of runtime coverage. Record each renderer/quality configuration you use.",
+        "Recordings include all Editor rendering since Begin, including Scene view and shaders outside the resource groups.",
+        "SVC stores PassType, not PassName; variants with identical shader/type/keywords are merged."
+      ],
+      "sha256": {
+        "Recorded.shadervariants": "740a8dada3f46fa3c8698a17c10044ce9cb6ad63f306d291fcffdf310e4c1aa3",
+        "Merged.shadervariants": "0107ba3f8847405dbe77c0876cf1858f280516261f72034acf6935d7f5ca0c57"
+      }
+    },
+    "Off": {
+      "FormatVersion": 1,
+      "UnityVersion": "6000.3.23f1",
+      "MaterialVariants": 23,
+      "RecordedVariants": 21,
+      "RejectedRecordedVariants": 1,
+      "ManualVariants": 0,
+      "MaterialCompletions": 8,
+      "RecordedCompletions": 0,
+      "Duplicates": 13,
+      "Variants": 34,
+      "Notes": [
+        "Completed material Assets/Rendering/Graph.mat/Graph Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [_EMISSION] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _EMISSION _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/Graph.mat/Graph Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [_EMISSION] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _EMISSION _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/GraphEmission.mat/GraphEmission Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [_EMISSION] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _EMISSION _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/GraphEmission.mat/GraphEmission Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [_EMISSION] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _EMISSION _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/Lit.mat/Lit Universal Render Pipeline/Lit/ScriptableRenderPipeline: [] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/Lit.mat/Lit Universal Render Pipeline/Lit/ScriptableRenderPipeline: [] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/ProbeGraph.shadergraph/ProbeGraph Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS]",
+        "Completed material Assets/Rendering/ProbeGraph.shadergraph/ProbeGraph Hidden/Lit/ProbeGraph/ScriptableRenderPipeline: [] -> [REFLECTION_PROBE_ROTATION _ADDITIONAL_LIGHT_SHADOWS _CLUSTER_LIGHT_LOOP _MAIN_LIGHT_SHADOWS]",
+        "Rejected recording Assets/ShaderRecordingTests-<id>/Recorded.shadervariants: Hidden/Lit/ProbeGraph/ShadowCaster/_CASTING_PUNCTUAL_LIGHT_SHADOW _EMISSION: passed shader keyword variant not found in shader Hidden/Lit/ProbeGraph pass type 8",
+        "Static material combinations are candidates, not proof of runtime coverage. Record each renderer/quality configuration you use.",
+        "Recordings include all Editor rendering since Begin, including Scene view and shaders outside the resource groups.",
+        "SVC stores PassType, not PassName; variants with identical shader/type/keywords are merged."
+      ],
+      "sha256": {
+        "Recorded.shadervariants": "345eb373136fe3a6e4139053427227db8b621803f6a34e28a14983885a5080ff",
+        "Merged.shadervariants": "c905e7ef609778ecbdda7da490c58f7520182636504877cb11223051d3238730"
+      }
+    }
+  },
+  "previousSustained": {
+    "variants": 35,
+    "rounds": 1440,
+    "loopMs": 7700692.604,
+    "missingVariantLines": 72000,
+    "strictVariantCheck": "failed",
+    "minObservedWindowMs": 1000.263,
+    "peakRssKiB": 339136,
+    "logSha256": "af6056b79e89a3cf8b158bb96f59714910d4cc72ce34deeb0c91d743f2fcbc6f"
+  },
+  "completed": "2026-12-18",
+  "playerRuns": {
+    "verified/normal": {
+      "variants": 35,
+      "rounds": 36,
+      "burst": 0,
+      "seconds": 188.287,
+      "loopMs": 184393.284,
+      "minObservedWindowMs": 1000.463,
+      "peakAllocated": 65458871,
+      "peakRssKiB": 196624,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 1806595,
+        "max": 8.744,
+        "p50": 0.1,
+        "p95": 0.108,
+        "p99": 0.124
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 371,
+      "rssSha256": "ccd2155312f08f3b331379e96452b4a633fce5d237db1e6cf75f1961e1fe20b8",
+      "logSha256": "70cc6cc061f7a3e4807eeecbbc7d308019396b4323adb6f141288ec56d113994",
+      "checkpoints": [
+        {
+          "round": 37,
+          "kind": "beforeSweep",
+          "time": 185699.233,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 0.0,
+          "live": 0,
+          "allocated": 65355519,
+          "graphics": 0
+        },
+        {
+          "round": 37,
+          "kind": "sweep",
+          "time": 185701.121,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 1.629,
+          "live": 0,
+          "allocated": 65198295,
+          "graphics": 0
+        }
+      ],
+      "immediateCloseMs": {
+        "count": 36,
+        "max": 1000.814,
+        "p50": 1000.538,
+        "p95": 1000.607,
+        "p99": 1000.814
+      }
+    },
+    "verified/mixed": {
+      "variants": 35,
+      "rounds": 120,
+      "burst": 64,
+      "seconds": 619.072,
+      "loopMs": 614240.046,
+      "minObservedWindowMs": 1000.391,
+      "peakAllocated": 511171703,
+      "peakRssKiB": 856560,
+      "forcedShaders": 2760,
+      "frameMs": {
+        "count": 6063660,
+        "max": 13.807,
+        "p50": 0.1,
+        "p95": 0.107,
+        "p99": 0.115
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 1219,
+      "rssSha256": "c7753984c5ae4c04ba36fd030b5e5f81a8668ae5d0d5845544aa8ec423098095",
+      "logSha256": "7826a308eed2e065fa76c2e8f2a2e577a5167669d7f641f30e631e9511935125",
+      "checkpoints": [
+        {
+          "round": 121,
+          "kind": "beforeSweep",
+          "time": 615991.675,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 0.0,
+          "live": 184,
+          "allocated": 511169583,
+          "graphics": 0
+        },
+        {
+          "round": 121,
+          "kind": "sweep",
+          "time": 616084.236,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 92.234,
+          "live": 0,
+          "allocated": 64776311,
+          "graphics": 0
+        }
+      ],
+      "immediateCloseMs": {
+        "count": 120,
+        "max": 1000.712,
+        "p50": 1000.546,
+        "p95": 1000.618,
+        "p99": 1000.705
+      }
+    },
+    "policy-mixed/normal": {
+      "variants": 35,
+      "rounds": 36,
+      "burst": 0,
+      "seconds": 188.221,
+      "loopMs": 184313.671,
+      "minObservedWindowMs": 1000.46,
+      "peakAllocated": 65363815,
+      "peakRssKiB": 192928,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 1806007,
+        "max": 7.304,
+        "p50": 0.1,
+        "p95": 0.108,
+        "p99": 0.124
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 371,
+      "rssSha256": "cb5039d0ad47e3918f12490ee57b125310d379a34e1ccfa67856a11860652364",
+      "logSha256": "976517afe76bfc59f6411ab4f805017d69e777ceb0fde0c8779991569ecd12d3",
+      "checkpoints": [
+        {
+          "round": 37,
+          "kind": "beforeSweep",
+          "time": 185619.819,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 0.0,
+          "live": 0,
+          "allocated": 65355503,
+          "graphics": 0
+        },
+        {
+          "round": 37,
+          "kind": "sweep",
+          "time": 185621.513,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 1.44,
+          "live": 0,
+          "allocated": 65198279,
+          "graphics": 0
+        }
+      ],
+      "immediateCloseMs": {
+        "count": 36,
+        "max": 1000.664,
+        "p50": 1000.528,
+        "p95": 1000.643,
+        "p99": 1000.664
+      }
+    },
+    "policy-mixed/mixed": {
+      "variants": 35,
+      "rounds": 120,
+      "burst": 64,
+      "seconds": 618.8,
+      "loopMs": 614212.185,
+      "minObservedWindowMs": 1000.423,
+      "peakAllocated": 512015431,
+      "peakRssKiB": 853328,
+      "forcedShaders": 2760,
+      "frameMs": {
+        "count": 6062263,
+        "max": 13.874,
+        "p50": 0.1,
+        "p95": 0.108,
+        "p99": 0.12
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 1218,
+      "rssSha256": "0744995a19a8727267cfa2f48cedbf922596f164dd02d0c79bb9d764db75923c",
+      "logSha256": "e546ae631eb60246c11415bd2fcd38c61af51752733cc1395617ce0f73ace188",
+      "checkpoints": [
+        {
+          "round": 121,
+          "kind": "beforeSweep",
+          "time": 615927.465,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 0.0,
+          "live": 184,
+          "allocated": 512013311,
+          "graphics": 0
+        },
+        {
+          "round": 121,
+          "kind": "sweep",
+          "time": 616012.768,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 84.562,
+          "live": 0,
+          "allocated": 65644623,
+          "graphics": 0
+        }
+      ],
+      "immediateCloseMs": {
+        "count": 120,
+        "max": 1000.713,
+        "p50": 1000.544,
+        "p95": 1000.635,
+        "p99": 1000.687
+      }
+    },
+    "long/normal": {
+      "variants": 35,
+      "rounds": 1440,
+      "burst": 0,
+      "seconds": 7555.326,
+      "loopMs": 7550585.615,
+      "minObservedWindowMs": 1000.246,
+      "peakAllocated": 89111231,
+      "peakRssKiB": 463840,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 871872,
+        "max": 2348.893,
+        "p50": 8.39,
+        "p95": 9.697,
+        "p99": 15.166
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 14653,
+      "rssSha256": "d7d94e236d6fd01ab96cff27e392497829b0fcaa3db43862c487788aa7d7f6ea",
+      "logSha256": "8d3b85ba243884fc4b31761537e3e24f41c572e149a9296ff2939767680d3398",
+      "checkpoints": [
+        {
+          "round": 1441,
+          "kind": "beforeSweep",
+          "time": 7551892.453,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 0.0,
+          "live": 0,
+          "allocated": 87349719,
+          "graphics": 0
+        },
+        {
+          "round": 1441,
+          "kind": "sweep",
+          "time": 7551908.901,
+          "ready": 0.0,
+          "action": 0.0,
+          "close": 16.144,
+          "live": 0,
+          "allocated": 87252807,
+          "graphics": 0
+        }
+      ],
+      "immediateCloseMs": {
+        "count": 1440,
+        "max": 2528.746,
+        "p50": 1003.903,
+        "p95": 1009.71,
+        "p99": 1011.02
+      },
+      "windows": [
+        {
+          "throughRound": 120,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 629663.297,
+          "restartAllocatedBytes": [
+            87018695,
+            87290079,
+            87798263
+          ],
+          "p50ImmediateCloseMs": 1004.758,
+          "frameMs": {
+            "count": 72833,
+            "max": 1226.817,
+            "p50": 8.387,
+            "p95": 9.619,
+            "p99": 13.88
+          }
+        },
+        {
+          "throughRound": 240,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 1259131.309,
+          "restartAllocatedBytes": [
+            87287183,
+            87297207,
+            87398743
+          ],
+          "p50ImmediateCloseMs": 1005.033,
+          "frameMs": {
+            "count": 70304,
+            "max": 359.476,
+            "p50": 8.623,
+            "p95": 10.046,
+            "p99": 15.538
+          }
+        },
+        {
+          "throughRound": 360,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 1891764.12,
+          "restartAllocatedBytes": [
+            87299007,
+            87305247,
+            87403439
+          ],
+          "p50ImmediateCloseMs": 1004.73,
+          "frameMs": {
+            "count": 70192,
+            "max": 1701.682,
+            "p50": 8.634,
+            "p95": 10.057,
+            "p99": 15.56
+          }
+        },
+        {
+          "throughRound": 480,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 2521465.895,
+          "restartAllocatedBytes": [
+            87299895,
+            87318495,
+            87538687
+          ],
+          "p50ImmediateCloseMs": 1005.286,
+          "frameMs": {
+            "count": 70210,
+            "max": 359.374,
+            "p50": 8.648,
+            "p95": 10.09,
+            "p99": 15.555
+          }
+        },
+        {
+          "throughRound": 600,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 3151677.451,
+          "restartAllocatedBytes": [
+            87315911,
+            87322315,
+            87328639
+          ],
+          "p50ImmediateCloseMs": 1004.632,
+          "frameMs": {
+            "count": 71007,
+            "max": 995.561,
+            "p50": 8.558,
+            "p95": 9.992,
+            "p99": 15.456
+          }
+        },
+        {
+          "throughRound": 720,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 3781219.609,
+          "restartAllocatedBytes": [
+            87313239,
+            87321391,
+            87422495
+          ],
+          "p50ImmediateCloseMs": 1005.741,
+          "frameMs": {
+            "count": 74006,
+            "max": 1973.929,
+            "p50": 8.334,
+            "p95": 9.462,
+            "p99": 15.401
+          }
+        },
+        {
+          "throughRound": 840,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 4409185.405,
+          "restartAllocatedBytes": [
+            87318071,
+            87324135,
+            87452983
+          ],
+          "p50ImmediateCloseMs": 1004.257,
+          "frameMs": {
+            "count": 74029,
+            "max": 22.136,
+            "p50": 8.326,
+            "p95": 9.604,
+            "p99": 15.678
+          }
+        },
+        {
+          "throughRound": 960,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 5036896.103,
+          "restartAllocatedBytes": [
+            87351343,
+            87357435,
+            87500559
+          ],
+          "p50ImmediateCloseMs": 1003.378,
+          "frameMs": {
+            "count": 74143,
+            "max": 138.65,
+            "p50": 8.344,
+            "p95": 9.221,
+            "p99": 14.741
+          }
+        },
+        {
+          "throughRound": 1080,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 5666221.631,
+          "restartAllocatedBytes": [
+            87346527,
+            87357859,
+            87365607
+          ],
+          "p50ImmediateCloseMs": 1003.077,
+          "frameMs": {
+            "count": 73559,
+            "max": 2252.516,
+            "p50": 8.347,
+            "p95": 9.005,
+            "p99": 13.035
+          }
+        },
+        {
+          "throughRound": 1200,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 6294322.921,
+          "restartAllocatedBytes": [
+            87349655,
+            87356987,
+            87377911
+          ],
+          "p50ImmediateCloseMs": 1003.45,
+          "frameMs": {
+            "count": 73790,
+            "max": 160.85,
+            "p50": 8.345,
+            "p95": 9.269,
+            "p99": 15.726
+          }
+        },
+        {
+          "throughRound": 1320,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 6921679.619,
+          "restartAllocatedBytes": [
+            87353319,
+            87358347,
+            87366031
+          ],
+          "p50ImmediateCloseMs": 1003.026,
+          "frameMs": {
+            "count": 74085,
+            "max": 48.481,
+            "p50": 8.346,
+            "p95": 8.912,
+            "p99": 13.079
+          }
+        },
+        {
+          "throughRound": 1440,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 7550585.822,
+          "restartAllocatedBytes": [
+            87348719,
+            87358395,
+            87365607
+          ],
+          "p50ImmediateCloseMs": 1003.264,
+          "frameMs": {
+            "count": 73714,
+            "max": 2348.893,
+            "p50": 8.354,
+            "p95": 8.992,
+            "p99": 12.879
+          }
+        }
+      ]
+    }
+  },
+  "soak": {
+    "catalog": "70bb47feed0938abde3df8e565e01514371f64811037491ad098810b42514ce6",
+    "activeMs": 7550585.615,
+    "started": "2026-12-17T20:58:19+08:00",
+    "ended": "2026-12-18T12:18:36+08:00",
+    "systemSleepObserved": true,
+    "continuousWallClockRun": false,
+    "markers": 8640,
+    "footprintSamples": 754,
+    "memorySha256": "70ac71f96c7f12c20b1b454f3257a6130faa235ca403251003d55b60ca2421ad",
+    "processSnapshots": [
+      {
+        "at": 30.343,
+        "residentMiB": 307.27,
+        "footprintMiB": 385.47,
+        "arrays": 5665,
+        "strings": 5641,
+        "mallocSmallResidentMiB": 40.0,
+        "graphicsResidentMiB": 50.8
+      },
+      {
+        "at": 1804.189,
+        "residentMiB": 341.19,
+        "footprintMiB": 423.67,
+        "arrays": 309705,
+        "strings": 345289,
+        "mallocSmallResidentMiB": 73.7,
+        "graphicsResidentMiB": 50.8
+      },
+      {
+        "at": 3608.824,
+        "residentMiB": 375.95,
+        "footprintMiB": 455.6,
+        "arrays": 619308,
+        "strings": 691003,
+        "mallocSmallResidentMiB": 108.2,
+        "graphicsResidentMiB": 50.8
+      },
+      {
+        "at": 5403.631,
+        "residentMiB": 411.19,
+        "footprintMiB": 490.83,
+        "arrays": 927670,
+        "strings": 1035549,
+        "mallocSmallResidentMiB": 142.3,
+        "graphicsResidentMiB": 50.8
+      },
+      {
+        "at": 7088.126,
+        "residentMiB": 444.11,
+        "footprintMiB": 523.86,
+        "arrays": 1217308,
+        "strings": 1359137,
+        "mallocSmallResidentMiB": 174.5,
+        "graphicsResidentMiB": 50.8
+      }
+    ]
+  },
+  "decision": {
+    "strictMatching": "passed on both macOS backends and both reload modes",
+    "twoHours": "passed using measured active loop time, sleep and wake occurred",
+    "runtime": "no change to 1-second Metal protection or scope ownership, reuse within feature",
+    "nativeMemory": "growth observed in Unity worker autorelease pools. No steady state demonstrated.",
+    "release": "hold"
+  }
+}

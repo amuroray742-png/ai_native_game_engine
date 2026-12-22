@@ -34,11 +34,21 @@ namespace AiNative.Examples.GridGame.Play
 
         private static string StoreName()
         {
-#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
+#if UNITY_EDITOR
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") >= 0) { return "grid-game-tests"; }
 #endif
+#if AINATIVE_ACCEPTANCE
+            return "grid-game-acceptance";
+#else
             return "grid-game";
+#endif
         }
+
+#if AINATIVE_ACCEPTANCE
+        private const string PreferenceId = "GridGame.Acceptance";
+#else
+        private const string PreferenceId = "GridGame";
+#endif
 
         private static bool LanguageProbe
         {
@@ -77,6 +87,8 @@ namespace AiNative.Examples.GridGame.Play
                 _retryProfile = id;
                 ProfileStatus = await FlushPreferencesAsync();
                 if (ProfileStatus != SaveStatus.Success) { return ProfileStatus; }
+                if (this == null || !isActiveAndEnabled) { return SaveStatus.Closed; }
+                if (!startup && !AtMenu) { return SaveStatus.Busy; }
                 if (Player?.Image.ProfileId != id)
                 {
                     ProfileStatus = await OpenPlayerAsync(id, startup);
@@ -127,7 +139,7 @@ namespace AiNative.Examples.GridGame.Play
 
             void Install(ProfileSession profile)
             {
-                if (this == null || (!startup && !AtMenu)) { throw new InvalidOperationException("Menu already closed."); }
+                if (this == null || !isActiveAndEnabled || (!startup && !AtMenu)) { throw new InvalidOperationException("Menu already closed."); }
                 // ApplyEdit restores the old device paths on failure. No language change is visible until it succeeds.
                 InputProfiles previous = Controls.Profiles;
                 bool change = JsonUtility.ToJson(previous.Save()) != JsonUtility.ToJson(next.Save());
@@ -142,11 +154,19 @@ namespace AiNative.Examples.GridGame.Play
                     throw;
                 }
             }
-            return await _saves.OpenAsync(id, Registry, prepare: PrepareAsync, install: Install);
+            SaveStatus status = await _saves.OpenAsync(id, Registry, prepare: PrepareAsync, install: Install);
+            if (status == SaveStatus.Success && Player is ProfileSession owner)
+            {
+                // Retired menu callbacks must not write to the newly installed profile.
+                Language.RememberLanguage = value => _ = QueuePreferences(owner, value, Controls.Profiles.Save());
+                Controls.RememberBindings = prefs => QueuePreferences(owner, Language.Current, prefs);
+            }
+            return status;
         }
 
-        private async Task<bool> QueuePreferences(string language, InputPreferences input)
+        private async Task<bool> QueuePreferences(ProfileSession? owner, string language, InputPreferences input)
         {
+            if (owner != Player) { return false; }
             if (Switching || Player == null)
             {
                 ProfileStatus = SaveStatus.Busy;

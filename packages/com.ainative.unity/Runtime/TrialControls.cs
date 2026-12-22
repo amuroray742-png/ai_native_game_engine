@@ -20,6 +20,11 @@ namespace AiNative.Unity
         private readonly Action? _requireIdle;
         private IHostedGame _game;
         private JsonElement _configuration;
+        private bool _experimental;
+        private bool _experimentalCheckpoint;
+
+        // End 只结束记录。再次 Begin 也不能把实验局的检查点升级为正式进度。
+        public bool CanSaveProgress => Active == null && !_experimental;
 
         public TrialControls(IGameModule module, IHostedGame game, JsonElement configuration, Func<HostEnvironment> identity,
             Action<IHostedGame, JsonElement> publish, Action? requireIdle = null)
@@ -40,6 +45,7 @@ namespace AiNative.Unity
         {
             _requireIdle?.Invoke();
             if (Active != null) { throw new InvalidOperationException("请先结束当前试调。"); }
+            _experimentalCheckpoint = _experimental;
             return Active = new MatchTrials(_module, _configuration, _game, _identity());
         }
 
@@ -50,6 +56,7 @@ namespace AiNative.Unity
             trials.Switch(tick, hash, proposed, (game, config) =>
             {
                 _publish(game, config);
+                _experimental = proposed.HasValue || _experimentalCheckpoint;
                 _configuration = config;
                 _game = game;
             });

@@ -81,6 +81,18 @@ namespace AiNative.Server.Lifecycle
         }
 
         public RoleState State => _lifetime.State;
+
+        /// <summary>启动前移交 Worker 的异步证据输出。房间退出后按角色剩余期限排空，失败计入关闭结果。</summary>
+        public void RegisterWorkerEvidence(IAsyncDisposable evidence)
+        {
+            ArgumentNullException.ThrowIfNull(evidence);
+            if (_createWorker == null || Volatile.Read(ref _started) != 0)
+            {
+                throw new InvalidOperationException("只能在 GameWorker 启动前登记证据输出。");
+            }
+            _lifetime.Register("worker-evidence", _ => evidence.DisposeAsync().AsTask());
+        }
+
         public void QuiesceLobby()
         {
             if (_service.Role == ServerRole.Lobby)
@@ -144,16 +156,10 @@ namespace AiNative.Server.Lifecycle
             }
             if (_createWorker != null)
             {
-                _lifetime.Register("worker", async deadline =>
-                {
-                    try
-                    { await Task.WhenAll(_links.Values.Select(link => link.DrainWorkerRequestsAsync())).WaitAsync(deadline).ConfigureAwait(false); }
-                    finally
-                    {
-                        if (_worker != null)
-                        { await _worker.StopAsync(deadline).ConfigureAwait(false); }
-                    }
-                });
+                // 按逆序先排空请求，再停 Worker。两个阶段共用期限并各自保留错误。
+                _lifetime.Register("worker", deadline => _worker?.StopAsync(deadline) ?? Task.CompletedTask);
+                _lifetime.Register("worker-requests", _ =>
+                    Task.WhenAll(_links.Values.Select(link => link.DrainWorkerRequestsAsync())));
             }
             _lifetime.Register("admission", async deadline =>
             {
@@ -233,17 +239,23 @@ namespace AiNative.Server.Lifecycle
                 { await await Task.WhenAny(accepting, stopping).ConfigureAwait(false); }
             }
             catch (OperationCanceledException) when (admission.IsCancellationRequested) { }
-            catch (Exception)
+            catch (Exception error)
             {
-                _lifetime.ReportCriticalFailure();
-                Report("startup-or-admission-failed");
+                _lifetime.ReportCriticalFailure("startup-or-admission", error);
+                Report("startup-or-admission-failed", error: error);
             }
             finally { BeginDrain(); }
             RoleStopResult result = await _lifetime.StopAsync(TimeSpan.FromSeconds(_service.Budgets.ShutdownSeconds)).ConfigureAwait(false);
-            Report(result.Clean ? "stopped" : "unclean-stop");
+            var finalError = Report(result.Clean ? "stopped" : "unclean-stop");
             lock (_admissionGate)
             { _admissionStop = null; }
-            return result;
+            if (finalError == null)
+            { return result; }
+            var failures = new List<RoleStopFailure>(result.Failures)
+            {
+                new RoleStopFailure("final-status", false) { Error = finalError }
+            };
+            return new RoleStopResult(false, failures.AsReadOnly());
         }
 
         private async Task RunGatewayAsync(GatewayService gateway, CancellationToken stop)
@@ -325,7 +337,7 @@ namespace AiNative.Server.Lifecycle
                         await RunConnectionAsync(id, stream, connections, recoverWorker: _worker != null && peer.Role == ServerRole.Lobby).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException) when (admission.IsCancellationRequested) { break; }
-                    catch (Exception) { Report("peer-unavailable"); }
+                    catch (Exception error) { Report("peer-unavailable", error: error); }
                     finally { capacity.Release(); }
                     int ceiling = Math.Min(5000, 250 << failures);
                     failures = Math.Min(failures + 1, 4);
@@ -373,7 +385,7 @@ namespace AiNative.Server.Lifecycle
                 finally { handshakes.Release(); }
                 await RunConnectionAsync(id, stream, connections).ConfigureAwait(false);
             }
-            catch (Exception) { Report("connection-closed"); }
+            catch (Exception error) { Report("connection-closed", error: error); }
             finally { client.Dispose(); capacity.Release(); _connections.TryRemove(id, out _); }
         }
 
@@ -393,7 +405,7 @@ namespace AiNative.Server.Lifecycle
             await begin.ConfigureAwait(false);
             try
             { await RunConnectionAsync(id, stream, cancellationToken).ConfigureAwait(false); }
-            catch (Exception) { Report("connection-closed"); }
+            catch (Exception error) { Report("connection-closed", error: error); }
             finally
             {
                 client.Dispose();
@@ -468,27 +480,20 @@ namespace AiNative.Server.Lifecycle
                 }
                 Task run = _worker == null ? link.RunAsync(Deliver, heartbeatStop.Token) :
                     link.RunWorkerAsync(Deliver, () => _worker.Registered, heartbeatStop.Token);
-                _gateway?.Connected(stream.Remote.Peer);
-                Report("server-link-opened", stream.Remote.Peer);
-                if (stream.Remote.Peer.Role == ServerRole.Lobby)
-                { _lobbyConnected.TrySetResult(); }
                 Task heartbeat = HeartbeatAsync(link, heartbeatStop.Token);
+                bool joining = false;
+                Exception? connectionError = null;
                 try
                 {
+                    _gateway?.Connected(stream.Remote.Peer);
+                    Report("server-link-opened", stream.Remote.Peer);
+                    if (stream.Remote.Peer.Role == ServerRole.Lobby)
+                    { _lobbyConnected.TrySetResult(); }
                     if (_worker != null && stream.Remote.Peer.Role == ServerRole.Lobby)
                     {
                         if (recoverWorker)
                         {
-                            try
-                            { await _worker.OfferInventoryAsync().ConfigureAwait(false); }
-                            catch
-                            {
-                                link.Dispose();
-                                try
-                                { await run.ConfigureAwait(false); }
-                                catch (Exception) { }
-                                throw;
-                            }
+                            await _worker.OfferInventoryAsync().ConfigureAwait(false);
                         }
                         await Task.WhenAny(link.Closed, run).ConfigureAwait(false);
                         if (!cancellationToken.IsCancellationRequested && Volatile.Read(ref _stopping) == 0)
@@ -504,14 +509,30 @@ namespace AiNative.Server.Lifecycle
                             { ControlFailed(); }
                         }
                     }
+                    joining = true;
                     await run.ConfigureAwait(false);
+                }
+                catch (Exception error)
+                {
+                    connectionError = error;
+                    throw;
                 }
                 finally
                 {
                     heartbeatStop.Cancel();
+                    // 对账或暂停失败时，链路循环也必须退出。保留外层失败，分别记录收尾故障。
+                    if (!joining)
+                    {
+                        link.Dispose();
+                        try
+                        { await run.ConfigureAwait(false); }
+                        catch (OperationCanceledException) when (heartbeatStop.IsCancellationRequested) { }
+                        catch (Exception error) { _log?.Write("link-drain-failed", LogLevel.Warn, error.GetType().Name, peer: stream.Remote.Peer); }
+                    }
                     try
                     { await heartbeat.ConfigureAwait(false); }
-                    catch (Exception) { }
+                    catch (OperationCanceledException) when (heartbeatStop.IsCancellationRequested) { }
+                    catch (Exception error) { _log?.Write("heartbeat-failed", LogLevel.Warn, error.GetType().Name, peer: stream.Remote.Peer); }
                     try
                     {
                         if (bindings != null)
@@ -521,6 +542,10 @@ namespace AiNative.Server.Lifecycle
                         }
                         if (_worker != null)
                         { await _worker.DisconnectAsync(stream.Remote.Peer, cancellationToken).ConfigureAwait(false); }
+                    }
+                    catch (Exception cleanup) when (connectionError != null)
+                    {
+                        throw new AggregateException(connectionError, cleanup);
                     }
                     finally
                     {
@@ -590,17 +615,25 @@ namespace AiNative.Server.Lifecycle
             }
         }
         private static async Task ObserveSendAsync(Task written) { try { await written.ConfigureAwait(false); } catch (Exception) { } }
-        private void Report(string name, ServerPeer? peer = null)
+        private Exception? Report(string name, ServerPeer? peer = null, Exception? error = null)
         {
             try
             {
                 RoleState state = _lifetime.State;
                 var level = name is "unclean-stop" or "startup-or-admission-failed" ? LogLevel.Error :
                     name is "unavailable" or "control-unavailable" or "peer-unavailable" or "connection-closed" ? LogLevel.Warn : LogLevel.Info;
-                _log?.Write(name, level, peer: peer);
+                string? reason = error is AggregateException group
+                    ? string.Join(",", group.Flatten().InnerExceptions.Select(item => item.GetType().Name))
+                    : error?.GetType().Name;
+                _log?.Write(name, level, reason, peer: peer);
                 _report(new HostStatus(_local.ServiceId, _local.BootId, state, state == RoleState.Ready, name) { Peer = peer });
+                return null;
             }
-            catch (Exception) { _lifetime.ReportCriticalFailure(); }
+            catch (Exception reportingError)
+            {
+                _lifetime.ReportCriticalFailure("status-report", reportingError);
+                return reportingError;
+            }
         }
     }
 }

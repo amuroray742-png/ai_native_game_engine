@@ -455,7 +455,7 @@ namespace AiNative.Server.Rooms
             _observation = StartGame();
             _tick = 0;
             RefreshStatus();
-            return new RoomCommandReply(request.RequestId, request.RequestSequence, "Ok", true, null, _tick, true, null, _revision);
+            return RoomCommandReply.Started(request, tick: _tick.Value, revision: _revision);
         }
 
         internal Task<RoomCommandReply> Submit(RoomInput request)
@@ -471,8 +471,8 @@ namespace AiNative.Server.Rooms
 
         private RoomCommandReply? Process(RoomInput request, TaskCompletionSource<RoomCommandReply> pending)
         {
-            RoomCommandReply DenyAccess(string code) => new(request.RequestId, request.RequestSequence,
-                code, false, null, null, null, null, 0);
+            RoomCommandReply DenyAccess(string code) => RoomCommandReply.Rejected(request,
+                code, consumed: false, tick: null, revision: 0);
             if (!_controlAvailable)
             { return DenyAccess("ControlUnavailable"); }
             if (_route != request.Route)
@@ -542,10 +542,12 @@ namespace AiNative.Server.Rooms
                     long? settledThrough = null;
                     while (seat.Frames.TryPeek(out var first) && first.Result != null)
                     {
-                        seat.Frames.Dequeue();
-                        // 排队帧之后返回的拒绝结果，不能报告更早的快照进度。
+                        // 后续帧可能先结算成功或被拒绝，按请求顺序发布时进度不能倒退。
                         if (settledThrough.HasValue && first.Result.Tick < settledThrough)
-                        { first.Result = first.Result with { Tick = settledThrough }; }
+                        {
+                            first.Result = first.Result.ReportThrough(settledThrough.Value);
+                        }
+                        seat.Frames.Dequeue();
                         settledThrough = first.Result.Tick;
                         seat.Commands.Remember(first.Input, first.Result);
                         first.Completion.TrySetResult(first.Result);
@@ -563,11 +565,11 @@ namespace AiNative.Server.Rooms
         private static async Task ReplayPendingAsync(Task<RoomCommandReply> original, TaskCompletionSource<RoomCommandReply> retry, string id)
         {
             try
-            { retry.TrySetResult((await original) with { RequestId = id }); }
+            { retry.TrySetResult((await original).Replay(id)); }
             catch (Exception error) { retry.TrySetException(error); }
         }
 
         protected RoomCommandReply Reject(RoomInput request, string code, bool consumed = false) =>
-            new(request.RequestId, request.RequestSequence, code, consumed, null, _tick, null, null, _revision);
+            RoomCommandReply.Rejected(request, code, consumed, tick: _tick, revision: _revision);
     }
 }

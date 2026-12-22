@@ -48,9 +48,17 @@ Inspector 的 Compare build reports 或 `AssetBuildAnalysis.BatchCompare -assetB
 
 `RequiredVariants` 明确 Shader、PassType、可选 PassName 和关键字。Generate shader collection 生成标准 ShaderVariantCollection，将其作为普通资源加入组。标准 SVC 不编码 Pass 名称；名称用于构建观察与裁剪冲突校验。SRP 的 Forward、Shadow、Depth 等实际 Pass 名称分别记录；SRPDefaultUnlit 使用对应的 `ScriptableRenderPipelineDefaultUnlit` 类型。
 
-排除规则只删除明确匹配 Shader／Pass／必须包含与不得包含关键字的变体，未知组合保留。与必需声明冲突时拒绝构建。上下文只在本次受管 Bundle 构建内生效，finally 恢复；不修改全局 Graphics，不绕过 URP 自身裁剪。启用处理时关闭本次 SBP 缓存复用并记录原因，不清空全局缓存。Shader 报告区分观察、保留、剔除与规则命中；没有观察到的必需变体不能宣称保留。
+排除规则只删除明确匹配 Shader／Pass／必须包含与不得包含关键字的变体，未知组合保留。与必需声明冲突时拒绝构建。上下文只在本次受管 Bundle 构建内生效，finally 恢复；不修改全局 Graphics，不绕过 URP 自身裁剪。启用处理或配置了[目标管线关键字](assets-shader-auto-collection.md#指定目标管线关键字)时关闭本次 SBP 缓存复用并记录原因，不清空全局缓存。Shader 报告区分观察、保留、剔除与规则命中；没有观察到的必需变体不能宣称保留。
 
-`WarmupShadersAsync(addresses)` 加载并持有集合，集合间让出一帧，返回持有集合的批次。失败或取消释放本次所有权；Scope 关闭也取消并等待预热。单次 `WarmUp()` 不可中断，预热不保证消除所有首次绘制卡顿。
+`WarmupShadersAsync(addresses)` 加载并持有集合，集合间让出一帧，返回持有集合的批次。单次 `WarmUp()` 不可中断，预热不保证消除所有首次绘制卡顿。调用方在使用期间持有批次，正常结束应等待 `CloseAsync()`。
+
+- 并行 PSO 的 Metal 上，真实 Bundle 预热后由批次私有作用域按单调时钟保留 1 秒。正常关闭异步等待剩余时间。集合所在包与依赖包共享时保留较晚的期限。等待发生在关闭阶段，成功返回批次不增加固定延迟。未预热的普通加载、AssetDatabase 直读和其他图形配置不增加该等待。
+- 预热过程中收到取消，消费者可以先收到取消结果。未交付批次由所属作用域继续跟踪，清理故障进入本轮资源诊断。调用方等待父作用域关闭或模块正常关闭，才能确认本轮释放完成。取消后不得重新使用未交付的对象。
+- 强退中断等待，窗口内最后一个引用释放时使用 [`AssetBundle.Unload(false)`](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/AssetBundle.Unload.html)。文件和登记可先释放，已加载对象由 Unity 后续回收。不要把零登记等同于原生显存已经回收。该窗口是[本机对照](assets-shader-auto-collection.md#第二轮工程稳定性复验)验证过的缓解措施，未证明后台 PSO 全部结束。
+
+[macOS Player 实测](assets-metal-player.md#保护窗口成本)表明，保护窗口内立即关闭会增加切换等待。优先在使用期间持有批次，正常重启使用 `Core.RestartAsync`。不要以直接调用 `Shut` 代替正常关闭，连续强退并在原进程重新初始化会累积脱离 Bundle 的集合和 Shader 依赖。[第四轮资源回收专项](assets-metal-reclamation.md)分别检查了资源登记、集合实例和依赖实例。[第五轮分配栈对照](assets-metal-native.md)将重复卸载再预热后的部分增长定位到 Unity 工作线程自动释放池中的 Metal 管线和函数创建对象。建议由功能的所有者预热一次，在使用期间持有同一批次。独立消费者若需自行关闭可各自取得批次，持有者仍在时会共享集合。每次显式预热仍会调用 Unity 并更新保护期限，不能跨重启持有。参考 [ShaderVariantDemo](../examples/unity/AssetsDemo/Assets/ShaderVariantDemo.cs)，功能开启期间由同一作用域持有，结束时等待关闭。等待托管终结器及全局回收仅用于隔离验收，不应插入生产关闭或重启路径。
+
+[第六轮持有与重载对照](assets-metal-reuse.md)在同一台 M4 Pro 上验证了首批次的复用。建议按功能预热一次，持有批次至功能结束。只保留父作用域、反复关闭最后一个批次仍会触发重载。31f1 的重载累积量较小，该轮对照未修改仓库版本和生产释放逻辑。
 
 ## 示例与重建
 

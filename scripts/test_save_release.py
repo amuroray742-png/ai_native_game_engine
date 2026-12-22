@@ -13,7 +13,7 @@ from save_release import (FIXTURES, REQUIRED, PROBES, PROJECT_FILES, assess, dig
                           source_inputs, input_digest)
 
 
-class ReleaseTests(unittest.TestCase):
+class ReleaseFixture(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -27,11 +27,12 @@ class ReleaseTests(unittest.TestCase):
     def fixture(self, allocated=True, latency=50):
         root = self.player
         (root / "framework.txt").write_text(self.commit)
-        (root / "editor.xml").write_text('<cases result="Passed" failed="0"><test-case result="Passed" name="LaunchWithReload"/>'
-                                         '<test-case result="Passed" name="PlayWhileLockedAndRecover"/>'
-                                         '<test-case result="Passed" name="FailedOpenStillConsultsExitOwner"/>'
-                                         '<test-case result="Passed" name="MissingRecoveryDirectoryCannotUnlockExit"/>'
-                                         '<test-case result="Passed" name="LaunchWithoutReload"/></cases>')
+        import xml.etree.ElementTree as ET
+        editor = ET.Element("cases", result="Passed", failed="0")
+        for name in ("LaunchWithReload", "PlayWhileLockedAndRecover", "FailedOpenStillConsultsExitOwner",
+                     "MissingRecoveryDirectoryCannotUnlockExit", "LaunchWithoutReload"):
+            ET.SubElement(editor, "test-case", name=name, fullname="SaveEditorProbe." + name, result="Passed")
+        ET.ElementTree(editor).write(root / "editor.xml")
         inputs = {"project": {path: "d" * 64 for path in PROBES},
                   "source": {"tests/scaffold/" + Path(path).name: "d" * 64 for path in PROBES}}
         inputs["project"].update({"Unity/" + name: "f" * 64 for name in PROJECT_FILES})
@@ -44,7 +45,7 @@ class ReleaseTests(unittest.TestCase):
             folder = root / build
             folder.mkdir()
             inventory = folder / "assemblies.txt"
-            inventory.write_text("AiNative.Save.dll\n")
+            inventory.write_text("AiNative.Save.dll\nAiNative.Save.Storage.dll\nAiNative.UnityCore.Save.dll\nGame.PlayerSave.dll\n")
             identity = {"revision": self.commit, "kind": build, "target": "windows-x64", "probe": build == "acceptance",
                         "inputs": digest(root / "inputs.json"), "product": isolation[build], "settings": "d" * 64,
                         "assembly": self.assembly if build == "ordinary" else "b" * 64,
@@ -71,8 +72,8 @@ class ReleaseTests(unittest.TestCase):
                        captureAllocationBytes=[0, 0, 0], queueDepth=1, writeBytes=10500000, sampledManagedPeakBytes=12000000)
             traces["timing"] += "\nSAVE_SCALE " + json.dumps(row)
         for phase, log in traces.items():
-            log += "\nSAVE_ROOT " + isolation["acceptance"] + " saves/acceptance"
-            (root / (phase + ".log")).write_text(log + "\nSAVE_CODEC_OK\nSAVE_OK " + phase)
+            prefix = "SAVE_CODEC_OK\nSAVE_ROOT " + isolation["acceptance"] + " saves/acceptance\n"
+            (root / (phase + ".log")).write_text(prefix + log + "\nSAVE_OK " + phase)
         self.reindex()
 
     def reindex(self):
@@ -87,6 +88,8 @@ class ReleaseTests(unittest.TestCase):
             target="windows-x64", check=name, revision=self.commit, assembly=assembly or self.assembly,
             device="test", observed=observed, logSha256=digest(log))))
 
+
+class ReleaseTests(ReleaseFixture):
     def test_equivalent_uuids_do_not_prove_a_new_commit(self):
         before = uuid.uuid4()
         record = dict(before=str(before), reopened=before.hex.upper(), retry=str(uuid.uuid4()),

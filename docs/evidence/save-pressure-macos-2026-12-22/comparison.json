@@ -1,0 +1,1540 @@
+{
+  "11-idle0-final": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.4091,
+      "p95Ms": 42.7003,
+      "p99Ms": 43.6689,
+      "maxMs": 44.9181,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.7003,
+      "p95Ms": 43.9382,
+      "p99Ms": 44.3739,
+      "maxMs": 44.9181,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 392,
+      "p50Ms": 28.3772,
+      "p95Ms": 42.5191,
+      "p99Ms": 43.5098,
+      "maxMs": 43.9382,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 28.3787,
+      "store": 28.29877,
+      "cpu": 27.21575,
+      "entry": 0.05675,
+      "throughBlocks": 17.36352,
+      "throughBefore": 10.62975,
+      "head": 0.16779,
+      "after": 0.08835,
+      "outsideStore": 0.07611,
+      "other": 18.99069,
+      "collections": 1.0,
+      "storeMinusCpu": 1.11119
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.1916,
+      "p95Ms": 20.2954,
+      "p99Ms": 20.7565,
+      "maxMs": 22.3282,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 36,
+    "medianWorkerCpuMs": 0.0,
+    "medianCopies": 0.0,
+    "commonWindowMedianMs": 500.0,
+    "elapsedPerBurstMedianMs": 500.0,
+    "logicalGiB": 0.0,
+    "p95PerBurstMs": 500.0,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.530209,
+      "p95Ms": 62.461834,
+      "p99Ms": 63.608208,
+      "maxMs": 65.337,
+      "over250Ms": 0
+    },
+    "outliers": [],
+    "workerQosClasses": []
+  },
+  "11-cpu48-final": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.365,
+      "p95Ms": 72.714,
+      "p99Ms": 200.5969,
+      "maxMs": 267.706,
+      "over250Ms": 2
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.4991,
+      "p95Ms": 103.2222,
+      "p99Ms": 190.3211,
+      "maxMs": 190.4837,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 126,
+      "p50Ms": 69.5897,
+      "p95Ms": 219.3389,
+      "p99Ms": 264.3288,
+      "maxMs": 267.706,
+      "over250Ms": 2
+    },
+    "medians": {
+      "publish": 70.0816,
+      "store": 69.93904,
+      "cpu": 32.70765,
+      "entry": 0.06717,
+      "throughBlocks": 30.9355,
+      "throughBefore": 18.58363,
+      "head": 0.15381,
+      "after": 0.07558,
+      "outsideStore": 0.09379,
+      "other": 36.31015,
+      "collections": 1.0,
+      "storeMinusCpu": 34.32092
+    },
+    "slowMedians": {
+      "publish": 266.0174,
+      "store": 247.12792,
+      "cpu": 33.89708,
+      "entry": 18.86858,
+      "throughBlocks": 198.51785,
+      "throughBefore": 48.32058,
+      "head": 0.20781,
+      "after": 0.08167,
+      "outsideStore": 18.88948,
+      "other": 92.15741,
+      "collections": 1.0,
+      "storeMinusCpu": 213.23083
+    },
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.3709,
+      "p95Ms": 40.5361,
+      "p99Ms": 119.3264,
+      "maxMs": 191.3255,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 36,
+    "medianWorkerCpuMs": 5321.144,
+    "medianCopies": 0.0,
+    "commonWindowMedianMs": 450.8666455,
+    "elapsedPerBurstMedianMs": 500.0789375,
+    "logicalGiB": 0.0,
+    "p95PerBurstMs": 517.603917,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.712917,
+      "p95Ms": 136.901042,
+      "p99Ms": 246.05,
+      "maxMs": 382.115417,
+      "over250Ms": 12
+    },
+    "outliers": [
+      {
+        "run": 3,
+        "revision": 183,
+        "firstBurst": 8,
+        "publishMs": 264.3288,
+        "otherMs": 117.7866,
+        "storeMs": 226.62725,
+        "cpuMs": 32.038458,
+        "collections": 1
+      },
+      {
+        "run": 3,
+        "revision": 275,
+        "firstBurst": 12,
+        "publishMs": 267.706,
+        "otherMs": 66.7157,
+        "storeMs": 267.628583,
+        "cpuMs": 35.755708,
+        "collections": 1
+      }
+    ],
+    "workerQosClasses": [
+      33
+    ]
+  },
+  "11-copy20-final": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 27.7197,
+      "p95Ms": 85.6544,
+      "p99Ms": 179.9221,
+      "maxMs": 322.8484,
+      "over250Ms": 2
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 41.8641,
+      "p95Ms": 131.3347,
+      "p99Ms": 227.6863,
+      "maxMs": 322.8484,
+      "over250Ms": 1
+    },
+    "overlapping": {
+      "samples": 103,
+      "p50Ms": 100.1676,
+      "p95Ms": 204.08,
+      "p99Ms": 268.9541,
+      "maxMs": 322.8484,
+      "over250Ms": 2
+    },
+    "medians": {
+      "publish": 100.1676,
+      "store": 99.98346,
+      "cpu": 37.59842,
+      "entry": 0.14958,
+      "throughBlocks": 51.77225,
+      "throughBefore": 36.33104,
+      "head": 0.27517,
+      "after": 0.18658,
+      "outsideStore": 0.21011,
+      "other": 55.92556,
+      "collections": 1,
+      "storeMinusCpu": 57.26792
+    },
+    "slowMedians": {
+      "publish": 295.90125,
+      "store": 291.98785,
+      "cpu": 58.86346,
+      "entry": 3.8515,
+      "throughBlocks": 120.68388,
+      "throughBefore": 114.83452,
+      "head": 0.45969,
+      "after": 56.00977,
+      "outsideStore": 3.9134,
+      "other": 60.42131,
+      "collections": 1.0,
+      "storeMinusCpu": 233.1244
+    },
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.1846,
+      "p95Ms": 60.6357,
+      "p99Ms": 112.7626,
+      "maxMs": 149.1374,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 1,
+    "bursts": 36,
+    "medianWorkerCpuMs": 5156.7654999999995,
+    "medianCopies": 16996.5,
+    "commonWindowMedianMs": 480.2782505,
+    "elapsedPerBurstMedianMs": 500.412833,
+    "logicalGiB": 1199.41796875,
+    "p95PerBurstMs": 503.963083,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 46.809792,
+      "p95Ms": 153.170625,
+      "p99Ms": 244.883,
+      "maxMs": 369.564333,
+      "over250Ms": 9
+    },
+    "outliers": [
+      {
+        "run": 1,
+        "revision": 141,
+        "firstBurst": 6,
+        "publishMs": 322.8484,
+        "otherMs": 46.7159,
+        "storeMs": 315.195625,
+        "cpuMs": 65.83875,
+        "collections": 1
+      },
+      {
+        "run": 1,
+        "revision": 187,
+        "firstBurst": 8,
+        "publishMs": 268.9541,
+        "otherMs": 74.6234,
+        "storeMs": 268.780083,
+        "cpuMs": 51.888167,
+        "collections": 1
+      }
+    ],
+    "workerQosClasses": [
+      33
+    ]
+  },
+  "11-copy48-final": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.0929,
+      "p95Ms": 82.2506,
+      "p99Ms": 222.1734,
+      "maxMs": 385.249,
+      "over250Ms": 10
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.2345,
+      "p95Ms": 90.9606,
+      "p99Ms": 192.939,
+      "maxMs": 289.2983,
+      "over250Ms": 1
+    },
+    "overlapping": {
+      "samples": 91,
+      "p50Ms": 98.3749,
+      "p95Ms": 322.5318,
+      "p99Ms": 385.249,
+      "maxMs": 385.249,
+      "over250Ms": 10
+    },
+    "medians": {
+      "publish": 98.3749,
+      "store": 97.93517,
+      "cpu": 36.48662,
+      "entry": 0.11613,
+      "throughBlocks": 49.6995,
+      "throughBefore": 36.96567,
+      "head": 0.27537,
+      "after": 0.19329,
+      "outsideStore": 0.18055,
+      "other": 52.35583,
+      "collections": 1,
+      "storeMinusCpu": 61.45679
+    },
+    "slowMedians": {
+      "publish": 311.5892,
+      "store": 302.46646,
+      "cpu": 41.58325,
+      "entry": 0.1004,
+      "throughBlocks": 157.82558,
+      "throughBefore": 115.60702,
+      "head": 0.41235,
+      "after": 0.28694,
+      "outsideStore": 0.30579,
+      "other": 88.06307,
+      "collections": 1.5,
+      "storeMinusCpu": 256.11235
+    },
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.1715,
+      "p95Ms": 49.7852,
+      "p99Ms": 124.7579,
+      "maxMs": 325.6667,
+      "over250Ms": 1
+    },
+    "slowMaintenance": 1,
+    "bursts": 36,
+    "medianWorkerCpuMs": 5305.0985,
+    "medianCopies": 17132.5,
+    "commonWindowMedianMs": 444.3663545,
+    "elapsedPerBurstMedianMs": 501.0419375,
+    "logicalGiB": 1193.134765625,
+    "p95PerBurstMs": 516.710625,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.170042,
+      "p95Ms": 138.833125,
+      "p99Ms": 345.250125,
+      "maxMs": 486.081333,
+      "over250Ms": 24
+    },
+    "outliers": [
+      {
+        "run": 1,
+        "revision": 22,
+        "firstBurst": 1,
+        "publishMs": 385.249,
+        "otherMs": 91.4314,
+        "storeMs": 385.146,
+        "cpuMs": 34.090417,
+        "collections": 1
+      },
+      {
+        "run": 1,
+        "revision": 67,
+        "firstBurst": 3,
+        "publishMs": 367.5193,
+        "otherMs": 54.6397,
+        "storeMs": 366.492833,
+        "cpuMs": 47.265917,
+        "collections": 2
+      },
+      {
+        "run": 1,
+        "revision": 113,
+        "firstBurst": 5,
+        "publishMs": 279.4861,
+        "otherMs": 101.2347,
+        "storeMs": 254.0295,
+        "cpuMs": 41.461584,
+        "collections": 1
+      },
+      {
+        "run": 2,
+        "revision": 141,
+        "firstBurst": 6,
+        "publishMs": 289.2983,
+        "otherMs": 43.2414,
+        "storeMs": 289.025625,
+        "cpuMs": 76.733083,
+        "collections": 1
+      },
+      {
+        "run": 2,
+        "revision": 279,
+        "firstBurst": 12,
+        "publishMs": 294.2427,
+        "otherMs": 84.9943,
+        "storeMs": 293.903792,
+        "cpuMs": 45.061542,
+        "collections": 1
+      },
+      {
+        "run": 3,
+        "revision": 22,
+        "firstBurst": 1,
+        "publishMs": 276.6672,
+        "otherMs": 108.0691,
+        "storeMs": 276.550625,
+        "cpuMs": 34.86875,
+        "collections": 2
+      },
+      {
+        "run": 3,
+        "revision": 68,
+        "firstBurst": 3,
+        "publishMs": 333.1002,
+        "otherMs": 152.9811,
+        "storeMs": 332.977,
+        "cpuMs": 36.080417,
+        "collections": 2
+      },
+      {
+        "run": 3,
+        "revision": 136,
+        "firstBurst": 6,
+        "publishMs": 300.6466,
+        "otherMs": 51.5282,
+        "storeMs": 286.692292,
+        "cpuMs": 41.704917,
+        "collections": 1
+      },
+      {
+        "run": 3,
+        "revision": 180,
+        "firstBurst": 8,
+        "publishMs": 322.5318,
+        "otherMs": 35.591,
+        "storeMs": 322.432583,
+        "cpuMs": 30.009917,
+        "collections": 2
+      },
+      {
+        "run": 3,
+        "revision": 226,
+        "firstBurst": 10,
+        "publishMs": 332.5693,
+        "otherMs": 114.9872,
+        "storeMs": 311.029125,
+        "cpuMs": 47.646667,
+        "collections": 2
+      },
+      {
+        "run": 3,
+        "revision": 247,
+        "firstBurst": 0,
+        "publishMs": 26.2042,
+        "otherMs": 325.6667,
+        "storeMs": 26.111958,
+        "cpuMs": 25.267042,
+        "collections": 1
+      }
+    ],
+    "workerQosClasses": [
+      33
+    ]
+  },
+  "11-utility48-final": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.5178,
+      "p95Ms": 54.1263,
+      "p99Ms": 71.6385,
+      "maxMs": 105.2428,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 43.0582,
+      "p95Ms": 75.1955,
+      "p99Ms": 104.6712,
+      "maxMs": 105.2428,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 134,
+      "p50Ms": 51.3578,
+      "p95Ms": 76.1987,
+      "p99Ms": 104.6712,
+      "maxMs": 105.2428,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 51.50945,
+      "store": 51.16971,
+      "cpu": 34.84958,
+      "entry": 0.08875,
+      "throughBlocks": 32.32433,
+      "throughBefore": 17.15269,
+      "head": 0.20273,
+      "after": 0.10183,
+      "outsideStore": 0.12819,
+      "other": 44.01188,
+      "collections": 1.0,
+      "storeMinusCpu": 16.34583
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.5814,
+      "p95Ms": 47.4506,
+      "p99Ms": 63.086,
+      "maxMs": 79.7251,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 36,
+    "medianWorkerCpuMs": 4167.2935,
+    "medianCopies": 15172.0,
+    "commonWindowMedianMs": 337.358979,
+    "elapsedPerBurstMedianMs": 500.88460399999997,
+    "logicalGiB": 1043.861328125,
+    "p95PerBurstMs": 517.438458,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 48.145333,
+      "p95Ms": 99.812625,
+      "p99Ms": 123.212542,
+      "maxMs": 170.178,
+      "over250Ms": 0
+    },
+    "outliers": [],
+    "workerQosClasses": [
+      17
+    ]
+  },
+  "11-fixed20-inherit": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 27.4941,
+      "p95Ms": 66.1073,
+      "p99Ms": 170.6921,
+      "maxMs": 293.6648,
+      "over250Ms": 2
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 41.4416,
+      "p95Ms": 124.7722,
+      "p99Ms": 230.1384,
+      "maxMs": 279.9964,
+      "over250Ms": 1
+    },
+    "overlapping": {
+      "samples": 59,
+      "p50Ms": 95.7003,
+      "p95Ms": 230.1384,
+      "p99Ms": 293.6648,
+      "maxMs": 293.6648,
+      "over250Ms": 2
+    },
+    "medians": {
+      "publish": 95.7003,
+      "store": 95.447,
+      "cpu": 35.87033,
+      "entry": 0.11163,
+      "throughBlocks": 60.19329,
+      "throughBefore": 34.915,
+      "head": 0.33846,
+      "after": 0.25325,
+      "outsideStore": 0.17343,
+      "other": 68.92163,
+      "collections": 1,
+      "storeMinusCpu": 62.70896
+    },
+    "slowMedians": {
+      "publish": 286.8306,
+      "store": 270.23804,
+      "cpu": 66.71321,
+      "entry": 16.53106,
+      "throughBlocks": 141.28077,
+      "throughBefore": 80.19302,
+      "head": 0.44292,
+      "after": 48.32133,
+      "outsideStore": 16.59256,
+      "other": 68.0278,
+      "collections": 1.0,
+      "storeMinusCpu": 203.52483
+    },
+    "other": {
+      "samples": 1200,
+      "p50Ms": 18.9,
+      "p95Ms": 41.9329,
+      "p99Ms": 105.05,
+      "maxMs": 136.604,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 1,
+    "bursts": 27,
+    "medianWorkerCpuMs": 5054.487,
+    "medianCopies": 17280,
+    "commonWindowMedianMs": 334.851209,
+    "elapsedPerBurstMedianMs": 502.405875,
+    "logicalGiB": 911.25,
+    "p95PerBurstMs": 548.500666,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 46.280458,
+      "p95Ms": 116.842416,
+      "p99Ms": 240.460042,
+      "maxMs": 363.943375,
+      "over250Ms": 10
+    },
+    "outliers": [
+      {
+        "run": 2,
+        "revision": 261,
+        "firstBurst": 8,
+        "publishMs": 279.9964,
+        "otherMs": 83.947,
+        "storeMs": 247.358875,
+        "cpuMs": 81.822458,
+        "collections": 1
+      },
+      {
+        "run": 2,
+        "revision": 295,
+        "firstBurst": 9,
+        "publishMs": 293.6648,
+        "otherMs": 53.3992,
+        "storeMs": 293.117208,
+        "cpuMs": 51.603958,
+        "collections": 1
+      }
+    ],
+    "workerQosClasses": [
+      33
+    ]
+  },
+  "11-fixed-utility": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.4968,
+      "p95Ms": 52.6811,
+      "p99Ms": 66.7462,
+      "maxMs": 92.9719,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.9182,
+      "p95Ms": 77.4403,
+      "p99Ms": 86.5343,
+      "maxMs": 90.1505,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 107,
+      "p50Ms": 50.7233,
+      "p95Ms": 80.1203,
+      "p99Ms": 86.5343,
+      "maxMs": 90.1505,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 50.7233,
+      "store": 50.59954,
+      "cpu": 34.95242,
+      "entry": 0.08575,
+      "throughBlocks": 30.50642,
+      "throughBefore": 16.94483,
+      "head": 0.20508,
+      "after": 0.10325,
+      "outsideStore": 0.12469,
+      "other": 43.79105,
+      "collections": 1,
+      "storeMinusCpu": 14.96146
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.4707,
+      "p95Ms": 45.4765,
+      "p99Ms": 60.3275,
+      "maxMs": 84.5269,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 27,
+    "medianWorkerCpuMs": 5311.757,
+    "medianCopies": 17280,
+    "commonWindowMedianMs": 384.918,
+    "elapsedPerBurstMedianMs": 537.982791,
+    "logicalGiB": 911.25,
+    "p95PerBurstMs": 554.607375,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.838458,
+      "p95Ms": 100.819459,
+      "p99Ms": 118.367667,
+      "maxMs": 136.787208,
+      "over250Ms": 0
+    },
+    "outliers": [],
+    "workerQosClasses": [
+      17
+    ]
+  },
+  "11-utility650": {
+    "all": {
+      "samples": 4000,
+      "p50Ms": 28.5461,
+      "p95Ms": 57.4487,
+      "p99Ms": 78.3731,
+      "maxMs": 148.8275,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 400,
+      "p50Ms": 42.8262,
+      "p95Ms": 82.2014,
+      "p99Ms": 103.6193,
+      "maxMs": 148.8275,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 644,
+      "p50Ms": 51.4665,
+      "p95Ms": 81.4765,
+      "p99Ms": 98.4719,
+      "maxMs": 148.8275,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 51.48345,
+      "store": 51.31792,
+      "cpu": 35.10627,
+      "entry": 0.08883,
+      "throughBlocks": 32.44971,
+      "throughBefore": 17.49544,
+      "head": 0.20173,
+      "after": 0.10102,
+      "outsideStore": 0.12919,
+      "other": 42.6733,
+      "collections": 1.0,
+      "storeMinusCpu": 15.95485
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 4000,
+      "p50Ms": 19.484,
+      "p95Ms": 50.3543,
+      "p99Ms": 64.9577,
+      "maxMs": 95.2981,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 120,
+    "medianWorkerCpuMs": 5894.427,
+    "medianCopies": 20023.0,
+    "commonWindowMedianMs": 489.066917,
+    "elapsedPerBurstMedianMs": 650.932708,
+    "logicalGiB": 4595.189453125,
+    "p95PerBurstMs": 666.942167,
+    "whole": {
+      "samples": 4000,
+      "p50Ms": 47.9495,
+      "p95Ms": 105.266334,
+      "p99Ms": 130.498666,
+      "maxMs": 234.041584,
+      "over250Ms": 0
+    },
+    "outliers": [],
+    "workerQosClasses": [
+      17
+    ]
+  },
+  "11-pair-utility": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.5218,
+      "p95Ms": 53.1645,
+      "p99Ms": 69.105,
+      "maxMs": 91.8718,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.7614,
+      "p95Ms": 78.2252,
+      "p99Ms": 91.7957,
+      "maxMs": 91.8718,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 89,
+      "p50Ms": 52.5063,
+      "p95Ms": 78.795,
+      "p99Ms": 91.8718,
+      "maxMs": 91.8718,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 52.5063,
+      "store": 52.36683,
+      "cpu": 35.30638,
+      "entry": 0.08833,
+      "throughBlocks": 32.48504,
+      "throughBefore": 18.35804,
+      "head": 0.21117,
+      "after": 0.10033,
+      "outsideStore": 0.13,
+      "other": 47.23254,
+      "collections": 1,
+      "storeMinusCpu": 16.70079
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.393,
+      "p95Ms": 48.3385,
+      "p99Ms": 61.3761,
+      "maxMs": 83.5397,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 27,
+    "medianWorkerCpuMs": 5306.221,
+    "medianCopies": 17280,
+    "commonWindowMedianMs": 367.710542,
+    "elapsedPerBurstMedianMs": 532.399166,
+    "logicalGiB": 911.25,
+    "p95PerBurstMs": 565.277708,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.858833,
+      "p95Ms": 98.319791,
+      "p99Ms": 125.616958,
+      "maxMs": 165.076709,
+      "over250Ms": 0
+    },
+    "outliers": [],
+    "workerQosClasses": [
+      17
+    ]
+  },
+  "11-pair-inherit": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 27.8319,
+      "p95Ms": 65.2253,
+      "p99Ms": 183.3779,
+      "maxMs": 348.7464,
+      "over250Ms": 4
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 41.8219,
+      "p95Ms": 44.3219,
+      "p99Ms": 112.7676,
+      "maxMs": 191.3802,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 39,
+      "p50Ms": 116.4067,
+      "p95Ms": 342.2168,
+      "p99Ms": 348.7464,
+      "maxMs": 348.7464,
+      "over250Ms": 4
+    },
+    "medians": {
+      "publish": 116.4067,
+      "store": 116.24846,
+      "cpu": 37.02179,
+      "entry": 0.18313,
+      "throughBlocks": 58.76058,
+      "throughBefore": 47.97221,
+      "head": 0.37067,
+      "after": 0.20246,
+      "outsideStore": 0.23809,
+      "other": 58.4627,
+      "collections": 1,
+      "storeMinusCpu": 80.86892
+    },
+    "slowMedians": {
+      "publish": 330.51665,
+      "store": 314.32056,
+      "cpu": 39.40196,
+      "entry": 19.39581,
+      "throughBlocks": 217.72933,
+      "throughBefore": 100.50612,
+      "head": 0.41796,
+      "after": 0.18662,
+      "outsideStore": 19.46089,
+      "other": 56.58558,
+      "collections": 1.0,
+      "storeMinusCpu": 274.24565
+    },
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.1099,
+      "p95Ms": 39.0473,
+      "p99Ms": 106.431,
+      "maxMs": 244.4549,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 27,
+    "medianWorkerCpuMs": 5291.846,
+    "medianCopies": 17280,
+    "commonWindowMedianMs": 200.281042,
+    "elapsedPerBurstMedianMs": 513.369542,
+    "logicalGiB": 911.25,
+    "p95PerBurstMs": 537.477166,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 46.854792,
+      "p95Ms": 112.3265,
+      "p99Ms": 270.849875,
+      "maxMs": 473.263583,
+      "over250Ms": 16
+    },
+    "outliers": [
+      {
+        "run": 1,
+        "revision": 23,
+        "firstBurst": 1,
+        "publishMs": 318.5811,
+        "otherMs": 62.8462,
+        "storeMs": 241.207042,
+        "cpuMs": 35.005916,
+        "collections": 2
+      },
+      {
+        "run": 1,
+        "revision": 156,
+        "firstBurst": 5,
+        "publishMs": 318.8165,
+        "otherMs": 44.1184,
+        "storeMs": 303.263667,
+        "cpuMs": 42.864875,
+        "collections": 1
+      },
+      {
+        "run": 2,
+        "revision": 223,
+        "firstBurst": 7,
+        "publishMs": 348.7464,
+        "otherMs": 50.6925,
+        "storeMs": 325.377458,
+        "cpuMs": 37.284959,
+        "collections": 1
+      },
+      {
+        "run": 2,
+        "revision": 289,
+        "firstBurst": 9,
+        "publishMs": 342.2168,
+        "otherMs": 131.0468,
+        "storeMs": 342.088458,
+        "cpuMs": 41.518959,
+        "collections": 1
+      }
+    ],
+    "workerQosClasses": [
+      33
+    ]
+  },
+  "11-sync-utility48": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.3831,
+      "p95Ms": 55.5034,
+      "p99Ms": 75.1788,
+      "maxMs": 119.058,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.801,
+      "p95Ms": 79.4535,
+      "p99Ms": 95.1953,
+      "maxMs": 119.058,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 188,
+      "p50Ms": 50.6679,
+      "p95Ms": 76.7795,
+      "p99Ms": 95.1953,
+      "maxMs": 119.058,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 50.93455,
+      "store": 50.79775,
+      "cpu": 34.76948,
+      "entry": 0.09083,
+      "throughBlocks": 31.44781,
+      "throughBefore": 17.22079,
+      "head": 0.2035,
+      "after": 0.1009,
+      "outsideStore": 0.13179,
+      "other": 41.83808,
+      "collections": 1.0,
+      "storeMinusCpu": 15.5546
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.4178,
+      "p95Ms": 47.6658,
+      "p99Ms": 62.1737,
+      "maxMs": 74.9399,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 36,
+    "medianWorkerCpuMs": 4989.209999999999,
+    "medianCopies": 15872.5,
+    "commonWindowMedianMs": 470.3783125,
+    "elapsedPerBurstMedianMs": 500.93329100000005,
+    "logicalGiB": 1117.1484375,
+    "p95PerBurstMs": 518.274541,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.742916,
+      "p95Ms": 103.393625,
+      "p99Ms": 120.469542,
+      "maxMs": 146.438042,
+      "over250Ms": 0
+    },
+    "outliers": [],
+    "workerQosClasses": [
+      17
+    ]
+  },
+  "11-sync-copy48": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 27.9652,
+      "p95Ms": 79.7308,
+      "p99Ms": 186.0721,
+      "maxMs": 478.9971,
+      "over250Ms": 10
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.0736,
+      "p95Ms": 121.6307,
+      "p99Ms": 385.479,
+      "maxMs": 437.6351,
+      "over250Ms": 3
+    },
+    "overlapping": {
+      "samples": 93,
+      "p50Ms": 96.134,
+      "p95Ms": 318.0933,
+      "p99Ms": 478.9971,
+      "maxMs": 478.9971,
+      "over250Ms": 10
+    },
+    "medians": {
+      "publish": 96.134,
+      "store": 95.79846,
+      "cpu": 34.89704,
+      "entry": 0.17479,
+      "throughBlocks": 44.22292,
+      "throughBefore": 36.2245,
+      "head": 0.27067,
+      "after": 0.15792,
+      "outsideStore": 0.23468,
+      "other": 48.96566,
+      "collections": 1,
+      "storeMinusCpu": 61.38675
+    },
+    "slowMedians": {
+      "publish": 314.0118,
+      "store": 305.05615,
+      "cpu": 43.80006,
+      "entry": 5.31602,
+      "throughBlocks": 188.01748,
+      "throughBefore": 81.53719,
+      "head": 0.27737,
+      "after": 0.17858,
+      "outsideStore": 10.31826,
+      "other": 43.87038,
+      "collections": 1.5,
+      "storeMinusCpu": 252.63642
+    },
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.2336,
+      "p95Ms": 49.5131,
+      "p99Ms": 129.9959,
+      "maxMs": 234.1711,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 3,
+    "bursts": 36,
+    "medianWorkerCpuMs": 5160.171,
+    "medianCopies": 16908.5,
+    "commonWindowMedianMs": 433.306521,
+    "elapsedPerBurstMedianMs": 501.063,
+    "logicalGiB": 1180.193359375,
+    "p95PerBurstMs": 517.812541,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.147125,
+      "p95Ms": 153.58925,
+      "p99Ms": 292.326667,
+      "maxMs": 498.683458,
+      "over250Ms": 15
+    },
+    "outliers": [
+      {
+        "run": 1,
+        "revision": 209,
+        "firstBurst": 9,
+        "publishMs": 254.0685,
+        "otherMs": 152.6,
+        "storeMs": 253.846,
+        "cpuMs": 34.14775,
+        "collections": 1
+      },
+      {
+        "run": 1,
+        "revision": 231,
+        "firstBurst": 10,
+        "publishMs": 309.9303,
+        "otherMs": 88.8487,
+        "storeMs": 309.807833,
+        "cpuMs": 57.557541,
+        "collections": 3
+      },
+      {
+        "run": 2,
+        "revision": 255,
+        "firstBurst": 11,
+        "publishMs": 275.567,
+        "otherMs": 86.5127,
+        "storeMs": 252.451959,
+        "cpuMs": 40.5845,
+        "collections": 1
+      },
+      {
+        "run": 3,
+        "revision": 23,
+        "firstBurst": 1,
+        "publishMs": 478.9971,
+        "otherMs": 19.6864,
+        "storeMs": 468.50125,
+        "cpuMs": 36.946167,
+        "collections": 2
+      },
+      {
+        "run": 3,
+        "revision": 68,
+        "firstBurst": 3,
+        "publishMs": 319.1422,
+        "otherMs": 40.7874,
+        "storeMs": 300.304458,
+        "cpuMs": 47.281917,
+        "collections": 1
+      },
+      {
+        "run": 3,
+        "revision": 161,
+        "firstBurst": 7,
+        "publishMs": 437.6351,
+        "otherMs": 53.2205,
+        "storeMs": 437.500375,
+        "cpuMs": 66.200584,
+        "collections": 2
+      },
+      {
+        "run": 3,
+        "revision": 183,
+        "firstBurst": 8,
+        "publishMs": 285.1083,
+        "otherMs": 29.2094,
+        "storeMs": 194.700833,
+        "cpuMs": 44.017916,
+        "collections": 2
+      },
+      {
+        "run": 3,
+        "revision": 206,
+        "firstBurst": 9,
+        "publishMs": 294.7589,
+        "otherMs": 45.4186,
+        "storeMs": 270.942208,
+        "cpuMs": 43.458583,
+        "collections": 1
+      },
+      {
+        "run": 3,
+        "revision": 251,
+        "firstBurst": 11,
+        "publishMs": 385.479,
+        "otherMs": 39.3262,
+        "storeMs": 375.338333,
+        "cpuMs": 56.012334,
+        "collections": 1
+      },
+      {
+        "run": 3,
+        "revision": 273,
+        "firstBurst": 12,
+        "publishMs": 318.0933,
+        "otherMs": 42.581,
+        "storeMs": 317.9905,
+        "cpuMs": 43.582208,
+        "collections": 2
+      }
+    ],
+    "workerQosClasses": [
+      33
+    ]
+  },
+  "11-sync-cpu48": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.3035,
+      "p95Ms": 67.4096,
+      "p99Ms": 207.7606,
+      "maxMs": 313.5293,
+      "over250Ms": 3
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.5278,
+      "p95Ms": 139.7473,
+      "p99Ms": 249.2013,
+      "maxMs": 313.5293,
+      "over250Ms": 1
+    },
+    "overlapping": {
+      "samples": 123,
+      "p50Ms": 66.9266,
+      "p95Ms": 240.0448,
+      "p99Ms": 282.6827,
+      "maxMs": 313.5293,
+      "over250Ms": 3
+    },
+    "medians": {
+      "publish": 66.9266,
+      "store": 65.81379,
+      "cpu": 32.40733,
+      "entry": 0.06679,
+      "throughBlocks": 34.25925,
+      "throughBefore": 16.83333,
+      "head": 0.15254,
+      "after": 0.07721,
+      "outsideStore": 0.09193,
+      "other": 35.31854,
+      "collections": 2,
+      "storeMinusCpu": 28.94533
+    },
+    "slowMedians": {
+      "publish": 282.6827,
+      "store": 276.14475,
+      "cpu": 33.07908,
+      "entry": 6.87029,
+      "throughBlocks": 213.3515,
+      "throughBefore": 42.78725,
+      "head": 0.14496,
+      "after": 0.07108,
+      "outsideStore": 6.89553,
+      "other": 42.97259,
+      "collections": 2,
+      "storeMinusCpu": 244.42012
+    },
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.2671,
+      "p95Ms": 39.8755,
+      "p99Ms": 115.3351,
+      "maxMs": 195.5311,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 1,
+    "bursts": 36,
+    "medianWorkerCpuMs": 5301.6035,
+    "medianCopies": 0.0,
+    "commonWindowMedianMs": 472.903646,
+    "elapsedPerBurstMedianMs": 500.115834,
+    "logicalGiB": 0.0,
+    "p95PerBurstMs": 518.547584,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.546958,
+      "p95Ms": 124.297584,
+      "p99Ms": 263.337791,
+      "maxMs": 389.717208,
+      "over250Ms": 16
+    },
+    "outliers": [
+      {
+        "run": 1,
+        "revision": 71,
+        "firstBurst": 3,
+        "publishMs": 313.5293,
+        "otherMs": 76.1879,
+        "storeMs": 300.043291,
+        "cpuMs": 49.810584,
+        "collections": 2
+      },
+      {
+        "run": 2,
+        "revision": 116,
+        "firstBurst": 5,
+        "publishMs": 282.6827,
+        "otherMs": 43.1322,
+        "storeMs": 275.787166,
+        "cpuMs": 33.079083,
+        "collections": 2
+      },
+      {
+        "run": 2,
+        "revision": 210,
+        "firstBurst": 9,
+        "publishMs": 276.2161,
+        "otherMs": 36.2684,
+        "storeMs": 276.14475,
+        "cpuMs": 31.724625,
+        "collections": 2
+      }
+    ],
+    "workerQosClasses": [
+      33
+    ]
+  },
+  "11-sync-copy20": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 27.8395,
+      "p95Ms": 89.2064,
+      "p99Ms": 164.8453,
+      "maxMs": 224.1343,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 41.9046,
+      "p95Ms": 137.2114,
+      "p99Ms": 203.7859,
+      "maxMs": 205.9974,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 111,
+      "p50Ms": 92.0627,
+      "p95Ms": 199.4363,
+      "p99Ms": 209.1738,
+      "maxMs": 224.1343,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 92.0627,
+      "store": 91.89571,
+      "cpu": 35.01308,
+      "entry": 0.14133,
+      "throughBlocks": 52.60496,
+      "throughBefore": 34.78912,
+      "head": 0.36829,
+      "after": 0.21238,
+      "outsideStore": 0.20212,
+      "other": 58.58628,
+      "collections": 1,
+      "storeMinusCpu": 55.1905
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.394,
+      "p95Ms": 58.9642,
+      "p99Ms": 112.6834,
+      "maxMs": 175.9621,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 36,
+    "medianWorkerCpuMs": 5155.7119999999995,
+    "medianCopies": 16873.0,
+    "commonWindowMedianMs": 480.3060835,
+    "elapsedPerBurstMedianMs": 500.43206250000003,
+    "logicalGiB": 1197.94140625,
+    "p95PerBurstMs": 505.0065,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.152041,
+      "p95Ms": 155.422333,
+      "p99Ms": 241.853458,
+      "maxMs": 326.774542,
+      "over250Ms": 11
+    },
+    "outliers": [],
+    "workerQosClasses": [
+      33
+    ]
+  },
+  "11-sync-idle0": {
+    "all": {
+      "samples": 1200,
+      "p50Ms": 28.4282,
+      "p95Ms": 42.611,
+      "p99Ms": 43.7388,
+      "maxMs": 44.9547,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 120,
+      "p50Ms": 42.6098,
+      "p95Ms": 44.0951,
+      "p99Ms": 44.481,
+      "maxMs": 44.9547,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 391,
+      "p50Ms": 28.4282,
+      "p95Ms": 42.8073,
+      "p99Ms": 43.8316,
+      "maxMs": 44.4532,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 28.4282,
+      "store": 28.3525,
+      "cpu": 27.26704,
+      "entry": 0.05617,
+      "throughBlocks": 17.3465,
+      "throughBefore": 10.64713,
+      "head": 0.16754,
+      "after": 0.09054,
+      "outsideStore": 0.07601,
+      "other": 18.98617,
+      "collections": 1,
+      "storeMinusCpu": 1.11908
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 1200,
+      "p50Ms": 19.1182,
+      "p95Ms": 20.2951,
+      "p99Ms": 21.1068,
+      "maxMs": 30.7018,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 36,
+    "medianWorkerCpuMs": 0.0,
+    "medianCopies": 0.0,
+    "commonWindowMedianMs": 500.0,
+    "elapsedPerBurstMedianMs": 500.0,
+    "logicalGiB": 0.0,
+    "p95PerBurstMs": 500.0,
+    "whole": {
+      "samples": 1200,
+      "p50Ms": 47.525416,
+      "p95Ms": 62.324375,
+      "p99Ms": 63.867333,
+      "maxMs": 65.286083,
+      "over250Ms": 0
+    },
+    "outliers": [],
+    "workerQosClasses": []
+  },
+  "11-sync-utility650": {
+    "all": {
+      "samples": 4000,
+      "p50Ms": 29.0941,
+      "p95Ms": 54.8129,
+      "p99Ms": 74.608,
+      "maxMs": 120.693,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 400,
+      "p50Ms": 43.8179,
+      "p95Ms": 80.9377,
+      "p99Ms": 93.9328,
+      "maxMs": 120.693,
+      "over250Ms": 0
+    },
+    "overlapping": {
+      "samples": 883,
+      "p50Ms": 46.6803,
+      "p95Ms": 73.3544,
+      "p99Ms": 91.0598,
+      "maxMs": 120.693,
+      "over250Ms": 0
+    },
+    "medians": {
+      "publish": 46.6803,
+      "store": 46.54879,
+      "cpu": 34.87054,
+      "entry": 0.08954,
+      "throughBlocks": 27.99667,
+      "throughBefore": 16.48308,
+      "head": 0.21908,
+      "after": 0.1145,
+      "outsideStore": 0.13126,
+      "other": 37.67955,
+      "collections": 1,
+      "storeMinusCpu": 10.76679
+    },
+    "slowMedians": {},
+    "other": {
+      "samples": 4000,
+      "p50Ms": 19.9078,
+      "p95Ms": 46.6353,
+      "p99Ms": 59.4073,
+      "maxMs": 91.48,
+      "over250Ms": 0
+    },
+    "slowMaintenance": 0,
+    "bursts": 120,
+    "medianWorkerCpuMs": 6082.1095000000005,
+    "medianCopies": 21354.0,
+    "commonWindowMedianMs": 623.0476874999999,
+    "elapsedPerBurstMedianMs": 650.963042,
+    "logicalGiB": 4951.619140625,
+    "p95PerBurstMs": 669.547084,
+    "whole": {
+      "samples": 4000,
+      "p50Ms": 49.01375,
+      "p95Ms": 100.025125,
+      "p99Ms": 121.942333,
+      "maxMs": 161.096125,
+      "over250Ms": 0
+    },
+    "outliers": [],
+    "workerQosClasses": [
+      17
+    ]
+  }
+}

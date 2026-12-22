@@ -45,6 +45,11 @@ namespace AiNative.UnityCore
 #endif
 
         public GameObject? RootGameObject => _run?.Root;
+        /// <summary>最近一次通过校验的启动顺序。注册新模块后清空，诊断名称不作为模块标识。</summary>
+        public IReadOnlyList<string> ModuleStartOrder => _modules.StartOrder;
+
+        /// <summary>按最近校验通过的启动顺序列出注册序号、提供服务和实际依赖。尚未校验或注册变更时返回空串。</summary>
+        public string DescribeModuleOrder() => _modules.DescribeOrder();
 
         private Core() { }
 
@@ -62,10 +67,17 @@ namespace AiNative.UnityCore
             return this;
         }
 
+        public ICore RequireModule<TService>() where TService : class
+        {
+            EnsureStopped();
+            _modules.Require<TService>();
+            return this;
+        }
+
         public T GetModule<T>() where T : class
         {
             EnsureCurrent();
-            return _modules.Get<T>();
+            return _modules.Get<T>(State);
         }
 
         public ICore OnModulesInitException(Action<string, UniCoreException> callback)
@@ -150,7 +162,7 @@ namespace AiNative.UnityCore
                 EnsureStarting(run);
                 foreach (var module in run.Modules)
                 {
-                    module.AfterInitialize(this);
+                    _modules.Bind(this, module);
                     EnsureStarting(run);
                 }
                 foreach (var module in run.Modules)
@@ -251,10 +263,12 @@ namespace AiNative.UnityCore
             TimeMachine.StartFrameLogicTimer();
         }
 
-        private static void StopDispatch(CoreRun run)
+        private void StopDispatch(CoreRun run)
         {
             if (run.Alpha != null) { run.Alpha.enabled = false; }
             if (run.Omega != null) { run.Omega.enabled = false; }
+            // 禁用引擎只阻止下一帧。当前快照逐项检查注册身份，必须在异步收尾前使它们失效。
+            TimeMachine.ClearAll();
         }
 
         private async UniTask CleanupAsync(CoreRun run)

@@ -27,20 +27,29 @@ namespace AiNative.Examples.PhysicsPlay
 
 #if UNITY_EDITOR
         internal TrialControls Trials { get; }
+        internal System.Action? RequireIdle { get; set; }
 #endif
 
         private ArenaHost _game;
         private readonly SandboxIdentity _identity = new();
         private readonly ArenaModule _module;
-        private readonly System.Text.Json.JsonElement _config;
+        private System.Text.Json.JsonElement _config;
         internal ulong Seed { get; }
-        // A terminal result stops Pump permanently. Only live matches can still consume whole steps.
-        internal bool CanCapture => !_jump && !_host.IsFaulted && _game.Pending == 0 &&
-            (State.OutcomeTick.HasValue || _host.Interpolation < 1);
+        internal bool CanCapture
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (!Trials.CanSaveProgress) { return false; }
+#endif
+                return !_jump && !_host.IsFaulted && _game.Pending == 0 &&
+                    (State.OutcomeTick.HasValue || _host.Interpolation < 1);
+            }
+        }
 
         internal byte[] Capture()
         {
-            if (!CanCapture) { throw new InvalidOperationException("Pending input or simulation step."); }
+            if (!CanCapture) { throw new InvalidOperationException("Only a settled, non-experimental match can be saved."); }
             return JsonData.CanonicalBytes(StateCodec.Encode(_module, _config, _game, _identity.Current(_module)));
         }
 
@@ -67,17 +76,22 @@ namespace AiNative.Examples.PhysicsPlay
             {
                 _host.Replace(() => game);
 #if UNITY_EDITOR
-                Trials = new TrialControls(module, game, local, () => _identity.Current(module), (next, _) =>
-                {
-                    _host.Replace(() => (ArenaHost)next);
-                    _game = (ArenaHost)next;
-                    _submitted.Clear();
-                    SyncSeats();
-                    var player = State.Players[0];
-                    _lastStick = new Vector2Int(player.StickX, player.StickZ);
-                    HudChanged = true;
-                }, () => JsonData.Require(!_jump, "PendingCommands", "$.jump"));
-                _host.InputRecorded = command => Trials.Active?.Submitted(module.EncodePlayCommand(command));
+            Trials = new TrialControls(module, game, local, () => _identity.Current(module), (next, configuration) =>
+            {
+                _host.Replace(() => (ArenaHost)next);
+                _game = (ArenaHost)next;
+                _config = configuration;
+                _submitted.Clear();
+                SyncSeats();
+                var player = State.Players[0];
+                _lastStick = new Vector2Int(player.StickX, player.StickZ);
+                HudChanged = true;
+            }, () =>
+            {
+                JsonData.Require(!_jump, "PendingCommands", "$.jump");
+                RequireIdle?.Invoke();
+            });
+            _host.InputRecorded = command => Trials.Active?.Submitted(module.EncodePlayCommand(command));
 #endif
                 SyncSeats();
                 if (snapshot != null)
@@ -96,9 +110,10 @@ namespace AiNative.Examples.PhysicsPlay
         internal IReadOnlyList<ArenaSeat> Seats => _seats;
         internal bool HudChanged { get; private set; }
         internal bool CanSteer => !State.OutcomeTick.HasValue && _seats[0].Lives > 0;
-        internal int Cooldown => (int)Math.Ceiling(Math.Max(0, _seats[0].NextJumpTick - State.Tick) /
+        internal bool CanJump => CanSteer && ArenaRules.JumpReady(State.Tick + 1, _seats[0].NextJumpTick);
+        internal int Cooldown => (int)Math.Ceiling(Math.Max(0, _seats[0].NextJumpTick - (State.Tick + 1)) /
             (double)ArenaRules.TicksPerSecond);
-        internal void Jump() { if (CanSteer && Cooldown == 0) { _jump = true; } }
+        internal void Jump() { if (CanJump) { _jump = true; } }
 
         internal void Update(double elapsed, Vector2Int stick)
         {

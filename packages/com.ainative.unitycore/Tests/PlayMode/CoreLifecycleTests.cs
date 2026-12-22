@@ -3,7 +3,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
-using AiNative.UnityCore.Attributes;
 using AiNative.UnityCore.Exceptions;
 using AiNative.UnityCore.Interfaces;
 using AiNative.UnityCore.TimeMachine;
@@ -314,6 +313,211 @@ namespace AiNative.UnityCore.Tests
             Assert.Throws<ObjectDisposedException>(() => previous.RunAsync());
         });
 
+        [UnityTest]
+        public IEnumerator DiagnosticNameCannotChangeTheStartupGraph() => UniTask.ToCoroutine(async () =>
+        {
+            var late = new Module("late");
+            late.Register = core => core.RegisterInterface<IService, Module>(late).RequireModule<ISecond>();
+            var first = new Module("first");
+            first.Naming = () =>
+            {
+                Assert.Throws<InvalidOperationException>(() => _core.RegisterModule(late));
+                Assert.Throws<InvalidOperationException>(() => _core.RegisterInterface<IService, Module>(first));
+                Assert.Throws<InvalidOperationException>(() => _core.RequireModule<ISecond>());
+            };
+            _core.RegisterModule(first);
+            await _core.RunAsync();
+            Assert.Throws<InvalidOperationException>(() => _core.GetModule<IService>());
+            CollectionAssert.AreEqual(new[] { "first" }, _core.ModuleStartOrder);
+        });
+
+        [UnityTest]
+        public IEnumerator MissingServiceFailsBeforeInitializationAndCanBeSuppliedLater() => UniTask.ToCoroutine(async () =>
+        {
+            var ready = new Module("ready");
+            var consumer = new Module("screen") { Register = core => core.RequireModule<IService>() };
+            _core.RegisterModule(ready).RegisterModule(consumer);
+            var error = Assert.Throws<UniCoreException>(() => _core.RunAsync());
+            Assert.AreEqual(ErrorCode.ErrorModuleMissingService, error!.ErrorCode);
+            StringAssert.Contains("screen", error.Message);
+            StringAssert.Contains(nameof(IService), error.Message);
+            Assert.Zero(consumer.Initializations);
+            Assert.Zero(ready.Initializations);
+            Assert.IsNull(_core.RootGameObject);
+            Assert.AreEqual(CoreState.Stopped, _core.State);
+            var provider = new Module("provider");
+            provider.Register = core => core.RegisterInterface<IService, Module>(provider);
+            _core.RegisterModule(provider);
+            await _core.RunAsync();
+            Assert.AreEqual(1, consumer.Starts);
+        });
+
+        [Test]
+        public void CycleReportsTheClosedPathWithoutUnrelatedDependents()
+        {
+            var ready = new Module("ready");
+            _core.RegisterModule(ready);
+            var left = new Module("left");
+            var right = new Module("right");
+            left.Register = core => core.RegisterInterface<IService, Module>(left).RequireModule<ISecond>();
+            right.Register = core => core.RegisterInterface<ISecond, Module>(right).RequireModule<IService>();
+            _core.RegisterModule(new Module("unrelated") { Register = core => core.RequireModule<IService>() })
+                .RegisterModule(left).RegisterModule(right);
+            var error = Assert.Throws<UniCoreException>(() => _core.RunAsync());
+            Assert.AreEqual(ErrorCode.ErrorModuleCycle, error!.ErrorCode);
+            StringAssert.IsMatch("left.*ISecond.*right.*IService.*left", error.Message);
+            StringAssert.DoesNotContain("unrelated", error.Message);
+            Assert.Zero(left.Initializations + right.Initializations);
+            Assert.Zero(ready.Initializations);
+        }
+
+        [UnityTest]
+        public IEnumerator DependencyReportExplainsTiesAndDistinguishesEqualNames() => UniTask.ToCoroutine(async () =>
+        {
+            var consumer = new Module("view") { Register = core => core.RequireModule<IService>().RequireModule<ISecond>() };
+            var provider = new Module("data");
+            provider.Register = core => core.RegisterInterface<IService, Module>(provider)
+                .RegisterInterface<ISecond, Module>(provider);
+            _core.RegisterModule(consumer).RegisterModule(new Module("data"));
+            Assert.Throws<UniCoreException>(() => _core.RunAsync());
+            Assert.IsEmpty(_core.DescribeModuleOrder());
+            _core.RegisterModule(provider).RegisterModule(new Module("later"));
+            await _core.RunAsync();
+            string graph = _core.DescribeModuleOrder();
+            StringAssert.Contains("1. #2 data", graph);
+            StringAssert.Contains("2. #3 data", graph);
+            StringAssert.Contains("3. #1 view", graph);
+            StringAssert.Contains("4. #4 later", graph);
+            StringAssert.Contains($"{typeof(IService)} -> #3 data", graph);
+            StringAssert.Contains($"{typeof(ISecond)} -> #3 data", graph);
+            StringAssert.Contains("earliest registered", graph);
+            await _core.CloseAsync();
+            Assert.AreEqual(graph, _core.DescribeModuleOrder());
+            var bad = new Module("duplicate");
+            bad.Register = core => core.RegisterInterface<IService, Module>(bad);
+            Assert.Throws<UniCoreException>(() => _core.RegisterModule(bad));
+            Assert.AreEqual(graph, _core.DescribeModuleOrder());
+            _core.RegisterModule(new Module("extra"));
+            Assert.IsEmpty(_core.DescribeModuleOrder());
+        });
+
+        [UnityTest]
+        public IEnumerator ReadyModulesUseRegistrationOrderAndOneProviderForTwoServices() => UniTask.ToCoroutine(async () =>
+        {
+            var order = new List<string>();
+            Module Trace(string name)
+            {
+                var module = new Module(name);
+                module.Init = (_, __) =>
+                {
+                    order.Add("init " + name);
+                    return UniTask.FromResult<UniCoreException?>(null);
+                };
+                module.Bind = () => order.Add("bind " + name);
+                module.StartAction = (_, __) =>
+                {
+                    order.Add("start " + name);
+                    return UniTask.FromResult<UniCoreException?>(null);
+                };
+                module.After = () => order.Add("after " + name);
+                module.OnShut = () => order.Add("shut " + name);
+                return module;
+            }
+            var consumer = Trace("consumer");
+            var provider = Trace("provider");
+            consumer.Register = core => core.RequireModule<IService>().RequireModule<ISecond>();
+            consumer.Bind += () => Assert.AreSame(_core.GetModule<IService>(), _core.GetModule<ISecond>());
+            provider.Register = core => core.RegisterInterface<IService, Module>(provider)
+                .RegisterInterface<ISecond, Module>(provider);
+            _core.RegisterModule(consumer).RegisterModule(Trace("first")).RegisterModule(provider).RegisterModule(Trace("last"));
+            await _core.RunAsync();
+            var names = new[] { "first", "provider", "consumer", "last" };
+            CollectionAssert.AreEqual(names, _core.ModuleStartOrder);
+            Assert.Throws<InvalidOperationException>(() => _core.RequireModule<IService>());
+            await _core.CloseAsync();
+            var expected = new List<string>();
+            foreach (string phase in new[] { "init ", "bind ", "start ", "after " })
+            {
+                foreach (string name in names) { expected.Add(phase + name); }
+            }
+            for (int i = names.Length - 1; i >= 0; i--) { expected.Add("shut " + names[i]); }
+            CollectionAssert.AreEqual(expected, order);
+        });
+
+        [UnityTest]
+        public IEnumerator ConcurrentFailuresWaitAndUnwindInReverseDependencyOrder() => UniTask.ToCoroutine(async () =>
+        {
+            var trace = new List<string>();
+            var first = new UniTaskCompletionSource<UniCoreException?>();
+            var second = new UniTaskCompletionSource<UniCoreException?>();
+            var provider = new Module("provider", trace) { Init = (_, __) => first.Task };
+            provider.Register = core => core.RegisterInterface<IService, Module>(provider);
+            var consumer = new Module("consumer", trace)
+            {
+                Register = core => core.RequireModule<IService>(),
+                Init = (_, __) => second.Task
+            };
+            _core.RegisterModule(consumer).RegisterModule(provider);
+            var start = _core.RunAsync();
+            Assert.AreEqual(1, consumer.Initializations);
+            Assert.AreEqual(1, provider.Initializations);
+            second.TrySetException(new InvalidOperationException("consumer"));
+            Assert.IsEmpty(trace);
+            first.TrySetResult(new UniCoreException("provider"));
+            var failure = await CaptureFailure(start);
+            Assert.IsInstanceOf<AggregateException>(failure);
+            Assert.AreEqual(2, ((AggregateException)failure!).InnerExceptions.Count);
+            CollectionAssert.AreEqual(new[] { "consumer", "provider" }, trace);
+        });
+
+        [UnityTest]
+        public IEnumerator FailedRegistrationRollsBackRequirementsAndServices() => UniTask.ToCoroutine(async () =>
+        {
+            var module = new Module("retry");
+            module.Register = core =>
+            {
+                core.RequireModule<ISecond>().RegisterInterface<IService, Module>(module);
+                throw new InvalidOperationException("register");
+            };
+            Assert.Throws<InvalidOperationException>(() => _core.RegisterModule(module));
+            module.Register = core => core.RegisterInterface<IService, Module>(module);
+            _core.RegisterModule(module);
+            await _core.RunAsync();
+            Assert.AreEqual(1, module.Initializations);
+            Assert.AreSame(module, _core.GetModule<IService>());
+        });
+
+        [Test]
+        public void DuplicateProviderNamesBothModulesAndPreservesFirstMapping()
+        {
+            var first = new Module("primary");
+            first.Register = core => core.RegisterInterface<IService, Module>(first);
+            var other = new Module("secondary");
+            other.Register = core => core.RegisterInterface<IService, Module>(other);
+            _core.RegisterModule(first);
+            var failure = Assert.Throws<UniCoreException>(() => _core.RegisterModule(other));
+            StringAssert.Contains("primary", failure!.Message);
+            StringAssert.Contains("secondary", failure.Message);
+            StringAssert.Contains(nameof(IService), failure.Message);
+            Assert.AreSame(first, _core.GetModule<IService>());
+            Assert.Zero(first.Initializations);
+        }
+
+        [UnityTest]
+        public IEnumerator UndeclaredBindingCannotReadAnAvailableService() => UniTask.ToCoroutine(async () =>
+        {
+            var provider = new Module("provider");
+            provider.Register = core => core.RegisterInterface<IService, Module>(provider);
+            var consumer = new Module("undeclared") { Bind = () => _core.GetModule<IService>() };
+            _core.RegisterModule(provider).RegisterModule(consumer);
+            var failure = await CaptureFailure(_core.RunAsync());
+            Assert.IsNotNull(failure);
+            StringAssert.Contains("undeclared", failure!.Message);
+            StringAssert.Contains(nameof(IService), failure.Message);
+            Assert.Zero(consumer.Starts);
+            Assert.AreEqual(1, consumer.Shuts);
+        });
+
         [Test]
         public void RegistrationFailureRollsBackAllNewMappings()
         {
@@ -370,19 +574,24 @@ namespace AiNative.UnityCore.Tests
         }
 
         private interface IService { }
+        private interface ISecond { }
 
-        [ModuleOrder(10)]
-        private sealed class Module : IModule, IService
+        private sealed class Module : IModule, IService, ISecond
         {
             private readonly string _name;
             private readonly List<string>? _shutdownTrace;
             internal int Initializations, Starts, Shuts;
             internal Action<ICore>? Register;
+            internal Action? Naming;
             internal Func<ICore, CancellationToken, UniTask<UniCoreException?>>? Init, StartAction;
             internal Action? Bind, After, OnShut;
 
             internal Module(string name, List<string>? shutdownTrace = null) { _name = name; _shutdownTrace = shutdownTrace; }
-            public string GetModuleName() => _name;
+            public string GetModuleName()
+            {
+                Naming?.Invoke();
+                return _name;
+            }
             public void OnRegister(ICore core) { Register?.Invoke(core); }
             public UniTask<UniCoreException?> Initialize(ICore core, CancellationToken token)
             {

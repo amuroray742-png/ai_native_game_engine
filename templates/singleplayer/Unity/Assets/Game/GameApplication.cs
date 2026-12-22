@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using AiNative.Unity;
 using Cysharp.Threading.Tasks;
@@ -6,44 +7,75 @@ using Core = AiNative.UnityCore.Core;
 
 namespace GameClient
 {
-    /// <summary>Single entry for all generated game presets. Extensions register before the first scene.</summary>
-    public static class GameApplication
+    /// <summary>每次进入 Play 启动一次应用。增装功能时由游戏程序集补入相应装配文件。</summary>
+    public static partial class GameApplication
     {
-        public static event Action<Core> Configure;
-        public static event Action<GameSessionView> ViewReady;
-        public static event Action<GameSessionView> OpenMenu;
-        private static UniTask startup;
-        private static bool started;
+        private static UniTaskCompletionSource? _startup;
+        private static GameSessionView? _view;
+        private static Action<GameSessionView>? _attachSave;
+        private static Action<GameSessionView>? _openMenu;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
         {
-            Configure = null;
-            ViewReady = null;
-            OpenMenu = null;
-            started = false;
-            startup = default;
+            _startup = null;
+            _view = null;
+            _attachSave = null;
+            _openMenu = null;
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Register() => GameSessionView.Opening += Open;
-
-        private static void Open(GameSessionView game) => OpenAsync(game).Forget(Debug.LogException);
+        internal static void Open(GameSessionView game)
+        {
+            if (_view == game) { return; }
+            _view = game;
+            OpenAsync(game).Forget(Debug.LogException);
+        }
 
         private static async UniTask OpenAsync(GameSessionView game)
         {
-            if (!started)
+            if (_startup == null)
+            {
+                // 先发布本轮完成信号，避免同步的启动回调再次装配。
+                _startup = new UniTaskCompletionSource();
+                StartAsync(_startup).Forget(Debug.LogException);
+            }
+            await _startup.Task;
+            if (game == null || _view != game) { return; }
+            _attachSave?.Invoke(game);
+            if (game == null || _view != game) { return; }
+            if (_openMenu == null) { game.StartLocal(); }
+            else { _openMenu(game); }
+        }
+
+        private static async UniTask StartAsync(UniTaskCompletionSource completion)
+        {
+            GameObject? roomRoot = null;
+            try
             {
                 Core core = Core.Inst;
-                Configure?.Invoke(core);
-                startup = core.RunAsync().Preserve();
-                started = true;
+                ConfigureSave(core);
+                ConfigureRooms(core, ref roomRoot);
+                await core.RunAsync();
+                if (roomRoot != null)
+                {
+                    roomRoot.transform.SetParent(core.RootGameObject!.transform, false);
+                }
+                completion.TrySetResult();
             }
-            await startup;
-            if (game == null) { return; }
-            ViewReady?.Invoke(game);
-            if (OpenMenu == null) { game.StartLocal(); }
-            else { OpenMenu(game); }
+            catch (Exception failure)
+            {
+                if (roomRoot != null) { UnityEngine.Object.Destroy(roomRoot); }
+                if (_startup == completion)
+                {
+                    _attachSave = null;
+                    _openMenu = null;
+                }
+                if (failure is OperationCanceledException canceled) { completion.TrySetCanceled(canceled.CancellationToken); }
+                else { completion.TrySetException(failure); }
+            }
         }
+
+        static partial void ConfigureSave(Core core);
+        static partial void ConfigureRooms(Core core, ref GameObject? roomRoot);
     }
 }

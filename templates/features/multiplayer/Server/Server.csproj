@@ -5,7 +5,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Rules/Game.Rules.csproj" />
+    <ProjectReference Include="../Hosting/Game.Hosting.csproj" />
+    <ProjectReference Include="../Framework/src/AiNative.Config/AiNative.Config.csproj" Condition="Exists('Generated/GameConfigs.g.cs')" />
     <ProjectReference Include="../Framework/src/AiNative.Server.Rooms/AiNative.Server.Rooms.csproj" />
     <Compile Include="../Runner/GamePhysicsLoader.cs" Link="GamePhysicsLoader.cs" Condition="Exists('../Runner/AiNative.Physics.targets')" />
   </ItemGroup>

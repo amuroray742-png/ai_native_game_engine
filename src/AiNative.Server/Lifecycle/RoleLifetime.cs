@@ -7,7 +7,12 @@ using System.Threading.Tasks;
 namespace AiNative.Server.Lifecycle
 {
     public enum RoleState { Starting, Live, Ready, Draining, Stopping, Stopped, Faulted }
-    public sealed record RoleStopFailure(string Resource, bool TimedOut);
+    public sealed record RoleStopFailure(string Resource, bool TimedOut)
+    {
+        // 只供本地宿主诊断。异常正文可能包含路径或连接信息。
+        [System.Text.Json.Serialization.JsonIgnore]
+        public Exception? Error { get; init; }
+    }
     public sealed record RoleStopResult(bool Clean, ReadOnlyCollection<RoleStopFailure> Failures);
 
     /// <summary>
@@ -19,7 +24,7 @@ namespace AiNative.Server.Lifecycle
         private readonly object _gate = new object();
         private readonly List<(string Name, Func<CancellationToken, Task> Stop)> _resources = new List<(string, Func<CancellationToken, Task>)>();
         private RoleState _state = RoleState.Starting;
-        private bool _criticalFailure;
+        private readonly List<RoleStopFailure> _criticalFailures = new();
         private Task<RoleStopResult>? _stop;
 
         public RoleState State { get { lock (_gate) { return _state; } } }
@@ -65,11 +70,17 @@ namespace AiNative.Server.Lifecycle
             }
         }
 
-        public void ReportCriticalFailure()
+        public void ReportCriticalFailure() => ReportCriticalFailure("control", null);
+
+        internal void ReportCriticalFailure(string source, Exception? error)
         {
             lock (_gate)
             {
-                _criticalFailure = true;
+                // 每个来源保留最早的故障，重复通知失败不能无限累积。
+                if (!_criticalFailures.Exists(failure => failure.Resource == source))
+                {
+                    _criticalFailures.Add(new RoleStopFailure(source, false) { Error = error });
+                }
                 _state = RoleState.Faulted;
             }
         }
@@ -115,16 +126,19 @@ namespace AiNative.Server.Lifecycle
                     stopping = resource.Stop(deadline.Token);
                     await stopping.WaitAsync(deadline.Token).ConfigureAwait(false);
                 }
-                catch (Exception)
+                catch (Exception error)
                 {
-                    failures.Add(new RoleStopFailure(resource.Name, deadline.IsCancellationRequested));
-                    if (stopping != null)
+                    bool timedOut = error is OperationCanceledException && deadline.IsCancellationRequested;
+                    var cause = stopping?.Exception is { InnerExceptions.Count: > 1 } multiple ? multiple : error;
+                    failures.Add(new RoleStopFailure(resource.Name, timedOut) { Error = timedOut ? null : cause });
+                    if (timedOut && stopping != null)
                     { _ = ObserveLateAsync(stopping); }
                 }
             }
             lock (_gate)
             {
-                bool clean = failures.Count == 0 && !_criticalFailure;
+                failures.InsertRange(0, _criticalFailures);
+                bool clean = failures.Count == 0;
                 _state = clean ? RoleState.Stopped : RoleState.Faulted;
                 completion.SetResult(new RoleStopResult(clean, failures.AsReadOnly()));
             }

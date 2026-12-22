@@ -160,8 +160,26 @@ namespace AiNative.Examples.PhysicsPlay
         private void UpdateMatch()
         {
             if (!_view.arena.activeInHierarchy) { return; }
-            if (_game.OnlineMode) { UpdateFrames(); }
+            if (_game.OnlineMode)
+            {
+                // 客户端预测可在两次快照之间改变输入目标步。
+                UpdateFrames();
+                RefreshJump();
+            }
             else if (_game.Local is { HudChanged: true }) { RefreshArena(""); }
+        }
+
+        private int _shownCooldown = -1;
+        private long _jumpLanguage = -1;
+
+        private void RefreshJump()
+        {
+            _view.arenaJump.interactable = _game.CanJump && !_game.AutomaticInput;
+            int cooldown = _game.JumpCooldown;
+            if (_shownCooldown == cooldown && _jumpLanguage == Language.Revision) { return; }
+            _shownCooldown = cooldown;
+            _jumpLanguage = Language.Revision;
+            _jumpLabel.text = cooldown > 0 ? TextKeys.Cooldown(Language, cooldown) : Language[TextKeys.Jump];
         }
 
         private void UpdateFrames()
@@ -399,9 +417,7 @@ namespace AiNative.Examples.PhysicsPlay
                 Language[local != null ? TextKeys.LocalMatch : TextKeys.OnlineMatch];
             _view.arenaStatus.text = problem.Length != 0 ? problem : status;
             _view.stick.gameObject.SetActive(_game.CanSteer && alive > 1);
-            int cooldown = _game.JumpCooldown;
-            _view.arenaJump.interactable = _game.CanSteer && cooldown == 0 && !_game.AutomaticInput;
-            _jumpLabel.text = cooldown > 0 ? TextKeys.Cooldown(Language, cooldown) : Language[TextKeys.Jump];
+            RefreshJump();
             _view.arenaAuto.interactable = _game.CanSteer;
             _autoLabel.text = Language[_game.AutomaticInput ? TextKeys.StopAuto : TextKeys.Auto];
             if (local == null) { _arenaPredictionLabel.text = Language[!JoltWorldFactory.SupportsPrediction ?

@@ -1,0 +1,1800 @@
+{
+  "date": "2026-12-17",
+  "run": "stability-04-dc46c19-20261217-1702",
+  "baseline": "stability-03-dc46c19-20261217-1615",
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "machine": "Apple M4 Pro",
+    "rid": "osx-arm64",
+    "sdk": "10.0.202",
+    "python": "3.14.7",
+    "unityCli": "1.3.0",
+    "unityEditor": "6000.3.23f1",
+    "urp": "17.3.0",
+    "sbp": "2.6.2",
+    "xcode": "27.2 (27B52)",
+    "architecture": "arm64",
+    "graphics": "Metal",
+    "il2cpp": true,
+    "development": false,
+    "signature": "adhoc"
+  },
+  "gitBase": "dc46c1946950c536dcc589f7f9ce8d0afff4cba0",
+  "testedCodeTree": "86625a2b2cc0052dbf06f37b12766b026155f4fe",
+  "codeSha256": {
+    "scripts/unity/ShaderLifetimeTests.cs": "fea259370b196bd2b1cedc93780b6c03aa1b1c3e5745c28f06b0ec9f004455f4",
+    "scripts/unity/AssetsMetalStress.cs": "2768b069a5922606cdff6168c685d551a621ac292a148e559eb4d15591544528",
+    "scripts/verify_assets_metal.py": "51096c04e6ae6d94e22298c287a5cabcd3d71c01085017c780dd54dda6d606d8",
+    "scripts/verify_shader_collection.py": "36ca1852cd4354b74f98b8ec4a5741d791499edfeafcb331b782e227034be12c",
+    "scripts/test_verify_assets_metal.py": "3796d37c5d0f2c1a6b88848c28049ee4bf108d4fc8745d29007e3b135fe15970",
+    "scripts/test_verify_shader_collection.py": "18e01cc22689a567f3bee6822f4edaecda0fae3c0e243ba2a7ea06a7ed7846db",
+    "scripts/unity/AssetsMetalRecording.cs": "22b67c2467afaa9217ec2a7d5d52e7d43e00870394fb09854ac610e375b2fb74"
+  },
+  "unchangedSourceCount": 454,
+  "experiments": {
+    "unchanged": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "0187a1ad2446303430368d7aa49eac771cddb90fe99f23026cd18db6c16da431",
+      "sourceSha256": "aef0bec3b3f7112449d7ee85e80f04a28cbd7812b427f5306d117b9a1e656cf5",
+      "baselineBundle": "4076036daa674bd0439e3eb185c083e8199a94c79a34050c8b2bf9b88984c4ec",
+      "variants": 40
+    },
+    "timing": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "77788b2e940549aba6e145b53635df0d12ffe3d2ead05f3612c65289c5eff0f0",
+      "sourceSha256": "544b36fdc9b9f479e039ca498e192daeafd8439f6ca800654febe81958e7f523",
+      "description": "Timing and deliberate root controls"
+    },
+    "targeted": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "5e96711dd141f2bb27d6c266d17afb647c05bd9168dc55a0c52b9aecd38a1462",
+      "sourceSha256": "8c53707ed55179e5e7c84814b3df49d00751e53cca786f3c7eb87b7b4d543049",
+      "editor": {
+        "normal-begin": {
+          "collections": 2,
+          "collectionBytes": 320,
+          "shaders": 136,
+          "shaderBytes": 17295924
+        },
+        "normal-raw": {
+          "collections": 2,
+          "collectionBytes": 320,
+          "shaders": 136,
+          "shaderBytes": 17295924
+        },
+        "normal-end": {
+          "collections": 2,
+          "collectionBytes": 320,
+          "shaders": 136,
+          "shaderBytes": 17295924
+        },
+        "forced-begin": {
+          "collections": 2,
+          "collectionBytes": 320,
+          "shaders": 136,
+          "shaderBytes": 17295924
+        },
+        "forced-raw": {
+          "collections": 10,
+          "collectionBytes": 6368,
+          "shaders": 256,
+          "shaderBytes": 32574572
+        },
+        "forced-end": {
+          "collections": 2,
+          "collectionBytes": 320,
+          "shaders": 136,
+          "shaderBytes": 17295924
+        },
+        "targeted-begin": {
+          "collections": 2,
+          "collectionBytes": 320,
+          "shaders": 136,
+          "shaderBytes": 17295924
+        },
+        "targeted-raw": {
+          "collections": 10,
+          "collectionBytes": 6368,
+          "shaders": 256,
+          "shaderBytes": 32574572
+        },
+        "targeted-target": {
+          "collections": 2,
+          "collectionBytes": 320,
+          "shaders": 256,
+          "shaderBytes": 32574572
+        },
+        "targeted-end": {
+          "collections": 2,
+          "collectionBytes": 320,
+          "shaders": 136,
+          "shaderBytes": 17295924
+        }
+      }
+    },
+    "corepaths": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "abfed005ba7e0316f118c1e0e0e8575976d0afd388cdf48177062431d3419d63",
+      "sourceSha256": "2b0606fc21c65e6213fb4784ade7218bdfae405e877c4d0b72c0c71880682e29",
+      "observations": [
+        "CORE4 run=0 mode=0 refs=15 loaded=15 extras=0 alive=False remaining=0 bundles=0 owners=0",
+        "CORE4 run=1 mode=1 refs=15 loaded=15 extras=0 alive=True remaining=15 bundles=0 owners=0",
+        "CORE4 run=2 mode=2 refs=15 loaded=15 extras=0 alive=False remaining=0 bundles=0 owners=0",
+        "CORE4 run=3 mode=0 refs=15 loaded=15 extras=0 alive=False remaining=0 bundles=0 owners=0",
+        "CORE4 run=4 mode=1 refs=15 loaded=15 extras=0 alive=True remaining=15 bundles=0 owners=0",
+        "CORE4 run=5 mode=2 refs=15 loaded=15 extras=0 alive=False remaining=0 bundles=0 owners=0",
+        "CORE4 run=6 mode=0 refs=15 loaded=15 extras=0 alive=False remaining=0 bundles=0 owners=0",
+        "CORE4 run=7 mode=1 refs=15 loaded=15 extras=0 alive=True remaining=15 bundles=0 owners=0",
+        "CORE4 run=8 mode=2 refs=15 loaded=15 extras=0 alive=False remaining=0 bundles=0 owners=0",
+        "CORE4 shaderCount=136 collections=2"
+      ]
+    },
+    "pinned-dependency": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "6a48cb3d518b74e2c0b866b4286e8a6c760965dbdc60736df4d5c9ffdaf45001",
+      "sourceSha256": "ee6a2fdddfee5d05dbf43eeb8d4630d660d5f8a5a93bc79dae8db78d2cb6726f",
+      "observations": [
+        "RETENTION_PROOF svcReleased=true remainingShader=True shader=AI Native/Keyword Probe"
+      ]
+    },
+    "load-sweep": {
+      "exit": 8,
+      "xml": "Failed(Child)",
+      "xmlSha256": "6794c3b76e59cfee41ad91bd17714f6bc9892f0d38b118e9b29e5f8c8ba4d4dd",
+      "sourceSha256": "404a15abc38eacdb0c77cc46720901700b9476587781faa7006f71bec2eb8be1",
+      "cycles": 48,
+      "residualCyclesOneBased": [
+        9,
+        40,
+        45
+      ]
+    },
+    "finalizer": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "33ca8f705c95e62aa24998ffc7dc04c38a1f0edc220bf979e4a6d45226825b0a",
+      "sourceSha256": "1381f81791d410d640e85ab431ef0fd60131a53eaa1a5d2afb2db49c4bf6253e",
+      "singleSweep": {
+        "asyncHeld": {
+          "runs": 3,
+          "residual": 3
+        },
+        "asyncDrained": {
+          "runs": 3,
+          "residual": 0
+        }
+      }
+    },
+    "raw-request": {
+      "exit": 8,
+      "xml": "Failed(Child)",
+      "xmlSha256": "4437ab88da80ad8ea4285ff07aaa655c3b2d45d89b685dd30153473354f472e4",
+      "sourceSha256": "085505423d8108725028fff1273634eb81a9e39bdc63248c0233c234a35e5cca",
+      "reason": "First raw Unity probe skipped module initialization and failed in fixture teardown. Repeated with initialization in request-control."
+    },
+    "request-control": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "86348e9829201a4c713fa7547464bbca8f399f32a77ca897d99bbfe262aa8f9e",
+      "sourceSha256": "bbea944b0dae9f7d30c09698892717d035ed25a6f59c2051b868a2a217ddaca3",
+      "singleSweep": {
+        "syncHeld": {
+          "runs": 3,
+          "residual": 0
+        },
+        "asyncHeld": {
+          "runs": 3,
+          "residual": 3
+        },
+        "syncDrained": {
+          "runs": 3,
+          "residual": 0
+        },
+        "asyncDrained": {
+          "runs": 3,
+          "residual": 0
+        }
+      }
+    },
+    "lifetime-new": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "deb0de8ca62750277cd593e2984eaa0afd79766baea6b9862cc93c657b6a4ff7",
+      "sourceSha256": "aef0bec3b3f7112449d7ee85e80f04a28cbd7812b427f5306d117b9a1e656cf5"
+    },
+    "pin-recheck": {
+      "exit": 8,
+      "xml": "Failed(Child)",
+      "xmlSha256": "db7ea34fb4c49fa09ea29d56d7650b382c275cfaaedb5493e6818eef81d7a015",
+      "sourceSha256": "97fad78ff07c6b69744585cba422f49ff6288d7150caed9b5105529ef08cb624",
+      "failure": "Detached shader dependencies survived the sweep.\n  Expected: <empty>\n  But was:  < 51248 >"
+    },
+    "load-recheck": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "32db4dc94722b490af47015824ef406b9e41ed22c19edd9c6704709c2485f135",
+      "sourceSha256": "658f0b4ae75eb3fe58d3f5d987b3158d37036e18c0efc20acd85b1c5644ed536",
+      "cycles": 48,
+      "dependenciesPerCycle": 15
+    },
+    "wait-only": {
+      "exit": 0,
+      "xml": "Passed",
+      "xmlSha256": "c8cb234fcd574c854708ad6cb3c4eb3aa4d653142c549b7f1fce2aafd567d2d1",
+      "sourceSha256": "62a5fa72be7a3c31d90884084d5944d8a788b7fc76947cdcb5e55a48ba9fd923",
+      "cycles": 48,
+      "residualCyclesOneBased": []
+    }
+  },
+  "headless": {
+    "projects": 37,
+    "warnings": 0,
+    "errors": 0,
+    "dotnet": 898,
+    "dotnetComparedByAssemblyAndNameWithRoutingIDsNormalized": true,
+    "assemblies": {
+      "ainative.save.tests.dll": 30,
+      "ainative.server.tests.dll": 437,
+      "ainative.tests.dll": 324,
+      "ainative.input.tests.dll": 56,
+      "ainative.fsm.tests.dll": 12,
+      "ainative.localization.tests.dll": 39
+    },
+    "priorPython": 77,
+    "python": 83,
+    "added": [
+      "test_complete_warmup_cannot_hide_missing_player_variant",
+      "test_direct_recording_must_reach_each_player_run_intact",
+      "test_invalid_soak_measurements",
+      "test_mixed_requires_shader_reclamation_even_when_collection_gone",
+      "test_normal_soak_does_not_cap_or_force",
+      "test_previous_suite_cannot_skip_restarting_during_close"
+    ]
+  },
+  "full": {
+    "builtin-EditMode-reload-Off": {
+      "before": 114,
+      "passed": 114,
+      "sha256": "a182552b950fc11315b95301928be707a531b95ea2c5ad111087fd4407b8981c"
+    },
+    "builtin-EditMode-reload-On": {
+      "before": 114,
+      "passed": 114,
+      "sha256": "d9db7e74f112a1df0de99bef4f16cd62e604ffbc78d390e73f082bdcdee2da13"
+    },
+    "builtin-PlayMode-reload-Off": {
+      "before": 71,
+      "passed": 71,
+      "sha256": "e28f6adedb900b48ecf79a972ca52b78bd1abfe70843bf113bd1733fef4ee609"
+    },
+    "builtin-PlayMode-reload-On": {
+      "before": 71,
+      "passed": 71,
+      "sha256": "899bb31a80f4dda82caead7948e395b9971950ba1f91529eae6ac0ae04ddce75"
+    }
+  },
+  "collection": {
+    "collection-reload-Off": {
+      "before": 6,
+      "passed": 6,
+      "sha256": "f801d212f50770d5f56c36fcfd6134a4cdd25e59171c7f86a278cafed41c5751"
+    },
+    "collection-reload-On": {
+      "before": 6,
+      "passed": 6,
+      "sha256": "f97ed791eeaba577b904530a1fe8824fff4acbad8c1ab1c8a588966fdd8872a0"
+    },
+    "lifetime-Builtin-reload-Off": {
+      "before": 7,
+      "passed": 8,
+      "sha256": "5408f857677212bac4469d12135df503e5d040b256361ab02282ca384c571354"
+    },
+    "lifetime-Builtin-reload-On": {
+      "before": 7,
+      "passed": 8,
+      "sha256": "8da75ab5e416919933079d190ee8cb6d6da515b3052ee0bcfcdc6e1fa69df447"
+    },
+    "lifetime-ScriptableBuildPipeline-reload-Off": {
+      "before": 7,
+      "passed": 8,
+      "sha256": "499117fbfbca319c1d0dac4c7a3139483b5237855e686f6a04d2b610dc1317d4"
+    },
+    "lifetime-ScriptableBuildPipeline-reload-On": {
+      "before": 7,
+      "passed": 8,
+      "sha256": "2976413fc802d00ae46417420cd33d26e93f9defe059ebeb59bb4cae3579987b"
+    }
+  },
+  "warmups": {
+    "artifacts-On/ScriptableBuildPipeline": {
+      "backend": "ScriptableBuildPipeline",
+      "platform": "StandaloneOSX",
+      "graphics": "Metal",
+      "retentionSeconds": 1,
+      "variants": 40,
+      "warmedUp": true,
+      "unloaded": true
+    },
+    "artifacts-On/Builtin": {
+      "backend": "Builtin",
+      "platform": "StandaloneOSX",
+      "graphics": "Metal",
+      "retentionSeconds": 1,
+      "variants": 40,
+      "warmedUp": true,
+      "unloaded": true
+    },
+    "artifacts-Off/ScriptableBuildPipeline": {
+      "backend": "ScriptableBuildPipeline",
+      "platform": "StandaloneOSX",
+      "graphics": "Metal",
+      "retentionSeconds": 1,
+      "variants": 35,
+      "warmedUp": true,
+      "unloaded": true
+    },
+    "artifacts-Off/Builtin": {
+      "backend": "Builtin",
+      "platform": "StandaloneOSX",
+      "graphics": "Metal",
+      "retentionSeconds": 1,
+      "variants": 35,
+      "warmedUp": true,
+      "unloaded": true
+    }
+  },
+  "durationSec": {
+    "architecture": 0.23,
+    "scripts": 23.47,
+    "locked": 46.16,
+    "native": 16.55,
+    "build": 7.39,
+    "unit": 227.09,
+    "full": 389.88,
+    "collection": 302.49,
+    "architecture-final": 0.36,
+    "scripts-final": 15.44
+  },
+  "initialTree": "2c12c29ee3acd057add8e5dd1021769adef38b5d",
+  "scriptRuns": {
+    "red": 1,
+    "green": 0,
+    "red-zero": 1,
+    "red-duration": 1,
+    "reviewed-green": 0,
+    "red-variant": 1,
+    "green-variant": 0,
+    "scripts-reviewed": 0,
+    "red-recording": 1,
+    "recording-check": 0,
+    "architecture-final": 0,
+    "scripts-final": 0
+  },
+  "thirdRoundSource": {
+    "catalogSha256": "e94e11bf86f9e62607c535fad1d69265a5f8b2da6d00835839977b272b7da77f",
+    "bundles": [
+      "93db0f6ff95e2d0ec97c4f1a3e375df1bc08210b83d7c30792196d78982db6a3"
+    ],
+    "variants": 35
+  },
+  "strictPlayer": {
+    "thirdRoundNormal": {
+      "missingLines": 1800,
+      "distinctMessages": 9,
+      "sha256": "81db865caee8e4eb74adc75ec0c390abfc2fe04750c24df7bf8714ee6c24d30a"
+    },
+    "originalCatalogRecheck": {
+      "missingLines": 10,
+      "distinctMessages": 9,
+      "sha256": "0719d62da90f536c5b2e4b3a25ae0d99aef04bcd93d47a56e5b427e9ee314113"
+    },
+    "catalogExited": 1,
+    "defaultStrippingDisabled": "ABORTED. Isolated Editor control retained 221184 Lit fragment variants instead of 8.",
+    "preflightWithDeploymentInsteadOfRecording": {
+      "beforeExit": 0,
+      "afterExit": 6,
+      "reason": "Missing recorded Lit or Graph variants",
+      "correctInputExit": 0
+    },
+    "defaultMerged": {
+      "probe-Builtin-On": {
+        "variants": 40,
+        "missingLines": 80,
+        "distinctMessages": 13,
+        "sha256": "3ed8f438a37193408dc4aa0c8cfa5709e9e5cd313c95fbd60f682626ad513c0e"
+      },
+      "probe-Builtin-Off": {
+        "variants": 35,
+        "missingLines": 50,
+        "distinctMessages": 9,
+        "sha256": "0ffda0f3291713facd5fad252f11d99eff66edbc5addac4a445c371310017a36"
+      },
+      "probe-ScriptableBuildPipeline-On": {
+        "variants": 40,
+        "missingLines": 80,
+        "distinctMessages": 13,
+        "sha256": "78c6aacd6cea2638cde338a5d2bb8626fd5804e44a281f2acc56c2a902a4b133"
+      },
+      "probe-ScriptableBuildPipeline-Off": {
+        "variants": 35,
+        "missingLines": 50,
+        "distinctMessages": 9,
+        "sha256": "fbf4f50d3bb752316f590828605649c0c26592feb42051d4c16eab2f99ba70c0"
+      },
+      "note": "Reload off: 35 variants. Reload on: 40. Unity exit zero in all four, strict preflight fails."
+    },
+    "threeProfilesMerged": {
+      "quality-Builtin-Off": {
+        "variants": 35,
+        "missingLines": 25,
+        "distinctMessages": 4,
+        "sha256": "4ac1912578a1af9684d2d300fa5f7a6b231942e288f6ba9a1dd89faea915f329"
+      },
+      "quality-ScriptableBuildPipeline-Off": {
+        "variants": 35,
+        "missingLines": 25,
+        "distinctMessages": 4,
+        "sha256": "fa94b3cf7c725d1dfb6eade2d199d93d0904f64b6f97cf42c3c75101b280f51c"
+      }
+    },
+    "threeProfilesRecording": {
+      "recorded-Builtin-Off": {
+        "variants": 21,
+        "missingLines": 0,
+        "distinctMessages": 0,
+        "sha256": "7e3aaba30375c8f42191a6d5ce0a18f473e647f5a1d7eb8ffb8985aa3521dd30"
+      },
+      "recorded-ScriptableBuildPipeline-Off": {
+        "variants": 21,
+        "missingLines": 0,
+        "distinctMessages": 0,
+        "sha256": "520d5bec6e887079b3c93974d0f3fad4937b795b6ae5c200ea1996b7f5ce296d"
+      },
+      "note": "Diagnostic raw capture. Keeps both renderer profiles and a low-light profile. Does not validate the merged collection."
+    },
+    "recordedInput": {
+      "path": "collection-regression/artifacts-Off/Recorded.shadervariants",
+      "sha256": "345eb373136fe3a6e4139053427227db8b621803f6a34e28a14983885a5080ff"
+    }
+  },
+  "stressNotes": {
+    "long": "Existing third-round acceptance binary with unchanged package content. Timing and object diagnostics only for failing catalogs.",
+    "reviewed": "Fourth round package probe after independent review, before missing-variant log gate, reclassified here.",
+    "raw-soak": "Raw recording with three quality profiles in isolated build.",
+    "direct": "Final dual-profile recording control via --recording.",
+    "deployed": "Default two-variant catalog shipped with the example.",
+    "heap": "macOS heap sample counts across a process. No proof of object ownership or permanent leaks."
+  },
+  "stages": {
+    "order": "After one initial load and warmup, load-only, reload and warm, load-only, GC and single sweep. In held control, first and third blocks keep a warm anchor while opening and closing additional batches.",
+    "stages-21": {
+      "processSeconds": 209.97,
+      "roundsEachStage": 120,
+      "heapCounts": [
+        {
+          "NSMutableArray": 664,
+          "NSTaggedPointerStringCStringContainer": 158,
+          "@autoreleasepool content": 14
+        },
+        {
+          "NSMutableArray": 666,
+          "NSTaggedPointerStringCStringContainer": 165,
+          "@autoreleasepool content": 12
+        },
+        {
+          "NSMutableArray": 16032,
+          "NSTaggedPointerStringCStringContainer": 18639,
+          "@autoreleasepool content": 88
+        },
+        {
+          "NSMutableArray": 16030,
+          "NSTaggedPointerStringCStringContainer": 18646,
+          "@autoreleasepool content": 88
+        },
+        {
+          "NSMutableArray": 16028,
+          "NSTaggedPointerStringCStringContainer": 18646,
+          "@autoreleasepool content": 88
+        }
+      ],
+      "samples": [
+        "HEAP_CONTROL 0 rounds=0 variants=21 allocated=85614887 shaders=31 svc=0",
+        "HEAP_CONTROL 1 rounds=120 variants=21 allocated=85855543 shaders=31 svc=0",
+        "HEAP_CONTROL 2 rounds=240 variants=21 allocated=85855159 shaders=31 svc=0",
+        "HEAP_CONTROL 3 rounds=360 variants=21 allocated=85857527 shaders=31 svc=0",
+        "HEAP_CONTROL 4 rounds=360 variants=21 allocated=85984823 shaders=31 svc=0"
+      ],
+      "sha256": "78b0bc85c35b4818d4abba9b0556925f4aa762b346c90b8b9e9744f5511421c6"
+    },
+    "stages-2": {
+      "processSeconds": 195.42,
+      "roundsEachStage": 120,
+      "heapCounts": [
+        {
+          "NSMutableArray": 546,
+          "NSTaggedPointerStringCStringContainer": 10,
+          "@autoreleasepool content": 11
+        },
+        {
+          "NSMutableArray": 546,
+          "NSTaggedPointerStringCStringContainer": 10,
+          "@autoreleasepool content": 10
+        },
+        {
+          "NSMutableArray": 1506,
+          "NSTaggedPointerStringCStringContainer": 1155,
+          "@autoreleasepool content": 14
+        },
+        {
+          "NSMutableArray": 1508,
+          "NSTaggedPointerStringCStringContainer": 1155,
+          "@autoreleasepool content": 14
+        },
+        {
+          "NSMutableArray": 1506,
+          "NSTaggedPointerStringCStringContainer": 1155,
+          "@autoreleasepool content": 14
+        }
+      ],
+      "samples": [
+        "HEAP_CONTROL 0 rounds=0 variants=2 allocated=86887911 shaders=31 svc=0",
+        "HEAP_CONTROL 1 rounds=120 variants=2 allocated=87257535 shaders=31 svc=0",
+        "HEAP_CONTROL 2 rounds=240 variants=2 allocated=87203359 shaders=31 svc=0",
+        "HEAP_CONTROL 3 rounds=360 variants=2 allocated=87220135 shaders=31 svc=0",
+        "HEAP_CONTROL 4 rounds=360 variants=2 allocated=87353231 shaders=31 svc=0"
+      ],
+      "sha256": "27c5127b51298e825573eb4719cd4620d76def52febc36d20cfa78b38f09cbb1"
+    },
+    "held-21": {
+      "processSeconds": 247.17,
+      "roundsEachStage": 60,
+      "heapCounts": [
+        {
+          "NSMutableArray": 664,
+          "NSTaggedPointerStringCStringContainer": 164,
+          "@autoreleasepool content": 14
+        },
+        {
+          "NSMutableArray": 794,
+          "NSTaggedPointerStringCStringContainer": 316,
+          "@autoreleasepool content": 12
+        },
+        {
+          "NSMutableArray": 8478,
+          "NSTaggedPointerStringCStringContainer": 9556,
+          "@autoreleasepool content": 50
+        },
+        {
+          "NSMutableArray": 8604,
+          "NSTaggedPointerStringCStringContainer": 9712,
+          "@autoreleasepool content": 52
+        },
+        {
+          "NSMutableArray": 8606,
+          "NSTaggedPointerStringCStringContainer": 9712,
+          "@autoreleasepool content": 52
+        }
+      ],
+      "samples": [
+        "HEAP_CONTROL 0 rounds=0 variants=21 allocated=85798311 shaders=31 svc=0",
+        "HEAP_CONTROL 1 rounds=60 variants=21 allocated=86033551 shaders=31 svc=0",
+        "HEAP_CONTROL 2 rounds=120 variants=21 allocated=86126607 shaders=31 svc=0",
+        "HEAP_CONTROL 3 rounds=180 variants=21 allocated=86368799 shaders=31 svc=0",
+        "HEAP_CONTROL 4 rounds=180 variants=21 allocated=86264671 shaders=31 svc=0"
+      ],
+      "sha256": "5917216643fcc0e30e950c90a7e9644d8ad3481fed61abfbf842df3a73954af0"
+    },
+    "sourceSha256": {
+      "heap-control.cs": "688ab58c3725340f2cf65c496c40df2458c1bc1d97f04213814b02cc793c960f",
+      "heap-hold.cs": "56f61908b2066c453e54c382b6a28d5d5757df2adbb0d78639099d22da4c74f6"
+    }
+  },
+  "playerRuns": {
+    "reviewed/normal": {
+      "variants": 35,
+      "rounds": 36,
+      "burst": 0,
+      "seconds": 188.11,
+      "loopMs": 184062.904,
+      "minObservedWindowMs": 1000.425,
+      "peakAllocated": 65376391,
+      "peakGraphics": null,
+      "peakRssKiB": 183872,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 1813272,
+        "max": 6.54,
+        "p50": 0.1,
+        "p95": 0.107,
+        "p99": 0.124
+      },
+      "strictVariantCheck": "failed",
+      "missingVariantLines": 1800,
+      "rssSamples": 371,
+      "rssSha256": "32b789bef820cd3643893e5fb412d66ac76da30b5ddf0493d6dfa83a0692af47",
+      "logSha256": "adfd08f8652ab034bef4fad8c02e763a81ce32892fc2bb4d3d57e9f9efb314c6",
+      "end": [
+        {
+          "round": 37,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 65368223,
+          "close": 0.0
+        },
+        {
+          "round": 37,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 65210599,
+          "close": 1.473
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.156,
+        "immediate": 1000.512,
+        "cancel": 1000.404,
+        "shared64": 1000.581,
+        "held": 0.461,
+        "restart": 1000.858
+      }
+    },
+    "reviewed/mixed": {
+      "variants": 35,
+      "rounds": 120,
+      "burst": 64,
+      "seconds": 618.973,
+      "loopMs": 614125.985,
+      "minObservedWindowMs": 1000.392,
+      "peakAllocated": 400842535,
+      "peakGraphics": null,
+      "peakRssKiB": 711840,
+      "forcedShaders": 2760,
+      "frameMs": {
+        "count": 6058328,
+        "max": 6.784,
+        "p50": 0.1,
+        "p95": 0.107,
+        "p99": 0.12
+      },
+      "strictVariantCheck": "failed",
+      "missingVariantLines": 7840,
+      "rssSamples": 1218,
+      "rssSha256": "f0aafb862573517d3c54de554315878a57c412e8010d64b99224b889e4753245",
+      "logSha256": "0a72ed3ce5de8da7c3075b5c21d792728003e2dd43d5813a439ddcc89d64e50c",
+      "end": [
+        {
+          "round": 121,
+          "kind": "beforeSweep",
+          "live": 184,
+          "allocated": 400840511,
+          "close": 0.0
+        },
+        {
+          "round": 121,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 65623623,
+          "close": 80.767
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.179,
+        "immediate": 1000.496,
+        "cancel": 1000.427,
+        "shared64": 1000.554,
+        "held": 0.463,
+        "restart": 1000.841,
+        "force": 0.052
+      }
+    },
+    "normal-only/normal": {
+      "variants": 35,
+      "rounds": 60,
+      "burst": 0,
+      "seconds": 318.33,
+      "loopMs": 313818.535,
+      "minObservedWindowMs": 1000.544,
+      "peakAllocated": 87581527,
+      "peakGraphics": null,
+      "peakRssKiB": 309296,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 37339,
+        "max": 31.271,
+        "p50": 8.323,
+        "p95": 9.146,
+        "p99": 11.555
+      },
+      "strictVariantCheck": "failed",
+      "missingVariantLines": 3000,
+      "rssSamples": 621,
+      "rssSha256": "0461decb555b7b22285176b54c07518fbd9fca5860e811e1c1b6d95a6ced4e72",
+      "logSha256": "2aaa1f9dd036ee7c34ac4447ffec952385a86167431d53de2a326c477cd54f9f",
+      "end": [
+        {
+          "round": 61,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 87025359,
+          "close": 0.0
+        },
+        {
+          "round": 61,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 86917167,
+          "close": 21.04
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.471,
+        "immediate": 1002.738,
+        "cancel": 1005.704,
+        "shared64": 1007.763,
+        "held": 0.742,
+        "restart": 1008.334
+      }
+    },
+    "mixed-before": {
+      "variants": 35,
+      "rounds": 120,
+      "burst": 64,
+      "seconds": 753.51,
+      "minObservedWindowMs": 1000.348,
+      "peakAllocated": 399152567,
+      "peakGraphics": null,
+      "peakRssKiB": 524352,
+      "frameMs": {
+        "count": 7202805,
+        "max": 363.386,
+        "p50": 0.1,
+        "p95": 0.117,
+        "p99": 0.181
+      },
+      "strictVariantCheck": "failed",
+      "missingVariantLines": 7840,
+      "rssSamples": 1465,
+      "rssSha256": "77e02b1fe40074392f7c8993e58d979e055d1da37496288bf1c7e74688ebcede",
+      "logSha256": "955e07b436a9becd232a8343cd448c8f9ff2b39ba5946c7083799a983353c02c",
+      "end": [
+        {
+          "round": 121,
+          "kind": "beforeSweep",
+          "live": 184,
+          "allocated": 399152071,
+          "close": 0.0
+        },
+        {
+          "round": 121,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 63750367,
+          "close": 109.703
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.204,
+        "immediate": 1000.541,
+        "cancel": 1000.421,
+        "shared64": 1000.566,
+        "held": 0.477,
+        "restart": 1000.892,
+        "force": 0.056
+      }
+    },
+    "log-control": {
+      "variants": 35,
+      "rounds": 60,
+      "burst": 0,
+      "seconds": 322.29,
+      "loopMs": 317708.563,
+      "minObservedWindowMs": 1000.554,
+      "peakAllocated": 87445311,
+      "peakGraphics": null,
+      "peakRssKiB": 322864,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 38010,
+        "max": 29.048,
+        "p50": 8.325,
+        "p95": 9.113,
+        "p99": 10.939
+      },
+      "strictVariantCheck": "failed",
+      "missingVariantLines": 3000,
+      "rssSamples": 630,
+      "rssSha256": "0afc75e64e6995e597670f73d91cf6b57afe0a50ddd75c8b9a95dcbe6f17b290",
+      "logSha256": "40639a55cc6186888371cc247bfa76781479b394a3f034bfd936d6240a793bba",
+      "end": [
+        {
+          "round": 61,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 87004103,
+          "close": 0.0
+        },
+        {
+          "round": 61,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 86830679,
+          "close": 16.58
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.321,
+        "immediate": 1004.739,
+        "cancel": 1004.747,
+        "shared64": 1004.206,
+        "held": 0.358,
+        "restart": 1005.057
+      }
+    },
+    "deployed/normal": {
+      "variants": 2,
+      "rounds": 3,
+      "burst": 0,
+      "seconds": 20.453,
+      "loopMs": 15736.49,
+      "minObservedWindowMs": 1001.195,
+      "peakAllocated": 86999255,
+      "peakGraphics": null,
+      "peakRssKiB": 307008,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 1883,
+        "max": 15.013,
+        "p50": 8.322,
+        "p95": 9.255,
+        "p99": 9.956
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 40,
+      "rssSha256": "49f58f76292a8bb98d08350b030543ca01c248306344acf8c09ada407c3d5a53",
+      "logSha256": "8bdb43d6dd13deeb4cdc37c577e70ad77c28bb7198137b6da1f54a4a54e9ea13",
+      "end": [
+        {
+          "round": 4,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 86989135,
+          "close": 0.0
+        },
+        {
+          "round": 4,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 86881055,
+          "close": 16.285
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.204,
+        "immediate": 1008.071,
+        "cancel": 1008.143,
+        "shared64": 1001.374,
+        "held": 0.432,
+        "restart": 1009.098
+      }
+    },
+    "deployed/mixed": {
+      "variants": 2,
+      "rounds": 3,
+      "burst": 4,
+      "seconds": 20.486,
+      "loopMs": 15852.09,
+      "minObservedWindowMs": 1003.027,
+      "peakAllocated": 87773567,
+      "peakGraphics": null,
+      "peakRssKiB": 298000,
+      "forcedShaders": 7,
+      "frameMs": {
+        "count": 1907,
+        "max": 16.903,
+        "p50": 8.324,
+        "p95": 9.222,
+        "p99": 10.545
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 40,
+      "rssSha256": "25e67ee13003c636c612823a6b2cfc83bda34696431fe5d374e41d15e88f549e",
+      "logSha256": "a7739a2467895ea5cf6be3b5f1421860de604afd2c6fb8f8234ebbf6c441bc78",
+      "end": [
+        {
+          "round": 4,
+          "kind": "beforeSweep",
+          "live": 7,
+          "allocated": 87773567,
+          "close": 0.0
+        },
+        {
+          "round": 4,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 87390647,
+          "close": 24.15
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.201,
+        "immediate": 1008.003,
+        "cancel": 1005.811,
+        "shared64": 1008.1,
+        "held": 0.276,
+        "restart": 1009.288,
+        "force": 0.188
+      }
+    },
+    "deployed-full/normal": {
+      "variants": 2,
+      "rounds": 36,
+      "burst": 0,
+      "seconds": 189.976,
+      "loopMs": 186261.276,
+      "minObservedWindowMs": 1000.14,
+      "peakAllocated": 65336047,
+      "peakGraphics": null,
+      "peakRssKiB": 179584,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 1838806,
+        "max": 12.691,
+        "p50": 0.1,
+        "p95": 0.108,
+        "p99": 0.141
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 374,
+      "rssSha256": "e5cf58db37d2b3e23c24647781445d4c99baafd964c38396592858d70d86513c",
+      "logSha256": "371ed426955606e352f07debee331373721d5b48ff12bd81c466133b8f37c9d7",
+      "end": [
+        {
+          "round": 37,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 65314327,
+          "close": 0.0
+        },
+        {
+          "round": 37,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 65157103,
+          "close": 1.508
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.059,
+        "immediate": 1000.187,
+        "cancel": 1000.112,
+        "shared64": 1000.226,
+        "held": 0.149,
+        "restart": 1000.612
+      }
+    },
+    "deployed-full/mixed": {
+      "variants": 2,
+      "rounds": 120,
+      "burst": 64,
+      "seconds": 648.559,
+      "loopMs": 643810.741,
+      "minObservedWindowMs": 1000.116,
+      "peakAllocated": 75648143,
+      "peakGraphics": null,
+      "peakRssKiB": 199968,
+      "forcedShaders": 184,
+      "frameMs": {
+        "count": 6327535,
+        "max": 25.377,
+        "p50": 0.1,
+        "p95": 0.11,
+        "p99": 0.153
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 1272,
+      "rssSha256": "8e6ca8e2091dd764fc3cbd463a5bf62e553daffad46c5d6ffeabba8a88714da1",
+      "logSha256": "d80e5be3d831621a7f02fc8ea4ddd5c9783b9cd31782cc962ae9b4a37c6a7aae",
+      "end": [
+        {
+          "round": 121,
+          "kind": "beforeSweep",
+          "live": 184,
+          "allocated": 75647527,
+          "close": 0.0
+        },
+        {
+          "round": 121,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 65346015,
+          "close": 7.512
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.059,
+        "immediate": 1000.195,
+        "cancel": 1000.109,
+        "shared64": 1000.237,
+        "held": 0.151,
+        "restart": 1000.585,
+        "force": 0.052
+      }
+    },
+    "direct/normal": {
+      "variants": 21,
+      "rounds": 36,
+      "burst": 0,
+      "seconds": 187.963,
+      "loopMs": 184311.135,
+      "minObservedWindowMs": 1000.425,
+      "peakAllocated": 65447087,
+      "peakGraphics": null,
+      "peakRssKiB": 187344,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 1821989,
+        "max": 8.56,
+        "p50": 0.1,
+        "p95": 0.108,
+        "p99": 0.124
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 370,
+      "rssSha256": "ec65c9d55caf9c54d6b6a2a94cde4889a23c4cc131e6f6402f3679caca66f89f",
+      "logSha256": "71ca881af2025367cfda8a8be6164c8f1a37b1eed3332e5c32b641938b11d9fb",
+      "end": [
+        {
+          "round": 37,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 65344215,
+          "close": 0.0
+        },
+        {
+          "round": 37,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 65186991,
+          "close": 1.991
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.159,
+        "immediate": 1000.517,
+        "cancel": 1000.403,
+        "shared64": 1000.586,
+        "held": 0.479,
+        "restart": 1000.869
+      }
+    },
+    "direct/mixed": {
+      "variants": 21,
+      "rounds": 120,
+      "burst": 64,
+      "seconds": 618.349,
+      "loopMs": 613504.719,
+      "minObservedWindowMs": 1000.378,
+      "peakAllocated": 503434255,
+      "peakGraphics": null,
+      "peakRssKiB": 773888,
+      "forcedShaders": 2760,
+      "frameMs": {
+        "count": 6085825,
+        "max": 8.009,
+        "p50": 0.1,
+        "p95": 0.107,
+        "p99": 0.115
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 1218,
+      "rssSha256": "fb0162603949f143ea8df8885377bf9e58ee0f8d9674285276a3260de37c9a3e",
+      "logSha256": "044c7083db06854505320c2c2c355918493c561268132b7f348155602ed1bf9b",
+      "end": [
+        {
+          "round": 121,
+          "kind": "beforeSweep",
+          "live": 184,
+          "allocated": 503432175,
+          "close": 0.0
+        },
+        {
+          "round": 121,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 65759039,
+          "close": 80.548
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.188,
+        "immediate": 1000.485,
+        "cancel": 1000.393,
+        "shared64": 1000.51,
+        "held": 0.449,
+        "restart": 1000.839,
+        "force": 0.057
+      }
+    },
+    "raw-soak/normal": {
+      "variants": 21,
+      "rounds": 300,
+      "burst": 0,
+      "seconds": 1601.465,
+      "loopMs": 1596718.559,
+      "minObservedWindowMs": 1000.394,
+      "peakAllocated": 87596335,
+      "peakGraphics": null,
+      "peakRssKiB": 312448,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 190586,
+        "max": 3469.468,
+        "p50": 8.319,
+        "p95": 9.169,
+        "p99": 10.196
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 3146,
+      "rssSha256": "ef6d795e2a7b71fbccacb8675ac8613b3a2f60dff7f2db41e0a3163ea463c712",
+      "logSha256": "289ad4d73136dad50bc5b8cfae3371b7a5417434e2a6ac50008b57c69b6175a6",
+      "end": [
+        {
+          "round": 301,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 87303151,
+          "close": 0.0
+        },
+        {
+          "round": 301,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 87198615,
+          "close": 16.261
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.337,
+        "immediate": 1005.588,
+        "cancel": 1005.434,
+        "shared64": 1005.361,
+        "held": 0.398,
+        "restart": 1005.958
+      },
+      "by120Rounds": [
+        {
+          "throughRound": 120,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 659240.121,
+          "restartAllocatedBytes": [
+            87018839,
+            87290983,
+            87395527
+          ],
+          "p50ImmediateCloseMs": 1005.671,
+          "frameMs": {
+            "count": 78449,
+            "max": 3469.468,
+            "p50": 8.319,
+            "p95": 9.194,
+            "p99": 9.92
+          }
+        },
+        {
+          "throughRound": 240,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 1284192.557,
+          "restartAllocatedBytes": [
+            87287343,
+            87296791,
+            87371839
+          ],
+          "p50ImmediateCloseMs": 1005.626,
+          "frameMs": {
+            "count": 74765,
+            "max": 1212.373,
+            "p50": 8.319,
+            "p95": 9.161,
+            "p99": 9.885
+          }
+        },
+        {
+          "throughRound": 300,
+          "samples": 360,
+          "maxLive": 0,
+          "elapsedMs": 1596718.705,
+          "restartAllocatedBytes": [
+            87295895,
+            87304147,
+            87312623
+          ],
+          "p50ImmediateCloseMs": 1004.378,
+          "frameMs": {
+            "count": 37372,
+            "max": 17.7,
+            "p50": 8.322,
+            "p95": 9.111,
+            "p99": 11.648
+          }
+        }
+      ]
+    },
+    "deployed-soak/normal": {
+      "variants": 2,
+      "rounds": 360,
+      "burst": 0,
+      "seconds": 1941.846,
+      "loopMs": 1937195.113,
+      "minObservedWindowMs": 1000.122,
+      "peakAllocated": 85399159,
+      "peakGraphics": null,
+      "peakRssKiB": 292448,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 225413,
+        "max": 1153.724,
+        "p50": 8.34,
+        "p95": 9.042,
+        "p99": 10.753
+      },
+      "strictVariantCheck": "passed",
+      "missingVariantLines": 0,
+      "rssSamples": 3813,
+      "rssSha256": "4abe1cbd7ee7aaeb39475293014f9cefd3406abee5901b1b6db2a189f7f383eb",
+      "logSha256": "9124b763e0b0d41ae07788ccb4e6519c1498626f233623b53c5004189b078651",
+      "end": [
+        {
+          "round": 361,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 85326143,
+          "close": 0.0
+        },
+        {
+          "round": 361,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 85168919,
+          "close": 15.057
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.109,
+        "immediate": 1007.826,
+        "cancel": 1007.624,
+        "shared64": 1007.7,
+        "held": 0.15,
+        "restart": 1008.489
+      },
+      "by120Rounds": [
+        {
+          "throughRound": 120,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 677600.526,
+          "restartAllocatedBytes": [
+            85062863,
+            85331663,
+            85379671
+          ],
+          "p50ImmediateCloseMs": 1008.032,
+          "frameMs": {
+            "count": 76083,
+            "max": 1153.724,
+            "p50": 8.337,
+            "p95": 9.255,
+            "p99": 18.009
+          }
+        },
+        {
+          "throughRound": 240,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 1307734.111,
+          "restartAllocatedBytes": [
+            85325463,
+            85337663,
+            85352695
+          ],
+          "p50ImmediateCloseMs": 1008.063,
+          "frameMs": {
+            "count": 75096,
+            "max": 101.327,
+            "p50": 8.336,
+            "p95": 8.652,
+            "p99": 9.178
+          }
+        },
+        {
+          "throughRound": 360,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 1937195.287,
+          "restartAllocatedBytes": [
+            85333151,
+            85344063,
+            85351335
+          ],
+          "p50ImmediateCloseMs": 1005.745,
+          "frameMs": {
+            "count": 74234,
+            "max": 1063.912,
+            "p50": 8.358,
+            "p95": 9.058,
+            "p99": 9.797
+          }
+        }
+      ]
+    },
+    "sustained": {
+      "variants": 35,
+      "rounds": 1440,
+      "burst": 0,
+      "seconds": 7706.82,
+      "loopMs": 7700692.604,
+      "minObservedWindowMs": 1000.263,
+      "peakAllocated": 88312103,
+      "peakGraphics": null,
+      "peakRssKiB": 339136,
+      "forcedShaders": null,
+      "frameMs": {
+        "count": 906988,
+        "max": 2833.329,
+        "p50": 8.335,
+        "p95": 9.236,
+        "p99": 13.256
+      },
+      "strictVariantCheck": "failed",
+      "missingVariantLines": 72000,
+      "rssSamples": 15062,
+      "rssSha256": "2a4d9cf6d1e9a3692b18616a964775739d5021d5e63b9766a4cf346df0e09797",
+      "logSha256": "af6056b79e89a3cf8b158bb96f59714910d4cc72ce34deeb0c91d743f2fcbc6f",
+      "end": [
+        {
+          "round": 1441,
+          "kind": "beforeSweep",
+          "live": 0,
+          "allocated": 87118423,
+          "close": 0.0
+        },
+        {
+          "round": 1441,
+          "kind": "sweep",
+          "live": 0,
+          "allocated": 86951879,
+          "close": 23.948
+        }
+      ],
+      "medianCloseMs": {
+        "load": 0.452,
+        "immediate": 1004.182,
+        "cancel": 1004.604,
+        "shared64": 1004.683,
+        "held": 0.597,
+        "restart": 1005.606
+      },
+      "by120Rounds": [
+        {
+          "throughRound": 120,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 628770.366,
+          "restartAllocatedBytes": [
+            86774255,
+            87049443,
+            87148935
+          ],
+          "p50ImmediateCloseMs": 1007.245,
+          "frameMs": {
+            "count": 74922,
+            "max": 302.472,
+            "p50": 8.329,
+            "p95": 9.142,
+            "p99": 11.186
+          }
+        },
+        {
+          "throughRound": 240,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 1315775.733,
+          "restartAllocatedBytes": [
+            87047431,
+            87058243,
+            87166799
+          ],
+          "p50ImmediateCloseMs": 1004.17,
+          "frameMs": {
+            "count": 82162,
+            "max": 123.266,
+            "p50": 8.326,
+            "p95": 9.247,
+            "p99": 9.868
+          }
+        },
+        {
+          "throughRound": 360,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 1995518.219,
+          "restartAllocatedBytes": [
+            87057991,
+            87066899,
+            87169863
+          ],
+          "p50ImmediateCloseMs": 1003.894,
+          "frameMs": {
+            "count": 81349,
+            "max": 122.075,
+            "p50": 8.325,
+            "p95": 9.209,
+            "p99": 10.02
+          }
+        },
+        {
+          "throughRound": 480,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 2621095.501,
+          "restartAllocatedBytes": [
+            87058511,
+            87077631,
+            87180847
+          ],
+          "p50ImmediateCloseMs": 1003.888,
+          "frameMs": {
+            "count": 74617,
+            "max": 147.416,
+            "p50": 8.334,
+            "p95": 8.866,
+            "p99": 11.659
+          }
+        },
+        {
+          "throughRound": 600,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 3249904.014,
+          "restartAllocatedBytes": [
+            87075439,
+            87083399,
+            87094599
+          ],
+          "p50ImmediateCloseMs": 1007.006,
+          "frameMs": {
+            "count": 74163,
+            "max": 135.307,
+            "p50": 8.34,
+            "p95": 9.553,
+            "p99": 13.551
+          }
+        },
+        {
+          "throughRound": 720,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 3879160.864,
+          "restartAllocatedBytes": [
+            87076375,
+            87084303,
+            87188495
+          ],
+          "p50ImmediateCloseMs": 1008.058,
+          "frameMs": {
+            "count": 74731,
+            "max": 22.051,
+            "p50": 8.325,
+            "p95": 9.326,
+            "p99": 12.965
+          }
+        },
+        {
+          "throughRound": 840,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 4508381.791,
+          "restartAllocatedBytes": [
+            87076463,
+            87085819,
+            87182327
+          ],
+          "p50ImmediateCloseMs": 1007.826,
+          "frameMs": {
+            "count": 74698,
+            "max": 25.291,
+            "p50": 8.313,
+            "p95": 9.239,
+            "p99": 13.526
+          }
+        },
+        {
+          "throughRound": 960,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 5137372.824,
+          "restartAllocatedBytes": [
+            87109839,
+            87117767,
+            87213047
+          ],
+          "p50ImmediateCloseMs": 1005.425,
+          "frameMs": {
+            "count": 74221,
+            "max": 23.524,
+            "p50": 8.331,
+            "p95": 9.459,
+            "p99": 15.783
+          }
+        },
+        {
+          "throughRound": 1080,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 5776292.059,
+          "restartAllocatedBytes": [
+            87110351,
+            87119451,
+            88302439
+          ],
+          "p50ImmediateCloseMs": 1004.061,
+          "frameMs": {
+            "count": 72736,
+            "max": 2394.789,
+            "p50": 8.339,
+            "p95": 9.28,
+            "p99": 17.874
+          }
+        },
+        {
+          "throughRound": 1200,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 6446459.297,
+          "restartAllocatedBytes": [
+            87111599,
+            87121087,
+            88303415
+          ],
+          "p50ImmediateCloseMs": 1003.727,
+          "frameMs": {
+            "count": 74275,
+            "max": 2833.329,
+            "p50": 8.349,
+            "p95": 9.296,
+            "p99": 21.154
+          }
+        },
+        {
+          "throughRound": 1320,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 7072408.862,
+          "restartAllocatedBytes": [
+            87113071,
+            87121059,
+            87130447
+          ],
+          "p50ImmediateCloseMs": 1003.699,
+          "frameMs": {
+            "count": 74520,
+            "max": 2277.377,
+            "p50": 8.334,
+            "p95": 8.521,
+            "p99": 9.824
+          }
+        },
+        {
+          "throughRound": 1440,
+          "samples": 720,
+          "maxLive": 0,
+          "elapsedMs": 7700692.82,
+          "restartAllocatedBytes": [
+            87113799,
+            87121367,
+            87132959
+          ],
+          "p50ImmediateCloseMs": 1006.955,
+          "frameMs": {
+            "count": 74594,
+            "max": 176.411,
+            "p50": 8.334,
+            "p95": 9.166,
+            "p99": 12.167
+          }
+        }
+      ]
+    }
+  },
+  "processRestarts": [
+    {
+      "terminated": -9,
+      "restart": 0
+    },
+    {
+      "terminated": -9,
+      "restart": 0
+    },
+    {
+      "terminated": -9,
+      "restart": 0
+    }
+  ],
+  "reviewedBuild": {
+    "batch": true,
+    "Ordinary": {
+      "binary": "1f7677316b9ae64a1ba8933078de8f041605926a1618a80146fa40f64d43e76e",
+      "metadata": "c989f8673faaaf4829b2c7ddf755165014a459a578c7eafa4286f9b2acd93693",
+      "catalog": "a93b8cb7f7d382b2e5041100753a2e086aa7135710d2cf28c0772987bd27150e",
+      "gameAssembly": "afcbdf7edbce19409207103e69d8e282e4de35e01df986d8ca87f63d9b3476a5",
+      "bundles": 10
+    },
+    "Acceptance": {
+      "binary": "d8c2eac01a583d7e320faf6817f7474c5c8982a62633c4552739455bc2cb8379",
+      "metadata": "aa7eab9fc11fe7cb482d7b131ec7d806780df03cfd96d41aa52e320d9adbdc05",
+      "catalog": "a93b8cb7f7d382b2e5041100753a2e086aa7135710d2cf28c0772987bd27150e",
+      "gameAssembly": "8afe63bcfd8d4015fd8d32caa3c0762368e0b594eaaebeba63f09dd10a5c58b9",
+      "bundles": 10
+    },
+    "stressCatalog": "e94e11bf86f9e62607c535fad1d69265a5f8b2da6d00835839977b272b7da77f",
+    "oldGateAcceptedMissingVariants": true,
+    "probeMatchesFinal": true
+  },
+  "dualProfileBuild": {
+    "batch": true,
+    "Ordinary": {
+      "binary": "29636586b551a741c432bc535310f2a094979638da83b1fdf385aad762179c97",
+      "metadata": "c989f8673faaaf4829b2c7ddf755165014a459a578c7eafa4286f9b2acd93693",
+      "catalog": "a93b8cb7f7d382b2e5041100753a2e086aa7135710d2cf28c0772987bd27150e",
+      "gameAssembly": "1e88552623f8fd808296cfd789689169e57e1638cef2e67f9c2a3610d9bca1dd",
+      "bundles": 10
+    },
+    "Acceptance": {
+      "binary": "0cb4542e51c419e9f617ec5199ec44355e7fbb6043010ffc8cc3a8118faa4949",
+      "metadata": "aa7eab9fc11fe7cb482d7b131ec7d806780df03cfd96d41aa52e320d9adbdc05",
+      "catalog": "a93b8cb7f7d382b2e5041100753a2e086aa7135710d2cf28c0772987bd27150e",
+      "gameAssembly": "5b2815fbe38407332821c26b8577ab8b68229b750aef27dbef86a0fab920efc8",
+      "bundles": 10
+    },
+    "recordingSha256": "345eb373136fe3a6e4139053427227db8b621803f6a34e28a14983885a5080ff",
+    "stressCatalog": "f25a07489165dfa881f8e9252b1c4243231c697b2e0ca499cccdd99709994af7",
+    "temporarySignatureChecked": true,
+    "quitPendingClean": 3,
+    "smoke": "deployed",
+    "stress": "recording-content",
+    "destroy": "passed",
+    "injectionExits": [
+      1,
+      1
+    ],
+    "qualityFileRestoration": "sha256 matched in isolated recheck"
+  },
+  "heapPointSamples": {
+    "sustained": [
+      {
+        "elapsedSeconds": 5835.605,
+        "rssKiB": 280384,
+        "footprint": "485.3M",
+        "mallocSmallResident": "93.3M",
+        "ioAcceleratorGraphicsResident": "51.3M",
+        "counts": {
+          "NSMutableArray": 873273,
+          "NSTaggedPointerStringCStringContainer": 967123,
+          "@autoreleasepool content": 4088
+        }
+      },
+      {
+        "elapsedSeconds": 6979.105,
+        "rssKiB": 299824,
+        "footprint": "506.6M",
+        "mallocSmallResident": "112.0M",
+        "ioAcceleratorGraphicsResident": "51.3M",
+        "counts": {
+          "NSMutableArray": 1042393,
+          "NSTaggedPointerStringCStringContainer": 1154456,
+          "@autoreleasepool content": 4877
+        }
+      }
+    ],
+    "deployed-soak/normal": [
+      {
+        "elapsedSeconds": 406.692,
+        "rssKiB": 276640,
+        "footprint": "373.3M",
+        "mallocSmallResident": "33.7M",
+        "ioAcceleratorGraphicsResident": "49.8M",
+        "counts": {
+          "NSMutableArray": 3635,
+          "NSTaggedPointerStringCStringContainer": 3658,
+          "@autoreleasepool content": 24
+        }
+      },
+      {
+        "elapsedSeconds": 1549.206,
+        "rssKiB": 241824,
+        "footprint": "379.0M",
+        "mallocSmallResident": "29.9M",
+        "ioAcceleratorGraphicsResident": "50.1M",
+        "counts": {
+          "NSMutableArray": 12011,
+          "NSTaggedPointerStringCStringContainer": 13351,
+          "@autoreleasepool content": 65
+        }
+      }
+    ],
+    "raw-soak/normal": [
+      {
+        "elapsedSeconds": 128.549,
+        "rssKiB": 311072,
+        "footprint": "384.7M",
+        "mallocSmallResident": "38.7M",
+        "ioAcceleratorGraphicsResident": "50.2M",
+        "counts": {
+          "NSMutableArray": 15987,
+          "NSTaggedPointerStringCStringContainer": 18485,
+          "@autoreleasepool content": 91
+        }
+      },
+      {
+        "elapsedSeconds": 1271.395,
+        "rssKiB": 294864,
+        "footprint": "401.7M",
+        "mallocSmallResident": "54.0M",
+        "ioAcceleratorGraphicsResident": "50.5M",
+        "counts": {
+          "NSMutableArray": 152591,
+          "NSTaggedPointerStringCStringContainer": 182820,
+          "@autoreleasepool content": 754
+        }
+      }
+    ]
+  },
+  "lateFootprint": {
+    "fields": [
+      "timeSec",
+      "residentBytes",
+      "physicalFootprintBytes",
+      "pageins"
+    ],
+    "count": 250,
+    "first": [
+      5211.353,
+      275628032.0,
+      497633536.0,
+      75.0
+    ],
+    "last": [
+      7702.205,
+      319979520.0,
+      541198616.0,
+      75.0
+    ],
+    "sha256": "5fdf6addcc4d99e0837727fa3ef1a1dc087ff0417258ef576232c5661ef0aa94"
+  },
+  "ordinary": {
+    "manualClick": "PASS",
+    "exit": 0,
+    "acceptanceFiles": 0,
+    "sha256": "553c4c8de39e94ea6c148d60287d1170cf6f34b693b877a642a480eed2c2aa08"
+  },
+  "decision": {
+    "release": "hold",
+    "normal": "Passed on one device with the deployed and direct recorded fixtures",
+    "merged": "Rejected on missing Player variants",
+    "native": "Repeated unload and warmup increased native object counts. Ownership and ultimate release unknown.",
+    "production": "Unchanged 1 s safeguard. No global sweep or finalizer waits in runtime."
+  }
+}

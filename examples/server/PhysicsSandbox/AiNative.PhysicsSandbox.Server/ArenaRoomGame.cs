@@ -12,29 +12,23 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
 {
     private sealed record Stick(int Seat, int X, int Z, bool Jump = false, bool Forfeit = false);
     private ArenaSimulation _world;
-    private readonly FixedStepRollback<ArenaSimulation, ArenaCheckpoint, Stick, long> _rollback;
+    private readonly FixedStepRollback<ArenaSimulation, ArenaCheckpoint, Stick, IReadOnlyList<ArenaTraceWriter.Sample>?> _rollback;
+    private readonly ArenaRoomTrace? _trace;
     private readonly TargetStepInputQueue<Stick> _inputs;
     private readonly int _window;
 
     public ArenaRoomGame(IPhysicsWorldFactory physics, IReadOnlyList<int> seats, ulong seed, SandboxRoomSettings settings,
-        Action<ArenaSimulation, long>? observeStep = null, int workerThreads = 0)
+        (ArenaTraceWriter Writer, Guid Room)? trace = null, int workerThreads = 0)
     {
         _window = settings.RewindSteps;
         _world = ArenaSimulation.Create(physics, seats, seed, settings.Arena, workerThreads);
         _inputs = new(seats, SandboxInputFrame.MaximumLead, SandboxInputFrame.MoveMask,
             (previous, current) => previous.X == current.X && previous.Z == current.Z);
-        long head = 0, repeated = 0;
-        long AdvanceObserved(ArenaSimulation world, IReadOnlyList<RollbackInput<Stick>> inputs)
+        if (trace is { } destination)
         {
-            long tick = Advance(world, inputs);
-            if (tick <= head)
-            { repeated++; }
-            head = Math.Max(head, tick);
-            observeStep!(world, repeated);
-            return tick;
+            _trace = new ArenaRoomTrace(destination.Writer, destination.Room);
         }
-        _rollback = new(_window, 6, world => world.Capture(), state => ArenaSimulation.Restore(physics, state),
-            observeStep == null ? Advance : AdvanceObserved);
+        _rollback = new(_window, 6, world => world.Capture(), state => ArenaSimulation.Restore(physics, state), Advance);
     }
 
     public long Tick => _world.Tick;
@@ -81,9 +75,17 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
         long next = checked(Tick + 1);
         var result = _inputs.Advance(ref _world, Tick, _rollback);
         ReplayedSteps += next - result.FirstTick;
+        if (_trace != null)
+        {
+            for (int i = 0; i < result.Frames.Count; i++)
+            {
+                _trace.Record(result.FirstTick + i, ReplayedSteps, result.Frames[i]!);
+            }
+            _trace.PublishThrough(Tick - _window);
+        }
     }
 
-    private static long Advance(ArenaSimulation world, IReadOnlyList<RollbackInput<Stick>> changes)
+    private IReadOnlyList<ArenaTraceWriter.Sample>? Advance(ArenaSimulation world, IReadOnlyList<RollbackInput<Stick>> changes)
     {
         int jumpingSeats = 0;
         foreach (var change in changes)
@@ -99,12 +101,17 @@ public sealed class ArenaRoomGame : IRealtimeMatchGame
             }
         }
         world.Step(jumpingSeats);
-        return world.Tick;
+        return _trace == null ? null : ArenaRoomTrace.Capture(world);
     }
 
     public void DisconnectSeat(int seat) => _inputs.ResetSeat(seat, Tick, new Stick(seat, 0, 0), "RoomNotRunning");
     public void ForfeitSeat(int seat) => _inputs.ResetSeat(seat, Tick, new Stick(seat, 0, 0, Forfeit: true), "RoomNotRunning");
     public void CancelPending(string reason) => _inputs.ResetAll(Tick, seat => new Stick(seat, 0, 0), reason);
 
-    public void Dispose() => _world.Dispose();
+    public void Dispose()
+    {
+        // 房间已结束，不再接收修订。保留最后一个窗口的最终采样。
+        _trace?.PublishThrough(Tick);
+        _world.Dispose();
+    }
 }

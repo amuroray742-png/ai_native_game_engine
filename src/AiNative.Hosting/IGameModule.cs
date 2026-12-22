@@ -22,6 +22,12 @@ namespace AiNative.Hosting
         IHostedGame Restore(JsonElement configuration, JsonElement state, RuntimeState runtime);
     }
 
+    /// <summary>玩法状态也保存运行时字段时，在离线读取阶段核对两份值。检查点可含待执行命令。</summary>
+    public interface IRuntimeStateValidator
+    {
+        void ValidateRuntime(JsonElement state, long tick, ulong randomState);
+    }
+
     public interface IHostedGame : IDisposable
     {
         long Tick { get; }

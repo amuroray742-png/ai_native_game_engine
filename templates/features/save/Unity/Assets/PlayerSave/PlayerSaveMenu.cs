@@ -20,6 +20,7 @@ namespace GameClient
         private ISaveService service;
         private GameSessionView game;
         private Text message;
+        private Text reward;
         private Canvas panel;
         private string profile = "player";
 #if UNITY_EDITOR
@@ -39,8 +40,7 @@ namespace GameClient
         private SaveStatus lastWrite;
         private SaveRegistry registry;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Register()
+        public static Action<GameSessionView> Configure(AiNative.UnityCore.Core core)
         {
 #if AINATIVE_SAVE_ACCEPTANCE
             var saves = new SaveService("acceptance");
@@ -54,8 +54,8 @@ namespace GameClient
             saves.UseTestStore = launch.Length == 3;
             bool pendingLaunch = saves.UseTestStore;
 #endif
-            GameApplication.Configure += core => core.RegisterModule(saves);
-            GameApplication.ViewReady += view =>
+            core.RegisterModule(saves);
+            return view =>
             {
                 if (view.Module.Id is "click-game" or "relay-run" or "last-stone" or "puck-rush")
                 {
@@ -96,6 +96,13 @@ namespace GameClient
             AddButton(Checkpoint ? "Restart" : "Continue", 4, () => Load(service.Current?.ContinuePoint));
             AddButton("Retry", 5, Retry);
             message = Label(root.transform, "Save status", 6, 370);
+            if (Basic)
+            {
+                reward = Label(root.transform, "Upgrade reward", 0, 370);
+                reward.rectTransform.anchorMin = reward.rectTransform.anchorMax = new Vector2(0, 0);
+                reward.rectTransform.anchoredPosition = new Vector2(12, 48);
+                reward.text = "";
+            }
             BuildNavigation();
             skipPosition = Navigation("Skip position", 4, () => Run(SkipPosition).Forget(Debug.LogException));
             skipPosition.gameObject.SetActive(false);
@@ -142,6 +149,14 @@ namespace GameClient
             {
                 string text = await action();
                 if (this != null && text != null) { message.text = text; }
+                if (reward != null)
+                {
+                    var session = service.Current;
+                    var point = new SavePoint("story", "a");
+                    reward.text = session != null && session.Image.Blocks.ContainsKey(ScoreProgress.Coins.Key(point))
+                        ? "Coins " + session.Read(point, ScoreProgress.Coins) + "    Grants " + session.Read(point, ScoreProgress.Grants)
+                        : "";
+                }
             }
             finally { busy = false; }
         }
@@ -284,6 +299,7 @@ namespace GameClient
             if (point == null || session == null || !game.IsLocal) { return "Temporary game. Retry save."; }
             if (pendingPosition != null || pendingId.HasValue) { return "Retry pending save first"; }
             if (retryPoint != null && point.Prefix != retryPoint.Prefix) { return "Retry or discard the failed save"; }
+            if (!game.CanCaptureLocal) { requested |= automatic; return "Not ready"; }
             long sessionGeneration = game.LocalGeneration;
             long revision = game.LocalRevision;
             SaveChange change;
@@ -384,7 +400,7 @@ namespace GameClient
                 }
             }
             // Never ask the player to discard progress until the target can actually be restored.
-            bool installed = false;
+            bool transferred = false;
             try
             {
                 if (confirmLeave && (Dirty || retryPoint != null || pendingPosition != null || pendingId.HasValue))
@@ -400,11 +416,12 @@ namespace GameClient
                     if (!await candidate.IsCurrentAsync()) { return "Session changed"; }
                 }
                 if (this == null || service.Current != session || !candidate.IsCurrent ||
-                    sessionGeneration != game.LocalGeneration || revision != game.LocalRevision ||
-                    !game.ReplaceLocal(local)) { return "Session changed"; }
-                installed = true;
+                    sessionGeneration != game.LocalGeneration || revision != game.LocalRevision) { return "Session changed"; }
+                transferred = true;
+                transferred = game.ReplaceLocal(local);
+                if (!transferred) { return "Session changed"; }
             }
-            finally { if (!installed) { local.Dispose(); } }
+            finally { if (!transferred) { local.Dispose(); } }
             generation = game.LocalGeneration;
             savedRevision = 0;
             slot = session.SelectSlot(point.Slot);

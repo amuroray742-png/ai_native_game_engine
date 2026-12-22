@@ -38,10 +38,7 @@ def init_basic(root):
     changes = Changes(root)
     changes.json("Config/schema.json", dict(schemaVersion=1, namespace="ScoreSettings", tables=[table]), new=True)
     changes.json("Config/settings.json", [dict(id="default", **scene["configuration"])], new=True)
-    project = Path("Rules/Game.Rules.csproj")
-    data = (root / project).read_bytes()
-    ref = b'    <ProjectReference Include="../Framework/src/AiNative.Config/AiNative.Config.csproj" />\n'
-    changes.write(project, data.replace(b"  </ItemGroup>", ref + b"  </ItemGroup>", 1))
+
     def prepare():
         subprocess.run([sys.executable, ENGINE / 'scripts/game.py', 'prepare'], cwd=root,
                        stdout=sys.stderr, check=True)
@@ -95,7 +92,7 @@ def stage_code(changes, code, generated):
     changes.write(code, generated.read_bytes())
 
 
-def execute(root, args):
+def execute(root, args, *, after_build=None):
     if not args:
         raise ValueError("config: init/list/describe/template/validate/get/build/diff/patch/export")
     grid = root == ENGINE
@@ -148,7 +145,7 @@ def execute(root, args):
                     if server_scene != data:
                         raise ValueError("Inconsistent client and server scenarios.")
                     changes.json(server_out / "game.scenario.json", server_scene)
-            changes.apply()
+            changes.apply(after_write=after_build)
             return report
     if args[0] == 'diff' and '--out' not in args:
         args = [*args, '--out', out]
@@ -161,13 +158,13 @@ def execute(root, args):
     return result
 
 
-def main(root, args):
+def main(root, args, *, after_build=None):
     try:
         if args == ["init"]:
             report = execute(root, args)
         else:
             with exclusive(root / 'artifacts/config.lock'):
-                report = execute(root, args)
+                report = execute(root, args, after_build=after_build)
         print(json.dumps(report, ensure_ascii=False))
     except (OSError, KeyError, IndexError, ValueError, RuntimeError, StopIteration, subprocess.SubprocessError) as error:
         print(json.dumps(dict(ok=False, code="ConfigCommand", message=str(error))))

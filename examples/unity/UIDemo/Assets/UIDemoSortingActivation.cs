@@ -1,3 +1,4 @@
+#if AINATIVE_ACCEPTANCE
 using AiNative.UnityCore.UI;
 using UnityEngine;
 
@@ -16,3 +17,4 @@ namespace AiNative.UIDemo
         }
     }
 }
+#endif

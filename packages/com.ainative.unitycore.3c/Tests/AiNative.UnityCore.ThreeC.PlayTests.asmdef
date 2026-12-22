@@ -1,0 +1,5 @@
+{
+  "name": "AiNative.UnityCore.ThreeC.PlayTests",
+  "references": ["AiNative.UnityCore", "AiNative.UnityCore.TestSupport", "AiNative.UnityCore.ThreeC", "UniTask"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

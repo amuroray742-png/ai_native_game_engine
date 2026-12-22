@@ -2,7 +2,7 @@
 
 本文件是当前契约，验证状态单列在[v2 验收索引](v2-acceptance.md)。v1 文档及材料仅保留历史证据，执行入口统一 v2，不静默迁移。
 
-GridGame 单机由 PlayHost 推进，联机由 GameWorker 的房间线程装配游戏、执行输入和推进 Tick。Gateway、Auth、Lobby 分别负责接入、身份和目录，远程客户端按权威观察恢复画面。公开与服务间连接使用独立版本的 Protobuf v2，CLI、场景、快照和回放仍按本文 JSON 文件契约读写。[服务器架构](server-architecture.md) · [线协议](server-protocol.md) · [验收总索引](acceptance-index.md)
+GridGame 和 PhysicsSandbox 单机由各自宿主通过 PlayHost 推进，联机由 GameWorker 的房间线程装配游戏、执行输入和推进 Tick。Gateway、Auth、Lobby 分别负责接入、身份和目录，远程客户端按权威观察恢复画面。公开与服务间连接使用独立版本的 Protobuf v2，CLI、场景、快照和回放仍按本文 JSON 文件契约读写。[服务器架构](server-architecture.md) · [线协议](server-protocol.md) · [验收总索引](acceptance-index.md)
 
 ## 公共边界
 
@@ -27,7 +27,9 @@ Unity 侧的 [Assets 资源包](unitycore-assets.md) 单向依赖 UnityCore，�
 
 Unity 应用层的 [Network 包](../packages/com.ainative.unitycore.network/README.md)随 UnityCore 管理连接与请求。默认同时注册 HTTP 和 TCP，也可用 `NetworkModule.HttpOnly()` 或 `NetworkModule.TcpOnly()` 单独注册对应服务。外部 HTTP 实现可直接构造 `HttpResponse`，传入的响应头和正文由实现方交给调用方。每条 TCP 连接的 Socket 由独立的收、发线程处理，发送任务数和待写字节持续超过任一水位时告警并继续接单，默认水位分别为 256 和 4 MiB。默认单条正文上限为 8 MiB，连接可回收常用 256 字节发送缓冲；发送线程只合并已排队的小帧，单次最多 32 条、8 KiB，按实际写完整的帧结算。主线程回调借用只读接收正文，需要在回调后持有时显式复制。接收预读受条数和正文字节预算约束，完成通知与消息交付由主线程驱动。对端半关闭后，主线程先交付已接收消息，再限时写完回调提交的回复。正常关闭按完整帧的最终实际写入结果结算，主线程不等待工作线程退出；强制退出只保留当时已发布的成功前缀，其余未结算发送取消，后台仅回收资源。已取消的 DNS 解析不阻挡关闭与重启。应用消息通过独立接口交付，模拟输入仍须由宿主提交。
 
-Submit 分配连续输入序号并入队。Advance 消费调用开始时全部排队输入，按序执行，再推进一次游戏并发布结果；即使无输入也增加 Tick。输入结果携带输入序号，TickResult 携带 Tick，游戏回合只存在于 GridGame 状态。运行时禁止重入，包括 Tick 回调期间的提交、推进、观察与保存。
+`Submit` 分配连续输入序号并入队。`Advance` 消费调用开始时全部排队输入，按序执行，再推进一次游戏并发布结果。即使无输入也增加 Tick。输入结果携带输入序号，`TickResult` 携带 Tick，回合属于具体玩法状态。运行时禁止重入，包括 Tick 回调期间的提交、推进、观察与保存。
+
+[模拟队列](../src/AiNative.Core/SimulationRuntime.cs)直接保存命令。不可变值允许共享。可变对象及其引用的数据必须独占转交，调用方仍需编辑的数据由适配器在提交前转换成独立命令。球赛适配器在提交时读取 JSON 值，原文档释放或缓冲区复用不会改变待执行的输入。
 
 手动模式 ticksPerSecond=0、DeltaSeconds=0；固定频率为创建时确定的整数频率，PhysicsSandbox 为60。Core 不访问墙上时间。宿主决定何时调用 Advance，并负责采样与追赶，不在 Core 引入累积器或系统调度。
 
@@ -38,6 +40,20 @@ Submit 分配连续输入序号并入队。Advance 消费调用开始时全部�
 ExportState/StateCodec.Encode 只在健康、无待处理输入时成功。物理 Save 还要求碰撞已消费，删除后已完成下一次 Step；不会为保存自动执行输入。CaptureGameState 用于验证中有待输入的检查点，不是可恢复快照：这种检查点只有完整操作前缀才能解释，不能传给恢复入口。
 
 游戏负责观察的不可变投影；运行时不会为每 Tick 自动复制完整物理世界。快照和逐操作验证才捕获完整状态。Dispose 幂等；释放后的模拟/物理操作抛 ObjectDisposedException。恢复先验证外层和环境，再建候选、重建刚体、恢复内部状态、核对完整状态，失败释放候选；原对局由调用方保持，成功才替换并释放旧实例。
+
+### 跨宿主一致性要求
+
+- 一个运行实例只有一个推进者。固定步 Unity 宿主每个渲染帧最多补四步。暂停保留队列和已有积压，回调重入不得刷新额度。跨局替换后丢弃旧局的迟到回调。两条路径共用内部实现的进度见 [P0-04](architecture-remediation.md#p0-04-共享固定步驱动)。
+- 计算冷却等可执行条件时使用命令将要生效的目标步。显示秒数不参与规则裁决。提前预测、迟到输入和重放都须保持相同规则。对尚可修订的步，永久奖励与外部写入等到权威确认。
+- 队列中的命令、历史帧、缓存结果与外部可写对象相互隔离。所有权转移后发送方不得再写。借用只在明确的有效期内使用。模拟完整性丢失时停止推进与捕获。已经确认的结果不会因后续投递失败被撤销，联机故障分流见[命令结果与故障](server-protocol.md#命令结果与故障)。
+
+### 玩家进度与精确恢复
+
+[玩家存档](save.md)可以承载经迁移的业务进度、续玩检查点或一份 v2 快照。允许重开关卡不能被解释为恢复原局。读取嵌入的快照仍须核验游戏与配置、环境、运行时计数、时间与玩法状态的一致性。回放按起点和操作序列复验。离线比较可跨环境，但不得放过单份数据自身的矛盾。
+
+快照和回放检查点共用 [StateCodec.ReadGameState](../src/AiNative.Hosting/StateCodec.cs)。玩法状态重复保存运行时字段时，可实现 [IRuntimeStateValidator](../src/AiNative.Hosting/IGameModule.cs) 以便在离线读取阶段核对。球赛逐项核对 Tick 和随机状态，重新计算哈希也不能让矛盾数据通过。精确恢复仍会验证环境并重新导出候选。文件版本和字段不变。[球赛反例](../tests/AiNative.Tests/ArenaStateBoundaryTests.cs) · [跨环境对照](../tests/AiNative.Tests/HostingTests.cs#L215)
+
+同局试调必须关联实际实验配置，实验记录与正式玩家进度隔离。恢复流程分开报告候选局安装和续玩位置持久化。具体宿主的待验证路径见 [P0-06](architecture-remediation.md#p0-06-试调与存档) 和 [P0-07](architecture-remediation.md#p0-07-已安装对局与续玩位置)。本轮没有修改 v2 数据格式。
 
 ## Jolt 最小范围
 
@@ -131,9 +147,11 @@ SequentialPresentationQueue要求同实例连续Tick，BeginNext→检查IsActiv
 
 [Unity Play](unity-play-host.md) 与 CLI 共用 `GameRegistry.ReadScenario`。GridGame 的 `CreatePlay` 返回同一会话的强类型入口和工具协议视图。场景宿主向 `IPlaySession` 提交类型化命令并接收 `AdvanceTick` 的帧，CLI 从 `IGameModule.Create` 取得 `IHostedGame`。GridGame 的跨帧验收使用 `HostVerification.RecordSteps`，通过实际场景入口执行每个操作，在交还最后一个检查点前冻结终局状态。
 
-固定频率 Unity 会话由 `PlayHost.Pump` 独占推进。每帧最多执行四步，保留积压。暂停时保留待处理命令和积压，不累计暂停时长。每个实际步前依次用最近一次已发布的观察检查可选的 `shouldStop`、调用 `collectStepInputs`，按返回顺序把额外输入排在已有输入之后，推进成功后再调用 `stepCompleted`。停止条件命中时结束本批，所有回调均禁止重入，回调异常使本局故障。单机球赛在第 1、13、25…步前让电脑决策，并停在胜负确定的那一步。
+强类型 `PlayHost.Pump` 和 `GameSessionView` 的本地固定频率会话共用 [FixedStepDriver](../packages/com.ainative.unity/Runtime/FixedStepDriver.cs)。宿主每帧驱动一次，每次最多四步，余量留到下帧。暂停保留已有命令和积压，不累计暂停时长。手动回合仍由宿主显式推进。提交一步后先扣除其时间，再调用呈现代码。切局和关闭立即取消旧批次，外层调用返回前禁止递归推进或提交。
 
-验收模式在实际提交返回后和每个单步完成后调用 `HostTraceRecorder`，从同一会话捕获状态并核对相邻操作。单步观察回调内禁止再次推进、提交、替换或释放宿主。CLI 的主动驱动与 Unity 的被动记录使用同一检查点与回放编码。球赛的运行和验证入口见[PhysicsSandbox](../examples/unity/PhysicsSandbox/README.md#验证)。
+`PlayHost` 在每步前依次用最近的观察检查 `shouldStop`、调用 `collectStepInputs`，把额外输入按序排在已有输入之后。命中停止条件或采样回调抛错时保留未用时间，异常向上传播。输入可能部分入队、模拟推进失败或观察生成失败时将本局标为故障，须换局才能继续。成功提交后的 `stepCompleted` 或 `Present` 可以切局或关闭。呈现异常结束本批并向上传播，已提交步保持有效。`GameSessionView` 确认终局后清空余量、停止输入，故障局不得保存。单机球赛在第 1、13、25…步前让电脑决策，并停在胜负确定的那一步。
+
+验收模式在实际提交返回后和每个单步完成后调用 `HostTraceRecorder`，从同一会话捕获状态并核对相邻操作。推进中的停止判断、输入采样和输入入队阶段禁止替换或释放宿主。CLI 的主动驱动与 Unity 的被动记录使用同一检查点与回放编码。球赛的运行和验证入口见[PhysicsSandbox](../examples/unity/PhysicsSandbox/README.md#验证)。
 
 RealtimePresentationBuffer保留Previous/Current两个观察，插值由表现适配按时间设置完成。PresentationEvents独立FIFO，含输入结果和事件，不附带历史完整观察。TakeEvents只取一次，延迟回调执行前检查IsActive；Reset清空旧批次并更换generation。IsAt检查当前指定Tick及该Tick事件已取出，宿主仍负责应用完成与相机/UI刷新。不会无限保存历史画面，也不会为截图清空未来所有表现。
 

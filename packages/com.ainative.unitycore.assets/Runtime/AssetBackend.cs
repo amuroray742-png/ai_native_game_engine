@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -21,6 +22,7 @@ namespace AiNative.UnityCore.Assets
 
     internal sealed class BundleBackend : IAssetBackend
     {
+        private readonly Dictionary<AssetBundle, double> _shaderRetention = new Dictionary<AssetBundle, double>();
         private readonly string _root;
         private readonly string _apkPath;
         internal BundleBackend(string root)
@@ -89,7 +91,26 @@ namespace AiNative.UnityCore.Assets
             if (!string.Equals(digest, entry.Sha256, StringComparison.OrdinalIgnoreCase))
             { throw new AssetException("BundleHashMismatch", "Zero-CRC bundle digest differs.", bundle: entry.Name, stage: "bundle"); }
         }
-        public void Unload(AssetBundle bundle) { if (bundle != null) { bundle.Unload(true); } }
+        internal bool RetainShaderObjects(AssetBundle bundle, double untilMilliseconds)
+        {
+            if (_shaderRetention.TryGetValue(bundle, out double previous) && previous >= untilMilliseconds)
+            {
+                return false;
+            }
+            _shaderRetention[bundle] = untilMilliseconds;
+            return true;
+        }
+
+        public void Unload(AssetBundle bundle)
+        {
+            if (bundle == null)
+            {
+                return;
+            }
+            // 强退不能等待下一帧。窗口内仅卸载文件，让 Unity 在对象不再使用时回收。
+            bool retain = _shaderRetention.Remove(bundle, out double until) && AssetOwnershipTracker.Now < until;
+            bundle.Unload(unloadAllLoadedObjects: !retain);
+        }
         public async UniTask<UnityEngine.Object> LoadAsync(AssetBundle bundle, AssetEntry entry, Type type, string subAsset)
         {
             if (subAsset == null) { return await bundle.LoadAssetAsync(entry.Path, type); }

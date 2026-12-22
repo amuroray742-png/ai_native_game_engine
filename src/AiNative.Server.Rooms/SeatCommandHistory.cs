@@ -14,7 +14,7 @@ internal sealed class SeatCommandHistory
         {
             if (_digest != request.Digest)
             { return "SequenceConflict"; }
-            replay = Last with { RequestId = request.RequestId };
+            replay = Last.Replay(request.RequestId);
             return null;
         }
         if (request.RequestSequence <= Sequence)
@@ -27,6 +27,6 @@ internal sealed class SeatCommandHistory
     internal void Remember(RoomInput request, RoomCommandReply result)
     {
         _digest = request.Digest;
-        Last = result with { Events = null, Observation = null, ActorSeat = null, Status = null, EndReason = null };
+        Last = result.ReceiptOnly();
     }
 }

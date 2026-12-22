@@ -88,12 +88,23 @@ namespace AiNative.Hosting
                     ProtocolJson.UInt64(runtime.GetProperty("randomState"), "$.runtime.randomState"), module.Timing);
             }
             catch (ArgumentException error) { throw new ProtocolException("InvalidSnapshot", error.Message, "$.runtime", error); }
-            state = module.ReadState(configuration, state, saved.Processed);
+            state = ReadGameState(module, configuration, state, runtime);
             root = JsonData.WithProperty(JsonData.WithProperty(root, "configuration", configuration), "state", state);
             JsonData.Require(Digest(module, configHash, runtime, state) == ProtocolJson.Hash(root.GetProperty("stateHash"), "$.stateHash"),
                 "StateHashMismatch", "$.stateHash");
             HostEnvironment environment = HostEnvironment.Read(root.GetProperty("environment"));
             return new SnapshotData(module, configuration.Clone(), saved, state.Clone(), environment, root.Clone());
+        }
+
+        internal static JsonElement ReadGameState(IGameModule module, JsonElement configuration, JsonElement state, JsonElement runtime)
+        {
+            JsonElement normalized = module.ReadState(configuration, state, Long(runtime, "processed"));
+            if (module is IRuntimeStateValidator validator)
+            {
+                validator.ValidateRuntime(normalized, Long(runtime, "tick"),
+                    ProtocolJson.UInt64(runtime.GetProperty("randomState"), "$.runtime.randomState"));
+            }
+            return normalized;
         }
 
         /// <summary>环境匹配后创建候选会话，并重新导出状态核对。成功后将所有权交给调用方，失败时释放候选。</summary>

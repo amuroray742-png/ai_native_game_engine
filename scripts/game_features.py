@@ -1,6 +1,6 @@
 """Prepare UnityCore for every game and install optional game dependencies."""
 import hashlib
-from game_template import adapt_entry
+from game_template import adapt_entry, migrate_layers
 import json
 import re
 import subprocess
@@ -155,7 +155,8 @@ def upgrade_physics_runner(changes):
 
 def install_physics_runner(changes):
     path = "Runner/Runner.csproj"
-    xml = (changes.root / path).read_bytes()
+    pending = changes.edits.get(changes.root / path)
+    xml = pending[1] if pending else (changes.root / path).read_bytes()
     tree = ET.fromstring(xml)
     name = "AiNative.Physics.targets"
     for item in tree.iter("Import"):
@@ -184,17 +185,15 @@ def install_features(changes, features):
                 changes.write(name, content, new=True)
     if "physics" in features:
         install_physics_runner(changes)
-    if "multiplayer" in features:
-        # 旧游戏在 Runner 中直接编译这些源文件。
-        # 生成的服务器可以引用同一份文件，避免重写用户工程。
-        project = "Rules/Game.Rules.csproj"
-        if not (root / project).exists():
-            changes.write(project, (root / "Framework/templates/singleplayer" / project).read_bytes(), new=True)
+
+
+def assembly_guid(meta):
+    return "GUID:" + re.search(r"^guid: (\w+)", meta.read_text(), re.MULTILINE)[1]
 
 
 def update_play_assembly(changes, additions):
     root = changes.root
-    asm = read_json(root, ASSEMBLY)
+    asm = staged(changes, ASSEMBLY)
     refs = asm.setdefault("references", [])
     if "AiNative.Unity.Input.UI" in refs:
         refs.remove("AiNative.Unity.Input.UI")
@@ -208,8 +207,17 @@ def update_play_assembly(changes, additions):
     for name, package in assemblies.items():
         if use_guids:
             meta = root / "Framework/packages" / package / "Runtime" / (name + ".asmdef.meta")
-            name = "GUID:" + re.search(r"^guid: (\w+)", meta.read_text(), re.MULTILINE)[1]
+            name = assembly_guid(meta)
         names.append(name)
+    for feature, folder, assembly in (("multiplayer", "Multiplayer", "Game.Rooms"), ("save", "PlayerSave", "Game.PlayerSave")):
+        if feature in additions:
+            if use_guids:
+                relative = f"Unity/Assets/{folder}/{assembly}.asmdef.meta"
+                meta = root / relative
+                if not meta.is_file():
+                    meta = root / "Framework/templates/features" / feature / relative
+                assembly = assembly_guid(meta)
+            names.append(assembly)
     if "multiplayer" in additions or (root / "Unity/Assets/Game/GameApplication.cs").exists() or "save" in additions:
         # UniTask 的运行时 .asmdef GUID 由包版本锁定。
         names.append("GUID:f51ebe6a0ceec4240a699833d6309b23" if use_guids else "UniTask")
@@ -223,49 +231,157 @@ def update_play_assembly(changes, additions):
     if asm != read_json(root, ASSEMBLY):
         changes.json(ASSEMBLY, asm)
 
+def migrate_room_probe(changes, templates):
+    folder = "Unity/Assets/Multiplayer/"
+    old = folder + "RoomUiSmoke.cs"
+    source = templates / "features/multiplayer"
+    if (changes.root / old).exists():
+        data = (changes.root / old).read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(data).hexdigest() != "746716834a3b2892c9bfc465dc3318620aa6afde914380916aead52fd75c1e62":
+            raise ValueError(f"Custom {old}. Move the acceptance probe before updating.")
+        changes.remove(old)
+    for path in [source / folder / "Acceptance.meta", *sorted((source / folder / "Acceptance").iterdir())]:
+        relative = path.relative_to(source)
+        if path.name == "RoomUiSmoke.cs.meta" and (changes.root / (old + ".meta")).exists():
+            changes.write(relative, (changes.root / (old + ".meta")).read_bytes(), new=True)
+            changes.remove(old + ".meta")
+        else:
+            changes.write(relative, path.read_bytes(), new=True)
+
+
+OLD_SCORE_RECIPES = (
+    "6490c6d371480f53bf20e14901103c6fc6342cb6860b6c86d8f85a55fe2b5179",
+    "1ad7aaea7f68b49bfe91d508a7ce75b48583518767c0f850e83e52ab1df23910",
+)
+
+
+def migrate_save_scripts(changes, *, current_entry):
+    """Keep the menu, navigation and score recipe at the same save API version."""
+    root = changes.root
+    base = root / "Framework/templates/features/save"
+    folder = "Unity/Assets/PlayerSave/"
+    menu = folder + "PlayerSaveMenu.cs"
+    if not (root / menu).is_file():
+        return
+
+    prior = hashlib.sha256((root / menu).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    if current_entry:
+        # An installed, already decoupled menu can be game-owned.
+        if prior != "adb00459dce2eaea15a9c3515b3cf31ff3e62e7d77f9edfaa7aa97d07e0350aa":
+            recipe = root / folder / "Editor/ScoreRecipe.cs"
+            if recipe.is_file() and hashlib.sha256(recipe.read_bytes().replace(b"\r\n", b"\n")).hexdigest() in OLD_SCORE_RECIPES:
+                raise ValueError(f"Custom {menu} with an obsolete ScoreRecipe. Migrate the save scripts together.")
+            return
+    elif prior not in ("854035c739508d281f8fdcb4a770cb86486a46c3d8cea0fbff729b9671228b9a",
+                        "873062538ef30b645637858d0aac0b1e73578d89ebd81d56c84626e3318ef415",
+                        "b0784e5186e57ba6bd61438fb3945a9df793fc5b8566e23767dc5f0da7e371be"):
+        raise ValueError(f"Custom {menu}. Migrate the game entry before updating.")
+
+    changes.write(menu, (base / menu).read_bytes())
+    migrate_save_companions(changes, base, folder)
+
+
+def migrate_save_companions(changes, base, folder):
+    root = changes.root
+    for script, known in (
+        ("PlayerSaveNavigation.cs", ("7fb0f1fe7b2ad666ccfc78067900fd395eba048ccf3f06346cef3391a91e3212",)),
+        ("ScoreProgress.cs", ("e58a2b5a41343843505344d947cff7c57910cea38ac2503e0344bc7a93b126c7",
+                              "99792674f54502eab8867c6d09189a89bfaf3d6d7c965f49231c6e76abb45316")),
+        ("Editor/ScoreRecipe.cs", OLD_SCORE_RECIPES + (
+            "02a71c6695d7dece46dd40033a1e21fd6201c078212bf2c5f79557034bbdad75",)),
+        ("Editor/RegisterScoreTools.cs", ("ccce6c06749c628e1d8938016bbe9c088a9eae0e4319b48cc1e8713a2c69fb28",)),
+    ):
+        path = folder + script
+        source = (base / path).read_bytes()
+        if script == "PlayerSaveNavigation.cs" and not (root / path).exists():
+            changes.write(path, source, new=True)
+            changes.write(path + ".meta", (base / (path + ".meta")).read_bytes(), new=True)
+            continue
+        current = (root / path).read_bytes().replace(b"\r\n", b"\n") if (root / path).is_file() else None
+        if current == source.replace(b"\r\n", b"\n"):
+            continue
+        if current is None or hashlib.sha256(current).hexdigest() not in known:
+            raise ValueError(f"Custom or missing {path}. Review save scripts before upgrading.")
+        changes.write(path, source)
+
+
 def stage_entry(changes):
     """Upgrade the known room bootstrap only on explicit upgrade or feature install."""
     root = changes.root
     templates = root / "Framework/templates"
-    challenge = "Unity/Assets/Game/ChallengeScreen.cs"
-    if (root / challenge).is_file():
-        data = (root / challenge).read_bytes().replace(b"\r\n", b"\n")
-        expected = (templates / "challenge/ChallengeScreen.cs").read_bytes()
-        if hashlib.sha256(data).hexdigest() == "54f90a14f83d5ec86e5ebdd29216d3791c7008bc79625dbc1b69ae9e52c12e39":
-            changes.write(challenge, expected)
-        elif data != expected.replace(b"\r\n", b"\n") and b"ConfigureLocal(" not in data:
-            raise ValueError("Custom ChallengeScreen must configure local games in ConfigureLocal before upgrade.")
     entry = "Unity/Assets/Game/GameApplication.cs"
-    room = "Unity/Assets/Multiplayer/RoomApplication.cs"
-    if not (templates / "singleplayer" / entry).is_file():
+    source = templates / "singleplayer" / entry
+    if not source.is_file():
         return
+
+    migrate_layers(changes)
+
+    def digest(path):
+        return hashlib.sha256((root / path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
     if (root / entry).exists():
-        if (root / entry).read_bytes().replace(b"\r\n", b"\n") != (templates / "singleplayer" / entry).read_bytes().replace(b"\r\n", b"\n"):
+        if (root / entry).read_bytes().replace(b"\r\n", b"\n") == source.read_bytes().replace(b"\r\n", b"\n"):
+            migrate_save_scripts(changes, current_entry=True)
+            return
+        if digest(entry) != "b9f4e246c0ab95f65e60476485d2095005d2d5af6c3bd0f4d2f3808bab753f63":
             raise ValueError(f"Custom {entry}. Compare with Framework/templates/singleplayer/{entry} before migrating.")
-        return
-    if not (root / entry).exists():
-        # 只升级仍与初版模板一致的文件，保留游戏已编写的 UI 与测试。
-        originals = {
-            "Unity/Assets/Game/ScoreScreen.cs": "9ba09744897a9ce2b2fa8035e2d601ff6ee421e0309a3f7c80ba107ace0b0015",
-            "Unity/Assets/Tests/ScorePlayTests.cs": "072c39b7070823a220abf453a4e20aa4c38584d7cc5971f8ffe84f6da251b1ba",
-        }
-        for path, original_hash in originals.items():
-            if (root / path).is_file():
-                original = (root / path).read_bytes().replace(b"\r\n", b"\n")
-                if hashlib.sha256(original).hexdigest() == original_hash:
-                    changes.write(path, (root / "Framework/templates/singleplayer" / path).read_bytes())
-        screen = root / "Unity/Assets/Game/ScoreScreen.cs"
-        if screen.exists() and screen not in changes.edits and b"PlaySceneHost" in screen.read_bytes():
-            raise ValueError(f"Custom {screen}. Migrate to GameSessionView to keep your changes.")
-    if (root / room).exists():
-        data = (root / room).read_bytes().replace(b"\r\n", b"\n")
-        if hashlib.sha256(data).hexdigest() != "d314b2e56b73b2bbfa2633a9a572d7a47172ff283bcc334fd00bdfa6f659986a":
-            raise ValueError(f"Custom {room}. Preserve the menu and migrate Core startup before adding GameApplication.")
-        changes.write(room, (templates / "features/multiplayer" / room).read_bytes())
-        asm = "Unity/Assets/Multiplayer/Game.Rooms.asmdef"
+        changes.write(entry, source.read_bytes())
+    else:
+        for suffix in ("", ".meta"):
+            changes.write(entry + suffix, (templates / "singleplayer" / (entry + suffix)).read_bytes(), new=True)
+
+    # 旧视图依赖 Opening 事件。只有已知的模板可自动改为显式启动。
+    screens = {
+        "ScoreScreen": ("9ba09744897a9ce2b2fa8035e2d601ff6ee421e0309a3f7c80ba107ace0b0015",
+                        "0c1de83fd29a3117205d3b411dab8128ef3429cb6cbf0a916b2a021034dd1af7"),
+        "ChallengeScreen": ("54f90a14f83d5ec86e5ebdd29216d3791c7008bc79625dbc1b69ae9e52c12e39",
+                            "7a5afce8b7fbff6489ffe010ebd611079d5e86a384ac194a20f0b9398b75c850"),
+    }
+    for name, known in screens.items():
+        path = f"Unity/Assets/Game/{name}.cs"
+        if not (root / path).is_file():
+            continue
+        current = templates / ("challenge/ChallengeScreen.cs" if name == "ChallengeScreen" else "singleplayer/" + path)
+        if digest(path) in known:
+            changes.write(path, current.read_bytes())
+        elif b"GameApplication.Open(" not in (root / path).read_bytes():
+            raise ValueError(f"Custom {path}. Bind the scene to GameApplication.Open before migrating.")
+    test = "Unity/Assets/Tests/ScorePlayTests.cs"
+    if (root / test).is_file() and digest(test) == "072c39b7070823a220abf453a4e20aa4c38584d7cc5971f8ffe84f6da251b1ba":
+        changes.write(test, (templates / "singleplayer" / test).read_bytes())
+
+    # 反转可选程序集引用，连同入口在同一个 Changes 中发布。
+    features = set()
+    for feature, folder, script, assembly, suffix in (
+        ("multiplayer", "Multiplayer", "RoomApplication", "Game.Rooms", "Rooms"),
+        ("save", "PlayerSave", "PlayerSaveMenu", "Game.PlayerSave", "Save"),
+    ):
+        path = f"Unity/Assets/{folder}/{script}.cs"
+        if not (root / path).exists():
+            continue
+        base = templates / "features" / feature
+        if feature == "save":
+            migrate_save_scripts(changes, current_entry=False)
+        else:
+            if digest(path) not in ("d314b2e56b73b2bbfa2633a9a572d7a47172ff283bcc334fd00bdfa6f659986a",
+                                    "265622e029d24a975c6b8142ba74be474ac4177419c6a5046036f0034489e5a3"):
+                raise ValueError(f"Custom {path}. Migrate the game entry before updating.")
+            changes.write(path, (base / path).read_bytes())
+        for ext in (".cs", ".cs.meta"):
+            target = "Unity/Assets/Game/GameApplication." + suffix + ext
+            changes.write(target, (base / target).read_bytes(), new=True)
+        asm = f"Unity/Assets/{folder}/{assembly}.asmdef"
         settings = read_json(root, asm)
-        if "Game.Play" not in settings["references"]:
-            settings["references"].append("Game.Play")
-            changes.json(asm, settings)
-    for suffix in ("", ".meta"):
-        changes.write(entry + suffix, (templates / "singleplayer" / (entry + suffix)).read_bytes(), new=True)
+        remove = {"Game.Play"}
+        play_meta = root / (ASSEMBLY + ".meta")
+        if play_meta.exists():
+            remove.add(assembly_guid(play_meta))
+        if feature == "multiplayer":
+            remove.add("AiNative.Unity.Multiplayer.Acceptance")
+            remove.add(assembly_guid(root / "Framework/packages/com.ainative.unity.multiplayer/Acceptance/AiNative.Unity.Multiplayer.Acceptance.asmdef.meta"))
+            migrate_room_probe(changes, templates)
+        settings["references"] = [ref for ref in settings["references"] if ref not in remove]
+        changes.json(asm, settings)
+        features.add(feature)
+    if features:
+        update_play_assembly(changes, features)

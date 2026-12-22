@@ -22,6 +22,57 @@ public sealed class GridRoomCommandTests
     private readonly GridRoomFixture _match = new();
 
     [Fact]
+    public void ReceiptCannotBeConstructedOrRewrittenWithContradictoryFlags()
+    {
+        var type = typeof(RoomCommandReply);
+        Assert.Empty(type.GetConstructors());
+        Assert.All(type.GetProperties(), property => Assert.False(property.SetMethod is { IsPublic: true }, property.Name));
+    }
+
+    [Fact]
+    public void SettlementRejectsContradictoryRuleResultsAndSuccessAsRejection()
+    {
+        var request = _match.Request(_match.A, 1, 0, MoveRight);
+        Assert.Throws<ArgumentException>(() => RoomCommandReply.Rejected(request, "Ok", consumed: false, tick: null, revision: 0));
+        Assert.Throws<ArgumentException>(() => RoomCommandReply.Settled(request, inputSequence: 1, tick: 1,
+            accepted: true, ruleError: "Blocked", revision: 3));
+        Assert.Throws<ArgumentException>(() => RoomCommandReply.Settled(request, inputSequence: 1, tick: 1,
+            accepted: false, ruleError: null, revision: 3));
+        Assert.Throws<ArgumentException>(() => RoomCommandReply.Settled(request, inputSequence: 1, tick: 1,
+            accepted: false, ruleError: " ", revision: 3));
+        Assert.Throws<ArgumentException>(() => RoomCommandReply.Realtime(request, inputSequence: null, tick: 1,
+            error: "Ok", revision: 3));
+    }
+
+    [Fact]
+    public void TurnReceiptOwnsAnAllOrNothingFrameAndReplayCannotRebroadcastIt()
+    {
+        var request = _match.Request(_match.A, 1, 0, MoveRight);
+        RoomCommandReply Make(ByteString events, ByteString observation, string? outcome) =>
+            RoomCommandReply.Turn(request, inputSequence: 1, tick: 1, ruleError: null, revision: 4,
+                events: events, observation: observation, actorSeat: 0, endReason: outcome);
+        Assert.Throws<ArgumentNullException>(() => Make(null!, ByteString.Empty, null));
+        Assert.Throws<ArgumentNullException>(() => Make(ByteString.Empty, null!, null));
+        Assert.Throws<ArgumentException>(() => Make(ByteString.Empty, ByteString.Empty, " "));
+        Assert.Throws<ArgumentException>(() => Make(ByteString.Empty, ByteString.Empty, "RoomLost"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RoomCommandReply.Turn(request, inputSequence: 1,
+            tick: 1, ruleError: null, revision: 4, events: ByteString.Empty, observation: ByteString.Empty,
+            actorSeat: 2, endReason: null));
+        var result = Make(ByteString.Empty, ByteString.Empty, "GameWon");
+        Assert.Equal("Finished", result.Status);
+        var copy = result.Replay("retry");
+        Assert.True(copy.Consumed);
+        Assert.True(copy.Accepted);
+        Assert.Equal("retry", copy.RequestId);
+        Assert.Null(copy.Events);
+        Assert.Null(copy.Observation);
+        Assert.Null(copy.ActorSeat);
+        Assert.Null(copy.Status);
+        Assert.Null(copy.EndReason);
+        Assert.NotNull(result.Observation);
+    }
+
+    [Fact]
     public async Task WireMoveAndAttackAdvanceOnceAndReturnAuthoritativeEvents()
     {
         await using var room = new GridGameRoom(_match.Route, ScenarioConfiguration, CreateHost);

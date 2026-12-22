@@ -33,6 +33,7 @@ namespace AiNative.Unity.Localization
             if (Changed == null) { return; }
             foreach (Action callback in Changed.GetInvocationList())
             {
+                if (_disposed) { break; }
                 try { callback(); }
                 catch (Exception error) { Debug.LogException(error); }
             }

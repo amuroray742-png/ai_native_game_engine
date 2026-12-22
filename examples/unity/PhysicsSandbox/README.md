@@ -1,6 +1,6 @@
 # PhysicsSandbox
 
-桌面主菜单提供单机四人球赛和 2–4 人联机球赛。手机主菜单直接提供联机入口。Editor 入口是 `Assets/Scenes/PhysicsSandbox.unity`，使用 Unity 6000.3.23f1、URP 17.3.0。
+桌面主菜单提供单机四人球赛和 2–4 人联机球赛。手机主菜单直接提供联机入口。Editor 入口是 `Assets/Scenes/PhysicsSandbox.unity`，使用 Unity 6000.3.31f1、URP 17.3.0。
 
 ## 运行
 
@@ -17,6 +17,12 @@ unity run examples/unity/PhysicsSandbox -- -executeMethod AiNative.Examples.Phys
 单机和联机共用[输入配置](../../../docs/input.md#球赛接入)。手柄默认用左摇杆移动、南侧按键跳跃。选中可提交的 UI 控件时，该键优先确认。修改默认绑定后重跑 `prepare`，再进入 Play。
 
 修改界面或刚体预制体后，在 Editor 选择 **PhysicsSandbox / Build and deploy presentation content** 重新构建。
+
+## 跳跃与存档
+
+跳跃按输入实际生效的步数判定。本地使用下一步，联机使用预留的目标步。第 1 步跳跃后最早可在第 301 步再次跳跃。电脑只在决策步做选择，冷却结束不强制起跳。按钮状态随预测和新快照更新。
+
+本地 `SaveMatchAsync` 遇到未消费跳跃、待执行命令或积压整步会返回 `Busy`。Editor 试调中不能写入普通进度，结束记录仍保留实验标记。需要保存时，先在试调中恢复原正式检查点并结束记录，或重新正式开局。恢复前要先处理待采样的跳跃。`AINATIVE_ACCEPTANCE` 使用单独的 `physics-sandbox-acceptance` 档案目录和 `PhysicsSandbox.Acceptance` 偏好。详见[球赛存档](../../../docs/save.md#09-球赛与挑战模板)。
 
 ## 单机球赛存档
 

@@ -60,7 +60,7 @@ python3 scripts/test_input_config.py -v
 
 | 使用方式 | 入口 |
 | --- | --- |
-| 游戏自行管理 | [DeviceInput](../packages/com.ainative.unitycore.input/Runtime/DeviceInput.cs) 按有效配置和生成的动作清单创建。每次更新先处理 UI，再调用 Sample，结束时 Dispose。ExportActions 导出当前物理映射用于检查。 |
+| 游戏自行管理 | [DeviceInput](../packages/com.ainative.unitycore.input/Runtime/DeviceInput.cs) 按有效配置和生成的动作清单创建。每次更新先处理 UI，再调用 Sample，结束时 Dispose。`Now` 仅读取上次采样值，初始为 0。需要当前实时时间的宿主在输入边界调用 `SampleTime()`，时钟回退时沿用较大值。ExportActions 导出当前物理映射用于检查。 |
 | UI 与虚拟控件 | [InputUiBridge](../packages/com.ainative.unitycore.input.ui/Runtime/InputUiBridge.cs) 接收尚未安装输入模块的 EventSystem，按下时用 uGUI 射线确定归属。虚拟按钮和摇杆分别按逻辑名 Bind。窗口持有 Block 返回的令牌，文本框焦点变化调用 TextFocus。 |
 | UnityCore 生命周期 | 注册 [InputModule](../packages/com.ainative.unitycore.input/Runtime/UnityCore/InputModule.cs)，用工厂为每次启动创建独立的 DeviceInput。业务装配时通过 IPlayerInput 获取设备实例。 |
 
@@ -88,7 +88,7 @@ python3 scripts/test_input_config.py -v
 
 运行[球赛准备步骤](../examples/unity/PhysicsSandbox/README.md#运行)。准备脚本从 [Input 源目录](../examples/config/PhysicsSandbox/Input) 生成动作代码、Resources 下的输入表与客户端 DLL。输入版本独立于模拟环境和网络协议。
 
-- [GameInput](../packages/com.ainative.unitycore.input.ui/Runtime/GameInput.cs) 随应用创建和释放。玩家偏好按游戏隔离。输入表缺失会终止装配，损坏的偏好保留原记录并回到默认绑定。
+- [GameInput](../packages/com.ainative.unitycore.input.ui/Runtime/GameInput.cs) 随应用创建和释放。省略 `profileId` 时沿用本机游戏偏好键。要隔离档案，构造时传入稳定的非空档案 ID，切换前释放旧实例。释放立即停用 UI 输入模块并清除保存委托。在同一 EventSystem 重建前等到下一帧，让 Unity 完成销毁。已释放实例拒绝编辑和保存。输入表缺失会终止装配，损坏的偏好保留原记录并回到默认绑定。
 - [SandboxFrontend](../examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontend.cs) 在 UI 之后采样。移动由触控、键盘或手柄合并，再按球赛规则量化。一次采样中的多次跳跃合成一个请求。单机按实际步数、联机按同局权威快照的前进量推进缓存，继续沿用原有目标步、补发与重连流程。
 - 退出确认屏蔽玩法。提交给已选 UI 控件的同键操作不能触发跳跃。随机操作期间由助手独占移动和跳跃，停止或返回菜单时撤销控制。失焦时清理捕获和持续输入。
 - [SandboxFrontPresenter](../examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs) 为主菜单、移动摇杆、跳跃、退出和确认按钮分配稳定标识，测试无需依赖界面文字。

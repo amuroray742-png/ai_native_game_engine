@@ -1,0 +1,468 @@
+{
+  "startUnixMs": 1797856342577,
+  "elapsedMs": 3600269,
+  "writtenBytes": 21957127964,
+  "maxSampleGapMs": 1095,
+  "overall": {
+    "all": {
+      "samples": 73300,
+      "p50Ms": 28.4069,
+      "p95Ms": 42.6317,
+      "p99Ms": 43.8931,
+      "maxMs": 63.7835,
+      "over250Ms": 0
+    },
+    "maintenance": {
+      "samples": 7330,
+      "p50Ms": 42.6235,
+      "p95Ms": 44.3297,
+      "p99Ms": 45.2572,
+      "maxMs": 63.7835,
+      "over250Ms": 0
+    },
+    "ordinary": {
+      "samples": 65970,
+      "p50Ms": 28.3282,
+      "p95Ms": 29.539,
+      "p99Ms": 30.1118,
+      "maxMs": 57.834,
+      "over250Ms": 0
+    },
+    "memorySamples": 3582,
+    "managedBytes": {
+      "min": 52695040,
+      "median": 54689792.0,
+      "p95": 71204864,
+      "max": 89509888
+    },
+    "heapBytes": {
+      "min": 55033856,
+      "median": 57360384.0,
+      "p95": 75137024,
+      "max": 105250816
+    },
+    "unityBytes": {
+      "min": 47930023,
+      "median": 47930055.0,
+      "p95": 47930055,
+      "max": 47930055
+    },
+    "rssBytes": {
+      "min": 179240960,
+      "median": 190070784.0,
+      "p95": 207519744,
+      "max": 216383488
+    },
+    "footprintBytes": {
+      "min": 121930760,
+      "median": 132891656.0,
+      "p95": 150324232,
+      "max": 204162032
+    }
+  },
+  "tenMinuteWindows": [
+    {
+      "all": {
+        "samples": 12239,
+        "p50Ms": 28.4625,
+        "p95Ms": 42.6981,
+        "p99Ms": 44.0865,
+        "maxMs": 61.2743,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 1223,
+        "p50Ms": 42.6847,
+        "p95Ms": 44.5728,
+        "p99Ms": 45.6964,
+        "maxMs": 61.2743,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 11016,
+        "p50Ms": 28.3863,
+        "p95Ms": 29.6404,
+        "p99Ms": 30.2458,
+        "maxMs": 50.7825,
+        "over250Ms": 0
+      },
+      "memorySamples": 598,
+      "managedBytes": {
+        "min": 53571584,
+        "median": 54689792,
+        "p95": 71192576,
+        "max": 89448448
+      },
+      "heapBytes": {
+        "min": 55033856,
+        "median": 58818560,
+        "p95": 77430784,
+        "max": 105250816
+      },
+      "unityBytes": {
+        "min": 47930023,
+        "median": 47930055,
+        "p95": 47930055,
+        "max": 47930055
+      },
+      "rssBytes": {
+        "min": 179240960,
+        "median": 188858368.0,
+        "p95": 206831616,
+        "max": 216383488
+      },
+      "footprintBytes": {
+        "min": 121930760,
+        "median": 132580360.0,
+        "p95": 150602760,
+        "max": 204162032
+      }
+    },
+    {
+      "all": {
+        "samples": 12242,
+        "p50Ms": 28.4065,
+        "p95Ms": 42.6259,
+        "p99Ms": 43.8329,
+        "maxMs": 62.3893,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 1225,
+        "p50Ms": 42.624,
+        "p95Ms": 44.3101,
+        "p99Ms": 45.2555,
+        "maxMs": 62.3893,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 11017,
+        "p50Ms": 28.3251,
+        "p95Ms": 29.5326,
+        "p99Ms": 30.0778,
+        "maxMs": 45.7618,
+        "over250Ms": 0
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 53592064,
+        "median": 54693888.0,
+        "p95": 71241728,
+        "max": 73576448
+      },
+      "heapBytes": {
+        "min": 55050240,
+        "median": 57802752.0,
+        "p95": 76464128,
+        "max": 103481344
+      },
+      "unityBytes": {
+        "min": 47930055,
+        "median": 47930055.0,
+        "p95": 47930055,
+        "max": 47930055
+      },
+      "rssBytes": {
+        "min": 180158464,
+        "median": 189775872,
+        "p95": 207192064,
+        "max": 214466560
+      },
+      "footprintBytes": {
+        "min": 122897416,
+        "median": 132514824,
+        "p95": 149931016,
+        "max": 157172744
+      }
+    },
+    {
+      "all": {
+        "samples": 12195,
+        "p50Ms": 28.3942,
+        "p95Ms": 42.6215,
+        "p99Ms": 43.8822,
+        "maxMs": 57.834,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 1219,
+        "p50Ms": 42.6152,
+        "p95Ms": 44.2312,
+        "p99Ms": 45.1683,
+        "maxMs": 57.0197,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 10976,
+        "p50Ms": 28.3179,
+        "p95Ms": 29.4919,
+        "p99Ms": 30.0293,
+        "maxMs": 57.834,
+        "over250Ms": 0
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 53587968,
+        "median": 54685696,
+        "p95": 71213056,
+        "max": 72859648
+      },
+      "heapBytes": {
+        "min": 55361536,
+        "median": 57180160,
+        "p95": 74940416,
+        "max": 93339648
+      },
+      "unityBytes": {
+        "min": 47930055,
+        "median": 47930055,
+        "p95": 47930055,
+        "max": 47930055
+      },
+      "rssBytes": {
+        "min": 180273152,
+        "median": 190316544,
+        "p95": 208011264,
+        "max": 213499904
+      },
+      "footprintBytes": {
+        "min": 122979336,
+        "median": 133039112,
+        "p95": 150750216,
+        "max": 156238856
+      }
+    },
+    {
+      "all": {
+        "samples": 12205,
+        "p50Ms": 28.4058,
+        "p95Ms": 42.6207,
+        "p99Ms": 43.8055,
+        "maxMs": 47.8541,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 1221,
+        "p50Ms": 42.6175,
+        "p95Ms": 44.2522,
+        "p99Ms": 45.0619,
+        "maxMs": 47.8541,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 10984,
+        "p50Ms": 28.3221,
+        "p95Ms": 29.5172,
+        "p99Ms": 30.1227,
+        "maxMs": 46.9472,
+        "over250Ms": 0
+      },
+      "memorySamples": 596,
+      "managedBytes": {
+        "min": 53432320,
+        "median": 54693888,
+        "p95": 71278592,
+        "max": 89509888
+      },
+      "heapBytes": {
+        "min": 55279616,
+        "median": 57262080,
+        "p95": 75137024,
+        "max": 98369536
+      },
+      "unityBytes": {
+        "min": 47930055,
+        "median": 47930055,
+        "p95": 47930055,
+        "max": 47930055
+      },
+      "rssBytes": {
+        "min": 179961856,
+        "median": 190267392.0,
+        "p95": 207831040,
+        "max": 213254144
+      },
+      "footprintBytes": {
+        "min": 122668040,
+        "median": 132989960.0,
+        "p95": 150553608,
+        "max": 155960328
+      }
+    },
+    {
+      "all": {
+        "samples": 12201,
+        "p50Ms": 28.3922,
+        "p95Ms": 42.6052,
+        "p99Ms": 43.9032,
+        "maxMs": 49.6061,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 1220,
+        "p50Ms": 42.5992,
+        "p95Ms": 44.2928,
+        "p99Ms": 45.0086,
+        "maxMs": 49.6061,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 10981,
+        "p50Ms": 28.3166,
+        "p95Ms": 29.5351,
+        "p99Ms": 30.1058,
+        "maxMs": 48.3352,
+        "over250Ms": 0
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 53596160,
+        "median": 54689792,
+        "p95": 71081984,
+        "max": 89403392
+      },
+      "heapBytes": {
+        "min": 55443456,
+        "median": 57278464,
+        "p95": 74711040,
+        "max": 98287616
+      },
+      "unityBytes": {
+        "min": 47930055,
+        "median": 47930055,
+        "p95": 47930055,
+        "max": 47930055
+      },
+      "rssBytes": {
+        "min": 179912704,
+        "median": 190169088,
+        "p95": 207126528,
+        "max": 213811200
+      },
+      "footprintBytes": {
+        "min": 122635272,
+        "median": 132891656,
+        "p95": 149783560,
+        "max": 156468232
+      }
+    },
+    {
+      "all": {
+        "samples": 12218,
+        "p50Ms": 28.3739,
+        "p95Ms": 42.608,
+        "p99Ms": 43.8925,
+        "maxMs": 63.7835,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 1222,
+        "p50Ms": 42.6067,
+        "p95Ms": 44.2846,
+        "p99Ms": 45.2572,
+        "maxMs": 63.7835,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 10996,
+        "p50Ms": 28.2995,
+        "p95Ms": 29.5073,
+        "p99Ms": 30.0808,
+        "maxMs": 46.053,
+        "over250Ms": 0
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 52695040,
+        "median": 54689792.0,
+        "p95": 71192576,
+        "max": 89157632
+      },
+      "heapBytes": {
+        "min": 55263232,
+        "median": 57163776.0,
+        "p95": 74760192,
+        "max": 98729984
+      },
+      "unityBytes": {
+        "min": 47930055,
+        "median": 47930055.0,
+        "p95": 47930055,
+        "max": 47930055
+      },
+      "rssBytes": {
+        "min": 181010432,
+        "median": 190316544,
+        "p95": 207650816,
+        "max": 214171648
+      },
+      "footprintBytes": {
+        "min": 123667464,
+        "median": 132973576,
+        "p95": 150340616,
+        "max": 156861448
+      }
+    }
+  ],
+  "build": {
+    "kind": "acceptance",
+    "target": "macos-arm64",
+    "probe": true,
+    "revision": "2b18ac892f7fb1e5c8cfaf894157df189da86ca4",
+    "product": "SaveProbe-0d4593ecc8094fdcac060945174b2a21",
+    "inputs": "8a49c61f4fb96866932a336fc86ebe3c263f486484ad2a8ed1c812ae435a837a",
+    "settings": "b1f33ccbcf2163a561e7943b4d80727479f17a5b521f5566595564533d0f3159",
+    "assembly": "e537e8ed66bc2c8325e09e307db2111dcb8d9fa38fcbd935ba8e0af835156396",
+    "executable": "2e5ff1e04f7517aabd5cf6f464f1ab710a65d65560883b40f6d80adf57e272b7",
+    "inventory": "85e34427244ad16138d5fe259a5fcd2ffe3b43a25d178d2e5fe15a5cdf3fb2f7"
+  },
+  "inputs": "69a9ff9a1b1ebc7a66dd4108004d44fb79fbc3ed10132b94aea1d7af2da43e12",
+  "pid": 17586,
+  "exit": 0,
+  "logSha256": "26235bbe72cee0f0b493973b6e18262f4ad2ca0e428e7a5c13e89af342f30085",
+  "processSha256": "ef8c604498e47256d6513ec7dc3c3dc194c5c9eab3f7b1431b7fc24efbccbd52",
+  "profileFolder": "c8a7a56c034e48eca6bd8e3f92b2eba4",
+  "commitsSha256": "21074a4016fa65a902204006082f89ffd06d34fbc44af92736328b234f1fe0f3",
+  "endCheck": {
+    "generations": [
+      {
+        "revision": 73311,
+        "id": "39479923-f294-4135-9cff-ff7834c37760",
+        "sha256": "5808BE427D6614C2600A46D25FD34E770ABB20F8800CBF8E4C4A607F0D6AFB3C"
+      },
+      {
+        "revision": 73310,
+        "id": "ab23d4e8-c88e-4b14-9233-f71f68e2bfc9",
+        "sha256": "FC3B1995A020D481ACC35FA6F891233D9F0888E593B21AA24ECB5894574F7ACF"
+      },
+      {
+        "revision": 73309,
+        "id": "1c491f9f-a5d8-4031-9953-82ccd01fb38f",
+        "sha256": "BA945DE7890047D7CC3CC33F3FB7E38CFB35B931A81A41ADC8340B89C067DEB9"
+      }
+    ],
+    "distinctBlobs": 66,
+    "objects": 90,
+    "unreferenced": 0,
+    "pointChecks": 4691200
+  },
+  "host": {
+    "chip": "Apple M4 Pro",
+    "macOS": "26.7.3",
+    "unity": "6000.3.31f1"
+  },
+  "over250": [],
+  "other": {
+    "p50Ms": 19.2731,
+    "p95Ms": 20.5945,
+    "maxMs": 42.5779,
+    "over250Ms": 0
+  },
+  "cycle": {
+    "p50Ms": 48,
+    "p95Ms": 62,
+    "maxMs": 85,
+    "over250Ms": 0
+  },
+  "collectionsPerInterval": 18.171175595847146
+}

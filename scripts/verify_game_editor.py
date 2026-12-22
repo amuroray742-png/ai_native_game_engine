@@ -2,8 +2,10 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 
 from new_game import ROOT, create
@@ -15,18 +17,39 @@ def verify(output):
     output.mkdir(parents=True, exist_ok=False)
     game = create(output / "Game", features=("physics", "multiplayer"))
     tests = game / "Unity/Assets/Tests"
-    shutil.copyfile(ROOT / "tests/scaffold/DependencyPlayTests.cs", tests / "DependencyPlayTests.cs")
+    for name in ("DependencyPlayTests.cs", "ApplicationPlayTests.cs"):
+        shutil.copyfile(ROOT / "tests/scaffold" / name, tests / name)
     path = tests / "ScorePlayTests.asmdef"
     assembly = json.loads(path.read_bytes())
-    assembly["references"].append("AiNative.UnityCore.Network")
+    assembly["references"].extend(["AiNative.UnityCore", "AiNative.UnityCore.Network"])
     assembly["precompiledReferences"].extend(["AiNative.Physics.dll", "AiNative.Physics.Jolt.dll",
                                               "AiNative.Multiplayer.Protocol.dll", "Google.Protobuf.dll"])
     path.write_bytes((json.dumps(assembly, indent=2) + "\n").encode())
-    report = output / "play.xml"
+    play(game, output / "play.xml")
+    subprocess.run([sys.executable, "Framework/scripts/game.py", "add", "save"], cwd=game, check=True)
+    if not (game / "Unity/Assets/Game/GameApplication.Save.cs").is_file():
+        raise RuntimeError("Missing save assembly entry after installation")
+    settings = game / "Unity/ProjectSettings/EditorSettings.asset"
+    original = settings.read_text(encoding="utf-8")
+    for mode, flag in (("on", 0), ("off", 1)):
+        text = original
+        for key, value in (("m_EnterPlayModeOptionsEnabled", 1), ("m_EnterPlayModeOptions", flag)):
+            text, count = re.subn(rf"(?m)^  {key}: \d+$", f"  {key}: {value}", text)
+            if count != 1:
+                raise RuntimeError(f"Missing setting {key}")
+        settings.write_text(text, encoding="utf-8")
+        play(game, output / f"save-reload-{mode}.xml")
+
+
+def play(game, report):
     subprocess.run(["unity", "test", str(game / "Unity"), "--mode", "PlayMode", "--output", str(report),
-                    "--timeout", "600"], check=True)
-    results = {case.get("name"): case.get("result") for case in ET.parse(report).iter("test-case")}
-    for test in ("ClickShowsTheScoreFromTheGameRules", "JoltCreatesAndStepsAWorld", "NetworkPackageAndPublicProtocolAreAvailable"):
+                    "--timeout", "600", "--", "-logFile", str(report.with_suffix(".log"))], check=True)
+    cases = ET.parse(report).findall(".//test-case")
+    if any(case.get("result") != "Passed" for case in cases):
+        raise RuntimeError(f"Unexpected test result: {report}")
+    results = {case.get("name"): case.get("result") for case in cases}
+    for test in ("ClickShowsTheScoreFromTheGameRules", "JoltCreatesAndStepsAWorld", "NetworkPackageAndPublicProtocolAreAvailable",
+                 "ReopeningMainKeepsOneApplicationAndOneMenu"):
         if results.get(test) != "Passed":
             raise RuntimeError(f"Missing passing result for {test}: {report}")
 

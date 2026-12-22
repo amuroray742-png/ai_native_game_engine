@@ -227,8 +227,10 @@ namespace GameClient
                 message.text = "Retry pending save first";
                 return false;
             }
-            if (!Dirty && retryPoint == null) { return true; }
-            Decision result = await Ask("Unsaved progress");
+            if (!game.LocalFaulted && !Dirty && retryPoint == null) { return true; }
+            Decision result = game.LocalFaulted
+                ? await Ask("Session failed. Discard progress?", abandonUpgrade: true)
+                : await Ask("Unsaved progress");
             if (this == null) { return false; }
             if (result == Decision.Cancel) { message.text = "Kept current game"; return false; }
             if (result == Decision.Discard)
@@ -265,7 +267,7 @@ namespace GameClient
             Run(async () =>
             {
                 long owner = game.LocalGeneration;
-                if (!game.TryPauseForLoad()) { return "Pending input"; }
+                if (!game.LocalFaulted && !game.TryPauseForLoad()) { return "Pending input"; }
                 try
                 {
                     if (await AllowLeave() && this != null && owner == game.LocalGeneration)

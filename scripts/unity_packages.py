@@ -3,20 +3,36 @@ import json
 from pathlib import Path, PureWindowsPath
 import shutil
 import os
+import sys
+import tempfile
 import uuid
+
+
+def _long_metal_path(workspace):
+    # Unity 6000.3.23f1 的两个 Mesh Pass 会在 HLSL 诊断路径达到 260 字节时断开。
+    # 按仓库最长的示例工程名和当前 URP 包缓存布局预留空间。
+    include = (workspace.resolve() / "examples/unity/LocalizationDemo/Library/PackageCache" /
+               "com.unity.render-pipelines.core@0bb36005e9ba/Editor/Lighting/ProbeVolume/VoxelizeScene.hlsl")
+    return len(os.fsencode(include)) >= 260
 
 
 def verification_workspace(output):
     # Unity 的托管着色器导入器在 Windows 上仍可能受 MAX_PATH 限制。
     # 隔离工程使用短路径，保留目录并显式记录位置。
-    if os.name == "nt":
+    workspace = output / "workspace"
+    if sys.platform == "darwin" and _long_metal_path(workspace):
+        parent = Path(os.environ.get("AINATIVE_CI_WORKSPACE") or "/private/tmp").resolve(strict=True)
+        if _long_metal_path(parent / "unity-XXXXXXXX"):
+            raise ValueError(f"Choose a shorter AINATIVE_CI_WORKSPACE for Metal shader imports: {parent}")
+        workspace = Path(tempfile.mkdtemp(prefix="unity-", dir=parent))
+    elif sys.platform == "win32":
         parent = Path(output.anchor) / "unity-verification"
         if os.environ.get("AINATIVE_CI_WORKSPACE"):
             parent = Path(os.environ["AINATIVE_CI_WORKSPACE"]).resolve(strict=True)
         workspace = parent / uuid.uuid4().hex[:12]
+        workspace.mkdir(parents=True, exist_ok=False)
     else:
-        workspace = output / "workspace"
-    workspace.mkdir(parents=True, exist_ok=False)
+        workspace.mkdir(parents=True, exist_ok=False)
     (output / "workspace.txt").write_text(str(workspace) + "\n", encoding="utf-8")
     return workspace
 

@@ -27,7 +27,7 @@ namespace AiNative.UnityCore.UI.Tests
         [UnitySetUp]
         public IEnumerator SetUp() => UniTask.ToCoroutine(async () =>
         {
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             NavigationView.Activation = null;
             NavigationSelectionProbe.SelectionChanged = null;
             _probes.Clear();
@@ -67,7 +67,7 @@ namespace AiNative.UnityCore.UI.Tests
             UnityEngine.Object.DestroyImmediate(_eventObject);
             UnityEngine.Object.DestroyImmediate(_groups);
             AssetDatabase.DeleteAsset(Folder);
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
         });
 
         private ResourceAddress CreatePrefab<T>() where T : UIView

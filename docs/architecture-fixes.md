@@ -91,7 +91,7 @@ Windows 上将 GridGame 的 `--clients macos` 换成 `--clients il2cpp`。球赛
 
 [无头工作流](../.github/workflows/build.yml)在 Windows 和 Linux 加入项目、Unity 运行时显式引用和原生清单反例检查。改动边界时同步审查 [check_architecture.py](../scripts/check_architecture.py) 中的直接依赖。
 
-[Unity 工作流](../.github/workflows/unity.yml)仅在 `main` 且仓库变量 `UNITY_CI_ENABLED=true` 时运行。执行机标签为 `self-hosted`、`Windows`、`X64`、`unity-6000.3.23f1`。需可交互的已登录图形桌面、匹配且已授权的 Editor、Windows IL2CPP 模块、Unity CLI、PowerShell 7、CMake、Ninja 和 Visual Studio C++ 工具链。执行账户需能在工作盘根目录创建短路径隔离工程。
+[Unity 工作流](../.github/workflows/unity.yml)仅在 `main` 且仓库变量 `UNITY_CI_ENABLED=true` 时运行。执行机标签为 `self-hosted`、`Windows`、`X64`、`unity-6000.3.31f1`。需可交互的已登录图形桌面、匹配且已授权的 Editor、Windows IL2CPP 模块、Unity CLI、PowerShell 7、CMake、Ninja 和 Visual Studio C++ 工具链。执行账户需能在工作盘根目录创建短路径隔离工程。
 
 - 主线相关代码推送会运行双 Domain Reload、GridGame 双网关、PhysicsSandbox 回放对照、UI、Network 和 Assets 验收。
 - 手动运行可选择 `players`，增加两款游戏的 Windows IL2CPP、截图、多人重连与预测测量。

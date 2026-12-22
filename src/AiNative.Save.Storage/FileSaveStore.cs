@@ -43,14 +43,13 @@ namespace AiNative.Save.Storage
             }
         }
 
-        private static long Estimate(ProfileImage image, ProfileImage? baseline)
+        private static long Estimate(ProfileImage image, IReadOnlyDictionary<string, string>? unchanged)
         {
             long bytes = 4096;
             foreach (var entry in image.Blocks)
             {
                 bytes += 256L + 6L * entry.Key.Length;
-                if (baseline == null || !baseline.Blocks.TryGetValue(entry.Key, out var old) ||
-                    !entry.Value.SameContent(old))
+                if (unchanged == null || !unchanged.ContainsKey(entry.Key))
                 { bytes += entry.Value.Size; }
             }
             return bytes;
@@ -219,6 +218,7 @@ namespace AiNative.Save.Storage
                 }
                 cancellation.ThrowIfCancellationRequested();
                 SaveManifest? backup = candidate.RequiresBackup ? parent : null;
+                Dictionary<string, string>? unchanged = null;
                 if (parent == null)
                 {
                     var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -241,19 +241,20 @@ namespace AiNative.Save.Storage
                         { File.Delete(Path.Combine(dir, original)); }
                     }
                 }
-                else if (!EnsureSpace(dir, Estimate(candidate, parent.Open(dir)), backup, parent))
+                else
                 {
-                    return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId);
+                    unchanged = parent.VerifyForPublish(dir, candidate);
+                    if (!EnsureSpace(dir, Estimate(candidate, unchanged), backup, parent))
+                    {
+                        return new SaveResult(SaveStatus.InsufficientSpace, candidate.CommitId);
+                    }
                 }
                 if (backup != null)
                 {
                     Backup(dir, backup, protect: true);
                 }
-                byte[] manifest = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty, (key, bytes) =>
-                {
-                    cancellation.ThrowIfCancellationRequested();
-                    WriteObject(dir, key, bytes);
-                });
+                byte[] manifest = SaveManifest.Encode(candidate, parent?.Hash ?? string.Empty,
+                    (key, bytes) => WriteObject(dir, key, bytes), unchanged, cancellation);
                 _checkpoint?.Invoke(PublishStage.BlocksWritten);
                 string hash = SaveManifest.Digest(manifest);
                 WriteObject(dir, hash, manifest);

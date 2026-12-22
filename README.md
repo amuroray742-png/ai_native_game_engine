@@ -1,6 +1,6 @@
 # AI Native 游戏框架
 
-[独立游戏跨平台接入与 Player 性能基线](docs/desktop-baseline.md)
+游戏拥有规则、场景与装配。框架提供可复现的模拟、宿主工具和可选 Unity 应用服务。[长期设计](docs/ai-native-game-engine-design.md) · [开发规范](docs/engineering-guidelines.md) · [七轮架构决策](docs/architecture-review.md) · [整改计划](docs/architecture-remediation.md)
 
 GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 模拟内核、快照、回放和无头 CLI。GridGame 支持双人联机，PhysicsSandbox 提供桌面单机球赛和 2～4 人联机球赛。掉线后可以换网关重连。公开 TCP 与服务间双向 TLS 使用 Protobuf v2，部署配置、CLI 文本、场景、快照与回放使用 JSON。[框架契约](docs/framework-v2.md) · [联机协议](docs/server-protocol.md)
 
@@ -8,14 +8,16 @@ GridGame（手动回合）与 PhysicsSandbox（60 Hz Jolt 刚体）共用纯 C# 
 
 | 我想做什么 | 从哪里开始 |
 | --- | --- |
+| 存档、读档与迁移 | [玩家存档](docs/save.md)覆盖独立项目、GridGame 和 PhysicsSandbox，具体平台范围见[回归报告](docs/save.md#12-回归与发布报告) |
+| 查询桌面性能 | [独立游戏跨平台接入与 Player 性能基线](docs/desktop-baseline.md) |
 | 翻译游戏界面或切换语言 | [本地化与 Excel 配表](docs/localization.md)覆盖 GridGame 和 PhysicsSandbox 的菜单、对局与联机界面 |
-| 在自己的仓库开发游戏 | 运行 `python scripts/game.py create ../MyGame`，按提示选择单人／多人和 Jolt 物理。打开 `MyGame/Unity` 并按 Play 即可试玩计分小游戏。需要 Git、Python 3.9+、本仓库指定的 .NET SDK 和 Unity 6000.3.23f1。[改规则、添加功能与升级](templates/singleplayer/README.md) |
+| 在自己的仓库开发游戏 | 运行 `python scripts/game.py create ../MyGame`，按提示选择单人／多人和 Jolt 物理。打开 `MyGame/Unity` 并按 Play 即可试玩计分小游戏。需要 Git、Python 3.9+、本仓库指定的 .NET SDK 和 Unity 6000.3.31f1。[改规则、添加功能与升级](templates/singleplayer/README.md) |
 | 在命令行完成并回放一局 | [运行单机示例](#运行)；Unity 操作见 [GridGame](examples/unity/GridGame/README.md) 和 [PhysicsSandbox](examples/unity/PhysicsSandbox/README.md) |
 | 在本机玩双人 GridGame | [启动六进程服务器](examples/server/GridGame/README.md)，再按[双人联机步骤](examples/unity/GridGame/README.md#双人联机)连接两个客户端 |
 | 玩 2～4 人 PhysicsSandbox 球赛 | [开服、建房和加入步骤](examples/unity/PhysicsSandbox/README.md#联机球赛) · [Android 摇杆试玩](examples/unity/PhysicsSandbox/README.md#android-球赛) |
-| 查某项能力在哪个版本和平台验过 | [验收总索引](docs/acceptance-index.md)按模块列出环境、证据和缺口。主线 `af47aed` 的 Windows、Linux 无头作业及平台比较已通过。[CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
+| 查某项能力在哪个版本和平台验过 | [验收总索引](docs/acceptance-index.md)按模块列出环境、证据和缺口。[八批整改最终验收](docs/architecture-batch-08.md)单列当前工作区与发布平台的结论。主线 `af47aed` 的 Windows、Linux 无头作业及平台比较已通过。[CI 运行](https://github.com/amuroray742-png/ai_native_game_engine/actions/runs/46610416038) |
 | 用程序操控游戏 | [交互式 JSON 会话、动作查询、随机验证与批量对局](docs/agent-play.md) |
-| 决定下一项工程工作 | [工程路线图](docs/roadmap.md)记录六进程[性能对照结果](docs/server-protocol-load-comparison.md)、优化决定和下一款多人游戏的验证目标 |
+| 决定下一项工程工作 | [工程路线图](docs/roadmap.md)给出当前整改顺序与后续验证目标。已验能力按具体版本查阅，[公共能力索引](docs/public-capabilities.md)提供 Unity 包和可选 FSM 的示例与复验入口 |
 
 生成器使用当前 Git 提交和 `origin` 地址锁定框架。如果使用本地镜像，加 `--framework-url <可共享的框架仓库地址>`。新游戏可放在框架外的任意新目录或空目录。
 
@@ -99,7 +101,7 @@ Unity 包按宿主独立验收。运行脚本时为每轮选择新的输出目�
 | [NetworkDemo](examples/unity/NetworkDemo/README.md) | `python scripts/verify_unity_network.py TestResults/network-new` | HTTP／TCP 回环、双 Domain Reload、真实退出重入及 Windows IL2CPP |
 | [GridGame 联机](docs/server-protobuf-acceptance.md#复现) | `python scripts/server/verify_remote_clients.py --clients il2cpp --run-id grid-player-new`；双 Editor 使用 `--clients editor` 和新的 run-id | 六进程服务、双客户端重连、双方棋盘与 Worker 回放逐步核对 |
 
-**试玩 GridGame**。安装并授权 Unity 6000.3.23f1，在仓库根目录准备公共包、DLL 和场景数据，再打开 GridGame 工程。
+**试玩 GridGame**。安装并授权 Unity 6000.3.31f1，在仓库根目录准备公共包、DLL 和场景数据，再打开 GridGame 工程。
 
 ```sh
 python scripts/unity_grid.py prepare

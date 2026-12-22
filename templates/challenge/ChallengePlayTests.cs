@@ -37,6 +37,7 @@ namespace Challenge.Tests
             var status = GameObject.Find("Save status").GetComponent<Text>();
             while (status.text == "Save status" && Time.realtimeSinceStartup < deadline) { yield return null; }
             Assert.AreEqual("Success", status.text);
+            yield return WaitForSaveBoundary(deadline);
             save.GetComponent<Button>().onClick.Invoke();
             while (!status.text.StartsWith("Saved ") && Time.realtimeSinceStartup < deadline) { yield return null; }
             Assert.IsTrue(status.text.StartsWith("Saved "), status.text);
@@ -66,6 +67,7 @@ namespace Challenge.Tests
             status = GameObject.Find("Save status").GetComponent<Text>();
             while (status.text == "Save status" && Time.realtimeSinceStartup < deadline) { yield return null; }
             bool checkpoint = Round.Id == "puck-rush";
+            yield return WaitForSaveBoundary(deadline);
             GameObject.Find(checkpoint ? "Restart A" : "Load A").GetComponent<Button>().onClick.Invoke();
             while (!status.text.StartsWith("Loaded ") && Time.realtimeSinceStartup < deadline) { yield return null; }
             Assert.IsTrue(status.text.StartsWith("Loaded "), status.text);
@@ -77,6 +79,15 @@ namespace Challenge.Tests
                 GameObject.Find(Round.Left).GetComponent<Button>().onClick.Invoke();
                 Assert.Greater(marker.anchoredPosition.x, restored);
             }
+        }
+
+        private static IEnumerator WaitForSaveBoundary(float deadline)
+        {
+            // 首次呈现移动时，本帧的四步额度可能已经用完。
+            var game = Object.FindFirstObjectByType<ChallengeScreen>();
+            Assert.IsNotNull(game);
+            while (!game.CanSaveLocal && Time.realtimeSinceStartup < deadline) { yield return null; }
+            Assert.IsTrue(game.CanSaveLocal, "Local session never reached a save or load boundary.");
         }
     }
 }

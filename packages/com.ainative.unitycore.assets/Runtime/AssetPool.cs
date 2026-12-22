@@ -85,17 +85,17 @@ namespace AiNative.UnityCore.Assets
             if (instance == null) { instance = await CreateAsync(cancellationToken); }
             try
             {
-                EnsureOpen();
-                cancellationToken.ThrowIfCancellationRequested();
+                CheckRental(instance, cancellationToken);
                 instance.Value.transform.SetParent(parent, false);
+                CheckRental(instance, cancellationToken);
                 ResetTransform(instance);
-                foreach (var callback in instance.Value.GetComponentsInChildren<IPooledInstanceCallbacks>(true)) { callback.OnRent(); }
-                EnsureOpen();
-                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var callback in instance.Value.GetComponentsInChildren<IPooledInstanceCallbacks>(true))
+                {
+                    callback.OnRent();
+                    CheckRental(instance, cancellationToken);
+                }
                 instance.Value.SetActive(true);
-                EnsureOpen();
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!instance.IsAlive) { throw new AssetException("InstanceDestroyed", "Pool instance destroyed during activation.", _address, stage: "rent"); }
+                CheckRental(instance, cancellationToken);
                 var rental = new PooledAsset(this, instance);
                 rental.DiagnosticId = _scope.Runtime.Ownership.Add("rental", _address, _id);
                 _scope.Runtime.Ownership.Change(instance.DiagnosticId, rental.DiagnosticId, "borrowed");
@@ -104,6 +104,13 @@ namespace AiNative.UnityCore.Assets
             }
             catch (Exception error) { _scope.Runtime.RecordError(error); instance.Dispose(); _transforms.Remove(instance); throw; }
         }
+        private void CheckRental(AssetInstance instance, CancellationToken token)
+        {
+            EnsureOpen();
+            token.ThrowIfCancellationRequested();
+            if (!instance.IsAlive) { throw new AssetException("InstanceDestroyed", "Pool instance destroyed during activation.", _address, stage: "rent"); }
+        }
+
         internal void Return(PooledAsset rental, AssetInstance instance)
         {
             if (!_active.TryGetValue(instance, out var current) || !ReferenceEquals(current, rental)) { return; }
@@ -113,8 +120,11 @@ namespace AiNative.UnityCore.Assets
             if (_closed != null || !instance.IsAlive) { instance.Dispose(); _transforms.Remove(instance); return; }
             try
             {
-                foreach (var callback in instance.Value.GetComponentsInChildren<IPooledInstanceCallbacks>(true)) { callback.OnReturn(); }
-                if (_closed != null || !instance.IsAlive) { instance.Dispose(); _transforms.Remove(instance); return; }
+                foreach (var callback in instance.Value.GetComponentsInChildren<IPooledInstanceCallbacks>(true))
+                {
+                    callback.OnReturn();
+                    if (_closed != null || !instance.IsAlive) { instance.Dispose(); _transforms.Remove(instance); return; }
+                }
                 instance.Value.SetActive(false);
                 if (_closed != null || !instance.IsAlive) { instance.Dispose(); _transforms.Remove(instance); return; }
                 instance.Value.transform.SetParent(_root.transform, false);

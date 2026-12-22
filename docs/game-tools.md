@@ -2,7 +2,7 @@
 
 计分模板可以显式启用[配置构建、分组加载与临时试算](configuration.md)。
 
-使用 Git、Python 3.9+ 和 [global.json](../global.json) 指定的 .NET SDK。完整验收需要 Unity CLI、Unity 6000.3.23f1 和对应的桌面构建模块。Jolt 首次编译需要 CMake、Ninja 和 C++ 工具链，联机服务需要 OpenSSL。生成器从框架当前 Git 提交创建独立仓库，使用子模块锁定该提交。请先提交框架修改。
+使用 Git、Python 3.9+ 和 [global.json](../global.json) 指定的 .NET SDK。完整验收需要 Unity CLI、Unity 6000.3.31f1 和对应的桌面构建模块。Jolt 首次编译需要 CMake、Ninja 和 C++ 工具链，联机服务需要 OpenSSL。生成器从框架当前 Git 提交创建独立仓库，使用子模块锁定该提交。请先提交框架修改。
 
 ```sh
 python scripts/game.py create ../Puck --template realtime-physics --mode multiplayer --non-interactive
@@ -52,6 +52,22 @@ python Framework/scripts/game.py server stop <清单路径>
 
 锁屏时两个窗口可能停在首帧，`--batchmode` 可让两个进程在后台运行完整 UI 操作和服务器回执检查。省略此参数可在解锁的 Mac 上查看窗口。普通发行版使用 build 构建，不包含验收驱动。
 
+## 准备与源码所有权
+
+新游戏拥有自己的规则、场景、入口和手写测试。`add` 增装所选功能，`prepare` 恢复声明依赖与可再生文件，包括必要的包名与程序集引用修复。它不改写物理加载器。配置发布失败时会撤回本次生成文件和新增空目录，修复原因后可重试。
+
+升级旧物理工程时，在游戏根目录用**目标框架**脚本运行 `python3 /path/to/sdk/scripts/game.py upgrade REV --output TestResults/preview`。查验报告后，换用新输出目录并加 `--apply`。旧脚本没有新版迁移逻辑。仅启用物理的游戏会按已知模板摘要迁移 `Runner/GamePhysicsLoader.cs` 和 `Runner/AiNative.Physics.targets`，保留定制内容。预演在副本中执行，原工程保持不变。见[跨版本验证](architecture-batch-07.md#旧池与工程迁移)。
+
+当前模板的 `ScoreScreen` 和 `ChallengeScreen` 显式调用 [GameApplication.Open](../templates/singleplayer/Unity/Assets/Game/GameApplication.cs)。`Game.Play` 只在增装后引用对应的 `Game.Rooms` 或 `Game.PlayerSave`。可选装配文件补入同一个 `GameApplication`，按存档、联机顺序注册。未安装联机时直接进入本地局。安装后由持久房间入口接收场景视图，复用一个菜单。双客户端验收代码位于独立的 `Game.Rooms.Acceptance`，仅面向显式启用 `ROOM_UI_SMOKE` 的 macOS 测试构建。
+
+Unity 的 `Assets/Game/Rules` 保存规则、命令、观察和规则状态。`Assets/Game/Hosting` 保存模块、协议编解码及运行时创建和恢复。Runner 和 Server 都引用 `Hosting/Game.Hosting.csproj`，再引用 `Rules/Game.Rules.csproj`。两个工程分别链接 Unity 中的同一份源码。规则程序集限制预编译引用，实时物理模板只增加 `AiNative.Physics`，具体 Jolt 工厂由宿主注入。配置生成代码归 Unity 和 Server 的使用方。框架交付前允许调整源码接口，现有玩家数据和精确快照仍按各自契约验证。
+
+### 插件验证
+
+三个部署入口共用[部署检查](../scripts/unity_plugins.py)。安装前扫描工程的 `Assets`，核实受管插件位置、CLR 程序集名称、显式导入限制和已登记文件摘要。未知插件原样保留并报告。冲突时先核对路径和文件内容，移走重复或定制副本，再执行准备命令。脚本不会自动删除旧 Editor 目录里的插件。若已有受管文件被意外改写，确认备份后移走该文件，`prepare` 会补齐缺失项。
+
+独立游戏的 `artifacts/unity-plugins.json` 记录相对路径、程序集身份、SHA-256 和可选原生桥信息。两款示例的清单位于各自 Unity 工程的 `artifacts` 下。`doctor --headless` 复核独立工程的已部署文件。完整 `verify` 将证据写入报告，`build` 还检查指定目标。元数据探针只读取程序集清单，使用仓库要求的 .NET 10。默认导入设置取决于 Unity 路径约定，实际目标能否运行仍须分别构建验证。
+
 ## 预演升级与迁移
 
 关闭 Editor、停止本地服务，提交游戏当前改动。先确认目标提交可信，预演将在临时克隆中执行它的构建和验证代码。下例中的 REV 替换成已获取的框架提交或标签。
@@ -63,7 +79,7 @@ python Framework/scripts/game.py upgrade REV --output TestResults/upgrade --appl
 git status --short
 ```
 
-旧版项目若尚无 upgrade 子命令，可在游戏根目录改用新版框架检出的绝对路径运行 `python /path/to/sdk/scripts/game.py upgrade REV --output TestResults/preview`，应用时同样加 `--apply` 并换输出目录。这个入口要求原版已提供 prepare。更早版本先按[旧版迁移说明](../templates/singleplayer/README.md)更新。缺少回放测试的标准目录会补入 ReplayPlayTests.cs 和元数据，合并测试程序集引用。自定义测试目录需要手动适配。
+**尚未拆分 Game.Hosting 或仍使用静态入口的项目，需用新版框架脚本发起升级。** 第 04 批脚本没有拆分迁移逻辑，更早的脚本可能把新入口误判为定制文件。若游戏尚无 `Hosting/Game.Hosting.csproj`，仍用 `GameSessionView.Opening`、`GameApplication.Configure`，或尚无 upgrade 子命令，在游戏根目录改用新版框架检出的绝对路径运行 `python /path/to/sdk/scripts/game.py upgrade REV --output TestResults/preview`，应用时同样加 `--apply` 并换输出目录。这个入口要求原版已提供 prepare。升级会迁移可识别的入口、视图和程序集引用。计分模块按原字节移动并保留元数据，标准挑战模板按摘要拆分。定制挑战或项目引用发生冲突时停止，先人工拆分再预演。核对 `upgrade.json` 和场景行为后再应用。遇到定制代码先核对差异，确保视图显式调用 `GameApplication.Open(this)`，存档和联机程序集不反向依赖 `Game.Play`。更早版本没有自动升级保证。保留原项目，在独立副本对照[当前模板](../templates/singleplayer/README.md)逐项迁移规则、工程配置与资源。缺少回放测试的标准目录会补入 ReplayPlayTests.cs 和元数据，合并测试程序集引用。自定义测试目录需要手动适配。若缺少该测试而程序集使用 GUID 引用，工具会中止，须先手动接入测试和所需引用。
 
 预演先用原版执行默认夹具，再切换目标版本执行 verify。upgrade.json 列出修改范围、接受数、拒绝数和最终观察。这三项不一致会阻止自动应用。检查只覆盖该夹具，跨版本存档仍受 [v2 契约](framework-v2.md)约束。应用前会再次检查工作区和提交，更新子模块、原版 SDK 配置及依赖，已定制的 global.json 会原样保留，准备失败会回滚文件和子模块。检查差异后自行提交。自定义玩法和场景不会被新模板覆盖。
 

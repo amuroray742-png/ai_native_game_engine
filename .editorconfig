@@ -22,4 +22,13 @@ csharp_style_var_when_type_is_apparent = true:suggestion
 csharp_style_var_elsewhere = false:suggestion
 dotnet_sort_system_directives_first = true
 csharp_preserve_single_line_statements = false
-csharp_preserve_single_line_blocks = true
+
+# 逐步启用多行块，避免本次强制改写未经审查的存量文件。
+[{src/AiNative.Fsm,tests/AiNative.Fsm.Tests,examples/AiNative.Fsm.Sample}/**.cs]
+csharp_preserve_single_line_blocks = false
+
+[src/AiNative.Server.Rooms/{HostedRoomState,WorkerRoom,RoomCommandReply}.cs]
+csharp_preserve_single_line_blocks = false
+
+[packages/com.ainative.unitycore/Runtime/TimeMachine/CallbackGroup.cs]
+csharp_preserve_single_line_blocks = false

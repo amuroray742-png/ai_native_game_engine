@@ -73,7 +73,7 @@ namespace AiNative.PhysicsSandbox
             catch { world.Dispose(); throw; }
         }
 
-        internal static void ValidateSeats(IReadOnlyList<int> seats)
+        public static void ValidateSeats(IReadOnlyList<int> seats)
         {
             if (seats.Count < 2 || seats.Count > ArenaRules.MaxPlayers ||
                 seats.Any(seat => seat < 0 || seat >= ArenaRules.MaxPlayers) || seats.Distinct().Count() != seats.Count)
@@ -90,7 +90,8 @@ namespace AiNative.PhysicsSandbox
         public ArenaCheckpoint Capture() => Capture(null);
 
         private ArenaCheckpoint Capture(IReadOnlyList<BodyState>? physicalBodies) => new ArenaCheckpoint(_rules, Tick, OutcomeTick, _nextId,
-            _random.State, _forfeits, Players, _world.Capture(), _removed.ToArray(), _added.ToArray(), physicalBodies);
+            _random.State, _forfeits, Players, _world.Capture(), Array.AsReadOnly(_removed.ToArray()), Array.AsReadOnly(_added.ToArray()),
+            physicalBodies == null ? null : Array.AsReadOnly(physicalBodies.ToArray()));
 
         public static ArenaSimulation Restore(IPhysicsWorldFactory factory, ArenaCheckpoint checkpoint)
         {
@@ -162,7 +163,7 @@ namespace AiNative.PhysicsSandbox
                 int bit = 1 << player.Seat;
                 if (player.Lives == 0 || (_forfeits & bit) != 0)
                 { continue; }
-                if ((jumpingSeats & bit) != 0 && Tick >= player.NextJumpTick)
+                if ((jumpingSeats & bit) != 0 && ArenaRules.JumpReady(Tick, player.NextJumpTick))
                 {
                     _world.ApplyImpulse(player.BodyId, ArenaRules.JumpImpulse);
                     _players[i] = new ArenaPlayer(player.Seat, player.Lives, player.BodyId, player.StickX,

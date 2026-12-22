@@ -17,6 +17,8 @@ namespace AiNative.UnityCore.Assets.Editor
         public int RecordedVariants;
         public int RejectedRecordedVariants;
         public int ManualVariants;
+        public int MaterialCompletions;
+        public int RecordedCompletions;
         public int Duplicates;
         public int Variants;
         public string[] Notes;
@@ -33,9 +35,31 @@ namespace AiNative.UnityCore.Assets.Editor
             }
             ValidateNewPath(assetPath);
             AssetShaderBuildSession.Validate(groups.Shaders);
+            var contexts = groups.Shaders.KeywordContexts;
+            if (contexts.Any(x => x == null || x.Shader == null || x.Keywords == null))
+            {
+                throw new AssetException("InvalidShaderContext", "Each keyword context needs a shader and a keyword list.");
+            }
+            var targets = contexts.ToLookup(x => (x.Shader, x.PassType), x => Normalize(x.Keywords));
             var notes = new List<string>();
             var report = new AssetShaderGenerationReport();
             var collection = new ShaderVariantCollection();
+            void Collect(ShaderVariantCollection.ShaderVariant variant, string source, bool recorded = false, bool required = false)
+            {
+                CheckExclusions(variant, groups.Shaders);
+                foreach (var completed in Complete(variant, targets[(variant.shader, variant.passType)], required))
+                {
+                    if (completed.keywords.Length != variant.keywords.Length)
+                    {
+                        CheckExclusions(completed, groups.Shaders);
+                        if (recorded) { report.RecordedCompletions++; }
+                        else { report.MaterialCompletions++; }
+                        notes.Add("Completed " + source + " " + variant.shader.name + "/" + variant.passType + ": [" +
+                            string.Join(" ", variant.keywords) + "] -> [" + string.Join(" ", completed.keywords) + "]");
+                    }
+                    Add(collection, completed, report);
+                }
+            }
             bool writingReport = false;
             try
             {
@@ -54,7 +78,7 @@ namespace AiNative.UnityCore.Assets.Editor
                             ShaderVariantCollection.ShaderVariant variant;
                             try { variant = new ShaderVariantCollection.ShaderVariant(material.shader, pass, keywords); }
                             catch (ArgumentException) { continue; }
-                            Add(collection, variant, groups.Shaders, report);
+                            Collect(variant, "material " + path + "/" + material.name);
                             report.MaterialVariants++;
                             accepted++;
                         }
@@ -76,20 +100,20 @@ namespace AiNative.UnityCore.Assets.Editor
                                 "/" + variant.passType + "/" + string.Join(" ", variant.keywords) + ": " + error.Message);
                             continue;
                         }
-                        Add(collection, validated, groups.Shaders, report);
+                        Collect(validated, "recording " + AssetDatabase.GetAssetPath(recording), recorded: true);
                     }
                 }
                 foreach (var declaration in groups.Shaders.RequiredVariants)
                 {
-                    Add(collection, new ShaderVariantCollection.ShaderVariant(declaration.Shader,
-                        declaration.PassType, Normalize(declaration.Keywords)), groups.Shaders, report);
+                    Collect(new ShaderVariantCollection.ShaderVariant(declaration.Shader,
+                        declaration.PassType, Normalize(declaration.Keywords)), "requirement", required: true);
                     report.ManualVariants++;
                 }
                 report.Variants = collection.variantCount;
                 notes.Add("Static material combinations are candidates, not proof of runtime coverage. Record each renderer/quality configuration you use.");
                 notes.Add("Recordings include all Editor rendering since Begin, including Scene view and shaders outside the resource groups.");
                 notes.Add("SVC stores PassType, not PassName; variants with identical shader/type/keywords are merged.");
-                report.Notes = notes.ToArray();
+                report.Notes = notes.Distinct(StringComparer.Ordinal).ToArray();
                 AssetDatabase.CreateAsset(collection, assetPath);
                 AssetDatabase.SaveAssetIfDirty(collection);
                 writingReport = true;
@@ -128,8 +152,38 @@ namespace AiNative.UnityCore.Assets.Editor
         private static string[] Normalize(IEnumerable<string> keywords)
             => keywords.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToArray();
 
-        private static void Add(ShaderVariantCollection collection, ShaderVariantCollection.ShaderVariant variant,
-            AssetShaderSettings settings, AssetShaderGenerationReport report)
+        private static IEnumerable<ShaderVariantCollection.ShaderVariant> Complete(
+            ShaderVariantCollection.ShaderVariant variant, IEnumerable<string[]> targets, bool required)
+        {
+            if (!targets.Any())
+            {
+                yield return variant;
+                yield break;
+            }
+            // 仅补齐显式声明的管线关键字。已有管线关键字必须属于同一组，
+            // 例如不能把 Forward 的附加灯光和 Forward+ 的灯光循环拼在一起。
+            var active = variant.keywords.Intersect(targets.SelectMany(x => x)).ToArray();
+            bool matched = false;
+            foreach (var target in targets)
+            {
+                if (active.Except(target).Any() || (required && active.Length != target.Length)) { continue; }
+                matched = true;
+                if (active.Length == target.Length)
+                {
+                    yield return variant;
+                    continue;
+                }
+                yield return new ShaderVariantCollection.ShaderVariant(variant.shader, variant.passType,
+                    Normalize(variant.keywords.Concat(target)));
+            }
+            if (!matched)
+            {
+                throw new AssetException("ShaderContextConflict", "No compatible keyword context for " +
+                    variant.shader.name + "/" + variant.passType + " [" + string.Join(" ", variant.keywords) + "]");
+            }
+        }
+
+        private static void CheckExclusions(ShaderVariantCollection.ShaderVariant variant, AssetShaderSettings settings)
         {
             // 指名规则可能只移除同一 SVC 条目下的多个 Pass 之一。
             // 这种冲突无法用条目粒度表达，因此明确拒绝。
@@ -141,6 +195,11 @@ namespace AiNative.UnityCore.Assets.Editor
                         variant.shader.name + "/" + variant.passType + "/" + string.Join(" ", variant.keywords));
                 }
             }
+        }
+
+        private static void Add(ShaderVariantCollection collection, ShaderVariantCollection.ShaderVariant variant,
+            AssetShaderGenerationReport report)
+        {
             if (collection.Contains(variant)) { report.Duplicates++; }
             else if (!collection.Add(variant))
             {

@@ -47,15 +47,36 @@ class UiVerificationTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             ui.read_test_report(self.report(), ui.UI_FILTER, minimum=25)
 
+    def test_platform_records_the_host_editor_even_on_failure(self):
+        for system, expected in (("Darwin", "macOS Editor"), ("Windows", "Windows Editor")):
+            output = self.root / system
+            with self.subTest(system=system), patch("platform.system", return_value=system), \
+                    patch.object(ui.shutil, "which", return_value=None):
+                with self.assertRaisesRegex(RuntimeError, "Unity CLI"):
+                    ui.verify(output)
+                self.assertEqual(expected, json.loads((output / "failure.json").read_bytes())["platform"])
+
+    def test_content_must_match_host_and_editor_version(self):
+        catalog = {"UnityVersion": "6000.3.31f1", "Platform": "StandaloneOSX"}
+        ui.check_catalog(catalog, "Darwin", "6000.3.31f1")
+        with self.assertRaises(RuntimeError):
+            ui.check_catalog(catalog, "Windows", "6000.3.31f1")
+        with self.assertRaises(RuntimeError):
+            ui.check_catalog(catalog, "Darwin", "6000.3.23f1")
+        catalog["Platform"] = "StandaloneWindows64"
+        ui.check_catalog(catalog, "Windows", "6000.3.31f1")
+        with self.assertRaises(RuntimeError):
+            ui.check_catalog(catalog, "Darwin", "6000.3.31f1")
+
     def test_actual_editor_version_must_match_project(self):
         log = self.root / "editor.log"
-        log.write_text("Initialize engine version: 6000.3.23f1 (hash)\n", encoding="utf-8")
-        self.assertEqual("6000.3.23f1", ui.read_unity_version(log, "6000.3.23f1"))
-        with self.assertRaises(RuntimeError):
-            ui.read_unity_version(log, "6000.3.24f1")
-        log.write_text("No initialization evidence", encoding="utf-8")
+        log.write_text("Initialize engine version: 6000.3.31f1 (hash)\n", encoding="utf-8")
+        self.assertEqual("6000.3.31f1", ui.read_unity_version(log, "6000.3.31f1"))
         with self.assertRaises(RuntimeError):
             ui.read_unity_version(log, "6000.3.23f1")
+        log.write_text("No initialization evidence", encoding="utf-8")
+        with self.assertRaises(RuntimeError):
+            ui.read_unity_version(log, "6000.3.31f1")
 
     def test_full_log_including_shutdown_is_checked(self):
         path = self.root / "editor.log"

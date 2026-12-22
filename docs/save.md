@@ -24,6 +24,8 @@
 
 用 `RestructureProfile` 转换共享数据和偏好，每个档案结构版本只执行一次。`PrepareProfileAsync` 可以单独准备没有进度点的档案，候选的 `Migrated` 为真时提交 `Accept()`。普通读档也先准备档案，再运行所选点的 `Restructure`。点级步骤不能直接改共享数据，跨点补偿须通过 `CompensateOnce` 使用稳定领取标识。档案级校验使用 `validateProfile`。来源档案或目标注册表有共享数据或偏好时，每个版本都要给出档案步骤。仅点结构变化时显式注册 `KeepProfile(from)`，仅档案结构变化且仍有点数据时注册 `KeepPoints(from)`。删除档案数据且没有新增档案键时，必须通过显式档案校验。具体的必填字段、余额守恒和引用由游戏校验器验证。当前版本遇到未注册或归属不符的模块会拒绝打开。旧点和回收站按各自版本判断，迁移后的当前层不能残留旧模块。
 
+[计分模板 V3](../templates/features/save/Unity/Assets/PlayerSave/ScoreProgress.cs) 给旧玩家一次升级补偿。V1 或 V2 档案升级时建立零余额，首次提交旧点迁移时通过 `CompensateOnce("legacy-bonus", …)` 同时增加 10 枚金币和一次入账，写入 `@awards/legacy-bonus`。同档案另一个旧点使用相同标识。新建 V3 档案没有升级补偿，未建立的钱包按零显示在工具中。`LoadCandidate.Has(module)` 与 `Get` 使用相同的注册和作用域检查，允许工具区分缺省与已写入的零值。工具只读展示 `coins` 与 `grants`，可能包含候选值。普通包菜单显示已提交的值。这里的发奖仅指本地档案内的金币入账，不涵盖外部服务、独立副本或恢复到领取前的历史版本。
+
 新建档案在首次提交中写入当前 `@schema`。历史无版本档只有显示名或完全为空时按新档处理，有进度、共享值或偏好时从 V1 迁移。改名不能触发老玩家补偿。除结构版本外，框架元数据目前只支持版本 1，发现未来版本时拒绝打开并保留原档。
 
 若 V2 已错误提升版本且仍含 `oldbalance`，应发布 V3，在 1→2 和 2→3 档案步骤中都使用 `d.RenameProfileModule(oldBalance, balance)`。只存在旧值时原值转入新模块，只存在新值或都没有时保持原状。两者并存返回 `Invalid`，保留原档，需依据游戏流水另行裁定。先在副本预演，再经正常迁移提交保护原件。[文件存储回归](../tests/AiNative.Save.Tests/StorageTests.cs)覆盖四种组合及重开。
@@ -78,6 +80,8 @@ if (opened.Session is ProfileSession session)
 
 将内存实例换为 `new FileSaveStore(root)`，每个游戏显式选择自己的根目录。每次提交独占该档案的文件租约，核对父提交和序号，按 SHA-256 复用内容，校验清单后交替替换 head-0 与 head-1。读取时持共享租约并复制数据。只读本机文件系统，依赖同一目录内原子替换与文件共享锁，未验证网络盘。强持久化请求在写入前被拒绝。
 
+`SaveBlock.SameContent(int version, ReadOnlySpan<byte> bytes)` 比较版本和完整正文，不保留传入缓冲。文件存储在一次父代校验中按版本和摘要分组，逐键比较，归还租用的缓冲前清空内容。已删除或版本、长度不匹配的块仍须通过父代摘要校验。写完候选后重新打开每个不同的正文文件并完整复验。重开档案时仅在本次读取内共享同版本、同摘要的不可变块。macOS 走系统 CommonCrypto，其他平台沿用 .NET SHA-256，文件格式和提交点不变。
+
 `StorageTests.KillWriterAndReopen` 在发布前后分别阻塞子进程，验证竞争写入失败，再由父进程强制结束子进程并重新打开。该用例不模拟设备断电。
 
 ## 03 迁移与配置校验
@@ -100,11 +104,13 @@ if (opened.Session is ProfileSession session)
 
 ## 06 模板应用入口
 
-生成的单机和联机项目都由 GameApplication 在首个 GameSessionView 打开时收集模块并启动一次 UnityCore。扩展在 BeforeSceneLoad 注册 Configure 和 ViewReady，游戏场景重载复用启动结果。联机模式另行接管 OpenMenu。常规 prepare 只恢复声明依赖。从游戏根目录使用目标版本框架的 scripts/game.py upgrade 先查看预演（旧版脚本无法识别新入口），只有明确应用时才迁移可识别的旧入口，遇到定制入口保留源文件并提示差异。
+生成工程在场景启动时显式调用 `GameApplication.Open`，首个视图负责触发一次应用启动。增装存档引入 `GameApplication.Save.cs`，其 `ConfigureSave` 注册服务并保存视图挂接入口。场景重载复用应用服务，每个视图只挂接一次菜单。联机模式通过 `ConfigureRooms` 装配房间入口。常规 `prepare` 恢复声明依赖与生成物，旧物理加载器迁移由[显式升级](game-tools.md#准备与源码所有权)处理。从游戏根目录使用目标版本框架的 scripts/game.py upgrade 先查看预演（旧版脚本无法识别新入口），只有明确应用时才迁移可识别的旧入口，遇到定制入口保留源文件并提示差异。
 
 ## 07 UnityCore.Save 与 Basic
 
 通过 `python scripts/game.py create <空目录> --save --non-interactive` 创建游戏。后装使用游戏根目录下的 `python Framework/scripts/game.py add save`。GameApplication 装配应用级 SaveService，存储位于 persistentDataPath 下的 saves，Editor 使用独立的 saves-dev。服务负责定时、暂停和失焦通知，并在支持拦截退出的平台等待宿主完成退出前采集。GameSessionView 用对局代次及操作版本隔离迟到的加载。计分模板提供两个手动点、三个轮换自动点、继续与重试按钮。启动后未发生变化的初始局不触发自动保存。开档失败时显示 Temporary game，可以继续游玩。Retry 会重新打开原档并为临时局单独保存，重开时可以选择保存、放弃或取消。退出被拦截后可取消退出、重试保存或明确放弃。实时局在终局停止时清掉不能再推进的积压时间，尚未处理的输入仍会阻止存档和切局。
+
+`GameSessionView.CanSaveLocal` 要求本地会话健康、未在加载、没有待处理输入或整步积压。手动和自动保存、申请读档暂停共用该条件。读档确认期间允许为即将离开的对局保存保护副本，仍须满足故障、输入和积压检查。已结束的对局清空未用的步数。模拟或观察失败后须另开健康对局，单纯呈现异常保留已提交的修订号。见[宿主验证](architecture-batch-03.md#共享固定步驱动)。
 
 `verify_save_player.py` 会在隔离的 Editor 中占用档案租约并检查重开、失焦补存和原档保留。Windows 验收 Player 在重启验证后再次持有该租约，实际请求退出、取消并重试，归档增加 `locked.log`。旧归档不包含该项证据。
 
@@ -112,11 +118,28 @@ Windows 运行 `python scripts/verify_save_player.py C:/temp/UniqueSaveTest`，�
 
 本地验收记录为 2026-12-16，Windows x64，Unity 6000.3.23f1，提交 `bbaac85`。上述 IL2CPP 专用 Player 两个进程的标记均通过。早期 `874c74f` 模板另跑了两个原有 PlayMode 用例，未据此宣称双 Domain Reload 或移动端通过。
 
+### 当前边界与验证
+
+- 已安装候选对局后，更新最近续玩位置失败须单独提示。结果未知时先核对原提交，不能重复安装。相关反例见[第 06 批](architecture-batch-06.md#读档与续玩)。
+- 试调分支只能导出实验记录。普通进度须等恢复已校验的正式状态或正式开局后再写。球赛试调替换时的配置关联见 [P0-06](architecture-remediation.md#p0-06-试调与存档)。
+- 专项构建证据按被测版本和模板解释。两款示例各自核对普通 Player 的启动参数、存储目录和偏好归属，见 [P0-09](architecture-remediation.md#p0-09-正式-player-隔离)。
+
 ## 08 GridGame 回合与偏好
 
-在主菜单调用 GridUiApplication.SwitchPlayerAsync 切换档案。默认档首次导入启动时读取的旧语言和改键，导入标记、语言、绑定一起提交。其他档案从游戏默认值开始。原模块负责验证设置并可在未接入存档的游戏中继续使用 PlayerPrefs。
+在主菜单调用 GridUiApplication.SwitchPlayerAsync 切换档案。默认档首次导入启动时读取的旧语言和改键，导入标记、语言、绑定一起提交。其他档案从游戏默认值开始。切换期间暂停菜单导航，旧语言和改键回调只能投递到创建时的会话。原模块负责验证设置并可在未接入存档的游戏中继续使用 PlayerPrefs。
 
-GridGameBootstrap.SaveTurnAsync 在本地回合、输入队列及表现队列允许时保存，LoadTurnAsync 核对档案、会话、配置和构建环境，通过 StateCodec.Restore 二次验证，再由原有棋盘预装流程接管。此处保存 v2 精确快照，不能跨不兼容的玩法版本恢复。运行 `python scripts/unity_grid.py verify --output TestResults/grid-save`，使用新输出目录。
+`GridGameBootstrap.SaveTurnAsync` 仅保存已稳定的正式回合。`LoadTurnAsync` 核对档案、会话、配置和构建环境，通过 `StateCodec.Restore` 验证后交给棋盘预装流程。返回类型由 `SaveStatus` 改为 `GridTurnLoad`，调用方保留这份结果直到续玩步骤结束。
+
+| 结果 | 调用方处理 |
+| --- | --- |
+| `Installed == false` | 读取 `LoadStatus` 报告失败。候选验证未通过时仍保留原局，`ContinueStatus` 为空。 |
+| 已安装且 `ContinueStatus == Success` | 对局和续玩位置都已就绪。 |
+| 已安装且 `ContinueStatus == OutcomeUnknown` | 显示已读档、续玩位置待确认。保留 `UnconfirmedCommit`，存储抛错时可查看 `ContinueError`。调用原结果的 `RetryContinueAsync()` 先查原提交。 |
+| 已安装且续玩位置写入失败 | 显示已读档、续玩位置待更新。用同一方法重试。若基线已变或对局已替换，返回 `Conflict`，不覆盖较新的位置。 |
+
+保存、读档和显式重试按宿主互斥。确认成功不再写入。只有核对出原提交确实未发布且原会话、对局和基线仍有效时才允许重写。退出场景后仍可核对未知结果。不得为重试再次安装、发奖或发送进入事件。棋盘示例目前没有永久奖励。
+
+此处保存 v2 精确快照，不能跨不兼容的玩法版本恢复。运行 `python scripts/unity_grid.py verify --output TestResults/grid-save`，使用新输出目录。
 
 GridGame 的终局重开与自动返回共用离场保存。调用 Restart 后等待 SaveBusy 解除，并核对 TurnStatus。提交失败保留当前棋盘，允许重试或明确放弃。结果未明时先核对原提交。
 
@@ -124,7 +147,7 @@ GridGame 在 Windows Editor 6000.3.23f1 上按上述命令复验 `9bf3074`。两
 
 ## 09 球赛与挑战模板
 
-PhysicsSandbox 本地球赛由 SandboxFrontend.SaveMatchAsync 保存。跳跃仍暂存、设备缓冲未清、已提交命令未执行、非终局积压整步或模拟故障时返回 Busy，不在暂停期间补步。返回本地菜单后 ResumeMatchAsync 核对模式、导航代次、配置和物理环境，先准备世界与显示。传入 restartAtKickoff 为 true 表示明确选择用原种子重新开球，之前的对局进度不会保留。终局没有待处理输入时可以保存，不再等待已经停止的物理步。启动期间档案被占用可在租约释放后重试打开原档。联机不可用这条路径读写比赛。
+PhysicsSandbox 本地球赛由 `SandboxFrontend.SaveMatchAsync` 保存。试调期间和结束记录后仍属实验的分支均返回 `Busy`。在当前试调中切回原正式检查点并结束记录，或重新正式开局，才可保存。重新从实验局建立检查点仍保留实验标记。跳跃仍暂存、设备缓冲未清、已提交命令未执行、非终局积压整步或模拟故障时返回 Busy，不在暂停期间补步。返回本地菜单后 ResumeMatchAsync 核对模式、导航代次、配置和物理环境，先准备世界与显示。传入 restartAtKickoff 为 true 表示明确选择用原种子重新开球，之前的对局进度不会保留。终局没有待处理输入时可以保存，不再等待已经停止的物理步。启动期间档案被占用可在租约释放后重试打开原档。联机不可用这条路径读写比赛。
 
 为 turn-based、realtime 和 realtime-physics 创建项目时都可以加 `--save`。前两种仅在兼容构建恢复模拟，后者明确显示 Restart，保存的是关卡起点。模板场景重载时沿用相同模块，候选局也要启用本地轮流操作。旧版自定义 ChallengeScreen 需把本地设置移到 ConfigureLocal。普通 prepare 不覆盖游戏代码。
 
@@ -165,9 +188,11 @@ python scripts/verify_save_player.py C:/temp/SaveWindowsUnique --archive TestRes
 python scripts/verify_saves.py Release --player-project TestResults/save-player --output TestResults/save-release
 ```
 
-Quick 包括架构检查、非文件存档测试和[七个固定样本](../examples/data/save-cases.jsonl)。Full 另用冻结的 V1 档案执行两份独立升级、三次强杀、回执核对和有条件重试，确认只加一次分。历史验收 Runner 保存原操作的基线，在档案内随加分提交原操作回执。首次重做在发布后再次强杀，重复使用原操作号也不会再加分。正式游戏需要用自己的业务操作标识及流水实现同一约束。Full 同时运行文件存储、杀进程、升级保护、回收、低空间和写盘报满注入测试，加入 14 个两两组合和 32 个固定种子变异。Gameplay 实际推进模拟，Constructed 直接构造历史字段，不证明可通过实玩达到。Invalid 明确标记违反的条件和拒绝结果。每行记录输入、期望、实际及原档是否保持。预期由样本指定。
+Quick 包括架构检查、排除 `StorageTests` 后的存档测试（部分仍会使用临时目录和文件存储）和[七个固定样本](../examples/data/save-cases.jsonl)。Full 另用冻结的 V1 档案执行两份独立升级、三次强杀、回执核对和有条件重试，确认只加一次分。历史验收 Runner 保存原操作的基线，在档案内随加分提交原操作回执。首次重做在发布后再次强杀，重复使用原操作号也不会再加分。正式游戏需要用自己的业务操作标识及流水实现同一约束。Full 同时运行文件存储、杀进程、升级保护、回收、低空间和写盘报满注入测试，加入 14 个两两组合和 32 个固定种子变异。Gameplay 实际推进模拟，Constructed 直接构造历史字段，不证明可通过实玩达到。Invalid 明确标记违反的条件和拒绝结果。每行记录输入、期望、实际及原档是否保持。预期由样本指定。
 
-取证文件为 report.json、cases.jsonl 和测试结果。报告包含提交、种子、宿主、跳过项和未验证项。失败时保存 failed.jsonl，按 reproduce 参数执行。仅 Quick 接受局部重放。也可把单条原始样本送给 Examples.Runner 的 save-batch 命令。单独将旧档的预期 7 改为 8 后已验证首次失败与重放逐字节一致。
+取证文件为 report.json、cases.jsonl 和测试结果。报告包含提交、种子、宿主、跳过项和未验证项。样本执行失败时保存 `failed.jsonl`，按 `reproduce` 参数执行。构建、单元测试或平台证据失败时查看报告与对应日志。仅 Quick 接受局部重放。也可把单条原始样本送给 Examples.Runner 的 save-batch 命令。单独将旧档的预期 7 改为 8 后已验证首次失败与重放逐字节一致。
+
+[Player 取证](../scripts/verify_save_player.py)与[归档复核](../scripts/verify_saves.py)共用检查。验证 Editor 两种启动用例、普通版和验收版程序集清单、升级与重启结果、计时日志顺序及指标。归档还要核对 `timing.json` 与原始日志、框架版本。分配计数不可用时记为未验证。详见[第 08 批平台证据](architecture-batch-08.md#平台证据与未解决项)。
 
 ### Windows 双点升级和普通包启动
 

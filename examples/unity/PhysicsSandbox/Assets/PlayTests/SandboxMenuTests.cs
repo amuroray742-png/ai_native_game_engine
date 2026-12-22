@@ -26,6 +26,129 @@ namespace AiNative.Examples.PhysicsPlayTests
 {
     public sealed class SandboxMenuTests
     {
+        private static GameObject CreateProfileFixture()
+        {
+            // 档案测试只装配映射，不与场景争用当前 EventSystem。
+            var root = new GameObject("Profile fixture");
+            root.SetActive(false);
+            root.AddComponent<EventSystem>();
+            return root;
+        }
+
+        [UnityTest]
+        public IEnumerator OptionalModulesReleaseOldDevicesAndProfilePreferences() => UniTask.ToCoroutine(async () =>
+        {
+            string id = System.Guid.NewGuid().ToString("N");
+            string profile = "A";
+            // 测试在球赛场景之间执行，隔离注册表，避免替换场景持有的全局服务。
+            var core = (AiNative.UnityCore.Core)System.Activator.CreateInstance(typeof(AiNative.UnityCore.Core), nonPublic: true);
+            var input = new AiNative.UnityCore.Input.InputModule(() =>
+                new AiNative.Unity.Input.DeviceInput(
+                    JsonUtility.FromJson<AiNative.Input.InputDocument>(Resources.Load<TextAsset>("AiNativeInput").text),
+                    GameActions.All));
+            var languages = new AiNative.UnityCore.Localization.LanguageModule(() =>
+                new AiNative.Unity.Localization.GameLanguage(id, profileId: profile));
+            var root = CreateProfileFixture();
+            var events = root.GetComponent<EventSystem>();
+            try
+            {
+                core.RegisterModule(input).RegisterModule(languages);
+                await core.RunAsync();
+                Assert.AreSame(input, core.GetModule<AiNative.UnityCore.Input.IPlayerInput>());
+                Assert.AreSame(languages, core.GetModule<AiNative.UnityCore.Localization.IGameLanguage>());
+                var oldDevice = input.Current;
+                var oldLanguage = languages.Current;
+                string initial = oldLanguage.Current;
+                int changes = 0;
+                oldLanguage.Changed += () => changes++;
+                oldLanguage.SelectNext();
+                string saved = oldLanguage.Current;
+                Assert.AreNotEqual(initial, saved);
+                using (var a = new GameInput(events, GameActions.All, id, profile))
+                {
+                    var edits = a.Profiles;
+                    edits.Clear(edits.Effective.Bindings.First(row => row.Device == "Keyboard").BindingId);
+                    a.ApplyEdit(edits);
+                    a.SavePreferences();
+                }
+                // Unity 在帧末销毁旧输入模块，退役时就必须停用。
+                Assert.IsFalse(events.GetComponent<BaseInputModule>().enabled);
+                await UniTask.NextFrame();
+                profile = "B";
+                await core.RestartAsync();
+                Assert.IsTrue(oldDevice.IsDisposed);
+                Assert.IsFalse(oldLanguage.Select(initial, remember: true));
+                Assert.AreNotSame(oldDevice, input.Current);
+                Assert.AreEqual(initial, languages.Current.Current);
+                languages.Current.SelectNext();
+                Assert.AreEqual(1, changes);
+                using (var b = new GameInput(events, GameActions.All, id, profile))
+                {
+                    Assert.IsEmpty(b.Profiles.Save().Overrides);
+                }
+                await UniTask.NextFrame();
+                using var restored = new AiNative.Unity.Localization.GameLanguage(id, profileId: "A");
+                Assert.AreEqual(saved, restored.Current);
+                using var restoredInput = new GameInput(events, GameActions.All, id, "A");
+                Assert.AreEqual(1, restoredInput.Profiles.Save().Overrides.Length);
+            }
+            finally
+            {
+                await core.CloseAsync();
+                Object.DestroyImmediate(root);
+                foreach (string name in new[] { "A", "B" })
+                {
+                    PlayerPrefs.DeleteKey($"AiNative.Language.Profile.{id.Length}.{id}.{name}");
+                    PlayerPrefs.DeleteKey($"AiNative.Input.Profile.{id.Length}.{id}.{name}.v1");
+                }
+            }
+        });
+
+        [Test]
+        public void DisposingDuringPreferenceNotificationStopsBothOldListenerLists()
+        {
+            var root = CreateProfileFixture();
+            try
+            {
+                using var game = new GameInput(root.GetComponent<EventSystem>(), GameActions.All, "ListenerFixture");
+                using var language = new AiNative.Unity.Localization.GameLanguage("ListenerFixture");
+                int inputCalls = 0;
+                int languageCalls = 0;
+                game.BindingsChanged += game.Dispose;
+                game.BindingsChanged += () => inputCalls++;
+                language.Changed += language.Dispose;
+                language.Changed += () => languageCalls++;
+                game.ApplyEdit(game.Profiles);
+                Assert.IsTrue(language.Select(language.Languages.First(name => name != language.Current)));
+                CollectionAssert.AreEqual(new[] { 0, 0 }, new[] { inputCalls, languageCalls });
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RetiredInputCannotSaveBindingsIntoTheNextProfile()
+        {
+            var root = CreateProfileFixture();
+            try
+            {
+                int writes = 0;
+                using var input = new GameInput(root.GetComponent<EventSystem>(), GameActions.All, "InputProfileFixture");
+                input.RememberBindings = _ => { writes++; return System.Threading.Tasks.Task.FromResult(true); };
+                input.Dispose();
+                Assert.Throws<System.ObjectDisposedException>(() => { _ = input.SavePreferences(); });
+                Assert.Throws<System.ObjectDisposedException>(() => input.InstallProfile(input.Profiles));
+                Assert.Zero(writes);
+                Assert.IsNull(input.RememberBindings);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
         // 仅隔离验收中的虚拟设备用例需要脱离 Game 视图焦点。保留真实事件队列和 uGUI 命中流程。
         private sealed class VirtualInputScope : System.IDisposable
         {
@@ -138,7 +261,7 @@ namespace AiNative.Examples.PhysicsPlayTests
             };
             using (var replay = new DevicePlayback(tape, game.Digest, game.Layout, releasePointer: game.ReleaseVirtual))
             {
-                replay.Advance(game.Devices.Now);
+                replay.Advance(game.Devices.SampleTime());
                 yield return null;
                 Assert.Greater(view.stick.Sample.x, 0);
             }
@@ -213,10 +336,10 @@ namespace AiNative.Examples.PhysicsPlayTests
                 game.BeginRecording(2048, 60);
                 using (var replay = new DevicePlayback(tape, game.Digest, game.Layout, releasePointer: game.ReleaseVirtual))
                 {
-                    double deadline = game.Devices.Now + 5;
-                    while (!replay.Finished && game.Devices.Now < deadline)
+                    double deadline = game.Devices.SampleTime() + 5;
+                    while (!replay.Finished && game.Devices.SampleTime() < deadline)
                     {
-                        replay.Advance(game.Devices.Now);
+                        replay.Advance(game.Devices.SampleTime());
                         yield return null;
                     }
                     Assert.True(replay.Finished && replay.Result.Matched, replay.Result.Reason);
@@ -427,6 +550,54 @@ namespace AiNative.Examples.PhysicsPlayTests
             }
         }
 
+#if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator PendingJumpCannotCrossAnExperimentalBoundary()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            var front = Object.FindFirstObjectByType<SandboxFrontend>();
+            yield return new WaitUntil(() => app.State == SandboxLoadState.Ready);
+            front.Single();
+            var match = front.Local!;
+            var trial = match.Trials.Begin();
+            match.Trials.Switch(trial.Tick, trial.ConfigHash, trial.WithValue(1));
+            front.RequestJump();
+            var error = Assert.Throws<AiNative.Hosting.ProtocolException>(() =>
+                match.Trials.Switch(trial.Tick, trial.ConfigHash, null));
+            Assert.AreEqual("PendingCommands", error!.Code);
+            Assert.AreEqual(1, trial.Value);
+            Assert.AreEqual(0, match.State.Tick);
+        }
+
+        [UnityTest]
+        public IEnumerator ExperimentalMatchNeverWritesThePlayerProfile()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            var front = Object.FindFirstObjectByType<SandboxFrontend>();
+            yield return new WaitUntil(() => app.State == SandboxLoadState.Ready);
+            front.Single();
+            var match = front.Local!;
+            var image = app.Saves.Current!.Image;
+            var trial = match.Trials.Begin();
+            match.Trials.Switch(trial.Tick, trial.ConfigHash, trial.WithValue(1));
+            var during = front.SaveMatchAsync();
+            yield return new WaitUntil(() => during.IsCompleted);
+            match.Trials.End();
+            var after = front.SaveMatchAsync();
+            yield return new WaitUntil(() => after.IsCompleted);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Busy, during.Result);
+            Assert.AreEqual(AiNative.Save.SaveStatus.Busy, after.Result);
+            Assert.AreSame(image, app.Saves.Current.Image);
+            front.RequestManualSave();
+            Assert.IsFalse(front.WaitingForManual);
+            front.LeaveAfterSaving();
+            Assert.IsNull(front.Local);
+            Assert.AreSame(image, app.Saves.Current.Image);
+        }
+#endif
+
         [UnityTest]
         public IEnumerator DetachingDuringLoadCannotPublishTheOldMenu()
         {
@@ -451,6 +622,63 @@ namespace AiNative.Examples.PhysicsPlayTests
         }
 
 #if UNITY_EDITOR
+        [UnityTest]
+        public IEnumerator DetachWhileProfileIsOpeningDoesNotPublishTheOldMenu()
+        {
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            var frontend = Object.FindFirstObjectByType<SandboxFrontend>();
+            var app = Object.FindFirstObjectByType<SandboxApplication>();
+            frontend.enabled = false;
+            yield return WaitForIdle(app);
+            // 独立目录，利用存储的发布检查点把实际开档固定在后台写入阶段。
+            string folder = Path.Combine(Application.temporaryCachePath, System.Guid.NewGuid().ToString("N"));
+            var field = typeof(AiNative.UnityCore.Save.SaveService).GetField("_store",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var original = field.GetValue(app.Saves);
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            bool block = false;
+            field.SetValue(app.Saves, new AiNative.Save.Storage.FileSaveStore(folder, stage =>
+            {
+                if (!block || stage != AiNative.Save.Storage.PublishStage.BeforePublish) { return; }
+                entered.Set();
+                if (!release.Wait(System.TimeSpan.FromSeconds(15))) { throw new System.TimeoutException(); }
+            }));
+            try
+            {
+                var other = app.Saves.OpenAsync("other", SandboxFrontend.SaveModules);
+                yield return new WaitUntil(() => other.IsCompleted);
+                Assert.AreEqual(AiNative.Save.SaveStatus.Success, other.Result);
+                block = true;
+                frontend.enabled = true;
+                double timeout = Time.realtimeSinceStartupAsDouble + 10;
+                while (!entered.IsSet && Time.realtimeSinceStartupAsDouble < timeout) { yield return null; }
+                Assert.True(entered.IsSet);
+                Assert.AreEqual(SandboxLoadState.Initializing, app.State);
+                frontend.enabled = false;
+                release.Set();
+                yield return WaitForIdle(app);
+                Assert.AreEqual(SandboxLoadState.Detached, app.State);
+                Assert.IsNull(app.StartupError);
+                Assert.IsNull(Object.FindFirstObjectByType<SandboxFrontView>());
+                Assert.Zero(app.Diagnostics.Resources.Count);
+                block = false;
+                var switchAway = app.Saves.OpenAsync("other", SandboxFrontend.SaveModules);
+                yield return new WaitUntil(() => switchAway.IsCompleted);
+                Assert.AreEqual(AiNative.Save.SaveStatus.Success, switchAway.Result);
+            }
+            finally
+            {
+                release.Set();
+                field.SetValue(app.Saves, original);
+            }
+            yield return SceneManager.LoadSceneAsync("PhysicsSandbox");
+            yield return Window<SandboxFrontView>();
+            Assert.AreEqual(1, Object.FindObjectsByType<SandboxFrontView>(FindObjectsSortMode.None).Length);
+            Directory.Delete(folder, true);
+        }
+
         [UnityTest]
         public IEnumerator MissingSphereReleasesBoxAndRetryReloadsRepairedCatalog()
         {

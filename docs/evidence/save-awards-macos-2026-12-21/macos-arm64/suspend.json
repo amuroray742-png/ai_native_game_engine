@@ -1,0 +1,24 @@
+{
+  "target": "macos-arm64",
+  "check": "suspend",
+  "revision": "3a43af155c5b33bd21880c49e1d67fa80c4f1ef5",
+  "assembly": "37184ba98a0f4dc74583b6f05a714b37f58e5282cb8d4c0ee31a463d2589d4da",
+  "device": "Apple M4 Pro macOS 26.7.3",
+  "logSha256": "2f0b0a9af040269749034302e5936ee119344de5593ce253305e2f7891a6367a",
+  "observed": {
+    "acknowledged": "67ebc7fd-0f72-4057-9f3b-fbb0585c1758",
+    "reopened": "67ebc7fd-0f72-4057-9f3b-fbb0585c1758",
+    "awards": 1,
+    "coins": 10,
+    "receipts": [
+      "@awards/legacy-bonus"
+    ],
+    "otherPoint": {
+      "commit": "72061b57-1129-40a8-aa98-efca23ca0d4a",
+      "awards": 1,
+      "coins": 10
+    },
+    "resumed": "67ebc7fd-0f72-4057-9f3b-fbb0585c1758",
+    "sleepSeconds": 35.37
+  }
+}

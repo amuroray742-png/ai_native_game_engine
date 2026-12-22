@@ -118,6 +118,7 @@ namespace AiNative.Examples.GridGame.Play
         internal void ReplaceMatch(JsonElement config)
         {
             Install(config, () => Module.CreatePlay(config, 42));
+            ResetSaveState();
 #if UNITY_EDITOR
             BindTrialControls(config);
 #endif
@@ -129,7 +130,9 @@ namespace AiNative.Examples.GridGame.Play
         private void BindTrialControls(JsonElement config)
         {
             TrialControls = new TrialControls(Module, Session, config, TrialEnvironment,
-                (game, next) => Install(next, () => (GridHost)game))
+                (game, next) => Install(next, () => (GridHost)game),
+                () => JsonData.Require(!SaveBusy && !SaveFailed && !PositionPending &&
+                    UiApplication.Player?.UnresolvedCommit == null, "PendingCommands", "$.save"))
             {
                 NextConfiguration = () => ReadGrid(UiApplication.Configs.Current)
             };
@@ -195,7 +198,6 @@ namespace AiNative.Examples.GridGame.Play
             _display = staged!;
             _display.gameObject.SetActive(true);
             Session = candidate!;
-            ResetSaveState();
             UiApplication.ResetBoard();
             Configuration = config;
             _returnToMenuAt = null;

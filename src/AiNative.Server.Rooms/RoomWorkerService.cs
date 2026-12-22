@@ -61,6 +61,14 @@ public class RoomWorkerService : IGameWorkerService
             synchronizeOnSecondSeat: false);
     }
 
+    /// <summary>手动回合房间只在请求完成后返回帧，第二席加入时同步开局。</summary>
+    protected RoomWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
+        ServiceConfiguration service, Func<RoomRoute, TwoPlayerRoom> createRoom,
+        Func<ServerMessage, RoomInput> readCommand, ServerLog? log)
+        : this(local, epoch, lobby, send, service, (route, _) => createRoom(route), readCommand, publishFrames: false, log)
+    {
+    }
+
     internal RoomWorkerService(ServerPeer local, Guid epoch, ServerPeer lobby, SendWorkerMessage send,
         ServiceConfiguration service, Func<RoomRoute, Action, WorkerRoom> createRoom,
         Func<ServerMessage, RoomInput> readCommand, bool publishFrames, ServerLog? log = null, bool synchronizeOnSecondSeat = true)

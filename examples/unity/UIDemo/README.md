@@ -1,6 +1,8 @@
 # UIDemo
 
-独立 Unity 6000.3.23f1 工程，使用本仓库 Core、Assets、UI 及 uGUI Text。打开 `Assets/Bootstrap.unity`，先执行菜单 **UIDemo → Build and deploy SBP content**，再进入 Play。运行宿主始终使用真实 AssetBundle；未部署内容时明确报错，不回退到 AssetDatabase。
+普通 Player 不包含本示例的命令行验收控制。示例的专项构建方法显式传入 `AINATIVE_ACCEPTANCE`。在仓库根目录运行 `python scripts/verify_demo_players.py TestResults/demo-scripts` 可在独立副本中编译两种 Player 脚本并核对程序集和参数。请使用新的输出目录。完整构建和运行结果见[验收索引](../../../docs/acceptance-index.md)。
+
+独立 Unity 6000.3.31f1 工程，使用本仓库 Core、Assets、UI 及 uGUI Text。打开 `Assets/Bootstrap.unity`，将当前构建目标设为与 Editor 主机一致的桌面平台。首次运行、升级 Editor 或切换平台后，先执行菜单 **UIDemo → Build and deploy SBP content**，再进入 Play。运行宿主始终使用真实 AssetBundle；未部署内容时明确报错，不回退到 AssetDatabase。
 
 场景、Prefab、共享图片、ResourceGroups 和 meta 已保存。需要重新生成时先执行 **UIDemo → Create scenes and content**（会重建本 Demo 的场景及 Prefab），再构建。构建克隆 ResourceGroups 到独立的新目录，使用 AssetBuilder + AssetDeployment，不递增开发配置的版本。输出在 `BuildArtifacts/UIContent/<唯一目录>`，部署在 `Assets/StreamingAssets/AiNativeAssets`；生成的 Bundle 不纳入源码。
 

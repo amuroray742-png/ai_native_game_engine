@@ -33,7 +33,7 @@ namespace AiNative.UnityCore.UI.Tests
         [UnitySetUp]
         public IEnumerator SetUp() => UniTask.ToCoroutine(async () =>
         {
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             _bound = false;
             _enabled = 0;
             _onUnbind = () => { };
@@ -68,7 +68,8 @@ namespace AiNative.UnityCore.UI.Tests
                     () => { _unbound++; _onUnbind(); }, () => { _suspended++; _onSuspend(); })));
             OwnershipView.Enabled = () => { Assert.IsTrue(_bound, "Bind must precede OnEnable."); _enabled++; };
             _core = Core.Inst;
-            _core.RegisterModule(_assets).RegisterModule(_ui);
+            // 先注册使用者，解绑仍须早于 Assets 关闭。
+            _core.RegisterModule(_ui).RegisterModule(_assets);
             await _core.RunAsync();
         });
 
@@ -85,7 +86,7 @@ namespace AiNative.UnityCore.UI.Tests
             Object.DestroyImmediate(_events);
             Object.DestroyImmediate(_groups);
             AssetDatabase.DeleteAsset(Folder);
-            Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
         });
 
         [UnityTest]
@@ -169,7 +170,7 @@ namespace AiNative.UnityCore.UI.Tests
         public IEnumerator CoreRetirementSynchronouslyUnbindsVisibleWindows() => UniTask.ToCoroutine(async () =>
         {
             var opened = await _ui.OpenAsync<OwnershipView>();
-            Core.RetireCurrent();
+            AiNative.UnityCore.TestSupport.PlaySession.RetireCurrent();
             Assert.AreEqual(1, _suspended);
             Assert.AreEqual(1, _unbound);
             Assert.IsFalse(_ui.TryGet<OwnershipView>(out _, out _));
@@ -248,7 +249,7 @@ namespace AiNative.UnityCore.UI.Tests
             _onSuspend = () => { throw new System.InvalidOperationException("forced suspend failure"); };
             _expectCloseFailure = true;
             LogAssert.Expect(LogType.Exception, "InvalidOperationException: forced suspend failure");
-            Core.RetireCurrent();
+            AiNative.UnityCore.TestSupport.PlaySession.RetireCurrent();
             Assert.IsTrue(otherUnbound);
             Assert.AreEqual(1, _unbound);
             Assert.IsTrue(first.View == null);
@@ -264,7 +265,7 @@ namespace AiNative.UnityCore.UI.Tests
             _onBind = () =>
             {
                 binding = true;
-                Core.RetireCurrent();
+                AiNative.UnityCore.TestSupport.PlaySession.RetireCurrent();
                 Assert.Zero(_unbound, "Do not reenter a partially executing Bind callback.");
                 binding = false;
             };
@@ -296,7 +297,7 @@ namespace AiNative.UnityCore.UI.Tests
         {
             var bindError = new System.InvalidOperationException("original bind failure");
             var unbindError = new System.InvalidOperationException("retirement unbind failure");
-            _onBind = () => { Core.RetireCurrent(); throw bindError; };
+            _onBind = () => { AiNative.UnityCore.TestSupport.PlaySession.RetireCurrent(); throw bindError; };
             _onUnbind = () => { if (_unbound == 1) { throw unbindError; } };
             System.Exception failure = null;
             try { await _ui.OpenAsync<OwnershipView>(); }

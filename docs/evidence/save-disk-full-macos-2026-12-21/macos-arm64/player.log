@@ -1,0 +1,642 @@
+ordinary/build.json
+{
+  "kind": "ordinary",
+  "target": "macos-arm64",
+  "probe": false,
+  "revision": "af37ef2f28e2c7e6e260a4a518551be9b7d19ae9",
+  "product": "SaveSmoke-8452fb99d32f4cc59c6b1d5e71e50837",
+  "inputs": "b1893bea5e5b3d1f66705ce278a7d4f0b7f3884fb3bf9dea610817164a787bc2",
+  "settings": "7c0ffd785602c3702adf8cdbce8fc8fa0d68424a34136cbe033e9c35b694ab41",
+  "assembly": "ac913b3956397967cb8cafcc14d24701e8c9a09047ea3ed9d9b1f0253b7f9646",
+  "executable": "193f5ab13325d09754450da3e3460219c59e4f740c6ef32e2d18282e4adab3dc",
+  "inventory": "85e34427244ad16138d5fe259a5fcd2ffe3b43a25d178d2e5fe15a5cdf3fb2f7"
+}
+
+ordinary/launch.log
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.31f1 (52445af23368)
+[Subsystems] Discovering subsystems at path /private/tmp/p2.q2AQhL/probe6/TestResults/ordinary/Game.app/Contents/Resources/Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+ preferred device: Apple M4 Pro (high power)
+Metal devices available: 1
+0: Apple M4 Pro (high power)
+Using device Apple M4 Pro (high power)
+Initializing Metal device caps: Apple M4 Pro
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.279750 ms
+<color=#0099bc><b>[debug]</b></color>[2026-12-21 14:59:46 634] - <color=#0099BC>[AiNative.UnityCore] Framework - Ver.0.0.1</color>
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.<RunOperationAsync>d__41:MoveNext()
+AiNative.UnityCore.Core:RunOperationAsync(CoreRun)
+AiNative.UnityCore.Core:RunAsync(CancellationToken)
+GameClient.<StartAsync>d__7:MoveNext()
+GameClient.GameApplication:StartAsync(UniTaskCompletionSource)
+GameClient.<OpenAsync>d__6:MoveNext()
+GameClient.GameApplication:OpenAsync(GameSessionView)
+GameClient.GameApplication:Open(GameSessionView)
+
+Received signal SIGTERM (15) - code:0 errno:0 addr:0x1825e4c34
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+
+acceptance/build.json
+{
+  "kind": "acceptance",
+  "target": "macos-arm64",
+  "probe": true,
+  "revision": "af37ef2f28e2c7e6e260a4a518551be9b7d19ae9",
+  "product": "SaveProbe-7396e9d4f53042ab90849ada0b7ba007",
+  "inputs": "b1893bea5e5b3d1f66705ce278a7d4f0b7f3884fb3bf9dea610817164a787bc2",
+  "settings": "7c0ffd785602c3702adf8cdbce8fc8fa0d68424a34136cbe033e9c35b694ab41",
+  "assembly": "f9239b3131fb0e9ecb5194b7dda8800d38a1112f8a4d5ada354d02ca22aa5a25",
+  "executable": "15c909268eabb7dcd25a423a29d313e402d23b397357abc3747cf8cbe55f461a",
+  "inventory": "85e34427244ad16138d5fe259a5fcd2ffe3b43a25d178d2e5fe15a5cdf3fb2f7"
+}
+
+upgrade.log
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.31f1 (52445af23368)
+[Subsystems] Discovering subsystems at path /private/tmp/p2.q2AQhL/probe6/TestResults/acceptance/Game.app/Contents/Resources/Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+ preferred device: Apple M4 Pro (high power)
+Metal devices available: 1
+0: Apple M4 Pro (high power)
+Using device Apple M4 Pro (high power)
+Initializing Metal device caps: Apple M4 Pro
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.306916 ms
+SAVE_CODEC_OK
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:StartProbe()
+
+SAVE_ROOT SaveProbe-7396e9d4f53042ab90849ada0b7ba007 saves/acceptance
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:StartProbe()
+
+SAVE_FROZEN_V1 7b36508135721eebddabe56667178f7440d21dbdaa2f3ba67028a60dca8a3068
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+
+<color=#0099bc><b>[debug]</b></color>[2026-12-21 14:59:51 124] - <color=#0099BC>[AiNative.UnityCore] Framework - Ver.0.0.1</color>
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.<RunOperationAsync>d__41:MoveNext()
+AiNative.UnityCore.Core:RunOperationAsync(CoreRun)
+AiNative.UnityCore.Core:RunAsync(CancellationToken)
+GameClient.<StartAsync>d__7:MoveNext()
+GameClient.GameApplication:StartAsync(UniTaskCompletionSource)
+GameClient.<OpenAsync>d__6:MoveNext()
+GameClient.GameApplication:OpenAsync(GameSessionView)
+GameClient.GameApplication:Open(GameSessionView)
+
+SAVE_HIT Load A
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:Click(String)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_HIT Add point
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:Click(String)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_HIT Save A
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:Click(String)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_OK upgrade
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+
+restart.log
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.31f1 (52445af23368)
+[Subsystems] Discovering subsystems at path /private/tmp/p2.q2AQhL/probe6/TestResults/acceptance/Game.app/Contents/Resources/Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+ preferred device: Apple M4 Pro (high power)
+Metal devices available: 1
+0: Apple M4 Pro (high power)
+Using device Apple M4 Pro (high power)
+Initializing Metal device caps: Apple M4 Pro
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.199292 ms
+SAVE_CODEC_OK
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:StartProbe()
+
+SAVE_ROOT SaveProbe-7396e9d4f53042ab90849ada0b7ba007 saves/acceptance
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:StartProbe()
+
+<color=#0099bc><b>[debug]</b></color>[2026-12-21 14:59:53 879] - <color=#0099BC>[AiNative.UnityCore] Framework - Ver.0.0.1</color>
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.<RunOperationAsync>d__41:MoveNext()
+AiNative.UnityCore.Core:RunOperationAsync(CoreRun)
+AiNative.UnityCore.Core:RunAsync(CancellationToken)
+GameClient.<StartAsync>d__7:MoveNext()
+GameClient.GameApplication:StartAsync(UniTaskCompletionSource)
+GameClient.<OpenAsync>d__6:MoveNext()
+GameClient.GameApplication:OpenAsync(GameSessionView)
+GameClient.GameApplication:Open(GameSessionView)
+
+SAVE_HIT Continue
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:Click(String)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_HIT Load B
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:Click(String)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_OK restart
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+
+locked.log
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.31f1 (52445af23368)
+[Subsystems] Discovering subsystems at path /private/tmp/p2.q2AQhL/probe6/TestResults/acceptance/Game.app/Contents/Resources/Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+ preferred device: Apple M4 Pro (high power)
+Metal devices available: 1
+0: Apple M4 Pro (high power)
+Using device Apple M4 Pro (high power)
+Initializing Metal device caps: Apple M4 Pro
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.147292 ms
+SAVE_CODEC_OK
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:StartProbe()
+
+SAVE_ROOT SaveProbe-7396e9d4f53042ab90849ada0b7ba007 saves/acceptance
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:StartProbe()
+
+<color=#0099bc><b>[debug]</b></color>[2026-12-21 14:59:56 672] - <color=#0099BC>[AiNative.UnityCore] Framework - Ver.0.0.1</color>
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.<RunOperationAsync>d__41:MoveNext()
+AiNative.UnityCore.Core:RunOperationAsync(CoreRun)
+AiNative.UnityCore.Core:RunAsync(CancellationToken)
+GameClient.<StartAsync>d__7:MoveNext()
+GameClient.GameApplication:StartAsync(UniTaskCompletionSource)
+GameClient.<OpenAsync>d__6:MoveNext()
+GameClient.GameApplication:OpenAsync(GameSessionView)
+GameClient.GameApplication:Open(GameSessionView)
+
+SAVE_HIT Add point
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:Click(String)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+Save before quit: Unavailable
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.Save.<RequestQuitAsync>d__42:MoveNext()
+Cysharp.Threading.Tasks.Internal.ContinuationQueue:RunCore()
+
+SAVE_HIT Cancel exit
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:Click(String)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_HIT Retry
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:Click(String)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_OK locked
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+
+timing.log
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.31f1 (52445af23368)
+[Subsystems] Discovering subsystems at path /private/tmp/p2.q2AQhL/probe6/TestResults/acceptance/Game.app/Contents/Resources/Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+ preferred device: Apple M4 Pro (high power)
+Metal devices available: 1
+0: Apple M4 Pro (high power)
+Using device Apple M4 Pro (high power)
+Initializing Metal device caps: Apple M4 Pro
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.137708 ms
+SAVE_CODEC_OK
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:StartProbe()
+
+SAVE_ROOT SaveProbe-7396e9d4f53042ab90849ada0b7ba007 saves/acceptance
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+SavePlayerProbe:StartProbe()
+
+<color=#0099bc><b>[debug]</b></color>[2026-12-21 14:59:59 401] - <color=#0099BC>[AiNative.UnityCore] Framework - Ver.0.0.1</color>
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.<RunOperationAsync>d__41:MoveNext()
+AiNative.UnityCore.Core:RunOperationAsync(CoreRun)
+AiNative.UnityCore.Core:RunAsync(CancellationToken)
+GameClient.<StartAsync>d__7:MoveNext()
+GameClient.GameApplication:StartAsync(UniTaskCompletionSource)
+GameClient.<OpenAsync>d__6:MoveNext()
+GameClient.GameApplication:OpenAsync(GameSessionView)
+GameClient.GameApplication:Open(GameSessionView)
+
+SAVE_PERF {"mode":"full","samples":200,"captureMs":[0.3187,0.4054,0.4596],"endToEndMs":[18.7775,42.1934,46.4201],"applyMs":[0.2393,0.3575,0.3849],"captureAllocationBytes":[0.0000,0.0000,0.0000],"queueDepth":1,"writeBytes":210175312,"sampledManagedPeakBytes":6328320}
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<Measure>d__8:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_PERF {"mode":"incremental","samples":200,"captureMs":[0.0586,0.0713,0.0768],"endToEndMs":[10.8864,18.4470,25.3642],"applyMs":[0.2146,0.3019,0.3257],"captureAllocationBytes":[0.0000,0.0000,0.0000],"queueDepth":1,"writeBytes":21430912,"sampledManagedPeakBytes":4599808}
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<Measure>d__8:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_SCALE {"points":1,"samples":40,"bytesPerPoint":262144,"captureMs":[0.0807,0.1001,0.1730],"publishMs":[5.0922,5.3579,5.5808],"captureAllocationBytes":[0.0000,0.0000,0.0000],"queueDepth":1,"writeBytes":10536195,"sampledManagedPeakBytes":3559424}
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<MeasurePoints>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_SCALE {"points":8,"samples":40,"bytesPerPoint":262144,"captureMs":[0.1180,0.1633,0.1635],"publishMs":[20.1370,20.5525,21.5760],"captureAllocationBytes":[0.0000,0.0000,0.0000],"queueDepth":1,"writeBytes":10696635,"sampledManagedPeakBytes":9474048}
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<MeasurePoints>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_SCALE {"points":32,"samples":40,"bytesPerPoint":262144,"captureMs":[0.0306,0.2027,0.2276],"publishMs":[70.5196,71.3622,71.9574],"captureAllocationBytes":[0.0000,0.0000,0.0000],"queueDepth":1,"writeBytes":11251115,"sampledManagedPeakBytes":30863360}
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<MeasurePoints>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_SCALE {"points":64,"samples":40,"bytesPerPoint":262144,"captureMs":[0.0324,0.0460,0.1794],"publishMs":[137.0685,139.1780,157.1371],"captureAllocationBytes":[0.0000,0.0000,0.0000],"queueDepth":1,"writeBytes":11990955,"sampledManagedPeakBytes":59027456}
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<MeasurePoints>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+SAVE_OK timing
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+<Start>d__7:MoveNext()
+UnityEngine.SetupCoroutine:InvokeMoveNext(IEnumerator, IntPtr)
+
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+
+ordinary/disk-full/full.log
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.31f1 (52445af23368)
+[Subsystems] Discovering subsystems at path /private/tmp/p2.q2AQhL/probe6/TestResults/ordinary/Game.app/Contents/Resources/Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeThreaded
+ preferred device: Apple M4 Pro (high power)
+Metal devices available: 1
+0: Apple M4 Pro (high power)
+Using device Apple M4 Pro (high power)
+Initializing Metal device caps: Apple M4 Pro
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.184958 ms
+<color=#0099bc><b>[debug]</b></color>[2026-12-21 15:05:48 932] - <color=#0099BC>[AiNative.UnityCore] Framework - Ver.0.0.1</color>
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.<RunOperationAsync>d__41:MoveNext()
+AiNative.UnityCore.Core:RunOperationAsync(CoreRun)
+AiNative.UnityCore.Core:RunAsync(CancellationToken)
+GameClient.<StartAsync>d__7:MoveNext()
+GameClient.GameApplication:StartAsync(UniTaskCompletionSource)
+GameClient.<OpenAsync>d__6:MoveNext()
+GameClient.GameApplication:OpenAsync(GameSessionView)
+GameClient.GameApplication:Open(GameSessionView)
+
+ordinary/disk-full/full-reopen.log
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.31f1 (52445af23368)
+[Subsystems] Discovering subsystems at path /private/tmp/p2.q2AQhL/probe6/TestResults/ordinary/Game.app/Contents/Resources/Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeThreaded
+ preferred device: Apple M4 Pro (high power)
+Metal devices available: 1
+0: Apple M4 Pro (high power)
+Using device Apple M4 Pro (high power)
+Initializing Metal device caps: Apple M4 Pro
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.199417 ms
+<color=#0099bc><b>[debug]</b></color>[2026-12-21 15:05:56 490] - <color=#0099BC>[AiNative.UnityCore] Framework - Ver.0.0.1</color>
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.<RunOperationAsync>d__41:MoveNext()
+AiNative.UnityCore.Core:RunOperationAsync(CoreRun)
+AiNative.UnityCore.Core:RunAsync(CancellationToken)
+GameClient.<StartAsync>d__7:MoveNext()
+GameClient.GameApplication:StartAsync(UniTaskCompletionSource)
+GameClient.<OpenAsync>d__6:MoveNext()
+GameClient.GameApplication:OpenAsync(GameSessionView)
+GameClient.GameApplication:Open(GameSessionView)
+
+ordinary/disk-full/reopened.log
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.31f1 (52445af23368)
+[Subsystems] Discovering subsystems at path /private/tmp/p2.q2AQhL/probe6/TestResults/ordinary/Game.app/Contents/Resources/Data/UnitySubsystems
+GfxDevice: creating device client; kGfxThreadingModeThreaded
+ preferred device: Apple M4 Pro (high power)
+Metal devices available: 1
+0: Apple M4 Pro (high power)
+Using device Apple M4 Pro (high power)
+Initializing Metal device caps: Apple M4 Pro
+Mac GPU Family: 2
+Apple GPU Family: 9
+MSL Version: 3.0
+Has Float MSAA: 1
+Has Float Filtering: 1
+ReadWrite Texture Tier: 2
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+UnloadTime: 0.174417 ms
+<color=#0099bc><b>[debug]</b></color>[2026-12-21 15:06:09 094] - <color=#0099BC>[AiNative.UnityCore] Framework - Ver.0.0.1</color>
+UnityEngine.DebugLogHandler:Internal_Log(LogType, LogOption, String, Object)
+AiNative.UnityCore.<RunOperationAsync>d__41:MoveNext()
+AiNative.UnityCore.Core:RunOperationAsync(CoreRun)
+AiNative.UnityCore.Core:RunAsync(CancellationToken)
+GameClient.<StartAsync>d__7:MoveNext()
+GameClient.GameApplication:StartAsync(UniTaskCompletionSource)
+GameClient.<OpenAsync>d__6:MoveNext()
+GameClient.GameApplication:OpenAsync(GameSessionView)
+GameClient.GameApplication:Open(GameSessionView)
+
+player-report.json
+{
+  "target": "macos-arm64",
+  "revision": "af37ef2f28e2c7e6e260a4a518551be9b7d19ae9",
+  "modes": [
+    "reload-on",
+    "reload-off"
+  ],
+  "builds": [
+    "ordinary",
+    "acceptance"
+  ],
+  "inputs": "84a8b2ec919f127f5d950b5ddad174c0ff1bf482f1fca35d3cccc56030ea526e",
+  "isolation": {
+    "protectedPhases": [
+      "upgrade",
+      "restart",
+      "locked",
+      "timing"
+    ],
+    "ordinary": "SaveSmoke-8452fb99d32f4cc59c6b1d5e71e50837",
+    "acceptance": "SaveProbe-7396e9d4f53042ab90849ada0b7ba007"
+  },
+  "assemblies": {
+    "ordinary": "ac913b3956397967cb8cafcc14d24701e8c9a09047ea3ed9d9b1f0253b7f9646",
+    "acceptance": "f9239b3131fb0e9ecb5194b7dda8800d38a1112f8a4d5ada354d02ca22aa5a25"
+  },
+  "ordinaryCommit": "1b39771f-2988-4fe5-9a93-09d7726adc35",
+  "timing": [
+    {
+      "mode": "full",
+      "samples": 200,
+      "captureMs": [
+        0.3187,
+        0.4054,
+        0.4596
+      ],
+      "endToEndMs": [
+        18.7775,
+        42.1934,
+        46.4201
+      ],
+      "applyMs": [
+        0.2393,
+        0.3575,
+        0.3849
+      ],
+      "captureAllocationBytes": null,
+      "queueDepth": 1,
+      "writeBytes": 210175312,
+      "sampledManagedPeakBytes": 6328320,
+      "withinObservationTargets": true
+    },
+    {
+      "mode": "incremental",
+      "samples": 200,
+      "captureMs": [
+        0.0586,
+        0.0713,
+        0.0768
+      ],
+      "endToEndMs": [
+        10.8864,
+        18.447,
+        25.3642
+      ],
+      "applyMs": [
+        0.2146,
+        0.3019,
+        0.3257
+      ],
+      "captureAllocationBytes": null,
+      "queueDepth": 1,
+      "writeBytes": 21430912,
+      "sampledManagedPeakBytes": 4599808,
+      "withinObservationTargets": true
+    }
+  ],
+  "scale": [
+    {
+      "points": 1,
+      "samples": 40,
+      "bytesPerPoint": 262144,
+      "captureMs": [
+        0.0807,
+        0.1001,
+        0.173
+      ],
+      "publishMs": [
+        5.0922,
+        5.3579,
+        5.5808
+      ],
+      "captureAllocationBytes": null,
+      "queueDepth": 1,
+      "writeBytes": 10536195,
+      "sampledManagedPeakBytes": 3559424
+    },
+    {
+      "points": 8,
+      "samples": 40,
+      "bytesPerPoint": 262144,
+      "captureMs": [
+        0.118,
+        0.1633,
+        0.1635
+      ],
+      "publishMs": [
+        20.137,
+        20.5525,
+        21.576
+      ],
+      "captureAllocationBytes": null,
+      "queueDepth": 1,
+      "writeBytes": 10696635,
+      "sampledManagedPeakBytes": 9474048
+    },
+    {
+      "points": 32,
+      "samples": 40,
+      "bytesPerPoint": 262144,
+      "captureMs": [
+        0.0306,
+        0.2027,
+        0.2276
+      ],
+      "publishMs": [
+        70.5196,
+        71.3622,
+        71.9574
+      ],
+      "captureAllocationBytes": null,
+      "queueDepth": 1,
+      "writeBytes": 11251115,
+      "sampledManagedPeakBytes": 30863360
+    },
+    {
+      "points": 64,
+      "samples": 40,
+      "bytesPerPoint": 262144,
+      "captureMs": [
+        0.0324,
+        0.046,
+        0.1794
+      ],
+      "publishMs": [
+        137.0685,
+        139.178,
+        157.1371
+      ],
+      "captureAllocationBytes": null,
+      "queueDepth": 1,
+      "writeBytes": 11990955,
+      "sampledManagedPeakBytes": 59027456
+    }
+  ]
+}

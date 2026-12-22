@@ -1,3 +1,4 @@
+#if AINATIVE_ACCEPTANCE
 using System;
 using System.IO;
 using AiNative.UnityCore;
@@ -151,3 +152,4 @@ namespace AiNative.UIDemo
         }
     }
 }
+#endif

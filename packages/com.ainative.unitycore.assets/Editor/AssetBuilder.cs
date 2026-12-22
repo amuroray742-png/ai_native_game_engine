@@ -49,8 +49,11 @@ namespace AiNative.UnityCore.Assets.Editor
             { throw new AssetException("UnsupportedPlatform", options.Target.ToString()); }
             var plan = AssetBuildPlan.Create(settings, options.Target);
             bool shaderProcessing = settings.Shaders != null && settings.Shaders.EnableProcessing;
+            // 质量档里的管线会影响 URP 裁剪。本机复现过切换质量档后 SBP 仍复用旧着色器。
+            bool pipelineContexts = settings.BuildBackend == AssetBuildBackend.ScriptableBuildPipeline &&
+                settings.Shaders != null && settings.Shaders.KeywordContexts.Length > 0;
             using var shaderSession = shaderProcessing ? new AssetShaderBuildSession(settings, plan) : null;
-            options = new AssetBuildOptions { Target = plan.Target, UseCache = options.UseCache && !shaderProcessing };
+            options = new AssetBuildOptions { Target = plan.Target, UseCache = options.UseCache && !shaderProcessing && !pipelineContexts };
             // 中间 Bundle 放在 Assets 之外，避免 Editor 刷新时导入半成品。
             string staging = Path.GetFullPath("BuildArtifacts/Assets/" + Guid.NewGuid().ToString("N"));
             if (!string.Equals(Path.GetPathRoot(staging), Path.GetPathRoot(destination), StringComparison.OrdinalIgnoreCase))
@@ -58,6 +61,7 @@ namespace AiNative.UnityCore.Assets.Editor
             Directory.CreateDirectory(staging);
             var metadata = new AssetBuildMetadata { ContentVersion = version, Backend = settings.BuildBackend, UseCache = settings.BuildBackend == AssetBuildBackend.ScriptableBuildPipeline && options.UseCache };
             if (shaderProcessing) { metadata.CachePolicyReason = "Custom shader processing requires callback evidence without cached shader output."; }
+            else if (pipelineContexts) { metadata.CachePolicyReason = "Explicit keyword contexts require fresh compilation for the target quality pipelines."; }
             Dictionary<string, uint> crcs;
             var actualDependencies = settings.BuildBackend == AssetBuildBackend.Builtin
                 ? BuildBuiltin(plan, staging, metadata, out crcs)

@@ -63,7 +63,8 @@ namespace AiNative.Examples.PhysicsPlay
         internal bool ArenaStopped { get; private set; }
         internal bool CanSteer { get; private set; }
         internal long NextJumpTick { get; private set; }
-        internal int JumpCooldownSeconds => (int)Math.Ceiling(Math.Max(0L, NextJumpTick - (Tick ?? 0)) /
+        internal bool CanJump => ArenaInputTarget is long target && ArenaRules.JumpReady(target, NextJumpTick);
+        internal int JumpCooldownSeconds => (int)Math.Ceiling(Math.Max(0L, NextJumpTick - (ArenaInputTarget ?? Tick ?? 0)) /
             (double)ArenaRules.TicksPerSecond);
         internal UniTask StartMatchAsync() => SendCommandAsync(new Command
             { Generation = 1, Action = SandboxAction.StartMatch }.ToByteString(), waitingForStart: true);
@@ -150,9 +151,12 @@ namespace AiNative.Examples.PhysicsPlay
                 FlushButtons();
                 if (!CanSendInput) { return; }
             }
+            // FlushButtons 可能刚刚占用一个目标步，以实际待发送的帧为准。
+            var frame = _collected ?? NewFrame();
+            if (key == SandboxAction.Jump && !ArenaRules.JumpReady(frame.TargetTick, NextJumpTick)) { return; }
             if (_collected == null)
             {
-                _collected = NewFrame();
+                _collected = frame;
                 _collectedLocalStep = local;
                 _collectedSequence = NextCommandSequence;
             }

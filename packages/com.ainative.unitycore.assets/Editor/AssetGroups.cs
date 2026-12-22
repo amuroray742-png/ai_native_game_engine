@@ -4,8 +4,10 @@ using UnityEngine;
 namespace AiNative.UnityCore.Assets.Editor
 {
     [CreateAssetMenu(menuName = "AI Native/Assets/Resource Groups")]
-    public sealed class AssetGroups : ScriptableObject
+    public sealed class AssetGroups : ScriptableObject, IEditorAssetGroups
     {
+        AssetsModule IEditorAssetGroups.CreateConfigured() => EditorAssets.CreateConfigured(this);
+
         [Tooltip("Version used by the next build. Incremented and saved only after publication.")]
         public int Version = 1;
         public string OutputDirectory = "{projectDir}/BundleBuildOutput/{version}";

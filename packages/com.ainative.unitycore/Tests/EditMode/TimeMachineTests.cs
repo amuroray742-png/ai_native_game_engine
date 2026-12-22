@@ -11,6 +11,61 @@ namespace AiNative.UnityCore.Tests
     public sealed class TimeMachineTests
     {
         [Test]
+        public void ReplacementDuringDispatchCannotRunAnOldTicketOrReenter()
+        {
+            var clock = new Clock();
+            var trace = new List<string>();
+            Action<float> tail = _ => trace.Add("tail");
+            ITimeTicket? first = null;
+            first = clock.RegisterUpdate(_ =>
+            {
+                trace.Add("first");
+                Assert.Throws<InvalidOperationException>(() => clock.OnUpdate(1));
+                clock.RegisterUpdate(tail, "replacement", order: 10);
+                first!.Dispose();
+            }, "first");
+            ITimeTicket stale = clock.RegisterUpdate(tail, "old");
+            clock.RegisterUpdate(_ => trace.Add("last"), "last");
+            clock.OnUpdate(1);
+            stale.Dispose();
+            clock.OnUpdate(1);
+            CollectionAssert.AreEqual(new[] { "first", "last", "tail", "last" }, trace);
+        }
+
+        [Test]
+        public void StableUpdateBatchDoesNotAllocateAnotherSnapshot()
+        {
+            var clock = new Clock();
+            int calls = 0;
+            const int width = 32;
+            const int iterations = 1000;
+            for (int i = 0; i < width; i++)
+            {
+                int index = i;
+                clock.RegisterUpdate(_ => calls += index + 1, "stable", order: i % 4);
+            }
+            clock.OnUpdate(1);
+            using var allocations = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Internal,
+                "GC.Alloc", 4096, Unity.Profiling.ProfilerRecorderOptions.CollectOnlyOnCurrentThread);
+            GC.KeepAlive(new byte[1024]);
+            allocations.Stop();
+            Assert.Greater(allocations.Count, 0, "The profiler must detect an allocation.");
+            allocations.Reset();
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            allocations.Start();
+            for (int i = 0; i < iterations; i++)
+            {
+                clock.OnUpdate(1);
+            }
+            allocations.Stop();
+            stopwatch.Stop();
+            int allocated = allocations.Count;
+            TestContext.WriteLine($"Dispatch {iterations} x {width}, allocation events {allocated}, elapsed ticks {stopwatch.ElapsedTicks}, frequency {System.Diagnostics.Stopwatch.Frequency}");
+            Assert.AreEqual((iterations + 1) * width * (width + 1) / 2, calls);
+            Assert.Zero(allocated, "A stable set must not create a per-dispatch collection.");
+        }
+
+        [Test]
         public void FixedRemovalPreservesLateRegistration()
         {
             var clock = new Clock();

@@ -17,15 +17,19 @@ public class SchemaTests
     {
         var recipe = new ScoreRecipe();
         var schema = recipe.Schema;
-        Assert.Equal(Snapshot(2), schema.Snapshot().ReplaceLineEndings("\n"));
+        Assert.Equal(Snapshot(3), schema.Snapshot().ReplaceLineEndings("\n"));
         var report = schema.Compare(Snapshot(1), recipe.Registry, recipe.Migration);
         Assert.Empty(report.Errors);
         Assert.Contains("Removed module points", report.Changes);
         Assert.Contains("Added module score", report.Changes);
         Assert.Contains("Missing structure migration from 1",
-            schema.Compare(Snapshot(1), recipe.Registry, new MigrationPlan(2)).Errors);
-        Assert.Empty(schema.Compare(Snapshot(2), recipe.Registry, recipe.Migration).Changes);
-        Assert.Contains("Migration target 1 does not match structure 2",
+            schema.Compare(Snapshot(1), recipe.Registry, new MigrationPlan(3)).Errors);
+        var upgrade = schema.Compare(Snapshot(2), recipe.Registry, recipe.Migration);
+        Assert.Empty(upgrade.Errors);
+        Assert.Contains("Added module coins", upgrade.Changes);
+        Assert.Contains("Added module grants", upgrade.Changes);
+        Assert.Empty(schema.Compare(Snapshot(3), recipe.Registry, recipe.Migration).Changes);
+        Assert.Contains("Migration target 1 does not match structure 3",
             schema.Compare(Snapshot(2), recipe.Registry, new MigrationPlan(1)).Errors);
     }
 

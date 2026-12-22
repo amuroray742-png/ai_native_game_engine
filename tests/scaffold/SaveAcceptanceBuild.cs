@@ -11,10 +11,15 @@ public static class SaveAcceptanceBuild
         string[] args = Environment.GetCommandLineArgs();
         int index = Array.IndexOf(args, "-buildOutput");
         if (index < 0) { throw new ArgumentException("Missing -buildOutput"); }
-        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
+        BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
+        bool mac = target == BuildTarget.StandaloneOSX;
+        if (!mac && target != BuildTarget.StandaloneWindows64) { throw new InvalidOperationException("Unsupported platform"); }
+        string platform = BuildPipeline.GetBuildTargetName(target);
+        string arch = mac ? EditorUserBuildSettings.GetPlatformSettings(platform, "Architecture") : "";
+        var backend = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
         var options = new BuildPlayerOptions
         {
-            target = BuildTarget.StandaloneWindows64,
+            target = target,
             locationPathName = Path.GetFullPath(args[index + 1]),
             scenes = new[] { "Assets/Scenes/Main.unity" },
             extraScriptingDefines = Environment.GetEnvironmentVariable("AINATIVE_SAVE_BUILD") == "acceptance"
@@ -23,6 +28,8 @@ public static class SaveAcceptanceBuild
         string original = PlayerSettings.productName;
         try
         {
+            if (mac) { EditorUserBuildSettings.SetPlatformSettings(platform, "Architecture", "ARM64"); }
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
             string prefix = options.extraScriptingDefines.Length == 0 ? "SaveSmoke-" : "SaveProbe-";
             PlayerSettings.productName = prefix + Guid.NewGuid().ToString("N");
             BuildReport report = BuildPipeline.BuildPlayer(options);
@@ -33,6 +40,8 @@ public static class SaveAcceptanceBuild
         finally
         {
             PlayerSettings.productName = original;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, backend);
+            if (mac) { EditorUserBuildSettings.SetPlatformSettings(platform, "Architecture", arch); }
         }
     }
 }

@@ -1,3 +1,4 @@
+#if AINATIVE_ACCEPTANCE
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -225,3 +226,4 @@ namespace AiNative.UIDemo
         }
     }
 }
+#endif

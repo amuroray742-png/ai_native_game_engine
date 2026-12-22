@@ -33,7 +33,7 @@ dotnet run --project examples/AiNative.Examples.Runner -- replay --input grid.re
 
 输出目标必须不存在，且父目录必须存在。CLI 在 stdout 输出一份 JSON；退出码 0 表示完成，1 表示宿主或模拟故障，2 表示输入错误，3 表示回放分歧。
 
-Unity 示例锁定 6000.3.23f1，运行需有效授权。以下命令覆盖 GridGame / PhysicsSandbox 的 Windows Editor；Windows Player 自动及人工验收见[阶段 4 记录](docs/phase-4-delivery.md)。
+Unity 示例锁定 6000.3.31f1，运行需有效授权。以下命令覆盖 GridGame / PhysicsSandbox 的 Windows Editor；Windows Player 自动及人工验收见[阶段 4 记录](docs/phase-4-delivery.md)。
 
 ```sh
 python scripts/unity_grid.py prepare

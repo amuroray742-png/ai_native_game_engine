@@ -5,7 +5,8 @@ import subprocess
 import tempfile
 
 from game_features import MANIFEST, staged
-from game_native import native_files
+from game_native import host_library, native_files
+from unity_plugins import managed_layout, record_plugins, scan, verify_game
 from unity_packages import local_packages
 
 FRAMEWORK = Path(__file__).resolve().parents[1]
@@ -13,16 +14,7 @@ ASSEMBLIES = ("AiNative.Core", "AiNative.Hosting", "System.Text.Json", "System.T
               "System.IO.Pipelines", "Microsoft.Bcl.AsyncInterfaces", "System.Runtime.CompilerServices.Unsafe")
 
 
-def stage_dependencies(changes, features, additions):
-    root = changes.root
-    unity = root / "Unity"
-    # 升级可能已经替换了旧包路径。提交文件前校验即将生效的清单。
-    packages = local_packages(unity, dependencies=staged(changes, MANIFEST)["dependencies"])
-    name = "com.ainative.unity"
-    if packages.get(name) != FRAMEWORK / "packages" / name:
-        raise ValueError(f"{name} must reference the game's Framework checkout.")
-
-    plugins = Path("Unity/Assets/Plugins/Framework")
+def managed_projects(root, features):
     projects = {"AiNative.Hosting": ASSEMBLIES}
     if (root / "Config/schema.json").exists():
         projects["AiNative.Config"] = ("AiNative.Config",)
@@ -35,21 +27,45 @@ def stage_dependencies(changes, features, additions):
     if "save" in features:
         projects["AiNative.Save.Tools"] = ("AiNative.Save.Tools",)
         projects["AiNative.Save.Storage"] = ("AiNative.Save", "AiNative.Save.Storage")
-    managed = {name.casefold() + ".dll" for names in projects.values() for name in names}
-    native = {"ainative_jolt.dll": "x86_64", "libainative_jolt.so": "x86_64", "libainative_jolt.dylib": "macOS"}
-    for asset in (unity / "Assets").rglob("*"):
-        filename = asset.name.casefold()
-        expected = root / plugins
-        if filename == "ainative.save.tools.dll":
-            expected = expected / "Editor"
-        if filename in managed and asset.parent != expected:
-            raise ValueError(f"Duplicate managed Unity plugin: {asset}")
-        if "physics" in features and filename in native and asset.parent != root / plugins / native[filename]:
-            raise ValueError(f"Duplicate native Unity plugin: {asset}")
+    return projects
 
+
+def layout(root, features, source=None):
+    plugins = root / "Unity/Assets/Plugins/Framework"
+    names = [name for group in managed_projects(root, features).values() for name in group]
+    native = None
+    if "physics" in features:
+        rid, library = host_library()
+        target = plugins / ("macOS" if rid == "osx-arm64" else "x86_64") / library
+        native = (target, source or root / "artifacts/physics" / rid, rid)
+    return managed_layout(plugins, names), native
+
+
+def installed_plugins(root, features, *, player=None):
+    return verify_game(root, *layout(root, features), player=player)
+
+
+def record_installation(root, features):
+    record_plugins(root / "Unity", *layout(root, features))
+
+
+def stage_dependencies(changes, features, additions):
+    root = changes.root
+    unity = root / "Unity"
+    # 升级可能已经替换了旧包路径。提交文件前校验即将生效的清单。
+    packages = local_packages(unity, dependencies=staged(changes, MANIFEST)["dependencies"])
+    name = "com.ainative.unity"
+    if packages.get(name) != FRAMEWORK / "packages" / name:
+        raise ValueError(f"{name} must reference the game's Framework checkout.")
+
+    projects = managed_projects(root, features)
+    directory = None
     if "physics" in features:
         rid, library, directory = native_files(FRAMEWORK)
-        changes.write(plugins / native[library] / library, (directory / library).read_bytes(),
+    managed, native = layout(root, features, directory)
+    scan(unity, managed, native)
+    if native:
+        changes.write(native[0].relative_to(root), (directory / library).read_bytes(),
                       adopt_existing="physics" in additions)
         for name in (library, "native-build.json", "Jolt-LICENSE.txt", "joltc-LICENSE.txt"):
             changes.write(Path("artifacts/physics") / rid / name, (directory / name).read_bytes(),
@@ -72,8 +88,7 @@ def stage_dependencies(changes, features, additions):
                                  (project == "AiNative.Localization" and "localization" in additions) or
                                  (project == "AiNative.Physics.Jolt" and "physics" in additions) or
                                  (project == "AiNative.Multiplayer.Protocol" and "multiplayer" in additions))
-                folder = plugins / "Editor" if name == "AiNative.Save.Tools" else plugins
-                changes.write(folder / dll, (output / dll).read_bytes(), adopt_existing=first_install)
+                changes.write(managed[name].relative_to(root), (output / dll).read_bytes(), adopt_existing=first_install)
 
 
 def prepare(unity):

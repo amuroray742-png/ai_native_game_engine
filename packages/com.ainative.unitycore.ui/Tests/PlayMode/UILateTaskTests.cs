@@ -67,11 +67,11 @@ namespace AiNative.UnityCore.UI.Tests
             var opening = UI.OpenAsync<NavigationHudView>();
             Assert.AreEqual(UniTaskStatus.Pending, opening.Status);
             var oldClear = UI.ClearAsync();
-            AiNative.UnityCore.Core.RetireCurrent();
+            AiNative.UnityCore.TestSupport.PlaySession.RetireCurrent();
             await Core.CloseAsync();
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Folder + "/NavigationHudView.prefab");
             newBackend.Loaded.TrySetResult(prefab);
-            AiNative.UnityCore.Core.ResetForPlay();
+            AiNative.UnityCore.TestSupport.PlaySession.ResetForPlay();
             Core = AiNative.UnityCore.Core.Inst;
             Core.RegisterModule(Assets).RegisterModule(UI);
             await Core.RunAsync();

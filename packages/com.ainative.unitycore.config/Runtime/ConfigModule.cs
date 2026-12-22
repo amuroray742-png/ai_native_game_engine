@@ -43,7 +43,11 @@ namespace AiNative.UnityCore.Config
 
         public ConfigSet Current => _current ?? throw new InvalidOperationException("No configuration loaded");
         public string GetModuleName() => "AiNative.UnityCore.Config";
-        public void OnRegister(ICore core) => core.RegisterInterface<IConfig, ConfigModule>(this);
+        public void OnRegister(ICore core)
+        {
+            core.RegisterInterface<IConfig, ConfigModule>(this);
+            core.RequireModule<IAssets>();
+        }
         public UniTask<UniCoreException?> Initialize(ICore core, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();

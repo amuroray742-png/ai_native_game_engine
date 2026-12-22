@@ -1,0 +1,152 @@
+{
+  "level": "Release",
+  "replayOnly": false,
+  "commit": "3a43af155c5b33bd21880c49e1d67fa80c4f1ef5",
+  "host": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "seed": 42,
+  "tests": {
+    "architecture": {
+      "exit": 0
+    },
+    "references": {
+      "exit": 0
+    },
+    "restore": {
+      "exit": 0
+    },
+    "build": {
+      "exit": 0
+    },
+    "unit": {
+      "exit": 0,
+      "passed": 135
+    },
+    "samples": {
+      "total": 53,
+      "failed": 0,
+      "sources": {
+        "Gameplay": 1,
+        "Constructed": 36,
+        "Invalid": 16
+      },
+      "fixed": 7,
+      "pairwise": 14,
+      "valuePairs": 22,
+      "mutations": 32
+    },
+    "history": {
+      "archive": "7b36508135721eebddabe56667178f7440d21dbdaa2f3ba67028a60dca8a3068",
+      "updates": 2,
+      "kills": 3,
+      "roundtrips": 2,
+      "events": 27
+    }
+  },
+  "skipped": [
+    "Strong durability and controlled power loss are outside this normal-save claim",
+    "Not targeted: windows-x64",
+    "Not targeted: linux-x64",
+    "Not targeted: android",
+    "Not targeted: ios"
+  ],
+  "unverified": [
+    "Windows Editor and Windows IL2CPP baseline require --player-project"
+  ],
+  "failures": [],
+  "releaseReady": false,
+  "result": "incomplete",
+  "inputs": "e7d988941486ba58ef6fd3c6eecf103da41fb840a80410bede96b1a81b74d7fd",
+  "targets": [
+    "macos-arm64"
+  ],
+  "durability": "normal",
+  "deviceEvidence": {
+    "macos-arm64": {
+      "disk-full": {
+        "target": "macos-arm64",
+        "check": "disk-full",
+        "revision": "3a43af155c5b33bd21880c49e1d67fa80c4f1ef5",
+        "assembly": "37184ba98a0f4dc74583b6f05a714b37f58e5282cb8d4c0ee31a463d2589d4da",
+        "device": "Apple M4 Pro macOS 26.7.3",
+        "logSha256": "7b801a3cb4e5000e10a166a9dac139c5e7cb28a3089dd9a2dd8e591b309cf012",
+        "observed": {
+          "injected": false,
+          "status": "InsufficientSpace",
+          "before": "ad2555d7-1ca1-4f92-8136-af4c8da36c39",
+          "reopened": "ad2555d7-1ca1-4f92-8136-af4c8da36c39",
+          "retry": "8df7dcfa-da20-403a-b164-23fa104ddfb4"
+        },
+        "recordSha256": "7f14a83fb32644b8bdedc31202fd4c6d0b362a00db2fb73eb1534cffdc3d536c"
+      },
+      "suspend": {
+        "target": "macos-arm64",
+        "check": "suspend",
+        "revision": "3a43af155c5b33bd21880c49e1d67fa80c4f1ef5",
+        "assembly": "37184ba98a0f4dc74583b6f05a714b37f58e5282cb8d4c0ee31a463d2589d4da",
+        "device": "Apple M4 Pro macOS 26.7.3",
+        "logSha256": "2f0b0a9af040269749034302e5936ee119344de5593ce253305e2f7891a6367a",
+        "observed": {
+          "acknowledged": "67ebc7fd-0f72-4057-9f3b-fbb0585c1758",
+          "reopened": "67ebc7fd-0f72-4057-9f3b-fbb0585c1758",
+          "awards": 1,
+          "coins": 10,
+          "receipts": [
+            "@awards/legacy-bonus"
+          ],
+          "otherPoint": {
+            "commit": "72061b57-1129-40a8-aa98-efca23ca0d4a",
+            "awards": 1,
+            "coins": 10
+          },
+          "resumed": "67ebc7fd-0f72-4057-9f3b-fbb0585c1758",
+          "sleepSeconds": 35.37
+        },
+        "recordSha256": "489510c60d7122783074c2c7a1af3142cb6bd411ec7b03dea7b7266b291c08df"
+      },
+      "terminate": {
+        "target": "macos-arm64",
+        "check": "terminate",
+        "revision": "3a43af155c5b33bd21880c49e1d67fa80c4f1ef5",
+        "assembly": "37184ba98a0f4dc74583b6f05a714b37f58e5282cb8d4c0ee31a463d2589d4da",
+        "device": "Apple M4 Pro macOS 26.7.3",
+        "logSha256": "fe73a6ceae5741a19c8bb7f98c9ebcd4fbe1bc44cc47493361a7713d6af40155",
+        "observed": {
+          "acknowledged": "b54d410d-72a3-43c1-8028-f7ffccb16bd3",
+          "reopened": "b54d410d-72a3-43c1-8028-f7ffccb16bd3",
+          "awards": 1,
+          "coins": 10,
+          "receipts": [
+            "@awards/legacy-bonus"
+          ],
+          "otherPoint": {
+            "commit": "313b2e51-1c14-4574-9291-91f081bca5f5",
+            "awards": 1,
+            "coins": 10
+          }
+        },
+        "recordSha256": "f33cbf22c36c6ec7b3fb39b53e42bfe4583405ac78d8a0f5763b905355c915e9"
+      },
+      "player": {
+        "target": "macos-arm64",
+        "check": "player",
+        "revision": "3a43af155c5b33bd21880c49e1d67fa80c4f1ef5",
+        "assembly": "37184ba98a0f4dc74583b6f05a714b37f58e5282cb8d4c0ee31a463d2589d4da",
+        "device": "Apple M4 Pro macOS 26.7.3",
+        "logSha256": "0ef8f99560d60ab10b1bc8fa3b4e1b008451053cdfaf5bb101e698429ad3b3a9",
+        "observed": {
+          "ordinaryStarted": true,
+          "toolsPresent": false,
+          "probePresent": false,
+          "restart": {
+            "a": 8,
+            "b": 12,
+            "best": 12,
+            "continue": "story/a"
+          }
+        },
+        "recordSha256": "90b93f05a110a1fe77ed2d74ddf565e8a6bf5af0fec1452503db2d2f0e773b3c"
+      }
+    }
+  },
+  "exitCode": 2
+}

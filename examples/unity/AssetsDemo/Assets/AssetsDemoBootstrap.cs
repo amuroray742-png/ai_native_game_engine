@@ -20,8 +20,10 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
     {
         Application.runInBackground = true;
         CancellationToken destruction = this.GetCancellationTokenOnDestroy();
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
         bool smoke = Array.IndexOf(Environment.GetCommandLineArgs(), "-assetsSmoke") >= 0;
         bool expectedDestroy = Array.IndexOf(Environment.GetCommandLineArgs(), "-assetsDestroyAfterFirstLoad") >= 0;
+#endif
         Exception failure = null;
         string completed = null;
         string renderingError = null;
@@ -34,8 +36,12 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
         try
         {
 #if UNITY_EDITOR
-            var groups = UnityEditor.AssetDatabase.LoadAssetAtPath<AiNative.UnityCore.Assets.Editor.AssetGroups>("Assets/ResourceGroups.asset");
-            _module = AiNative.UnityCore.Assets.Editor.EditorAssets.CreateConfigured(groups);
+            var groups = UnityEditor.AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/ResourceGroups.asset") as IEditorAssetGroups;
+            if (groups == null)
+            {
+                throw new InvalidOperationException("Missing Assets/ResourceGroups.asset.");
+            }
+            _module = groups.CreateConfigured();
 #else
             _module = new AssetsModule();
 #endif
@@ -48,16 +54,20 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
             await _controls.OpenAsync(destruction);
             _controls.Show(_status, false);
             if (sceneStatus != null) { sceneStatus.enabled = false; }
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             FailAt("after-start");
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-assetsShaderProbe") >= 0)
             { await ShaderProbeVerification.Run(_module, destruction); }
+#endif
             var first = await _module.InstantiateAsync("Assets/Probe/A", cancellationToken: destruction);
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             FailAt("after-first-load");
             if (expectedDestroy)
             {
                 Destroy(gameObject);
                 await UniTask.WaitUntil(() => false, cancellationToken: destruction);
             }
+#endif
             var second = await _module.InstantiateAsync("Assets/Probe/B", cancellationToken: destruction);
             first.Value.transform.position = Vector3.left;
             second.Value.transform.position = Vector3.right;
@@ -66,8 +76,10 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
             if (material.mainTexture != second.Value.GetComponent<Renderer>().sharedMaterial.mainTexture) { throw new Exception("Shared texture identity differs."); }
             _status = "A and B share one material and texture. Continue to test pool, scene and cleanup.";
             _controls.Show(_status, true);
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
             Capture();
             if (smoke) { _controls.ClickForVerification(0); }
+#endif
             await UniTask.WaitUntil(() => _continue, cancellationToken: destruction);
             _controls.Show("Running cleanup checks...", false);
             first.Dispose();
@@ -90,8 +102,10 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
             using (var again = await _module.LoadAsync<GameObject>("Assets/Probe/A", destruction)) { if (again.Value == null) { throw new Exception("Restart failed."); } }
             completed = "PASS: shared resources, pool, scene, script types, restart and cleanup";
         }
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
         catch (OperationCanceledException) when (_destroyed && expectedDestroy)
         { completed = "PASS: scene destruction cancelled work and released resources"; }
+#endif
         catch (OperationCanceledException) when (_destroyed) { }
         catch (Exception error) { failure = error; }
         finally
@@ -112,14 +126,21 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
         }
         if (renderingError != null)
         { failure = new InvalidOperationException("Player logged an error during acceptance: " + renderingError, failure); }
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
         if (_destroyed && !expectedDestroy && failure == null) { return; }
+#else
+        if (_destroyed && failure == null) { return; }
+#endif
         _status = failure == null ? completed : failure.ToString();
         if (sceneStatus != null) { sceneStatus.text = _status; sceneStatus.enabled = true; }
         if (failure == null) { Debug.Log(_status); }
         else { Debug.LogException(failure); }
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
         WriteResult(failure == null, _status);
         if (smoke) { Application.Quit(failure == null ? 0 : 1); }
+#endif
     }
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
     private static void FailAt(string stage)
     {
         string[] args = Environment.GetCommandLineArgs();
@@ -127,6 +148,7 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
         if (index >= 0 && index + 1 < args.Length && args[index + 1] == stage)
         { throw new InvalidOperationException("Injected AssetsDemo failure at " + stage); }
     }
+#endif
     private void OnEnable()
     {
         if (sceneStatus != null) { sceneStatus.gameObject.SetActive(true); }
@@ -145,6 +167,7 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
         _destroyed = true;
         if (_core != null) { _core.CloseAsync().Forget(Debug.LogException); }
     }
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
     private static void Capture()
     {
         string[] args = Environment.GetCommandLineArgs();
@@ -179,4 +202,5 @@ public sealed class AssetsDemoBootstrap : MonoBehaviour
         if (index >= 0 && index + 1 < args.Length) { File.WriteAllText(args[index + 1], JsonUtility.ToJson(new SmokeResult { success = success, message = message })); }
     }
     [Serializable] private sealed class SmokeResult { public bool success; public string message; }
+#endif
 }

@@ -1,0 +1,163 @@
+{
+  "target": "macos-arm64",
+  "revision": "81f72f04daa4d3b021c34a0b6c839b2aedbaf176",
+  "assembly": "af5b6bf62f04498ea998cc205b954bfb57eb15599b785807e862b5c4100542c0",
+  "executable": "2d248c5d59d63f6fcff179cfff76cd6627c2751ec546128a69eb28ac7d7601e5",
+  "inputs": "c1b7ed69438cab4aba0c035e1c114c0d7aa957ce096f1a2af1b92e986cbe3938",
+  "points": 64,
+  "bytesPerPoint": 262144,
+  "maintenanceInterval": 10,
+  "warmup": 10,
+  "runs": [
+    {
+      "start": "2026-12-21T14:17:22+08:00",
+      "logSha256": "ef4a2032493c730838d772c53411ab6bb6d5f8b1001d89ea0e0bdf5e8da0c530",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 140.7938,
+        "p95Ms": 145.2172,
+        "p99Ms": 148.944,
+        "maxMs": 172.011,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 342.6202,
+        "p95Ms": 351.6103,
+        "p99Ms": 354.2102,
+        "maxMs": 354.2102,
+        "over250Ms": 40
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 141.0825,
+        "p95Ms": 342.6202,
+        "p99Ms": 349.7147,
+        "maxMs": 354.2102,
+        "over250Ms": 40
+      }
+    },
+    {
+      "start": "2026-12-21T14:19:00+08:00",
+      "logSha256": "0fe6c86e5133f99a5bc63933bff3f054a7c1335b825d69c9e67fc44d7f015918",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 140.9767,
+        "p95Ms": 145.5329,
+        "p99Ms": 152.105,
+        "maxMs": 172.2219,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 343.6996,
+        "p95Ms": 355.0846,
+        "p99Ms": 357.5307,
+        "maxMs": 357.5307,
+        "over250Ms": 40
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 141.3323,
+        "p95Ms": 343.6996,
+        "p99Ms": 352.5889,
+        "maxMs": 357.5307,
+        "over250Ms": 40
+      }
+    },
+    {
+      "start": "2026-12-21T14:20:38+08:00",
+      "logSha256": "4b7916ab51da758fa2d7fa199d92e5d92fa2d1cb12f6809851d890486e206c35",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 140.9186,
+        "p95Ms": 144.7203,
+        "p99Ms": 146.1378,
+        "maxMs": 156.9978,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 345.776,
+        "p95Ms": 355.2948,
+        "p99Ms": 379.5985,
+        "maxMs": 379.5985,
+        "over250Ms": 40
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 141.2631,
+        "p95Ms": 345.776,
+        "p99Ms": 354.1408,
+        "maxMs": 379.5985,
+        "over250Ms": 40
+      }
+    }
+  ],
+  "device": "Apple M4 Pro",
+  "system": "macOS 26.7.3 (25G342)",
+  "unity": "6000.3.31f1 (52445af23368)",
+  "backend": "IL2CPP",
+  "scriptRevision": "38efccf54116952538b7dc765680c2ce87fe7d6f",
+  "samplesSha256": "f115001fae8a78aadab97fdd108d3525d1f4399541a77212dffea67f792b873d",
+  "finalHistory": [
+    {
+      "distinctPointBlobs": 66,
+      "distinctTimestamps": 21,
+      "head": "444B1B54C5D69B1768FAE987D9751460FFDB158EB8F4755961A6A187E14C361F",
+      "revisions": [
+        411,
+        410,
+        409
+      ],
+      "objects": 91,
+      "referencedBlockBytes": 50336640,
+      "distinctBlockBytes": 17301777
+    },
+    {
+      "distinctPointBlobs": 66,
+      "distinctTimestamps": 21,
+      "head": "37801298282C31CEB9265FF76BE0E9A99EE5E3048B23C82351FEC18B5EBEC72D",
+      "revisions": [
+        411,
+        410,
+        409
+      ],
+      "objects": 91,
+      "referencedBlockBytes": 50336640,
+      "distinctBlockBytes": 17301777
+    },
+    {
+      "distinctPointBlobs": 66,
+      "distinctTimestamps": 19,
+      "head": "A0DB7B919A3A9AC1AFBE8F3497D6D661CE100506A47011BC9AACD94D6C3F4FC8",
+      "revisions": [
+        411,
+        410,
+        409
+      ],
+      "objects": 89,
+      "referencedBlockBytes": 50336640,
+      "distinctBlockBytes": 17301751
+    }
+  ],
+  "control": {
+    "points": 64,
+    "samples": 40,
+    "bytesPerPoint": 262144,
+    "captureMs": [
+      0.0323,
+      0.196,
+      0.224
+    ],
+    "publishMs": [
+      140.8843,
+      145.1221,
+      146.6719
+    ],
+    "captureAllocationBytes": null,
+    "queueDepth": 1,
+    "writeBytes": 11990955,
+    "sampledManagedPeakBytes": 58941440
+  }
+}

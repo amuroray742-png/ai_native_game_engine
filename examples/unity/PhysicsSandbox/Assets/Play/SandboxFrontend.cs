@@ -44,6 +44,7 @@ namespace AiNative.Examples.PhysicsPlay
         private readonly Command _move = new Command();
         internal LocalArenaMatch? Local { get; private set; }
         internal bool CanSteer => Local?.CanSteer ?? (OnlineMode && Session.CanSteer);
+        internal bool CanJump => Local?.CanJump ?? (OnlineMode && Session.CanJump);
         internal int JumpCooldown => Local?.Cooldown ?? Session.JumpCooldownSeconds;
         internal SandboxRemoteSession Session { get; private set; } = null!;
         internal Bounds? ArenaFloor => _display?.ArenaFloor;
@@ -128,6 +129,8 @@ namespace AiNative.Examples.PhysicsPlay
             Local.History = () => Devices.Player.History;
 #endif
 #if UNITY_EDITOR
+            Local.RequireIdle = () => AiNative.Hosting.JsonData.Require(!HasPendingJump && !SaveBusy && !HasFailedPoint &&
+                !HasPendingPosition && _app.Saves.Current?.UnresolvedCommit == null, "PendingCommands", "$.save");
             Local.Trials.Switched += RedrawTrial;
 #endif
             Changed?.Invoke();
@@ -166,6 +169,8 @@ namespace AiNative.Examples.PhysicsPlay
             return _move;
         }
 
+        private bool HasPendingJump => _jumpQueued || Devices.Player.Buffer.Pending(GameActions.Jump) != 0;
+
         internal void RequestJump()
         {
             _jumpQueued = true;
@@ -185,8 +190,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal void Jump()
         {
             if (Local != null) { Local.Jump(); return; }
-            if (OnlineMode && Stick != null && Stick.isActiveAndEnabled && Session.CanSteer && Session.CanSendInput &&
-                Session.JumpCooldownSeconds == 0)
+            if (OnlineMode && Stick != null && Stick.isActiveAndEnabled && Session.CanJump)
             { Session.PressButton(AiNative.PhysicsSandbox.Multiplayer.Protocol.Wire.Action.Jump); }
         }
 
@@ -220,12 +224,12 @@ namespace AiNative.Examples.PhysicsPlay
                     if (UnityEngine.Random.value < .35f)
                     {
                         var jump = Devices.Source(GameActions.Jump, InputSource.Assistant);
-                        jump.Set(true, Devices.Now);
-                        jump.Set(false, Devices.Now);
+                        jump.Set(true, Devices.SampleTime());
+                        jump.Set(false, Devices.SampleTime());
                     }
                 }
                 Devices.Source(GameActions.Move, InputSource.Assistant).Set(
-                    new System.Numerics.Vector2(_autoDirection.x, _autoDirection.y), Devices.Now);
+                    new System.Numerics.Vector2(_autoDirection.x, _autoDirection.y), Devices.SampleTime());
             }
             if (steering) { Devices.Stick("MoveStick", Stick!.Touch); }
             InputFrame frame = Devices.Sample();

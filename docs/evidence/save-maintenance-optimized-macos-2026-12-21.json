@@ -1,0 +1,341 @@
+{
+  "target": "macos-arm64",
+  "revision": "1fd2907b67e545ce2f38173a0920d632a4f933cd",
+  "assembly": "0f486c6d44a8fb7ae5aa413c2cfa58653ebbb2dceaac9d090a240feb55b475ed",
+  "executable": "a509902edc9ef244228bebaf30afedb70c1f1634d460dae2b8da7ef08d2eebd4",
+  "inputs": "84a8b2ec919f127f5d950b5ddad174c0ff1bf482f1fca35d3cccc56030ea526e",
+  "points": 64,
+  "bytesPerPoint": 262144,
+  "maintenanceInterval": 10,
+  "warmup": 10,
+  "runs": [
+    {
+      "start": "2026-12-21T14:50:12+08:00",
+      "logSha256": "cfeb9e8f15faeeafa1ad1c4c0757cb121da65c9dd5ce04dba9773250ef1aef15",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 137.4535,
+        "p95Ms": 139.5823,
+        "p99Ms": 143.8378,
+        "maxMs": 493.4249,
+        "over250Ms": 1
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 202.32,
+        "p95Ms": 203.696,
+        "p99Ms": 209.8155,
+        "maxMs": 209.8155,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 137.5626,
+        "p95Ms": 202.3649,
+        "p99Ms": 203.6638,
+        "maxMs": 493.4249,
+        "over250Ms": 1
+      }
+    },
+    {
+      "start": "2026-12-21T14:51:44+08:00",
+      "logSha256": "880a771689e78c66c3754fe6c819aedab63487f3b019ff9c52de73f21ef79831",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 138.086,
+        "p95Ms": 147.2095,
+        "p99Ms": 160.631,
+        "maxMs": 182.1237,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 201.915,
+        "p95Ms": 208.83,
+        "p99Ms": 214.3082,
+        "maxMs": 214.3082,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 138.6106,
+        "p95Ms": 201.915,
+        "p99Ms": 208.0814,
+        "maxMs": 214.3082,
+        "over250Ms": 0
+      }
+    },
+    {
+      "start": "2026-12-21T14:53:16+08:00",
+      "logSha256": "915c33cc219e5c531bc09c26b059cc731f75349861d753532450545490397ec6",
+      "ordinary": {
+        "samples": 360,
+        "p50Ms": 137.2006,
+        "p95Ms": 147.6824,
+        "p99Ms": 162.9318,
+        "maxMs": 190.5173,
+        "over250Ms": 0
+      },
+      "maintenance": {
+        "samples": 40,
+        "p50Ms": 200.5522,
+        "p95Ms": 221.6343,
+        "p99Ms": 248.4158,
+        "maxMs": 248.4158,
+        "over250Ms": 0
+      },
+      "all": {
+        "samples": 400,
+        "p50Ms": 137.8921,
+        "p95Ms": 200.5522,
+        "p99Ms": 211.0485,
+        "maxMs": 248.4158,
+        "over250Ms": 0
+      }
+    }
+  ],
+  "device": "Apple M4 Pro",
+  "system": "macOS 26.7.3 (25G342)",
+  "unity": "6000.3.31f1 (52445af23368)",
+  "backend": "IL2CPP",
+  "scriptRevision": "1fd2907b67e545ce2f38173a0920d632a4f933cd",
+  "samplesSha256": "5013fb390a387d76fc27102fca89e43fdb5efda28b4934b9d3a4f154cf5529d4",
+  "finalHistory": [
+    {
+      "distinctPointBlobs": 66,
+      "distinctTimestamps": 21,
+      "head": "6EB5A5C2DB765C6C1375580CEC08FF5633212C5554DCCD62EE7903F17C614681",
+      "revisions": [
+        411,
+        410,
+        409
+      ],
+      "objects": 91,
+      "referencedBlockBytes": 50336640,
+      "distinctBlockBytes": 17301777
+    },
+    {
+      "distinctPointBlobs": 66,
+      "distinctTimestamps": 20,
+      "head": "10488BD62268E258D82EDF4167AC88941A1E87D6E838D6E40A0A966DEF1F0D6A",
+      "revisions": [
+        411,
+        410,
+        409
+      ],
+      "objects": 90,
+      "referencedBlockBytes": 50336640,
+      "distinctBlockBytes": 17301764
+    },
+    {
+      "distinctPointBlobs": 66,
+      "distinctTimestamps": 21,
+      "head": "4D9294BDCA9D408BE701045F106CC739E1F7ED53CA5D58E9FDFA8A07C10F46A9",
+      "revisions": [
+        411,
+        410,
+        409
+      ],
+      "objects": 91,
+      "referencedBlockBytes": 50336640,
+      "distinctBlockBytes": 17301777
+    }
+  ],
+  "control": {
+    "points": 64,
+    "samples": 40,
+    "bytesPerPoint": 262144,
+    "captureMs": [
+      0.0302,
+      0.048,
+      0.245
+    ],
+    "publishMs": [
+      137.1186,
+      139.8969,
+      144.3874
+    ],
+    "captureAllocationBytes": null,
+    "queueDepth": 1,
+    "writeBytes": 11990955,
+    "sampledManagedPeakBytes": 58195968
+  },
+  "diagnostics": {
+    "before": {
+      "base": "fa4b6430cec8adaad3ca62941a707060eb8360f9",
+      "assembly": "010ee460a50ed643ea45b2210fc2674989d170ee0a1d3cd3a3a9e11ab4017e38",
+      "instrumentedSource": "4359a10c412e9eff044514b476663e54b054cdd4319720cce328985872767544",
+      "logSha256": "0aa846067e74422b1589d69316cf1ca973e514c8eada289a86d00cbfb9254cea",
+      "phasesSha256": "fa2cc9fee051d9215fb5aa9a45fb6d71da0667bfadddd0895f28089feda544bf",
+      "measuredCycles": 10,
+      "median": {
+        "latestMs": 63.2717,
+        "parentMs": 62.9712,
+        "grandparentMs": 62.5802,
+        "historyMs": 189.936,
+        "headsAndProofMs": 1.31755,
+        "backupScanMs": 0.10815,
+        "objectSweepMs": 3.35495,
+        "reclaimMs": 194.66835,
+        "releasedBytes": 2994210.0
+      },
+      "rowsIncludingWarmup": [
+        "11.0,62.7798,62.6611,62.5706,188.984,1.2645,0.1255,2.5829,192.957,2395283.0",
+        "21.0,62.9509,61.946,62.1632,188.3623,1.3452,0.104,2.8334,192.645,2994209.0",
+        "31.0,63.0954,62.9656,62.3777,189.4098,1.1526,0.1074,3.384,194.0539,2994210.0",
+        "41.0,62.3296,62.497,62.9697,188.7391,1.2729,0.1094,3.264,193.3855,2994210.0",
+        "51.0,62.9296,62.5309,62.2484,189.0796,1.3446,0.1096,3.4995,194.0334,2994210.0",
+        "61.0,62.6274,62.7044,62.164,188.8544,1.3491,0.1058,3.4143,193.7237,2994210.0",
+        "71.0,66.8785,65.0124,62.7631,195.6532,1.3496,0.1016,3.1977,200.3023,2994210.0",
+        "81.0,63.448,63.9536,63.2888,191.6484,1.2905,0.1152,3.1715,196.2256,2994210.0",
+        "91.0,64.3714,65.0975,66.0029,196.4725,1.2499,0.1089,3.6983,201.5296,2994210.0",
+        "101.0,65.3889,68.7419,64.9128,200.101,1.2668,0.106,3.5598,205.0337,2994210.0",
+        "111.0,63.7192,62.9768,62.3973,190.4622,1.3809,0.1138,3.3259,195.2828,2994219.0"
+      ],
+      "columns": [
+        "revision",
+        "latestMs",
+        "parentMs",
+        "grandparentMs",
+        "historyMs",
+        "headsAndProofMs",
+        "backupScanMs",
+        "objectSweepMs",
+        "reclaimMs",
+        "releasedBytes"
+      ]
+    },
+    "after": {
+      "base": "ac477a830e45662a65ee6c07616066040adbe59a",
+      "assembly": "ed58eee61d672b2b217b82fc59da9b46c2eb9279de386ce6a5f24ca2cbe96050",
+      "instrumentedSource": "3a3efcf52334722c2b07a44be3fc02a021b9ce03129e4a9372e132b2310fa75d",
+      "logSha256": "273f94bcef1dbeeec428153abcac332c18ee838fb87a34351c3594371c121f4a",
+      "phasesSha256": "d0e6f7c340596ff25d0d60de737e1c1375c9251accd6b255f79c9f5d688f4dfe",
+      "measuredCycles": 10,
+      "median": {
+        "latestMs": 56.615,
+        "parentMs": 0.9295,
+        "grandparentMs": 0.9578,
+        "historyMs": 59.4863,
+        "headsAndProofMs": 1.22205,
+        "backupScanMs": 0.11705,
+        "objectSweepMs": 3.6394,
+        "reclaimMs": 64.63985,
+        "releasedBytes": 2994210.0
+      },
+      "rowsIncludingWarmup": [
+        "11.0,57.6408,1.0007,0.9147,60.8928,1.3559,0.179,2.4363,64.8641,2395283.0",
+        "21.0,57.2653,0.9871,1.0369,60.2735,1.249,0.1346,3.7672,65.4243,2994209.0",
+        "31.0,56.634,0.9164,0.8971,59.377,1.6088,0.2366,3.7645,64.987,2994210.0",
+        "41.0,56.9245,0.8922,0.9043,59.87,1.1066,0.1202,3.759,64.8558,2994210.0",
+        "51.0,56.4168,0.8856,1.0237,59.513,1.3453,0.1105,4.1168,65.0856,2994210.0",
+        "61.0,55.8358,0.9726,0.9615,58.7943,1.2649,0.1235,3.1645,63.3472,2994210.0",
+        "71.0,56.596,0.9308,0.965,59.4596,1.1951,0.1139,3.6551,64.4239,2994210.0",
+        "81.0,54.946,2.0261,0.8802,58.827,1.4164,0.1365,2.1605,62.5405,2994210.0",
+        "91.0,61.0969,0.9282,1.7931,65.2802,1.1764,0.1057,3.6237,70.186,2994210.0",
+        "101.0,55.8489,0.9252,0.9168,58.8061,1.1364,0.1017,3.0598,63.104,2994210.0",
+        "111.0,56.8918,0.9417,0.9541,59.9771,1.1513,0.1009,3.1032,64.3326,2994219.0"
+      ],
+      "columns": [
+        "revision",
+        "latestMs",
+        "parentMs",
+        "grandparentMs",
+        "historyMs",
+        "headsAndProofMs",
+        "backupScanMs",
+        "objectSweepMs",
+        "reclaimMs",
+        "releasedBytes"
+      ]
+    }
+  },
+  "apfsDotnet": [
+    {
+      "logSha256": "6219d6c4ae134dad6e7597be5e4763def03b6f9a060118059ff7107a05e9c6ee",
+      "enospcAtBytes": [
+        127926272,
+        129380352
+      ],
+      "full": {
+        "before": "c0f11ed8-3a0a-464e-856e-2d34a3405cb2",
+        "status": "InsufficientSpace",
+        "reopened": "c0f11ed8-3a0a-464e-856e-2d34a3405cb2",
+        "maintenance": null,
+        "history": [
+          6,
+          5,
+          4
+        ]
+      },
+      "retry": {
+        "before": "c0f11ed8-3a0a-464e-856e-2d34a3405cb2",
+        "status": "Success",
+        "reopened": "e0bb5578-b03d-4b65-893d-e9a4b9b98236",
+        "maintenance": null,
+        "history": [
+          7,
+          6,
+          5
+        ]
+      }
+    },
+    {
+      "logSha256": "9178cd90d9120233b23e77a498f5affa7982dafc4bd73a89a77a33d1475f2bb2",
+      "enospcAtBytes": [
+        126877696,
+        128499712
+      ],
+      "full": {
+        "before": "b1ee3d0d-e023-4b06-bc79-65acb2c72e2d",
+        "status": "InsufficientSpace",
+        "reopened": "b1ee3d0d-e023-4b06-bc79-65acb2c72e2d",
+        "maintenance": null,
+        "history": [
+          10,
+          9,
+          8
+        ]
+      },
+      "retry": {
+        "before": "b1ee3d0d-e023-4b06-bc79-65acb2c72e2d",
+        "status": "Success",
+        "reopened": "439d5ba7-25b3-4329-ad09-82b4fcefc1bf",
+        "maintenance": "Success",
+        "history": [
+          11,
+          10,
+          9
+        ]
+      }
+    }
+  ],
+  "tests": {
+    "unit": 133,
+    "python": 54,
+    "editor": 5,
+    "samples": {
+      "total": 53,
+      "failed": 0,
+      "sources": {
+        "Gameplay": 1,
+        "Constructed": 36,
+        "Invalid": 16
+      },
+      "fixed": 7,
+      "pairwise": 14,
+      "valuePairs": 22,
+      "mutations": 32
+    },
+    "history": {
+      "archive": "7b36508135721eebddabe56667178f7440d21dbdaa2f3ba67028a60dca8a3068",
+      "updates": 2,
+      "kills": 3,
+      "roundtrips": 2,
+      "events": 27
+    },
+    "skipped": [
+      "Release platform evidence"
+    ]
+  }
+}

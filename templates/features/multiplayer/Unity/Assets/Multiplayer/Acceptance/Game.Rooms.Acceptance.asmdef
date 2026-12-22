@@ -1,0 +1,15 @@
+{
+  "name": "Game.Rooms.Acceptance",
+  "references": [
+    "Game.Rooms",
+    "AiNative.Unity.Multiplayer",
+    "AiNative.Unity.Multiplayer.Acceptance",
+    "UnityEngine.UI",
+    "UniTask"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "ROOM_UI_SMOKE",
+    "UNITY_STANDALONE_OSX"
+  ]
+}

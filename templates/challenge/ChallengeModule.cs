@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
@@ -6,37 +7,13 @@ using AiNative.Hosting;
 
 namespace Challenge
 {
-    public sealed class Choice
-    {
-        public Choice(int seat, bool right) { Seat = seat; Right = right; }
-        public int Seat { get; }
-        public bool Right { get; }
-    }
-
-    public readonly struct Board
-    {
-        public Board(int position, int goal, int remaining, int turn, string result)
-        {
-            Position = position;
-            Goal = goal;
-            Remaining = remaining;
-            Turn = turn;
-            Result = result;
-        }
-        public int Position { get; }
-        public int Goal { get; }
-        public int Remaining { get; }
-        public int Turn { get; }
-        public string Result { get; }
-    }
-
     public sealed class ChallengeModule : IGameModule
     {
         public string Id => Round.Id;
         public int Version => 1;
         public SimulationTiming Timing { get; } = new SimulationTiming(Round.Hz);
-        public IReadOnlyList<Type> CodeTypes => Round.Types;
-        public IReadOnlyList<string> NativeLibraries => Round.Libraries;
+        public IReadOnlyList<Type> CodeTypes => RoundCodec.Types;
+        public IReadOnlyList<string> NativeLibraries => RoundCodec.Libraries;
 
         public JsonElement Description => JsonData.Write(w =>
         {
@@ -123,7 +100,7 @@ namespace Challenge
             foreach (var input in result.GetProperty("inputs").EnumerateArray())
             {
                 if (input.GetProperty("accepted").GetBoolean()) { continue; }
-                string error = input.GetProperty("error").GetString();
+                string? error = input.GetProperty("error").GetString();
                 JsonData.Require(error == "Finished" || error == "WrongTurn" || error == "TooMany", "InvalidReplay", "$.inputs");
             }
         }
@@ -134,7 +111,7 @@ namespace Challenge
         public IHostedGame Create(JsonElement configuration, ulong seed)
         {
             int goal = ReadConfiguration(configuration).GetProperty("goal").GetInt32();
-            return new ChallengeSession(SimulationRuntime<Choice, Board, RoundState>.Create(() => new Round(goal), seed, Timing));
+            return new ChallengeSession(SimulationRuntime<Choice, Board, RoundState>.Create(() => RoundCodec.Create(goal), seed, Timing));
         }
 
         public IHostedGame Restore(JsonElement configuration, JsonElement state, RuntimeState runtime)
@@ -142,7 +119,7 @@ namespace Challenge
             int goal = ReadConfiguration(configuration).GetProperty("goal").GetInt32();
             JsonData.Require(runtime.Timing.TicksPerSecond == Round.Hz, "TimingMismatch", "$.runtime");
             var snapshot = new SimulationSnapshot<RoundState>(runtime, RoundCodec.Read(state, goal, runtime.Processed));
-            return new ChallengeSession(SimulationRuntime<Choice, Board, RoundState>.Restore(snapshot, saved => new Round(goal, saved)));
+            return new ChallengeSession(SimulationRuntime<Choice, Board, RoundState>.Restore(snapshot, saved => RoundCodec.Restore(goal, saved)));
         }
     }
 

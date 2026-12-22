@@ -1,0 +1,469 @@
+{
+  "date": "2026-12-16",
+  "baseCommit": "dc46c1946950c536dcc589f7f9ce8d0afff4cba0",
+  "localRun": "TestResults/remediation-dc46c19-20261216-194330",
+  "verification": {
+    "kind": "Local disposable checkouts of baseCommit plus C# changes only",
+    "first": {
+      "snapshot": "86f0deedd7dccfdf0b433f6dd9fda48f2a6ab58d",
+      "tree": "2a6f17a47924d292f1c1c14af86c23e28c418168",
+      "patchSha256": "ef313f9a18218ea8f75ee076cfc0dd60845d573391c82d44d072aee222b732b4"
+    },
+    "final": {
+      "snapshot": "cdc8ba036e920afcd3fa987c04e7ee58bd840dd7",
+      "tree": "d2323505649b1ec338997d73b2b876331f2a33dc",
+      "patchSha256": "5578d43350616794aaa869d5505660fea7691c66b1d017f5fd067abbdcdc046c"
+    },
+    "finalDelta": [
+      "src/AiNative.Server.Rooms/HostedRoomState.cs",
+      "tests/AiNative.Server.Tests/Game/HostedRoomCommitTests.cs"
+    ],
+    "finalFilesSha256": {
+      "examples/AiNative.PhysicsSandbox.Hosting/ArenaModule.cs": "0b581c6bb7539801d339e489822a2943062c8809b684eedcc6ab5eaac49e8b4e",
+      "examples/server/GridGame/AiNative.Examples.GameServer/Program.cs": "748bc33d72b9eb649bf86c6d30c0808eef580a7b1fcad43897a262c66fd282c8",
+      "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaRoomGame.cs": "7391166681492f47cdcba186aae177c47bc51272637025f2f4d944d1f5e25699",
+      "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaTraceWriter.cs": "1511747791bf573bd90c11976af2ca0c5d8dcdef19587c12aa4ed2d4728f8d93",
+      "src/AiNative.Core/SimulationRuntime.cs": "1519ba67987d74de1bed77206faac404951c4bac63dd0051213d1c4807411b61",
+      "src/AiNative.Hosting/IGameModule.cs": "6006dd892fffe2698f1da22de584f7f34255c8f58a6d956abc0297e083184615",
+      "src/AiNative.Hosting/ReplayRecord.cs": "693bd036eedbf3369cc9020df9d004ee3b173f7d795954f61ee401ad1b3d6926",
+      "src/AiNative.Hosting/StateCodec.cs": "d900c1d05b1e8bbb67f92fcee4d8bc797a86139a9f6bf344fa77f18ec761091e",
+      "src/AiNative.Server.Rooms/HostedRoom.cs": "6721cddc7b8096678e7682eee5a676fcb7f3a3ee3211d3ac0c85087cf1cafbbe",
+      "src/AiNative.Server.Rooms/HostedRoomState.cs": "9bc425cb3ed939926e11e5db156f017afbe1e60564085f133f90ba773699e596",
+      "src/AiNative.Server.Rooms/RoomDelivery.cs": "1179fc73b6c7d76a55c8d84d382d9a9825e250a1335387f5185228bf3e6ffc26",
+      "src/AiNative.Server.Rooms/WorkerWire.cs": "52df0ac9bc7615f24d2cf0fcbcffc02e4e140652f4d0f74a3b4a70f34b0ff744",
+      "src/AiNative.Server/Lifecycle/RoleHost.cs": "334355658bcffa9d2224effa30f1dc5af722fe615681d937671e11b424d39c74",
+      "tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs": "c8bca37709aa983e79f1ad316746a02b551ca44dbb211563c22b5f69b6a19fe2",
+      "tests/AiNative.Server.Tests/Game/HostedRoomCommitTests.cs": "a89113fb053cc23ea8e847b17e5203c78ae852bc338f1cf935831d6c9858106b",
+      "tests/AiNative.Server.Tests/Game/HostedRoomTests.cs": "7355245da176e85d4f7a5b4df7f9d3347f4e9b8446c8f4b426568f28958641ae",
+      "tests/AiNative.Tests/ArenaStateBoundaryTests.cs": "1e61cdc0b3c8f49fb0385fe087a72b41432c38e9acb4495c3cf7faf1d4af5ee0"
+    },
+    "cleanBeforeAndAfter": true
+  },
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "machine": "Apple M4 Pro",
+    "rid": "osx-arm64",
+    "sdk": "10.0.202",
+    "runtime": "10.0.6",
+    "python": "3.14.7",
+    "pillowForScreenshotTests": "13.0.0",
+    "cmake": "3.31.10",
+    "ninja": "1.13.2.git.kitware.jobserver-pipe-1",
+    "appleClang": "21.0.0",
+    "unityCli": "1.3.0",
+    "unityEditor": "6000.3.23f1"
+  },
+  "counterexampleRuns": {
+    "red-room-complete": {
+      "total": 23,
+      "failed": [
+        "AiNative.Server.Tests.Game.HostedRoomTests.CachedLeaveAndClosedRosterCannotBeEditedThroughReturnedList",
+        "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"events\")",
+        "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"observe\")",
+        "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"oversize\")",
+        "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"receipt\")"
+      ],
+      "log": "logs/red-room-complete.log"
+    },
+    "red-state": {
+      "total": 14,
+      "failed": [
+        "AiNative.Tests.ArenaStateBoundaryTests.OfflineComparisonRejectsResignedStepBeforeComparingTracks(section: \"runtime\", field: \"randomState\", code: \"InvalidState\")",
+        "AiNative.Tests.ArenaStateBoundaryTests.OfflineComparisonRejectsResignedStepBeforeComparingTracks(section: \"state\", field: \"tick\", code: \"InvalidState\")",
+        "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"runtime\", field: \"randomState\", code: \"InvalidState\")",
+        "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"runtime\", field: \"tick\", code: \"InvalidState\")",
+        "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"state\", field: \"randomState\", code: \"InvalidState\")",
+        "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"state\", field: \"tick\", code: \"InvalidState\")"
+      ],
+      "log": "logs/red-state-retry.log"
+    },
+    "red-diagnostics": {
+      "total": 26,
+      "failed": [
+        "AiNative.Server.Tests.Game.ArenaRoomGameTests.DiagnosticWriteFailureCannotChangeSettlement",
+        "AiNative.Server.Tests.Game.ArenaRoomGameTests.LateInputDoesNotPublishIntermediateWorldsOrDuplicateDiagnosticTicks",
+        "AiNative.Server.Tests.Game.ArenaRoomGameTests.SlowDiagnosticWriterDoesNotBlockRoomProgress"
+      ],
+      "log": "logs/red-diagnostics.log"
+    },
+    "review-red": {
+      "total": 46,
+      "failed": [
+        "AiNative.Server.Tests.Game.HostedRoomTests.BothRequestErrorsReachDeliveryBeforeFaultStatus",
+        "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"oversize\")",
+        "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"query-limit\")",
+        "AiNative.Server.Tests.Game.HostedRoomTests.QueuedDisconnectCannotReopenFaultedRoomOrReplaceItsFinalRevision"
+      ],
+      "log": "logs/review-red.log"
+    },
+    "host-red": {
+      "total": 1,
+      "failed": [
+        "AiNative.Server.Tests.Game.HostedRoomTests.HostStartIncludesItsNewReceiptInTheReconnectBudget"
+      ],
+      "log": "logs/host-red.log"
+    }
+  },
+  "targetedReruns": {
+    "room-first": {
+      "log": "logs/room-first.log",
+      "passed": 23
+    },
+    "state-first": {
+      "log": "logs/state-first.log",
+      "passed": 114
+    },
+    "trace-first": {
+      "log": "logs/trace-retry.log",
+      "passed": 31
+    },
+    "review-room": {
+      "log": "logs/review-room.log",
+      "passed": 59
+    },
+    "review-trace": {
+      "log": "logs/review-trace.log",
+      "passed": 31
+    },
+    "host-green": {
+      "log": "logs/host-green.log",
+      "passed": 27
+    }
+  },
+  "dotnet": {
+    "byAssembly": {
+      "AiNative.Input.Tests": 56,
+      "AiNative.Localization.Tests": 39,
+      "AiNative.Save.Tests": 30,
+      "AiNative.Server.Tests": 431,
+      "AiNative.Tests": 320
+    },
+    "passed": 876,
+    "failed": 0,
+    "skipped": 0,
+    "retained": 846,
+    "removed": 0,
+    "added": [
+      "AiNative.Server.Tests.Game.ArenaRoomGameTests.BlockedEvidenceDrainUsesRoleDeadlineAndReportsUncleanShutdown",
+      "AiNative.Server.Tests.Game.ArenaRoomGameTests.DiagnosticWriteFailureCannotChangeSettlement",
+      "AiNative.Server.Tests.Game.ArenaRoomGameTests.LateInputDoesNotPublishIntermediateWorldsOrDuplicateDiagnosticTicks",
+      "AiNative.Server.Tests.Game.ArenaRoomGameTests.ReplayingFromAnOlderCheckpointDoesNotPublishConfirmedPrefixTwice",
+      "AiNative.Server.Tests.Game.ArenaRoomGameTests.SlowDiagnosticWriterDoesNotBlockRoomProgress",
+      "AiNative.Server.Tests.Game.HostedRoomTests.BothRequestErrorsReachDeliveryBeforeFaultStatus",
+      "AiNative.Server.Tests.Game.HostedRoomTests.CachedLeaveAndClosedRosterCannotBeEditedThroughReturnedList",
+      "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"events\")",
+      "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"observe\")",
+      "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"oversize\")",
+      "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"query-limit\")",
+      "AiNative.Server.Tests.Game.HostedRoomTests.FailedSecondSeatKeepsBothPrivateViewsAndReceiptsAtLastCommittedTick(failure: \"receipt\")",
+      "AiNative.Server.Tests.Game.HostedRoomTests.HostStartIncludesItsNewReceiptInTheReconnectBudget",
+      "AiNative.Server.Tests.Game.HostedRoomTests.LostDeliveryThenReconnectReplaysReceiptWithoutAdvancingOrResendingEvents",
+      "AiNative.Server.Tests.Game.HostedRoomTests.QueuedDisconnectCannotReopenFaultedRoomOrReplaceItsFinalRevision",
+      "AiNative.Server.Tests.Game.HostedRoomTests.RuleRejectionIsConsumedAndCachedWithoutReplayingTheCommand",
+      "AiNative.Tests.ArenaStateBoundaryTests.MutableInputAndLaterStepsCannotRewriteRetainedViewsOrCheckpoints",
+      "AiNative.Tests.ArenaStateBoundaryTests.OfflineComparisonRejectsResignedStepBeforeComparingTracks(section: \"runtime\", field: \"processed\", code: \"InvalidRuntime\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.OfflineComparisonRejectsResignedStepBeforeComparingTracks(section: \"runtime\", field: \"randomState\", code: \"InvalidState\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.OfflineComparisonRejectsResignedStepBeforeComparingTracks(section: \"runtime\", field: \"ticksPerSecond\", code: \"TimingMismatch\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.OfflineComparisonRejectsResignedStepBeforeComparingTracks(section: \"state\", field: \"outcomeTick\", code: \"InvalidState\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.OfflineComparisonRejectsResignedStepBeforeComparingTracks(section: \"state\", field: \"tick\", code: \"InvalidState\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"runtime\", field: \"processed\", code: \"InvalidRuntime\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"runtime\", field: \"randomState\", code: \"InvalidState\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"runtime\", field: \"submitted\", code: \"InvalidRuntime\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"runtime\", field: \"tick\", code: \"InvalidState\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"runtime\", field: \"ticksPerSecond\", code: \"TimingMismatch\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"state\", field: \"outcomeTick\", code: \"InvalidState\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"state\", field: \"randomState\", code: \"InvalidState\")",
+      "AiNative.Tests.ArenaStateBoundaryTests.ResignedSnapshotRejectsContradictionsWithoutReplacingLiveGame(section: \"state\", field: \"tick\", code: \"InvalidState\")"
+    ],
+    "comparison": "TRX assembly and full testName with multiplicity. Normalized generated boot and wire UUIDs only in 47 ServerRoutingTests round trips, including their nested envelope."
+  },
+  "build": {
+    "configuration": "Debug",
+    "projects": 34,
+    "warnings": 0,
+    "errors": 0
+  },
+  "format": {
+    "projects": 34,
+    "files": 386,
+    "changes": 0,
+    "projectReferencesWithoutMatchingMetadata": [
+      "AiNative.GridGame",
+      "AiNative.GridGame.Hosting",
+      "AiNative.GridGame.Multiplayer.Protocol",
+      "AiNative.Hosting",
+      "AiNative.Localization",
+      "AiNative.Multiplayer.Protocol",
+      "AiNative.Physics",
+      "AiNative.Physics.Jolt",
+      "AiNative.PhysicsSandbox",
+      "AiNative.PhysicsSandbox.Hosting",
+      "AiNative.PhysicsSandbox.Multiplayer.Protocol",
+      "AiNative.Save",
+      "AiNative.Save.Storage",
+      "AiNative.Save.Tools"
+    ]
+  },
+  "native": {
+    "joltCommit": "e77f175595e64cb44218cc9d9d56fc365ad0e36a",
+    "joltcCommit": "2bbcf73b1bec261e0351814662922f1b4784454c",
+    "abi": 5,
+    "binaryHash": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+    "restorePatchHash": "1b538185451e6b6251c820d07e0ac76d494f29e3ca7f563e3e06d041794bcdb3",
+    "workerThreads": {
+      "min": 0,
+      "max": 16
+    },
+    "settings": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "DOUBLE_PRECISION": "OFF",
+      "CROSS_PLATFORM_DETERMINISTIC": "ON"
+    },
+    "threadStart": {
+      "failedStartIndices": [
+        0,
+        1,
+        3
+      ],
+      "candidateFailures": 3,
+      "recoveryWorkers": 2,
+      "liveWorkers": 0,
+      "liveAllocations": 0,
+      "worlds": 0
+    }
+  },
+  "v2": {
+    "processes": 115,
+    "unexpectedExits": 0,
+    "expectedExitCounts": {
+      "0": 98,
+      "1": 1,
+      "2": 13,
+      "3": 3
+    },
+    "corruption": {
+      "scope": "native-internal-state",
+      "truncationOffsets": 1422,
+      "mutationOffsets": 1422,
+      "worlds": 0
+    }
+  },
+  "saves": {
+    "level": "Full",
+    "result": "passed",
+    "seed": 42,
+    "skipped": [
+      "Release platform evidence"
+    ],
+    "releaseReady": false,
+    "samples": {
+      "total": 53,
+      "failed": 0,
+      "sources": {
+        "Gameplay": 1,
+        "Constructed": 36,
+        "Invalid": 16
+      },
+      "fixed": 7,
+      "pairwise": 14,
+      "mutations": 32
+    },
+    "repeatedTests": 30
+  },
+  "arenaWorkerSmoke": {
+    "cleanShutdown": 6,
+    "emptyCsvWithHeader": 2,
+    "rooms": 0
+  },
+  "physics": {
+    "verification": "first",
+    "nunit": {
+      "physics/reload-on/play.xml": {
+        "passed": 63,
+        "skipped": []
+      },
+      "physics/reload-on/exit.xml": {
+        "passed": 28,
+        "skipped": []
+      },
+      "physics/reload-off/play.xml": {
+        "passed": 63,
+        "skipped": []
+      },
+      "physics/reload-off/exit.xml": {
+        "passed": 28,
+        "skipped": []
+      }
+    },
+    "inputs": {
+      "physics.scenario.json": "5fef1ca87a6d2071c6199e313149e6cbb82ccbfc90b0ddb7b113f0a3f1aac975",
+      "physics.commands.json": "92e330b383d0d176033d6dc22757393f8ff8045defa16152183d1d7e8c9b3dd0"
+    },
+    "seed": 42,
+    "workerThreads": 2,
+    "checkpoints": {
+      "on-uniform": 245,
+      "on-catchup": 245,
+      "on-from-90": 153,
+      "on-from-91": 150,
+      "off-uniform": 245,
+      "off-catchup": 245,
+      "off-from-90": 153,
+      "off-from-91": 150
+    }
+  },
+  "grid": {
+    "verification": "first",
+    "nunit": {
+      "grid/reload-on/playmode.xml": {
+        "passed": 23,
+        "skipped": [
+          "TwoClientsFinishAcrossGateways"
+        ]
+      },
+      "grid/reload-off/playmode.xml": {
+        "passed": 23,
+        "skipped": [
+          "TwoClientsFinishAcrossGateways"
+        ]
+      },
+      "grid/play-cycles.xml": {
+        "passed": 2,
+        "skipped": []
+      }
+    },
+    "inputs": {
+      "grid.scenario.json": "a888f7ed5d204d4ffad523a352da11e6a1365d9921d190858810ff19bacba320",
+      "grid.commands.json": "4b1fea6956852402b8a77c95db7922b6b0a1d91de78f106eca03d1a61ba48acd"
+    },
+    "seed": 42,
+    "negativeControl": "CheckpointMismatch",
+    "checkpoints": {
+      "on-fast": 16,
+      "on-slow": 16,
+      "off-fast": 16,
+      "off-slow": 16
+    }
+  },
+  "template": {
+    "verification": "first",
+    "nunit": {
+      "template/play.xml": {
+        "passed": 4,
+        "skipped": []
+      }
+    }
+  },
+  "gridOnline": {
+    "verification": "final",
+    "nunit": {
+      "grid-online/reload-on/playmode.xml": {
+        "passed": 24,
+        "skipped": []
+      },
+      "grid-online/reload-off/playmode.xml": {
+        "passed": 24,
+        "skipped": []
+      },
+      "grid-online/play-cycles.xml": {
+        "passed": 2,
+        "skipped": []
+      }
+    },
+    "cleanShutdown": 6,
+    "comparisons": {
+      "reload-on": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "workerCheckpoints": 13
+      },
+      "reload-off": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "workerCheckpoints": 13
+      }
+    }
+  },
+  "server": {
+    "rolesReady": 6,
+    "cleanShutdown": 6,
+    "verifiedKeyCases": 9,
+    "repeatedTests": 431,
+    "performanceFiles": [
+      "s5-transport.json",
+      "s5-grid-load.json",
+      "s5-room-turnover.json"
+    ]
+  },
+  "python": {
+    "byStep": {
+      "boundaries": 16,
+      "cleanup": 1,
+      "new-game": 5,
+      "features": 11,
+      "game-tools": 4,
+      "config": 9,
+      "localization": 27,
+      "input-config": 6,
+      "agent-play": 10,
+      "evidence-checks": 19,
+      "screenshot-checks": 8
+    },
+    "passed": 116,
+    "failed": 0,
+    "skipped": 0
+  },
+  "commands": {
+    "physics": "python3 scripts/unity_physics.py verify --output $RUN/physics",
+    "grid-online": "python3 scripts/server/verify_unity.py --run-id batch02-grid",
+    "template": "python3 scripts/verify_game_editor.py $TEMPLATE",
+    "grid": "python3 scripts/unity_grid.py verify --output $RUN/grid",
+    "arena-smoke": "python3 $RUN/final/arena-smoke.py",
+    "final-native": "python3 scripts/build_native.py",
+    "final-restore": "dotnet restore --locked-mode",
+    "final-build": "dotnet build --no-restore --no-incremental",
+    "final-unit": "dotnet test --no-build --no-restore --logger trx --results-directory $RUN/final/unit",
+    "final-architecture": "python3 scripts/check_architecture.py",
+    "final-format": "dotnet format --verify-no-changes --no-restore --verbosity diagnostic --report $RUN/final/format-report",
+    "final-v2": "python3 scripts/verify_v2.py --output $RUN/final/v2",
+    "final-saves": "python3 scripts/verify_saves.py Full --no-build --output $RUN/final/saves",
+    "final-server": "python3 scripts/server/verify_server.py --no-build --run-id final-server",
+    "final-grid-online": "python3 scripts/server/verify_unity.py --run-id final-grid",
+    "final-boundaries": "(cd scripts && python3 -m unittest -v test_check_architecture test_unity_physics test_unity_packages test_player_baseline test_input_agent)",
+    "final-cleanup": "(cd scripts && python3 -m unittest -v test_verify_unity_assets.InjectedFailureTests.test_inner_injection_does_not_mask_cleanup_failure)",
+    "final-new-game": "python3 scripts/test_new_game.py",
+    "final-features": "python3 scripts/test_game_features.py",
+    "final-game-tools": "python3 scripts/test_game_tools.py",
+    "final-config": "python3 scripts/test_config.py -v",
+    "final-localization": "python3 scripts/test_localization.py -v",
+    "final-input-config": "python3 scripts/test_input_config.py -v",
+    "final-agent-play": "python3 scripts/test_agent_play.py -v",
+    "final-evidence-checks": "(cd scripts && python3 -m unittest -v test_verify_arena_contact test_verify_unity_ui)",
+    "final-screenshot-checks": "(cd scripts && python3 -m unittest -v test_verify_unity_ui_native test_verify_unity_ui_players test_verify_unity_ui_shutdown)"
+  },
+  "unverified": [
+    "Remote CI",
+    "Windows and Linux",
+    "Player and mobile devices",
+    "Release platform evidence",
+    "OS-level disk failure"
+  ]
+}

@@ -1,10 +1,8 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using AiNative.Core;
-using AiNative.Hosting;
 using AiNative.Physics;
-using AiNative.Physics.Jolt;
 using System.Numerics;
 
 namespace Challenge
@@ -13,17 +11,15 @@ namespace Challenge
     {
         public const string Id = "puck-rush", Objective = "Push the puck to the right gate", Left = "Brake", Right = "Push";
         public const int Hz = 60;
-        public static IReadOnlyList<Type> Types => new[] { typeof(Round), typeof(PhysicsSnapshot), typeof(JoltWorldFactory) };
-        public static IReadOnlyList<string> Libraries => new[] { "ainative_jolt" };
         private readonly int _goal;
         private readonly IPhysicsWorld _world;
         private int _remaining = Hz * 20;
         private int _centimetres;
 
-        public Round(int goal)
+        public Round(int goal, IPhysicsWorldFactory factory)
         {
             _goal = goal;
-            _world = new JoltWorldFactory().Create();
+            _world = factory.Create();
             try
             {
                 _world.Add(new BodyDefinition(1, ShapeKind.Box, false, new Vector3(60, 1, 4), new Vector3(0, -1, 0), Quaternion.Identity));
@@ -32,11 +28,11 @@ namespace Challenge
             catch { _world.Dispose(); throw; }
         }
 
-        public Round(int goal, RoundState state)
+        public Round(int goal, RoundState state, IPhysicsWorldFactory factory)
         {
             _goal = goal;
             _remaining = state.Remaining;
-            _world = new JoltWorldFactory().Restore(state.Physics);
+            _world = factory.Restore(state.Physics);
             try { ReadPosition(); }
             catch { _world.Dispose(); throw; }
         }
@@ -80,39 +76,5 @@ namespace Challenge
     {
         public int Remaining;
         public PhysicsSnapshot Physics;
-    }
-
-    internal static class RoundCodec
-    {
-        private static PhysicsSnapshot ReadPhysics(JsonElement state)
-        {
-            if (state.GetProperty("physics").ValueKind != JsonValueKind.String ||
-                !state.GetProperty("physics").TryGetBytesFromBase64(out var bytes) || bytes.Length == 0)
-            { throw new ProtocolException("InvalidState", "Invalid physics bytes.", "$.state.physics"); }
-            return new PhysicsSnapshot(JoltWorldFactory.Identity, bytes);
-        }
-
-        public static RoundState Read(JsonElement state, int goal, long processed)
-        {
-            ProtocolJson.Object(state, "$.state", "remaining", "physics");
-            int remaining = ChallengeModule.Number(state, "remaining", 0, Round.Hz * 20);
-            PhysicsSnapshot physics;
-            try
-            {
-                physics = ReadPhysics(state);
-                new JoltWorldFactory().ValidateSnapshot(physics);
-            }
-            catch (Exception e) when (e is ArgumentException || e is InvalidOperationException)
-            { throw new ProtocolException("InvalidState", "Invalid physics snapshot.", "$.state.physics", e); }
-            return new RoundState { Remaining = remaining, Physics = physics };
-        }
-
-        public static JsonElement Write(RoundState state) => JsonData.Write(w =>
-        {
-            w.WriteStartObject();
-            w.WriteNumber("remaining", state.Remaining);
-            w.WriteBase64String("physics", state.Physics.GetData());
-            w.WriteEndObject();
-        });
     }
 }

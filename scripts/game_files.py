@@ -69,8 +69,15 @@ class Changes:
     def json(self, relative, value, *, new=False):
         self.write(relative, (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode(), new=new)
 
+    def remove(self, relative):
+        path = self.root / relative
+        if path.resolve() != path or not path.is_file():
+            raise ValueError(f"Expected a project-owned file: {path}")
+        self.edits[path] = path.read_bytes(), None
+
     def apply(self, *, after_write=None):
         written = []
+        created_dirs = set()
         try:
             for path, (before, data) in self.edits.items():
                 current = path.read_bytes() if path.exists() else None
@@ -79,6 +86,10 @@ class Changes:
                 if data is None:
                     path.unlink()
                 else:
+                    parent = path.parent
+                    while not parent.exists():
+                        created_dirs.add(parent)
+                        parent = parent.parent
                     atomic_write(path, data)
                 written.append(path)
             if after_write is not None:
@@ -90,4 +101,11 @@ class Changes:
                     path.unlink()
                 else:
                     atomic_write(path, before)
+            # 只回收本次产生的空目录。保留已有目录和并发写入者留下的文件。
+            for folder in sorted(created_dirs, key=lambda value: len(value.parts), reverse=True):
+                try:
+                    folder.rmdir()
+                except OSError as error:
+                    if error.errno not in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST):
+                        raise
             raise

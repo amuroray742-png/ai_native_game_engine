@@ -182,7 +182,7 @@ namespace AiNative.UnityCore.UI.Tests
             var run = Run;
             var transitionTicket = Ticket(run.Windows[typeof(NavigationHudView)].Transition);
             var screenTicket = (ITimeTicket)typeof(UIRun).GetField("_screenTicket", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(run);
-            AiNative.UnityCore.Core.RetireCurrent();
+            AiNative.UnityCore.TestSupport.PlaySession.RetireCurrent();
             Assert.IsFalse(transitionTicket.Id.HasValue);
             Assert.IsFalse(screenTicket.Id.HasValue);
             try { await opening; Assert.Fail("Expected retirement cancellation."); }
@@ -314,7 +314,7 @@ namespace AiNative.UnityCore.UI.Tests
             {
                 if (retired) { return; }
                 retired = true;
-                AiNative.UnityCore.Core.RetireCurrent();
+                AiNative.UnityCore.TestSupport.PlaySession.RetireCurrent();
             };
             try { Core.TimeMachine.OnUpdate(0); }
             finally { UISizeProbe.Changed = null; }

@@ -19,6 +19,9 @@ def check_native_leaks(log_path):
     text = log_path.read_text(encoding="utf-8", errors="replace")
     if "JobTempAlloc" in text or "TLS Allocator ALLOC_TEMP" in text:
         raise RuntimeError(f"Native temporary allocation warning: {log_path}")
+    for line in text.splitlines():
+        if "Internal error communicating with the shader compiler process" in line:
+            raise RuntimeError(f"UnityShaderCompiler failure in {log_path}: {line}")
 
 
 def is_expected_injection(result, stage):
@@ -68,7 +71,7 @@ def verify(output, players, backend="sbp", baseline_fixture=False, renderer="for
     # 即使开发检出中已有构建内容，也在隔离环境中从源资源重新构建。
     content = project / "Assets/StreamingAssets/AiNativeAssets"
     if content.exists():
-        content.rename(output / "copied-development-content")
+        shutil.move(content, output / "copied-development-content")
     summary = {}
     backends = ("builtin", "sbp") if backend == "both" else (backend,)
     for content_backend in backends:
@@ -85,6 +88,12 @@ def verify(output, players, backend="sbp", baseline_fixture=False, renderer="for
                 cases = ET.parse(xml).findall(".//test-case")
                 if not cases or any(case.get("result") != "Passed" for case in cases):
                     raise RuntimeError(f"Failed or empty test report: {xml}")
+                if mode == "PlayMode":
+                    required = {"CancelDuringFirstRentSkipsRemainingComponents", "CloseDuringFirstReturnSkipsRemainingComponents",
+                                "ClosingFromUpdateStopsTheCurrentSnapshot", "ClosingFromTimerStopsTheCurrentSnapshot"}
+                    missing = required - {case.get("name") for case in cases}
+                    if missing:
+                        raise RuntimeError(f"Missing shutdown coverage in {xml}: {sorted(missing)}")
                 summary[label] = len(cases)
         if players:
             for player_backend in (("Il2Cpp",) if demo_only else ("Mono", "Il2Cpp")):

@@ -59,7 +59,7 @@ namespace AiNative.UnityCore.Assets.Tests
             File.WriteAllText(text, "a supported TextAsset");
             AssetDatabase.ImportAsset(text);
             string output = Path.GetFullPath("BuildArtifacts/FolderFilter-" + Guid.NewGuid().ToString("N"));
-            var catalog = AssetBuilder.Build(_settings, output);
+            var catalog = AssetBuilder.Build(_settings, output, TestBuild.ActiveTarget());
             Assert.IsTrue(catalog.Assets.Any(x => x.Path == text));
             Assert.IsFalse(catalog.Assets.Any(x => x.Path == path));
             StringAssert.Contains(path, File.ReadAllText(Path.Combine(output, "excluded.txt")));
@@ -206,7 +206,7 @@ namespace AiNative.UnityCore.Assets.Tests
             Array.Reverse(_settings.Groups);
             CollectionAssert.AreEqual(plan.Owners, AssetBuildPlan.Create(_settings).Owners);
             string output = Path.GetFullPath("BuildArtifacts/Readable-" + Guid.NewGuid().ToString("N"));
-            AssetBuilder.Build(_settings, output);
+            AssetBuilder.Build(_settings, output, TestBuild.ActiveTarget());
             Assert.IsTrue(File.Exists(Path.Combine(output, "share_a_b.bundle")));
             _settings.Groups[1].Name = "a";
             Assert.AreEqual("BundleNameCollision", Assert.Throws<AssetException>(() => AssetBuildPlan.Create(_settings)).Code);

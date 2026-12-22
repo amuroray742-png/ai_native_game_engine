@@ -22,6 +22,8 @@ namespace AiNative.UnityCore.Assets
         private int _pending;
         private int _nativePending;
         private bool _forced;
+        private double _shaderReleaseAfter;
+        private CancellationTokenSource _shaderWait;
         internal Action Released;
         internal AssetScope(AssetRuntime runtime, string name)
         {
@@ -97,16 +99,35 @@ namespace AiNative.UnityCore.Assets
                 for (int i = 0; i < batch.Count; i++)
                 {
                     linked.Token.ThrowIfCancellationRequested();
-                    batch.Get<ShaderVariantCollection>(i).WarmUp();
+                    batch.WarmupShader(i, requests[i].Address);
                     if (i + 1 < batch.Count) { await UniTask.NextFrame(PlayerLoopTiming.Update, linked.Token, cancelImmediately: true); }
                 }
                 EnsureOpen();
                 cancellationToken.ThrowIfCancellationRequested();
                 return batch;
             }
-            catch { if (batch != null) { await batch.CloseAsync(); } throw; }
+            catch (OperationCanceledException) when (linked.IsCancellationRequested && batch != null)
+            {
+                // 启动退役必须立即返回取消。批次仍由子作用域跟踪，正常关闭等待它，
+                // 强退则打断保留窗口。Dispose 将异步清理故障交给本轮资源诊断。
+                batch.Dispose();
+                throw;
+            }
+            catch
+            {
+                if (batch != null)
+                {
+                    await batch.CloseAsync();
+                }
+                throw;
+            }
             finally { _pending--; TryUnregister(); }
         }
+        internal void RetainWarmedShaders(string address)
+        {
+            _shaderReleaseAfter = Runtime.RetainWarmedShaders(address);
+        }
+
         private void Track(UniTask operation)
         {
             _nativePending++;
@@ -253,6 +274,15 @@ namespace AiNative.UnityCore.Assets
             {
                 try { await instance.Destroyed; } catch (Exception error) { errors.Add(error); }
             }
+            // 只有预热批次的私有作用域持有该窗口。正常关闭与取消都等到可释放时刻。
+            if (!_forced && _shaderReleaseAfter > 0 && AssetOwnershipTracker.Now < _shaderReleaseAfter)
+            {
+                using var interruption = new CancellationTokenSource();
+                _shaderWait = interruption;
+                await UniTask.WaitUntil(() => AssetOwnershipTracker.Now >= _shaderReleaseAfter,
+                    cancellationToken: interruption.Token, cancelImmediately: true).SuppressCancellationThrow();
+                _shaderWait = null;
+            }
             foreach (var lease in _leases.ToArray())
             {
                 try { lease.Dispose(); } catch (Exception error) { errors.Add(error); }
@@ -276,6 +306,7 @@ namespace AiNative.UnityCore.Assets
         internal void ForceRelease()
         {
             _forced = true;
+            _shaderWait?.Cancel();
             _cancellation.Cancel();
             foreach (var pool in _pools.ToArray()) { pool.ForceRelease(); }
             foreach (var child in _children.ToArray()) { child.ForceRelease(); }

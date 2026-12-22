@@ -5,6 +5,7 @@
   "unity": "6000.3",
   "dependencies": {
     "com.ainative.unity.localization": "0.1.0",
+    "com.ainative.unitycore.input": "0.1.0",
     "com.ainative.unitycore.input.ui": "0.1.0"
   }
 }

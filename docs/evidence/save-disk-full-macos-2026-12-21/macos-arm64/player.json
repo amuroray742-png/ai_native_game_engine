@@ -1,0 +1,19 @@
+{
+  "target": "macos-arm64",
+  "check": "player",
+  "revision": "af37ef2f28e2c7e6e260a4a518551be9b7d19ae9",
+  "assembly": "ac913b3956397967cb8cafcc14d24701e8c9a09047ea3ed9d9b1f0253b7f9646",
+  "device": "Apple M4 Pro macOS 26.7.3",
+  "logSha256": "cb42c49e6302fa3c012a77b985c749cf766585f8d0ad77221f375e37c0c84d4d",
+  "observed": {
+    "ordinaryStarted": true,
+    "toolsPresent": false,
+    "probePresent": false,
+    "restart": {
+      "a": 8,
+      "b": 12,
+      "best": 12,
+      "continue": "story/a"
+    }
+  }
+}

@@ -1,0 +1,1015 @@
+{
+  "date": "2026-12-18",
+  "run": "stability-06-dc46c19-20261218-1457",
+  "baseline": "stability-05-dc46c19-20261217-2015",
+  "gitBase": "dc46c1946950c536dcc589f7f9ce8d0afff4cba0",
+  "isolatedTestTree": "182712e818b0181b4e4b936f057376bd6f1f4787",
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "device": "Apple M4 Pro",
+    "metalDevices": 1,
+    "player": "ARM64 IL2CPP non-development Metal",
+    "urp": "17.3.0",
+    "sbp": "2.6.2",
+    "cli": "1.4.0"
+  },
+  "codeSha256": {
+    "scripts/unity/AssetsMetalStress.cs": "13b10f098fb045bc329d0b469291a118151006724a443d58b6a862009ddb506f",
+    "scripts/verify_assets_metal.py": "eb7a3f024970f966ef23ce18fe3210e90c28e84e196891ae70da77c80ecdf108",
+    "scripts/test_verify_assets_metal.py": "6c294ea98d5352cbd5ed807296fceebe0753689a3b82196391e0508d6900ee08",
+    "scripts/verify_metal_reuse.py": "78aed66f889625fce98c98f2804860c80395e292e3ef1fb11dedd19c55f7cf42",
+    "scripts/test_verify_metal_reuse.py": "b98d63a166a6f7e23fa3a843c7aaede5832799ad6f0db87bae44d0f07e78bff1"
+  },
+  "headless": {
+    "architecture": true,
+    "lockedRestore": true,
+    "native": true,
+    "build": true,
+    "dotnet": 898,
+    "scripts": 93,
+    "baselineScripts": 85,
+    "initialFailure": "Working tree create pinned dc46c19 instead of local doctor. Retested using isolated source snapshot.",
+    "sameDotnetCountsByMethod": true,
+    "editorWarning": "CS4014 in Assets/Tests/Editor/DemoControlsLifecycle.cs"
+  },
+  "negativeChecks": {
+    "oldPlayerIgnoredFlag": true,
+    "redBeforeFix": {
+      "red-samples": 1,
+      "red-metadata": 1,
+      "red-pools": 1,
+      "red-review": 1
+    }
+  },
+  "ordinary23": {
+    "click": "Run cleanup checks",
+    "passed": true,
+    "unexpectedResult": false,
+    "log": "e6a6e4d8e4ebf601f5ab41e6cb7958d834bd79da0582c38e269b2165f00eefc0"
+  },
+  "restarts23": 3,
+  "excluded9": {
+    "unity": "6000.3.9f1",
+    "source": 35,
+    "editorReadback": {
+      "Builtin": 0,
+      "SBP": 0
+    },
+    "beforeWarmup": 0,
+    "afterWarmup": 0,
+    "strictExit": 1,
+    "logs": {
+      "build9/strict.log": "49314a437e20a7a1728f40d87fbd11b6e8677c5f76212a4eda4cc9440bc8f10b",
+      "check9.log": "2f822f1517691488306fdbac9563fd02409c5c1344ccc97560fb0844bd490554",
+      "sample9.log": "4cb9c1379cae8b92aa436ff4955bc1188ca2def3f4fc0b9da10d562fe7c2d138",
+      "builtin9.log": "12e1c7d0875bb5903b52fcb24464cddf7e8ea58fa2b138d437680fff1f0ece29",
+      "default9.log": "25b666a17d267e80298afcede7cc30228721aa829fc24dbd4fd9ce4040d4bba1",
+      "window9.log": "2bac851a0ee7750a404e4d4c0994b0949ad7d5fee2f1d91aa9928757742a77ee",
+      "trial9-held.log": "19fae9e9f723da1bba654f8bea5beea38ba3d0678005b7ce9dd968f6486c2258"
+    }
+  },
+  "reproduction23": {
+    "held": [
+      178,
+      358,
+      2518,
+      2698,
+      2698
+    ],
+    "reload": [
+      180,
+      180,
+      2340,
+      2340,
+      2340
+    ],
+    "heldStages": [
+      "after initial load and warmup",
+      "anchor + 12 consumers",
+      "reload x12",
+      "anchor + 12 consumers",
+      "sweep"
+    ],
+    "reloadStages": [
+      "after initial load and warmup",
+      "load only x12",
+      "reload x12",
+      "load only x12",
+      "sweep"
+    ]
+  },
+  "poolColumns": [
+    "NSMutableArray",
+    "NSTaggedPointerStringCStringContainer"
+  ],
+  "poolPhases": [
+    "closed",
+    "idle (~40s)",
+    "swept"
+  ],
+  "patches": {
+    "6000.3.23f1": {
+      "strict": {
+        "input": "0107ba3f8847405dbe77c0876cf1858f280516261f72034acf6935d7f5ca0c57",
+        "catalog": "b2a90ae9f90217cb1b0c3029afa4ed9b0cfeb4f8dc01ebfe04bdfb961b4d2913",
+        "bundle": "090604e308a35adce667d0fc1d0d48f7e56f2ba98e98c880bb3daed3e0a5da03",
+        "variants": 35,
+        "log": "97f11422e1aa70be1f9d0b4068dc041548ba20afba5714f3cdfb9890f21d5c25"
+      },
+      "player": {
+        "Acceptance": {
+          "binary": "60cb5a443c5aae00f5862c38fb7ff519c3350e3c15eae639a4950cfa320754ea",
+          "metadata": "f8b3dffdbed74b552801548a6d7c7183f2b341bff0d509716a7aa2b082d1b3eb",
+          "catalog": "a93b8cb7f7d382b2e5041100753a2e086aa7135710d2cf28c0772987bd27150e",
+          "gameAssembly": "ed93be027a13e692d4d0d6a33dc801e368addb51d11cf8f7ef2233c1a934817d",
+          "bundles": 10
+        },
+        "Ordinary": {
+          "binary": "aa5833433cf8a932e067d64d8241493270366b522749d756d7782000b930fa6b",
+          "metadata": "c989f8673faaaf4829b2c7ddf755165014a459a578c7eafa4286f9b2acd93693",
+          "catalog": "a93b8cb7f7d382b2e5041100753a2e086aa7135710d2cf28c0772987bd27150e",
+          "gameAssembly": "2ada447d38a3f653882f7165b8e5566fdc520b38eca8bafb8ae46766bc945a14",
+          "bundles": 10
+        }
+      },
+      "editor": {
+        "full": {
+          "inputs": 454,
+          "inputsSha256": "145742ef9a61976641ed89f9cff040da11c17ad80848ad270f1d54384607c672",
+          "sameCases": true,
+          "passed": {
+            "builtin-EditMode-reload-Off": 117,
+            "builtin-EditMode-reload-On": 117,
+            "builtin-PlayMode-reload-Off": 71,
+            "builtin-PlayMode-reload-On": 71
+          }
+        },
+        "collection": {
+          "inputs": 483,
+          "inputsSha256": "71253daf425cc96f922d17d7f3d8fbaf69af30bb71866370ec4753bbcce0e0a4",
+          "sameCases": true,
+          "passed": {
+            "collection-reload-Off": 9,
+            "collection-reload-On": 9,
+            "lifetime-Builtin-reload-Off": 9,
+            "lifetime-Builtin-reload-On": 9,
+            "lifetime-ScriptableBuildPipeline-reload-Off": 9,
+            "lifetime-ScriptableBuildPipeline-reload-On": 9
+          }
+        }
+      },
+      "merged": {
+        "Builtin-Off": {
+          "catalog": "420f32a257980cdcc11f857a775b6a52ec25a151f2995bf0bde7bfa811f5b9f3",
+          "variants": 34,
+          "logSha256": "0231253e070d5424851e04cbc9624535ab6365dc38a5c8315e9a717c99b37308"
+        },
+        "Builtin-On": {
+          "catalog": "2bcc0e71cd910edf960c3dc6c6949ad199a8f984f4d19bdeb8ba22639a79922a",
+          "variants": 35,
+          "logSha256": "fd720d2e2100d3f1a7fd00adc5a05bdfc2a902b758552b4139026103b7c8adca"
+        },
+        "ScriptableBuildPipeline-Off": {
+          "catalog": "c34ecfbfe5a6ed2b150c3b683c53b80a639eaed6a09aa273a380c4a7d9b08b92",
+          "variants": 34,
+          "logSha256": "83105c464eb69bf6e59db386f5c674e81bc7cac1e7d5c67c3428b58cc658aa7e"
+        },
+        "ScriptableBuildPipeline-On": {
+          "catalog": "57dd268297edc00df2690442a280797fc920e66acf85beee4f5c4275f50a3e25",
+          "variants": 35,
+          "logSha256": "5d9dc9782a02b3e532ae8a9eb8577953b5fa0c27902a34579a248adf7bd13e11"
+        }
+      },
+      "stress": {
+        "normal": {
+          "rounds": 36,
+          "burst": 0,
+          "loopMs": 183956.732,
+          "minPostWarmupMs": 1000.452,
+          "immediateCloseP50Ms": 1000.51,
+          "collections": [
+            0,
+            0
+          ],
+          "forcedShaders": null,
+          "logSha256": "e120cab9dd162576c2b72010ee46484cdd261e98a15b3a2037505c43f0f36f77"
+        },
+        "mixed": {
+          "rounds": 120,
+          "burst": 64,
+          "loopMs": 616161.847,
+          "minPostWarmupMs": 1000.411,
+          "immediateCloseP50Ms": 1000.554,
+          "collections": [
+            184,
+            0
+          ],
+          "forcedShaders": 2760,
+          "logSha256": "8538317f7a70da72a71d7cf282fe18e22b83017149aec4ec8472b04771d56179"
+        }
+      },
+      "pools": {
+        "held": [
+          {
+            "counts": [
+              [
+                180,
+                202
+              ],
+              [
+                180,
+                202
+              ],
+              [
+                180,
+                202
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "4f81c3a176fe2c31f5e060bb1696ecaa1cc89b44c63f5cd8bf0d4ef0207bbaef",
+              "14fc109b2f28fa62b92a3ebadd488d4a13bd9847c37f81488ae437c65d265a86",
+              "22eb6f4612c06da43aa218ecc39e7a8ef48e61fbcb6865288a63e54a5c63cef3"
+            ]
+          },
+          {
+            "counts": [
+              [
+                180,
+                198
+              ],
+              [
+                180,
+                198
+              ],
+              [
+                180,
+                198
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "daab6742c8487b7425943604bb04dbc97d656afa5a1e3f778bb36854ede2db1d",
+              "40c01bbde2b115d97d8c2fed97cb5f37d853e6aa5b4571337a5a582786fe2fa5",
+              "0fe1fa98a0fdb640bed9a1107146a7a38e702c39809b3175e51cc286afaf5cd3"
+            ]
+          },
+          {
+            "counts": [
+              [
+                180,
+                206
+              ],
+              [
+                180,
+                206
+              ],
+              [
+                180,
+                206
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "ab1fedc825807ad1eda3498ac5251bcbf7d2819044264fc3720ae61b2ba4f5b5",
+              "c84b3baf6f7137c1c0dee8b1540d47e3094d715e1cf712c0a4a322548066123b",
+              "9fe46f36315d9506772e8a2a95b0e4795fa74165d3c73fa52e14628587c9cea9"
+            ]
+          }
+        ],
+        "reload": [
+          {
+            "counts": [
+              [
+                5400,
+                6098
+              ],
+              [
+                5400,
+                6098
+              ],
+              [
+                5400,
+                6098
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "80c23021b6da5231c04cc59f01d550305b61c1fee714222f30f43e3598e6dcc3",
+              "e5a4f7084fc1c0502d981ee1a5d4b002c3c99bada6ee83e2dab450b802316b82",
+              "e00ed7528720bbca80541bbe67e5e04d5e5fa1981b05d9dd5e3d8079b6074647"
+            ]
+          },
+          {
+            "counts": [
+              [
+                5400,
+                6086
+              ],
+              [
+                5400,
+                6086
+              ],
+              [
+                5400,
+                6086
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "b78d54a69a122194e1c092ce47e3d7a4d970791b4288f33f4831a10f378d7b35",
+              "3fb921e9497c8457bed1f49a64d3259745dcd1b14b7cfa015bb47709c2eec425",
+              "b56fadd3d9f248672a4669f3239e9ddec5c48e2b990002e22a7a8a249d5a7006"
+            ]
+          },
+          {
+            "counts": [
+              [
+                5399,
+                6150
+              ],
+              [
+                5399,
+                6150
+              ],
+              [
+                5399,
+                6150
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "0bc51bb69324f4e0618ab066e088b1e18c75076aa6fa56a0e02a982fc8271428",
+              "672c878dcbe3891eb32527975320e64f47bdddfbe84835378badbeb8a0116b96",
+              "00b439c2048124ffbcae39a7faeabfc0c0aba94bcfabfa54c7d20984c78502e0"
+            ]
+          }
+        ]
+      },
+      "engineSha256DuringProbe": "9adf6a1ba19541fedc07769b3fabe8e5359b7316f4c409b93e6615eda088ccba",
+      "started": "2026-12-18T16:31:34+0800",
+      "soak": {
+        "held": {
+          "mode": "held",
+          "unity": "6000.3.23f1",
+          "rounds": 6001,
+          "variants": 35,
+          "elapsedMs": 7201059,
+          "cleanup": {
+            "CLOSED": {
+              "atMs": 7201067,
+              "shaders": 28
+            },
+            "IDLE": {
+              "atMs": 7261080,
+              "shaders": 28
+            },
+            "SWEPT": {
+              "atMs": 7261196,
+              "shaders": 28
+            }
+          },
+          "logSha256": "692b1370ea7e5f5d4087ac419c19cecf6c140694583a55ece7c9bb2b42e37eb4",
+          "clockSha256": "40826e5d43e9c6d0404e081c0936ce334eaff6dc3310d9f60ccae6b264416fdc",
+          "physicalSha256": "005aeb685af42a068d322e091cc23d851207b014ecfbf2c873c0a21f8a5caf20",
+          "clockSamples": 3488,
+          "clockSpanSec": 7277.62,
+          "clockDriftSec": 0.0002954998053610325,
+          "maxClockGapSec": 3.701,
+          "maxRequestStartGapMs": 2270,
+          "physicalSamples": 723,
+          "peakRssMiB": 172.44,
+          "snapshots": [
+            {
+              "processSec": 31.22,
+              "physicalSec": 31.16,
+              "physicalMiB": 102.14,
+              "rssMiB": 165.58,
+              "heapCounts": [
+                489,
+                269
+              ],
+              "sha256": "283cbb80c1bf459f2234e32121cc837ee00571e38dbfa394d3dfce46d65e0405"
+            },
+            {
+              "processSec": 1800.96,
+              "physicalSec": 1803.86,
+              "physicalMiB": 106.75,
+              "rssMiB": 170.19,
+              "heapCounts": [
+                489,
+                269
+              ],
+              "sha256": "749ee5d01ea88c7092fffb8b319b3d643a8fffc387aa7d9802e604d17a5f5349"
+            },
+            {
+              "processSec": 3601.08,
+              "physicalSec": 3596.73,
+              "physicalMiB": 109.84,
+              "rssMiB": 171.09,
+              "heapCounts": [
+                489,
+                269
+              ],
+              "sha256": "266ae97a657b55f927a303abd2f8b0f93ff8848b7d68b53441beab1603a46276"
+            },
+            {
+              "processSec": 5401.2,
+              "physicalSec": 5399.53,
+              "physicalMiB": 110.88,
+              "rssMiB": 172.12,
+              "heapCounts": [
+                489,
+                269
+              ],
+              "sha256": "cfa486de2879f0befdf2d02e387e843a26006cb855d4a031826dcc12ecac7932"
+            },
+            {
+              "processSec": 7080.29,
+              "physicalSec": 7081.54,
+              "physicalMiB": 110.31,
+              "rssMiB": 171.56,
+              "heapCounts": [
+                489,
+                269
+              ],
+              "sha256": "4f012616d15ca8f6a7ef15fe665caa0f9a039ed9a3eb52c3f1ca65c64022973e"
+            }
+          ],
+          "physicalDeltaMiB": 8.17,
+          "missingVariantLines": 0,
+          "endMarker": true
+        },
+        "reload": {
+          "mode": "reload",
+          "unity": "6000.3.23f1",
+          "rounds": 6001,
+          "variants": 35,
+          "elapsedMs": 7201180,
+          "cleanup": {
+            "CLOSED": {
+              "atMs": 7201184,
+              "shaders": 28
+            },
+            "IDLE": {
+              "atMs": 7261220,
+              "shaders": 28
+            },
+            "SWEPT": {
+              "atMs": 7261415,
+              "shaders": 28
+            }
+          },
+          "logSha256": "ee526b3b4652b3a3cda458f5f3b9ace00ebf5fbe1d9e1dd9751b66ec25ccfab8",
+          "clockSha256": "88e38fad705ff596fa76c57db41c7c6381892556cf83535372155607064d5b80",
+          "physicalSha256": "515d90a0ae5d3e00fdb32cb93a73f762304ed7af6908133d4139f3b32f3f29d0",
+          "clockSamples": 3486,
+          "clockSpanSec": 7277.93,
+          "clockDriftSec": 0.0006068751681596041,
+          "maxClockGapSec": 4.315,
+          "maxRequestStartGapMs": 3174,
+          "physicalSamples": 723,
+          "peakRssMiB": 298.72,
+          "snapshots": [
+            {
+              "processSec": 31.2,
+              "physicalSec": 31.26,
+              "physicalMiB": 108.61,
+              "rssMiB": 172.2,
+              "heapCounts": [
+                5170,
+                5603
+              ],
+              "sha256": "bb8f3dc950f407acbc3f0a69dfa3d33bf25c3778dd66202a19121f72d08bb6a6"
+            },
+            {
+              "processSec": 1801.08,
+              "physicalSec": 1804.05,
+              "physicalMiB": 141.39,
+              "rssMiB": 208.33,
+              "heapCounts": [
+                270505,
+                307674
+              ],
+              "sha256": "5a029109f5c900f23aab14fbe4cb394ea682517f2dfd80f0f10d725004f00720"
+            },
+            {
+              "processSec": 3600.15,
+              "physicalSec": 3596.9,
+              "physicalMiB": 171.92,
+              "rssMiB": 236.77,
+              "heapCounts": [
+                540517,
+                615103
+              ],
+              "sha256": "ba8a1082f7fb2061641c2c378d372b6b114a5fb827fe1ad7825e374426c0c674"
+            },
+            {
+              "processSec": 5401.2,
+              "physicalSec": 5399.75,
+              "physicalMiB": 202.91,
+              "rssMiB": 267.69,
+              "heapCounts": [
+                810521,
+                922216
+              ],
+              "sha256": "a38010d13479effaf4cf97cdf8936f4cd68673d49cc6b5fe05405dfc84ed4fd0"
+            },
+            {
+              "processSec": 7082.06,
+              "physicalSec": 7081.91,
+              "physicalMiB": 231.28,
+              "rssMiB": 296.03,
+              "heapCounts": [
+                1062713,
+                1209158
+              ],
+              "sha256": "021fa2ce5d505b612c34f1cdbc89801c631e5702e8a00e698fec020b56125da9"
+            }
+          ],
+          "physicalDeltaMiB": 122.67,
+          "missingVariantLines": 0,
+          "endMarker": true
+        }
+      },
+      "exit": 0,
+      "soakSummarySha256": "18c34db880dd82199de0dbeb7170f76c46df915f7c27930469a6da6aa5f30110",
+      "fifthRoundMatrix": {
+        "Builtin-Off": {
+          "catalog": "57952f4cdb73ea249e590ff760370094a42a32bcc02b9b352e7392ab7c4d3b52",
+          "variants": 34
+        },
+        "Builtin-On": {
+          "catalog": "b27ee4ed226e84dddace7e12f95e47fce2eb0c93bd0a9744ea914d4f6f1979b6",
+          "variants": 35
+        },
+        "ScriptableBuildPipeline-Off": {
+          "catalog": "cb0200cf4c97595c2d5ad9e42c5ea2d5ae46d58eb92abaa466c4fff0a1120f13",
+          "variants": 34
+        },
+        "ScriptableBuildPipeline-On": {
+          "catalog": "70bb47feed0938abde3df8e565e01514371f64811037491ad098810b42514ce6",
+          "variants": 35
+        }
+      }
+    },
+    "6000.3.31f1": {
+      "strict": {
+        "input": "0107ba3f8847405dbe77c0876cf1858f280516261f72034acf6935d7f5ca0c57",
+        "catalog": "650c1278f125d1e0027b57d2c3f7c0bd9f12cf264b9ad230384f4d926eadad8c",
+        "bundle": "786901dd3a97f8a3843f3b95bcdbae41e54cb0935060d6fa8e7125118f9209a6",
+        "variants": 35,
+        "log": "3bc3f4aa1a3b10ddb4a0218e4b1eb456a09d396ffcf5d877493d992fe2c0ed7a"
+      },
+      "player": {
+        "Acceptance": {
+          "binary": "f218224f540847be76520d66ca3c678d851f11752760f22d721d17f28a9df196",
+          "metadata": "75907fc4c660fabf9c3857510bbac848eea1e2831510bf84c16dfd9f7bf35061",
+          "catalog": "0739fff7f678f86dd7c444beab920b514fc7885fa73c7d1a6c33017947bcb39b",
+          "gameAssembly": "bd0cea6428c018ad9ec87b073fba56daecb9078f0eeacc13da1af09855721194",
+          "bundles": 10
+        }
+      },
+      "editor": {
+        "full": {
+          "inputs": 454,
+          "inputsSha256": "145742ef9a61976641ed89f9cff040da11c17ad80848ad270f1d54384607c672",
+          "sameCases": true,
+          "passed": {
+            "builtin-EditMode-reload-Off": 117,
+            "builtin-EditMode-reload-On": 117,
+            "builtin-PlayMode-reload-Off": 71,
+            "builtin-PlayMode-reload-On": 71
+          }
+        },
+        "collection": {
+          "inputs": 483,
+          "inputsSha256": "71253daf425cc96f922d17d7f3d8fbaf69af30bb71866370ec4753bbcce0e0a4",
+          "sameCases": true,
+          "passed": {
+            "collection-reload-Off": 9,
+            "collection-reload-On": 9,
+            "lifetime-Builtin-reload-Off": 9,
+            "lifetime-Builtin-reload-On": 9,
+            "lifetime-ScriptableBuildPipeline-reload-Off": 9,
+            "lifetime-ScriptableBuildPipeline-reload-On": 9
+          }
+        }
+      },
+      "merged": {
+        "Builtin-Off": {
+          "catalog": "2b44613a39d1e562371a20d56884c841313e3e7e013e983e2160eab0beac92dc",
+          "variants": 34,
+          "logSha256": "534184fd20c7353fa25cfded5b72bccc1cddd718ecb0d5a30ff1070fdc41c369"
+        },
+        "Builtin-On": {
+          "catalog": "49e0390d19d105e012370311787e35cb1315c4dfa20570900c41b1c431a37024",
+          "variants": 35,
+          "logSha256": "9329448e484a134aa58bf8fcf8037709920d4dc252e1249028a7fee8ea4fd937"
+        },
+        "ScriptableBuildPipeline-Off": {
+          "catalog": "33571bf1d6a4cb8324a86207c4b2bf2f51d535da025b58271c243ffedd230335",
+          "variants": 34,
+          "logSha256": "c1ded4a4db8060db9ad4534b8b0f480ece1cbbd695126dc25b5bf0de7f394ede"
+        },
+        "ScriptableBuildPipeline-On": {
+          "catalog": "58f370c37e7bb685851621b4da94a7b4a0d295be7f6064c66bece820a4e8d5cb",
+          "variants": 35,
+          "logSha256": "c104d23e1e5aecd7257d42ab29d99f376fb6ce06958197e047202f1d966b6a98"
+        }
+      },
+      "stress": {
+        "normal": {
+          "rounds": 36,
+          "burst": 0,
+          "loopMs": 184708.804,
+          "minPostWarmupMs": 1000.483,
+          "immediateCloseP50Ms": 1000.551,
+          "collections": [
+            0,
+            0
+          ],
+          "forcedShaders": null,
+          "logSha256": "58034df9432da1805de02caf82b57015ced57286089cbd9973b18699dd1ce462"
+        },
+        "mixed": {
+          "rounds": 120,
+          "burst": 64,
+          "loopMs": 616856.422,
+          "minPostWarmupMs": 1000.394,
+          "immediateCloseP50Ms": 1000.541,
+          "collections": [
+            184,
+            0
+          ],
+          "forcedShaders": 2760,
+          "logSha256": "97f11686707a4d5b913c91a192808067a37a597c1c3ccff870647c91d01a3460"
+        }
+      },
+      "pools": {
+        "held": [
+          {
+            "counts": [
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "e8138c11f76df62b745b970cb98e8356bbf70a787a18f683c9ffe79a320a12f3",
+              "8672385491e5480b71403649f42c07897c494a75c1e252ec4efc1a059ed7e823",
+              "fdc3d95357bdb8021bfabb37f55fd79e32c79c4cc3d7b3eaec952cbd2046edc5"
+            ]
+          },
+          {
+            "counts": [
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "d7bda4b3585ad817cc6ae699fd2ae1b6c5219dd520ca00ab5ac328a4dd30ac95",
+              "b7d9cf4008d641e0591fddb0aff66f69bb975ef22fc20320831d3d1e94f80124",
+              "b3e063cc349306497b92c3e17744f98c09a94588e720b89fd2ebd13719096374"
+            ]
+          },
+          {
+            "counts": [
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "f03efb755e608839a28c8c240c1ca4eb09cd50cf55ae5058a64e46874755c6c4",
+              "976b4600d083019a8b56179b3a191bcde38d13c16f5aaa79ba547689f20aaff2",
+              "a3c2902b468c66495a33a271056ae2fe49187f7d1443ab9f4efbd24e2a1aaa8d"
+            ]
+          }
+        ],
+        "reload": [
+          {
+            "counts": [
+              [
+                4,
+                3
+              ],
+              [
+                4,
+                3
+              ],
+              [
+                4,
+                3
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "eba518bd8aabed094ddd482b15f4dcf25df61d9245b4535d862b363b9958cf66",
+              "19a9d70766e49ea6cb4f65efd82b50e518885680950bc4b059e2078743824bd6",
+              "2299ea0ef2e50baa3c1857569e915643a4c4914fb1dcfd93433d478a79fac447"
+            ]
+          },
+          {
+            "counts": [
+              [
+                8,
+                6
+              ],
+              [
+                8,
+                6
+              ],
+              [
+                8,
+                6
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "508e08300d4945bb74ea3b596e7506cc84d2ab0267e5cdf79f75c754f7a6ffd1",
+              "be61fb922a2ebf3b799b0750a819a6e5c3a6bb375e66c29acfb457b0e854a425",
+              "b13db13b50961a50d41026a976a259d09817a302e712b8492d72254eb6cd086c"
+            ]
+          },
+          {
+            "counts": [
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "sameAddresses": true,
+            "sha256": [
+              "98ad0249ab284fa9af66a444c815748e89a6114c7405c3b15c37d81790397298",
+              "15748093dbe6fcb62c8849c4f443d8880fe1c9d9e86f4ee514d46597749270f8",
+              "2db6e9f3e38fffc20be66144c6158a864f74bfcc298109a9d16da1b351612d24"
+            ]
+          }
+        ]
+      },
+      "engineSha256DuringProbe": "71986263a241e9952d0e63c8cb80559a6fbe8369b7c609250412877b9e5e14cc",
+      "started": "2026-12-18T16:31:34+0800",
+      "soak": {
+        "held": {
+          "mode": "held",
+          "unity": "6000.3.31f1",
+          "rounds": 6001,
+          "variants": 35,
+          "elapsedMs": 7201063,
+          "cleanup": {
+            "CLOSED": {
+              "atMs": 7201069,
+              "shaders": 28
+            },
+            "IDLE": {
+              "atMs": 7261090,
+              "shaders": 28
+            },
+            "SWEPT": {
+              "atMs": 7261216,
+              "shaders": 28
+            }
+          },
+          "logSha256": "d46ee0e7c3f587720f05d28bca0fc2d2361bff03c5ab9e775f035ce12c1483ae",
+          "clockSha256": "8051255e9893248a2adbd40739db7e9e193bb8253ec0822ebaedc4c4d765c32e",
+          "physicalSha256": "d5158ec737f6abfffc9829ddab5f1e00c9a5a1e331174a6c8590faea7a940ba8",
+          "clockSamples": 3488,
+          "clockSpanSec": 7277.63,
+          "clockDriftSec": 0.00039066700264811516,
+          "maxClockGapSec": 3.787,
+          "maxRequestStartGapMs": 2415,
+          "physicalSamples": 723,
+          "peakRssMiB": 173.14,
+          "snapshots": [
+            {
+              "processSec": 31.17,
+              "physicalSec": 31.2,
+              "physicalMiB": 102.45,
+              "rssMiB": 165.77,
+              "heapCounts": [
+                309,
+                65
+              ],
+              "sha256": "b2dd5e9233a16f0cc1ac64fbc46cc2cad7a67e2b9b1ef34fdc74aa51fbd806af"
+            },
+            {
+              "processSec": 1800.68,
+              "physicalSec": 1803.95,
+              "physicalMiB": 107.09,
+              "rssMiB": 170.39,
+              "heapCounts": [
+                310,
+                65
+              ],
+              "sha256": "740f7bfbb012b38cb289a1712b12bf76280375c9b8054a9b9e3ad225cbf1a8cf"
+            },
+            {
+              "processSec": 3601.38,
+              "physicalSec": 3596.57,
+              "physicalMiB": 110.0,
+              "rssMiB": 171.14,
+              "heapCounts": [
+                309,
+                65
+              ],
+              "sha256": "00442860795226183c9bd01e6c05b372a4c895b678cf23787d734e0916f8ed59"
+            },
+            {
+              "processSec": 5401.2,
+              "physicalSec": 5399.37,
+              "physicalMiB": 111.25,
+              "rssMiB": 172.38,
+              "heapCounts": [
+                309,
+                65
+              ],
+              "sha256": "0fbfd5c3b70e738cc72d1ad4a3538a7293fe6e47a666ef361bad3962f119291c"
+            },
+            {
+              "processSec": 7080.3,
+              "physicalSec": 7081.46,
+              "physicalMiB": 110.56,
+              "rssMiB": 171.69,
+              "heapCounts": [
+                309,
+                65
+              ],
+              "sha256": "bc915c29bf06ca87ad0e4a2e20a242759b77d8d4ed9ebd7d8df8fe3b48b727f6"
+            }
+          ],
+          "physicalDeltaMiB": 8.11,
+          "missingVariantLines": 0,
+          "endMarker": true
+        },
+        "reload": {
+          "mode": "reload",
+          "unity": "6000.3.31f1",
+          "rounds": 6001,
+          "variants": 35,
+          "elapsedMs": 7201190,
+          "cleanup": {
+            "CLOSED": {
+              "atMs": 7201193,
+              "shaders": 28
+            },
+            "IDLE": {
+              "atMs": 7261232,
+              "shaders": 28
+            },
+            "SWEPT": {
+              "atMs": 7261398,
+              "shaders": 28
+            }
+          },
+          "logSha256": "e4b4114279829d2e8c5fac64ca848696e3d255141b1cfc7f63be90398fbfb056",
+          "clockSha256": "262aeb49128ab51de12513f2505be21df14495d5929dea2b54d498ed388eb5ab",
+          "physicalSha256": "7bc5e6840d27465d5cf4a67593332e9e7f45c0d70eacb7f0e27416390eb18a93",
+          "clockSamples": 3488,
+          "clockSpanSec": 7277.61,
+          "clockDriftSec": 0.000638958066701889,
+          "maxClockGapSec": 3.752,
+          "maxRequestStartGapMs": 2438,
+          "physicalSamples": 723,
+          "peakRssMiB": 179.67,
+          "snapshots": [
+            {
+              "processSec": 31.22,
+              "physicalSec": 31.26,
+              "physicalMiB": 108.33,
+              "rssMiB": 172.5,
+              "heapCounts": [
+                358,
+                125
+              ],
+              "sha256": "febb69fd95bc72714bfdaf594672f23ef3c32932c013eed8808a0bd8c4cdb50a"
+            },
+            {
+              "processSec": 1800.79,
+              "physicalSec": 1804.0,
+              "physicalMiB": 111.5,
+              "rssMiB": 179.06,
+              "heapCounts": [
+                2765,
+                2867
+              ],
+              "sha256": "77ba75bdb50024a484387e33e3e74b22ae71ea2de8b8378fbe5b98798fefb90a"
+            },
+            {
+              "processSec": 3601.08,
+              "physicalSec": 3596.76,
+              "physicalMiB": 112.25,
+              "rssMiB": 177.62,
+              "heapCounts": [
+                5093,
+                5540
+              ],
+              "sha256": "ee496e78a12c68fe5280f4b9aa974f72554210ebed56b33c3ab380100a808308"
+            },
+            {
+              "processSec": 5401.07,
+              "physicalSec": 5399.62,
+              "physicalMiB": 112.89,
+              "rssMiB": 178.27,
+              "heapCounts": [
+                7037,
+                7814
+              ],
+              "sha256": "473d3292ac490fac8cdc4a97ae784cc17d11995c8f9550feeb0a2de7f5d4c75a"
+            },
+            {
+              "processSec": 7080.3,
+              "physicalSec": 7081.59,
+              "physicalMiB": 113.3,
+              "rssMiB": 178.67,
+              "heapCounts": [
+                9093,
+                10169
+              ],
+              "sha256": "a5e1c23a62db3c0e3bdecc35a4d90d09d1043957ead99acbf893205678b03c19"
+            }
+          ],
+          "physicalDeltaMiB": 4.97,
+          "missingVariantLines": 0,
+          "endMarker": true
+        }
+      },
+      "exit": 0,
+      "soakSummarySha256": "2e513471509fd868763e0fd2d3c0bc41cc5eb360c4d08b4b030ad864343be138"
+    }
+  },
+  "execution": {
+    "launcher": "78aed66f889625fce98c98f2804860c80395e292e3ef1fb11dedd19c55f7cf42",
+    "physicalMonitor": "165c6d3c2f33f47cad7a848fe11f9b7e19f08c5a07c609d1a2862bd2f3fdb5e9",
+    "mode": "-batchmode",
+    "rounds": 6001,
+    "intervalMs": 1200,
+    "variants": 35,
+    "truncatedAttemptsExcluded": [
+      "soak23",
+      "soak31",
+      "run23",
+      "run31"
+    ],
+    "recheckedWithFinalParser": true,
+    "poolTool": "leaks --autoreleasePools --noContent --nostacks",
+    "heapTool": "heap -s --showSizes --noContent",
+    "memory": "proc_pid_rusage physical footprint, nearest 10s sample to each heap capture, MiB",
+    "heapColumns": [
+      "NSMutableArray",
+      "NSTaggedPointerStringCStringContainer"
+    ],
+    "rawDirectory": "final",
+    "wrappersExitedZero": 6,
+    "launcherRetry": "After completion launchd retried the wrapper. Exclusive file creation rejected the second invocation before spawning any Players. Job removed.",
+    "otherLoad": "An additional ordinary Player was running in the background. Each sample belongs to a dedicated comparison process."
+  },
+  "limits": [
+    "One M4 Pro only",
+    "No release memory budget or distribution signing",
+    "6000.3.9f1 failed the positive variant count check"
+  ],
+  "decision": {
+    "changeProductionModule": false,
+    "projectUnity": "6000.3.23f1",
+    "candidate": "6000.3.31f1",
+    "release": "deferred",
+    "reason": "Reload still accumulates native objects. No second device or product budget."
+  }
+}

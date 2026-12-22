@@ -155,6 +155,34 @@ public sealed class RealtimeRoomLifecycleTests
     }
 
     [Fact]
+    public async Task SuccessfulScheduledReplyCanCompleteBeforeItsPredecessor()
+    {
+        RoomInput Scheduled(string text, long sequence)
+        {
+            var bytes = ByteString.CopyFromUtf8(text);
+            return RoomInput.FromPayload(_fixture.Relay(_fixture.A, sequence, 0, bytes), bytes,
+                supportsScheduledInput: true);
+        }
+
+        _game.SettleOnStep = true;
+        await using var room = CreateRoom();
+        await _fixture.Start(room);
+        var first = room.SubmitAsync(Scheduled("defer", 1));
+        var second = room.SubmitAsync(Scheduled("resume", 2));
+        await room.SnapshotAsync(_fixture.A.PlayerId);
+        Assert.False(second.IsCompleted);
+        _clock.Milliseconds = 100;
+        await room.CheckTimeoutsAsync().WaitAsync(Timeout);
+        Assert.Equal(1, (await first.WaitAsync(Timeout)).Tick);
+        var reply = await second.WaitAsync(Timeout);
+        Assert.True(reply.Accepted);
+        Assert.Equal(1, reply.Tick);
+        Assert.Equal(2, reply.RequestSequence);
+        Assert.Equal(1, reply.InputSequence);
+        Assert.Equal(reply, (await room.SnapshotAsync(_fixture.A.PlayerId)).LastCommandResult);
+    }
+
+    [Fact]
     public async Task CatchUpKeepsFractionAndBacklogButExcludesFrozenTime()
     {
         var clock = _clock;
@@ -192,6 +220,7 @@ public sealed class RealtimeRoomLifecycleTests
     {
         private Action<string?, long?>? _pending;
         internal bool FailStep, FailSubmit, FailCancellation, CompleteBeforeSubmitFailure, Disposed;
+        internal bool SettleOnStep;
         internal int PauseAt;
         public long Tick { get; private set; }
         public bool Paused { get; private set; }
@@ -203,6 +232,11 @@ public sealed class RealtimeRoomLifecycleTests
             { throw new InvalidOperationException("step failed"); }
             Tick++;
             Paused = Tick == PauseAt;
+            if (SettleOnStep)
+            {
+                _pending?.Invoke(null, 2);
+                _pending = null;
+            }
         }
 
         public void Submit(RoomInput request, int seat, Action<string?, long?> complete)

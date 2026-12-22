@@ -43,6 +43,19 @@ namespace AiNative.UnityCore.Assets
             _scope.EnsureOpen();
             return (T)_leases[index].Value;
         }
+        internal void WarmupShader(int index, string address)
+        {
+            var collection = Get<ShaderVariantCollection>(index);
+            try
+            {
+                collection.WarmUp();
+            }
+            finally
+            {
+                _scope.RetainWarmedShaders(address);
+            }
+        }
+
         public UniTask CloseAsync() => _scope.CloseAsync();
         public void Dispose() { CloseAsync().Forget(_scope.Runtime.RecordError); }
 

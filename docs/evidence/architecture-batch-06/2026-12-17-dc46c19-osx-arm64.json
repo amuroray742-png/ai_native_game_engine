@@ -1,0 +1,2310 @@
+{
+  "date": "2026-12-17",
+  "started": "2026-12-17",
+  "baseCommit": "dc46c1946950c536dcc589f7f9ce8d0afff4cba0",
+  "comparedWithTree": "787a5262327719da2cae8b88c7d7f459e2595497",
+  "localRun": "TestResults/remediation-06-dc46c19-20261217-1141",
+  "environment": {
+    "os": "macOS 26.7.3 (25G342)",
+    "machine": "Apple M4 Pro",
+    "rid": "osx-arm64",
+    "sdk": "10.0.202",
+    "runtime": "10.0.6",
+    "python": "3.14.7",
+    "pillowForScreenshotTests": "13.0.0",
+    "cmake": "3.31.10",
+    "ninja": "1.13.2.git.kitware.jobserver-pipe-1",
+    "appleClang": "21.0.0",
+    "unityCli": "1.3.0",
+    "unityEditor": "6000.3.23f1"
+  },
+  "verification": {
+    "initialGames": {
+      "snapshot": "3fcb97908985f04c738ac5d2444b44ffeb5e631f",
+      "tree": "356bec259228a24422da1355b746299f12079250",
+      "patchSha256": "79e6c8882578ed3621388e59e207a386744e4769943695f194be3527efa6a9dc"
+    },
+    "games": {
+      "snapshot": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "tree": "d7e8bab93c77f0390c4abaf135fd8548c477ac36",
+      "patchSha256": "29284839cc9a1318b2cef9b9af309fac0fe36fb5e3794ef9f337fa2a9f480460"
+    },
+    "runtime": {
+      "snapshot": "3db6d8d837f14e8bb6f0a7c6c7b941d4862d14b7",
+      "tree": "42c7eb22660a80715b7e013e4342aa28c8c771d0",
+      "patchSha256": "a66b6736211c8ffe00a99a28ee520a953ce7380c02b7734f1dfb340effbd6fbe"
+    },
+    "suite": {
+      "snapshot": "3e27bfcbbdb899eb5df30b6120561de8bf2e4cff",
+      "tree": "1598f953c3e01580ba10f903cb6525525a3a8632",
+      "patchSha256": "2807fb18b6974baab57b627a467fb34d245ce82f87ccb1c731dc6c68f3c20b80"
+    },
+    "grid": {
+      "snapshot": "478f4fcc2297b5c5fa650525370e6ecf9dae2113",
+      "tree": "c4ef9bc59e614292f78236a49259f8c5a81d7429",
+      "patchSha256": "2ed9ecca850176524aef2ab3278cbc9b968dc719afd0db346c5f3428d09fed2a"
+    },
+    "final": {
+      "snapshot": "202629b9ec6faaa05bd421c410ac8996ede805c1",
+      "tree": "b6ff5b12eb00f135324f0813e960371c70070f25",
+      "patchSha256": "80284ba268d51fa935de2efdb3b01c25433f9d672f7804fe0522a3b6fe8957a7"
+    },
+    "kind": "Temporary snapshots only. Working repository not committed. Narrative documentation and local evidence are separate from the code comparison.",
+    "gamesDelta": [
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerAudit.cs",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerBuild.cs",
+      "examples/unity/GridGame/Assets/Play/GridProfiles.cs",
+      "examples/unity/GridGame/Assets/Play/GridTurnSave.cs",
+      "examples/unity/GridGame/Assets/Play/GridUiApplication.cs",
+      "examples/unity/GridGame/Assets/PlayTests/GridMenuTests.cs",
+      "examples/unity/GridGame/Assets/PlayTests/GridPlayTests.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/ArenaSave.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/LocalArenaMatch.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxApplication.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontend.cs",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaPredictionPlayTests.cs",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs",
+      "packages/com.ainative.unity.multiplayer/Acceptance/AiNative.Unity.Multiplayer.Acceptance.asmdef",
+      "scripts/unity_grid.py",
+      "scripts/verify_unity_physics.py"
+    ],
+    "runtimeDelta": [
+      "examples/unity/GridGame/Assets/Play/GridTurnSave.cs",
+      "examples/unity/GridGame/Assets/PlayTests/GridPlayTests.cs",
+      "scripts/unity_grid.py"
+    ],
+    "suiteDelta": [
+      "examples/unity/GridGame/Assets/Play/GridTurnSave.cs",
+      "examples/unity/GridGame/Assets/PlayTests/GridPlayTests.cs",
+      "scripts/unity_grid.py",
+      "tests/AiNative.Tests/ArenaStateBoundaryTests.cs"
+    ],
+    "gridDelta": [
+      "examples/unity/GridGame/Assets/Play/GridUiApplication.cs",
+      "examples/unity/GridGame/Assets/PlayTests/GridMenuTests.cs",
+      "scripts/unity_grid.py"
+    ],
+    "finalDelta": [
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaReplayTests.cs"
+    ],
+    "cleanBeforeAndAfter": true,
+    "nativeBuildSource": "grid",
+    "coverage": {
+      "initialGames": "Initial template matrix before review refinements.",
+      "games": "Final template and optional package matrix, feature/upgrade/new game, configuration and language/input tests.",
+      "runtime": "First full TRX, server integration, arena smoke, CLI v2, saves and physics.",
+      "suite": "Final .NET TRX and format. Python architecture and deployment tests were run on runtime.",
+      "grid": "GridGame single-player, dual gateways, actual Player sources and native build. The final test-only change to ArenaReplayTests was made after the serial GridGame copy, before the serial PhysicsSandbox run.",
+      "final": "Final build, code identity and PhysicsSandbox replay and host tests. Jolt binary identical to grid and previous batch."
+    },
+    "sixthBatchFiles": [
+      "examples/AiNative.PhysicsSandbox.Hosting/ArenaModule.cs",
+      "examples/AiNative.PhysicsSandbox/ArenaRules.cs",
+      "examples/AiNative.PhysicsSandbox/ArenaSimulation.cs",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerAudit.cs",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerAudit.cs.meta",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerBuild.cs",
+      "examples/unity/GridGame/Assets/Play/GridProfiles.cs",
+      "examples/unity/GridGame/Assets/Play/GridTurnSave.cs",
+      "examples/unity/GridGame/Assets/Play/GridUiApplication.cs",
+      "examples/unity/GridGame/Assets/PlayTests/GridMenuTests.cs",
+      "examples/unity/GridGame/Assets/PlayTests/GridPlayTests.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/ArenaBots.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/ArenaPredictionBenchmark.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/ArenaSave.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/LocalArenaMatch.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxApplication.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontend.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxPredictedBodies.cs",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaPredictionPlayTests.cs",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaReplayTests.cs",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs",
+      "packages/com.ainative.unity.multiplayer/Acceptance/AiNative.Unity.Multiplayer.Acceptance.asmdef",
+      "packages/com.ainative.unity/Runtime/TrialControls.cs",
+      "scripts/unity_grid.py",
+      "scripts/verify_unity_physics.py",
+      "tests/AiNative.Tests/ArenaStateBoundaryTests.cs"
+    ],
+    "sixthBatchPatchSha256": "459b7bed61178cd1719494275ed0298afebc1fea914b6c1e9e19b99421cb5ff4",
+    "finalFilesSha256": {
+      "examples/AiNative.Examples.Runner/AiNative.Examples.Runner.csproj": "a40c2413c26cdce270aaf6d752ceaebeff380356ad639e6caa5b45cd5aed176d",
+      "examples/AiNative.PhysicsSandbox.Hosting/ArenaData.cs": "07f4fb0cc31da91293ff27c73ae7ab95fa4beba86b12e40f6943195e1eba8a7f",
+      "examples/AiNative.PhysicsSandbox.Hosting/ArenaModule.cs": "308a04782219bac84cad7ebb3282443ad9d3e74bb87ece8429157fcddbfa29e1",
+      "examples/AiNative.PhysicsSandbox/AiNative.PhysicsSandbox.csproj": "0f6960f8568e9ae3409f3a84f2e7221830462effd92d4b73cce85186edded012",
+      "examples/AiNative.PhysicsSandbox/ArenaCheckpoint.cs": "3565dcbca1d0f95880ae18ba2a8f6431f2c56e8d2d670f3f01663ad0dc44c190",
+      "examples/AiNative.PhysicsSandbox/ArenaRules.cs": "2e509ddb10481b770fa4d597ba5181f4b3b4a029975d1e58d5fb7026395c63bf",
+      "examples/AiNative.PhysicsSandbox/ArenaSimulation.cs": "242ad10139dbe84e4c4750a62191cf4bc67989c00b5ee848e5132124009ca637",
+      "examples/server/GridGame/AiNative.Examples.GameServer/Program.cs": "748bc33d72b9eb649bf86c6d30c0808eef580a7b1fcad43897a262c66fd282c8",
+      "examples/server/GridGame/AiNative.GridGame.Server/GridGameRoom.cs": "f41295b898767a6b9b6c5befd8e7c36096381709f5443e05a3ef78f0807496f9",
+      "examples/server/GridGame/AiNative.GridGame.Server/GridGameRoomState.cs": "df24d58c05668e961f1b14bb7f2866ffc85a2fc5b10a36af388b8a10675b5d08",
+      "examples/server/GridGame/AiNative.GridGame.Server/GridWorkerService.cs": "7dd5ac5e7ec2e3ed90eb118a249ad34b7575ecb3fca733cc6ef2cffece0e0db2",
+      "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaRoomGame.cs": "7391166681492f47cdcba186aae177c47bc51272637025f2f4d944d1f5e25699",
+      "examples/server/PhysicsSandbox/AiNative.PhysicsSandbox.Server/ArenaTraceWriter.cs": "1511747791bf573bd90c11976af2ca0c5d8dcdef19587c12aa4ed2d4728f8d93",
+      "examples/unity/AssetsDemo/Assets/Editor/AssetsDemoSetup.cs": "b64c0ab3829104f16e1bd970f69ef327903cdd242cfe0538b9d8ddd6545f26d2",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerAudit.cs": "a02cbefd96b378bbc2c019116cf1588611929fb865f769dced53ad027e7e5de6",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerAudit.cs.meta": "9cf24a12a91b55ad985389d2921f826844002d1961fecc77774a703ab2e30377",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerBuild.cs": "7b0bb90d6685c5eeed01b6e2f76e40d49f4d3452242bf01c4a1f5ff8595a188e",
+      "examples/unity/GridGame/Assets/Play/GridProfiles.cs": "08745c2b138d1ecd3794275675acb6f740bfa3fed7fe928776689bc90f7fa229",
+      "examples/unity/GridGame/Assets/Play/GridTurnSave.cs": "7f3572311bf113c2459c526ac35aeb9978c7d17e343e2749b00b9c131661f5dd",
+      "examples/unity/GridGame/Assets/Play/GridUiApplication.cs": "9aff4b9d9072024d37ee60e80af50d5f2fac4847762a9248b039d958d881bec0",
+      "examples/unity/GridGame/Assets/PlayTests/GridMenuTests.cs": "36e3f204abf7f1e7cc96441336ab4c5bc17a0b83d373cecd44bf3efb64f6d806",
+      "examples/unity/GridGame/Assets/PlayTests/GridPlayTests.cs": "c24ab95bcf9d3a09a9ddc17bc2d6d81cbe1df89b912e8907712f7f360bf37a8a",
+      "examples/unity/NetworkDemo/Assets/Tests/NetworkDemo.PlayTests.asmdef": "bda36b46c5697f790e341c9525ee19bedd83fbe4d96737be2fda73171d90d86b",
+      "examples/unity/NetworkDemo/Assets/Tests/NetworkTests.cs": "2b4fd2f55a3a69d1cd60a0ba8c771d42e5efc7adb9423df795669109bb74dc32",
+      "examples/unity/NetworkDemo/Packages/manifest.json": "f5cfca5a2db20d258d8e7a19408d22742b1f5d968f4906336fd696a82eedc882",
+      "examples/unity/PhysicsSandbox/Assets/Play/ArenaBots.cs": "3eddf553cfd8166a3a68f782ea1faeabba16792961b575db2c1f95ecafbebe98",
+      "examples/unity/PhysicsSandbox/Assets/Play/ArenaPredictionBenchmark.cs": "6591500d593413ee2a4e4ecd49ad4ee0f1d4700eaddbd4aa530d09638a263b36",
+      "examples/unity/PhysicsSandbox/Assets/Play/ArenaSave.cs": "d1eaa80e2509eba178872bc0f72cf615f6a9a5022b35efa04388ee46f4d02d87",
+      "examples/unity/PhysicsSandbox/Assets/Play/LocalArenaMatch.cs": "55d45209addea8ebffb4b0ba60ba157110b7290ae35e42adbafbce49e8cca522",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxApplication.cs": "d2b64b195b65586ec03af7a30329242cfd5fd6780e4d3761e89ae7aa565368d6",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontPresenter.cs": "ec53c1f9789bf559a73c72dc5cad0342557622a4203bcc79e7e519655e665744",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxFrontend.cs": "e4a7ee31bcf82bcbfb0cdf3b3f9c17d8716f1b176e7b89637d35d192e821540b",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxPredictedBodies.cs": "eb5c62c641f6cf7bc7f090d7b76b994e4ef21d6c8eb7efbd4fa77d4feb54b012",
+      "examples/unity/PhysicsSandbox/Assets/Play/SandboxRemoteSession.cs": "a968cfd080f1c623b16230afdb0f87a0f702eb5512f575e33fe17b139a9bcb46",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaPredictionPlayTests.cs": "6faee8cdf372db1fbd621aba3e95614552ed752b75185e1df9dfd817077dcf15",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/ArenaReplayTests.cs": "974fba699f875e0ce7d32a145b47656261f86d48a5bce096228b294789db7d95",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/PhysicsSandbox.PlayTests.asmdef": "2304e484715181ee4e38cf1fc462d27338368b44ddfe740152e2513cfa34ca36",
+      "examples/unity/PhysicsSandbox/Assets/PlayTests/SandboxMenuTests.cs": "4b22de3a8235cef2df1ca343355a2de9612c93bf737d797e533eb8c3832a2573",
+      "examples/unity/PhysicsSandbox/Packages/manifest.json": "a6b4d34c104e35a2df11148b991bcc17c436b4722040a622a0d6168c77404431",
+      "examples/unity/UIDemo/Assets/Tests/UIDemo.PlayTests.asmdef": "e2e6b813a07d49fd0f5478b3356f8f6b170720664f3858a3174eb89c64dbb616",
+      "examples/unity/UIDemo/Assets/Tests/UIDemoTests.cs": "6026822fae2f55c2fe661954f9e470045b63924272a769c4eb62204bf2bfbf9d",
+      "packages/com.ainative.unity.localization/Runtime/GameLanguage.Loading.cs": "72fcb5dc405e840757152e546ac316ad654ebc85544ddd48d52e4f34af886ac9",
+      "packages/com.ainative.unity.localization/Runtime/GameLanguage.cs": "d8fcc1886a4fe06c1b11a9350719611ad1325e9204f7d3dca8a9ffbf6ea87fec",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore.meta": "f1754d3c3a9b3cfc7aac9ab521ed847bb17023812564b8b8075e58e2116d1907",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/AiNative.UnityCore.Localization.asmdef": "79a003034bcdcdb9dcabc81012808e00f8920c36e090aa39a23991fc45805693",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/AiNative.UnityCore.Localization.asmdef.meta": "7745201506ce182bb3e4856a8defd4e50a0bc3eeb45fbf778ec441f2ca290c6b",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/LanguageModule.cs": "2485fcceba21edb4c595be5c731e698d9d3f6c297cc3570395a962a9ef3706cb",
+      "packages/com.ainative.unity.localization/Runtime/UnityCore/LanguageModule.cs.meta": "df75774ada4a119390182ed833caba383833cc9fcaa48d1740a4b947f0766373",
+      "packages/com.ainative.unity.multiplayer/Acceptance/AiNative.Unity.Multiplayer.Acceptance.asmdef": "8e1aefef0d5c47d0cc0d6ccb2a84a1fe8017d10a47aab6cd1391decc35c9a873",
+      "packages/com.ainative.unity.multiplayer/Runtime/AiNative.Unity.Multiplayer.asmdef": "348584381f783aaf16601b69baf163c6fc6a1d24e1cedee2af7a43a39871b38b",
+      "packages/com.ainative.unity/Runtime/FixedStepDriver.cs": "bb7f3d9a5c8d251a88adf81959f0310a5cd1fe3c344ad19ffef96d003c1a216b",
+      "packages/com.ainative.unity/Runtime/FixedStepDriver.cs.meta": "0d115e3a8d1e88c7f0a731604a0c8db7dbb31703d9615d66f66d55c7f843bc48",
+      "packages/com.ainative.unity/Runtime/GameSessionView.cs": "adfb1a2fb3fc4775baeef45c97b4ce916c5dd59783a7b8890bca83711dc7c979",
+      "packages/com.ainative.unity/Runtime/PlayHost.cs": "d9ea18f9dcf12e5c8b157b921f4fd8141ac3f2485389a9843711c80c9b5c82a4",
+      "packages/com.ainative.unity/Runtime/TrialControls.cs": "c7c3e86199eca3b6381c47e9a822e7660ebbb463f15d052a2a46bf4701d8ebd2",
+      "packages/com.ainative.unity/Tests/LocalCompletionTests.cs": "e3918d3a12e22f172fa8ff67184198446a884298f08da4871dfe8edac5efe8e3",
+      "packages/com.ainative.unitycore.assets/Runtime/AssetPool.cs": "5381ed624375fea209bc2eac502abb463c1c76dbd9c8ee2817f60a5b96811938",
+      "packages/com.ainative.unitycore.assets/Tests/PlayMode/AssetCancellationTests.cs": "ab02ecd18dc90dc86540836a84f09fc93da63393c2db76758576b4060298ee81",
+      "packages/com.ainative.unitycore.assets/Tests/PlayMode/AssetReentryProbe.cs": "a170e1782d3403f12d09f4bf6a922839522c69ee6302b67c0b4122526d7bbaf0",
+      "packages/com.ainative.unitycore.config/Runtime/ConfigModule.cs": "0994534621f2414d4ef7ceed79ac2fbbaa572303a762c129d77e31bb6ce36b3c",
+      "packages/com.ainative.unitycore.input.ui/Runtime/GameInput.cs": "7637e11839a56cc778e4e79be212a070e734a5143741806f56e073ab4d4e4481",
+      "packages/com.ainative.unitycore.ui/Runtime/UIModule.cs": "2cd734cde6e0b72b35848b4deb27a18c6004dd7447054b58ecf8bb44d67142e2",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/AiNative.UnityCore.UI.PlayTests.asmdef": "db0037f5d7d2df364e1a3c7d1fe7bdf3ff317737466710c64ea7271b2fd3cca2",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/UICacheTests.cs": "76d6c4905dd1a1335c62b445cd545ae80d3fe5ebe7b9db9decdc26fe33efddc9",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/UILateTaskTests.cs": "7fc0eab97cf361d2d184f503920261fa4e4d33dfe28f52936a0b4f5a8b48fc88",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/UINavigationTests.cs": "df101a09293179da68f98a1571631f9bb8c4586ec62f8a5c4a1df730c8011a99",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/UIOwnershipTests.cs": "ff5153adc6cd94f6950a92ccc5ea3bd390bac1cfa3aa92b91a8a86a18d8c681f",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/UITask5Fixture.cs": "74453b9cefe919dfc9e9f7ad805e447cf636a2d3eaa34c681bce9fcfcbd36b2b",
+      "packages/com.ainative.unitycore.ui/Tests/PlayMode/UITransitionTests.cs": "aa2bd6bb700f08a9568dac5281e705fabad54df400268a93163fd39c5174287f",
+      "packages/com.ainative.unitycore/Runtime/AssemblyInfo.cs": "606e0f6728a768a11869722ddb20f437a64c43d8aa0e3be61260a9775b4c912e",
+      "packages/com.ainative.unitycore/Runtime/Core.cs": "916bf1cf5b91823f4912994661b4369d3414512551d6629e864ac47b45d96d6c",
+      "packages/com.ainative.unitycore/Runtime/Exceptions/ErrorCode.cs": "1e748b33b513b2f175b62229a40a0820cc86a470620e2db6fd361093cca89512",
+      "packages/com.ainative.unitycore/Runtime/Interfaces/ICore.cs": "2b3df70f9fcddb161958c725cb0e0cd0c8c6bcd49677e83af9b8329cdece8417",
+      "packages/com.ainative.unitycore/Runtime/Interfaces/IModule.cs": "00a2a89a12e3758c1bfcab93d3006cf95a743d007983d311ebec273654df7351",
+      "packages/com.ainative.unitycore/Runtime/ModuleManager.cs": "2b6d3d18564090a6d6ddb91cb47693b594ce43de91aa46834e79217823b5b59e",
+      "packages/com.ainative.unitycore/TestSupport.meta": "eb404c461abdd771692332f0dec1884bc7fdb30b61fbc1a94e219315df5acc3d",
+      "packages/com.ainative.unitycore/TestSupport/AiNative.UnityCore.TestSupport.asmdef": "2560a02afc7a35928c24b53ae2224b100a4414238358b40888aed5ba059806dc",
+      "packages/com.ainative.unitycore/TestSupport/AiNative.UnityCore.TestSupport.asmdef.meta": "0496c93bc11e67055e66ddb54c2e4bb0786e5bbb86124e943435b7096c3db35f",
+      "packages/com.ainative.unitycore/TestSupport/PlaySession.cs": "02e36ea9340a7d925d7aae386bff30759a9fafb9fad4d8d9e254efacf8f5090d",
+      "packages/com.ainative.unitycore/TestSupport/PlaySession.cs.meta": "4ca0222e04907595ccaab8c8ac4a69704dc61a6f3d377fb5ccc2ba5f2d0a4b89",
+      "packages/com.ainative.unitycore/Tests/PlayMode/AsyncShutdownTests.cs": "6de70b609f9cea77db9c490e72e7df0457327feafba0c415290d4380d56c8df0",
+      "packages/com.ainative.unitycore/Tests/PlayMode/CoreLifecycleTests.cs": "b10c746ec9768ace1f5027ee9457e828655bddea3a8c3732a8081ebabf0f62a6",
+      "scripts/check_architecture.py": "2a3ca072301e64bdbb1525d667902390c6a1ae4edfc9ed4954eaf1213db1fe73",
+      "scripts/game.py": "852150e17feefc4a53fdf6c4739c87a1b75f71ab10a67882e76a63c000128691",
+      "scripts/game_config.py": "5512b65cf6bd54e4650aa3c29d68719ad0c02227a029ed9e8d17b0ed71c2b29f",
+      "scripts/game_features.py": "eacd4030191f7e1ec1af3ee98efe4e1f9df831b1b75822f1a5f165ffb542a814",
+      "scripts/game_files.py": "8f7c1384f595e1005f82ed75f63b0816ce721184e7496beb765481fb36325753",
+      "scripts/game_template.py": "de64b18832759dbe9279e2285d703c1e7fa73c34111402781f2adc48dd9926e2",
+      "scripts/game_tools.py": "00dc5a57b991a03774df59e7f09b7c88e1a19fb22f1818c1d44b3f711a1ac8f8",
+      "scripts/game_upgrade.py": "446de0e085869860aadc98b4a41c3b758a94017951e9c3329546e07d07a88768",
+      "scripts/prepare_game.py": "0c59d86443c7bf62c65dbb146230bc52a6002c9d7684bb13d442cc0df17a975c",
+      "scripts/test_check_architecture.py": "d9fa14fb5fe7894f69ddc3016719a7f57ea67b813f30c9dd1843c1eac8ea5e74",
+      "scripts/test_config.py": "051b50aeaf2f55e599356466f1b8eb90c9df48783e098c9919dc39a575e7017a",
+      "scripts/test_game_features.py": "93c3178ed290959038a1ea3adfabfbb1ea8a233b62038a5e982df7e908eb1f66",
+      "scripts/test_game_tools.py": "c08c6336609600ebf17a38177d11ec98d00ea794c68963d7384e6b7be3b69c7b",
+      "scripts/test_new_game.py": "f40ff946256e1427b4f1dabda9230802e5165d045612d7f24a3176c91c68b457",
+      "scripts/test_unity_physics.py": "0a68296b0f50dce3f3884b06b7f3100c89d5b4a506febf73f1a676d89f998705",
+      "scripts/unity/PluginIdentity.cs": "1c186ca070f49d6bdd4d91a570b465b5bb67bc15fd497ba9ee2efe1eae9f0b64",
+      "scripts/unity/packages.lock.json": "a29c6aa8cfb81874ff8bb78dc369d7416f28c9b8cc47e99592bfc019b20c41eb",
+      "scripts/unity_grid.py": "bada1d5bda8729710bebdfd9224c6e23714c09312df37326ba33e2bcf8ccd00f",
+      "scripts/unity_physics.py": "b841e727b1870d9ca315098664bcae0cf938f52190c230b8a04266a2374c46fd",
+      "scripts/unity_plugins.py": "b6faed95a31d9c294348a85e7b9bc6d3a7d74084f0dbfd2a6b56beac3272e4e2",
+      "scripts/verify_game_editor.py": "45949afd73625aeed85b197204b6b60d321efdd619493608582ea9ab8eced359",
+      "scripts/verify_unity_assets.py": "5d1d896e79da77f73af008d9b628e5c2b165e683fe2ccff7a3d2db49b98e484f",
+      "scripts/verify_unity_network.py": "7b2a3aaf68af81ab52ab8a4e45f23f8bfc8157e4cb5d8fae06bc9b70eb096a3d",
+      "scripts/verify_unity_physics.py": "8bdc10dfba45a55500e3b6eab646af93f534eebd0d2478d6306f6c031d3838f2",
+      "src/AiNative.Core/SimulationRuntime.cs": "1519ba67987d74de1bed77206faac404951c4bac63dd0051213d1c4807411b61",
+      "src/AiNative.Hosting/IGameModule.cs": "6006dd892fffe2698f1da22de584f7f34255c8f58a6d956abc0297e083184615",
+      "src/AiNative.Hosting/ReplayRecord.cs": "693bd036eedbf3369cc9020df9d004ee3b173f7d795954f61ee401ad1b3d6926",
+      "src/AiNative.Hosting/StateCodec.cs": "d900c1d05b1e8bbb67f92fcee4d8bc797a86139a9f6bf344fa77f18ec761091e",
+      "src/AiNative.Server.Rooms/AiNative.Server.Rooms.csproj": "e674a8e42debd20790f2afe1629b6c0bd142faed5fb54ccf23b7b0e1d1e893b9",
+      "src/AiNative.Server.Rooms/HostedRoom.cs": "6721cddc7b8096678e7682eee5a676fcb7f3a3ee3211d3ac0c85087cf1cafbbe",
+      "src/AiNative.Server.Rooms/HostedRoomState.cs": "9bc425cb3ed939926e11e5db156f017afbe1e60564085f133f90ba773699e596",
+      "src/AiNative.Server.Rooms/RoomDelivery.cs": "1179fc73b6c7d76a55c8d84d382d9a9825e250a1335387f5185228bf3e6ffc26",
+      "src/AiNative.Server.Rooms/RoomWorkerService.cs": "dd4b51f5d19d0339542844fa0693066794abd6c50361432a69259eb1cbc20431",
+      "src/AiNative.Server.Rooms/TurnRoomGame.cs": "5f4f144722fb0dd9fb4dcf544fbf49c87556d9a2ef3d463bb7d086e6cdbb8ccf",
+      "src/AiNative.Server.Rooms/TwoPlayerRoom.cs": "0fe1932bb432f487404af48c4dcc559de87ee24985e82cfc019f40143d817e75",
+      "src/AiNative.Server.Rooms/WorkerWire.cs": "52df0ac9bc7615f24d2cf0fcbcffc02e4e140652f4d0f74a3b4a70f34b0ff744",
+      "src/AiNative.Server/Lifecycle/RoleHost.cs": "071a514bebc343509ed0b0db74dcf3ff5badc443eec2e08bf98d774a03d944cf",
+      "src/AiNative.Server/Lifecycle/RoleLifetime.cs": "f8a92c3cea41fc0ebb16ebe09b058eb487061a00cc31f604ecac890e76969928",
+      "templates/challenge/Board.cs": "b9a93541be336a05abf2e63a24dcf78c8b263ce84413aaeadf697af9bf020215",
+      "templates/challenge/Board.cs.meta": "36cbee93168602fcbdb89518772b29dc17612de55898d8e95e5ba4f2e7568d55",
+      "templates/challenge/ChallengeModule.cs": "d12c178cf999f16ac7a0421a7e1ff38bfe57b0f0d24efddd59d4c9f65fc69cf5",
+      "templates/challenge/ChallengePlayTests.cs": "7f2fd1f0b11d1fa1e000f3250935c7ae434a0b6d1fda2f42f4c4c4990c7220a6",
+      "templates/challenge/ChallengeScreen.cs": "7a78bf9fe0826cbfffaca05d58d3a904f5dccb14651e6a05b9ee89e9dc1a65f7",
+      "templates/challenge/RoundCodec.cs.meta": "deebdfd1e54814145bdc0137963e788987bc020d48ae45a4dbc4bd7de5c19133",
+      "templates/challenge/realtime-physics.Hosting.cs": "4ae42564cb0f6ebbb01d6e0185fb0323e6936c7110d53af3adeb0ee04fb316ca",
+      "templates/challenge/realtime-physics.cs": "030e784b26ff91050d516a89c233a153d4b0fb7e9680be813a1aca93d1391ef2",
+      "templates/challenge/realtime.Hosting.cs": "ce200d4e20091fdeef258d6554a35c7707028e3f36e48967cff3598d6e9ef344",
+      "templates/challenge/realtime.cs": "41187b64c4ce688e7e8a145bee7828d9ac8623da45636069782f96e481e1bfe1",
+      "templates/challenge/turn-based.Hosting.cs": "0295473c581cade85b3e20cba558469e39b6a976c6050231456e499df163bb05",
+      "templates/challenge/turn-based.cs": "c57acf3cfcbfee1b9c3eabd2866f7aa0d00f86956c6888e2c7aecc829e84750e",
+      "templates/features/multiplayer/Server/Server.csproj": "1f6489737289a85dd61f497cf25947a88c4f7777122d586cccc6ca08945606ea",
+      "templates/features/multiplayer/Unity/Assets/Game/GameApplication.Rooms.cs": "5ad7434306679450e851c467f1f162b40b12bc6614b7596d129e830f0d7d4f69",
+      "templates/features/multiplayer/Unity/Assets/Game/GameApplication.Rooms.cs.meta": "69e668ab30b1b253671803b13b18a8e463263dfe6fda5acc10692c68891c1f12",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance.meta": "d457099392b0390cfd6ea57e9544088403afea509f03221371259782f30a375a",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/Game.Rooms.Acceptance.asmdef": "4e5096a881d3eaab87d5008b0f45386439bf6fc4e190c2e06ad88b2eb85ee562",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/Game.Rooms.Acceptance.asmdef.meta": "57947cfee2c51c2618dcbff2fde4abffe11e5aa3498c7ac7b383c042f008edcc",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/RoomUiSmoke.cs": "1008730bd4792d3f47b26e894766d2ea09ff9daf3d7d75b7f2c6b27322590a99",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Acceptance/RoomUiSmoke.cs.meta": "5be376fcb82fc6662d04676c0d25059fa7d0b928bd16863e706c5d9be818fe9f",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/Game.Rooms.asmdef": "72987f59f7e66f24d799167ea56a8b16a4a3a5e801161e738401d110383ce4a9",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomApplication.cs": "f994bcc91a5893a08d80f001bd147a27797e24f4a49ea0999eea8ce181a502e9",
+      "templates/features/save/Unity/Assets/Game/GameApplication.Save.cs": "30c0c982935fbce004c9e3b1b425e1b18cc7084ebfc813ee53404c58116c8c27",
+      "templates/features/save/Unity/Assets/Game/GameApplication.Save.cs.meta": "034bf6bc3261d007dbd1aca53fe0e5910e5b725fc5b993befba87d02cf4533af",
+      "templates/features/save/Unity/Assets/PlayerSave/Editor/RegisterScoreTools.cs": "a874dcbcb31e61c0866e0295355fce7dfdf27227641765aada8e9b684b1e4335",
+      "templates/features/save/Unity/Assets/PlayerSave/Game.PlayerSave.asmdef": "a1b467084db1241ee1d971f8b23942be6b4fd19bfee5da038c1a39bacda36a4a",
+      "templates/features/save/Unity/Assets/PlayerSave/PlayerSaveMenu.cs": "adb00459dce2eaea15a9c3515b3cf31ff3e62e7d77f9edfaa7aa97d07e0350aa",
+      "templates/singleplayer/Hosting/Game.Hosting.csproj": "5330dc6946f09d00e57aafb1c2aa0ed3fe908f60ee5753e39a8c4fabe0709b55",
+      "templates/singleplayer/Rules/Game.Rules.csproj": "95b958cbdfe6819436fef2ae52007f179b996ea8fa31ad7cbc7ca7f8dce9ed05",
+      "templates/singleplayer/Runner/Runner.csproj": "834c4afa5f24f1aa8d397a6ca22123013ee08c68f4d5ae2a254aee0ed21fc621",
+      "templates/singleplayer/Unity/Assets/Game/Game.Play.asmdef": "3bce24b6872d8164ea5ee49d41b045a43e252534a09124ceed9aca12a8f7eaed",
+      "templates/singleplayer/Unity/Assets/Game/GameApplication.cs": "a905453cca6dedb56045c17f838cfcb32d384725ba83264471d7579b731ea906",
+      "templates/singleplayer/Unity/Assets/Game/Hosting.meta": "7d76d185b1c187df11bfeac1f6c129627bdea6a7bf073eead1c92e8ccb1ee660",
+      "templates/singleplayer/Unity/Assets/Game/Hosting/Game.Hosting.asmdef": "5b253b4fdbbdef25ad1324d83c078d44dd84d24ae571d6f4b3951795988db778",
+      "templates/singleplayer/Unity/Assets/Game/Hosting/Game.Hosting.asmdef.meta": "c782b5a8d5dd1717881ec0bb9ce41db63ece7bd1a7b83224e9ef4fd683f2f035",
+      "templates/singleplayer/Unity/Assets/Game/Hosting/ScoreModule.cs": "e6d0d2a18f389ad7372e557c3d1dcd27ea53fdec47f0c37d01ca12571f41a497",
+      "templates/singleplayer/Unity/Assets/Game/Hosting/ScoreModule.cs.meta": "f0b351a39c5a2c768bd57558a28b7706c2a14dcbf4214702976e5fa7af147f9c",
+      "templates/singleplayer/Unity/Assets/Game/Rules/Game.Rules.asmdef": "867676d8924ec9299a6c5c5f721e8c9993138a526b61d1744798cef508efe04d",
+      "templates/singleplayer/Unity/Assets/Game/Rules/ScoreRules.cs": "636d861942fc5cc7c9571f43ee2475f4f0fea32184e0f16b8f3dd84771f3731f",
+      "templates/singleplayer/Unity/Assets/Game/ScoreScreen.cs": "4e44758f4358b5ad530fd69b6de87cb1f52f30a9978c519b4d9cddd727e60617",
+      "templates/singleplayer/Unity/Assets/Tests/ScorePlayTests.asmdef": "305d2ef700930dcc6d26300722f2c352be708c6f5ccfd1e7bfe8c2af1ff9b00e",
+      "tests/AiNative.Server.Tests/Game/ArenaRoomGameTests.cs": "c8bca37709aa983e79f1ad316746a02b551ca44dbb211563c22b5f69b6a19fe2",
+      "tests/AiNative.Server.Tests/Game/HostedRoomCommitTests.cs": "a89113fb053cc23ea8e847b17e5203c78ae852bc338f1cf935831d6c9858106b",
+      "tests/AiNative.Server.Tests/Game/HostedRoomTests.cs": "7355245da176e85d4f7a5b4df7f9d3347f4e9b8446c8f4b426568f28958641ae",
+      "tests/AiNative.Server.Tests/Integration/HostProcessTests.cs": "ced7e7d48c0be3d7a9328b742624fa807facba6077983d2c010442ec260378cd",
+      "tests/AiNative.Tests/ArenaStateBoundaryTests.cs": "d85cc2634731fce3af29e8495c412f22de0713974c6038e8b677cc114fff37be",
+      "tests/scaffold/ApplicationPlayTests.cs": "43812ea99e77e9bb5351cfe149d06d1efd271092c17537769847f268a3fdd5ea"
+    },
+    "removed": [
+      "packages/com.ainative.unitycore/Runtime/Attributes.meta",
+      "packages/com.ainative.unitycore/Runtime/Attributes/ModuleOrderAttribute.cs",
+      "packages/com.ainative.unitycore/Runtime/Attributes/ModuleOrderAttribute.cs.meta",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomUiSmoke.cs",
+      "templates/features/multiplayer/Unity/Assets/Multiplayer/RoomUiSmoke.cs.meta",
+      "templates/singleplayer/Unity/Assets/Game/Rules/ScoreModule.cs",
+      "templates/singleplayer/Unity/Assets/Game/Rules/ScoreModule.cs.meta"
+    ],
+    "patchTreesVerified": true
+  },
+  "dotnet": {
+    "byAssembly": {
+      "AiNative.Input.Tests": 56,
+      "AiNative.Localization.Tests": 39,
+      "AiNative.Save.Tests": 30,
+      "AiNative.Server.Tests": 433,
+      "AiNative.Tests": 324
+    },
+    "passed": 882,
+    "failed": 0,
+    "skipped": 0,
+    "retained": 879,
+    "removed": 0,
+    "added": [
+      "AiNative.Tests.ArenaStateBoundaryTests.RunnerOffersJumpForTheStepThatWillConsumeIt(target: 300, allowed: False)",
+      "AiNative.Tests.ArenaStateBoundaryTests.RunnerOffersJumpForTheStepThatWillConsumeIt(target: 301, allowed: True)",
+      "AiNative.Tests.ArenaStateBoundaryTests.RunnerOffersJumpForTheStepThatWillConsumeIt(target: 302, allowed: True)"
+    ],
+    "comparison": "TRX assembly and full testName with multiplicity. Normalized generated boot and wire UUIDs only in 47 ServerRoutingTests round trips, including their nested envelope."
+  },
+  "build": {
+    "configuration": "Debug",
+    "projects": 34,
+    "warnings": 0,
+    "errors": 0
+  },
+  "format": {
+    "projects": 34,
+    "files": 387,
+    "changes": 0,
+    "projectReferencesWithoutMatchingMetadata": [
+      "AiNative.GridGame",
+      "AiNative.GridGame.Hosting",
+      "AiNative.GridGame.Multiplayer.Protocol",
+      "AiNative.Hosting",
+      "AiNative.Localization",
+      "AiNative.Multiplayer.Protocol",
+      "AiNative.Physics",
+      "AiNative.Physics.Jolt",
+      "AiNative.PhysicsSandbox",
+      "AiNative.PhysicsSandbox.Hosting",
+      "AiNative.PhysicsSandbox.Multiplayer.Protocol",
+      "AiNative.Save",
+      "AiNative.Save.Storage",
+      "AiNative.Save.Tools"
+    ]
+  },
+  "native": {
+    "joltCommit": "e77f175595e64cb44218cc9d9d56fc365ad0e36a",
+    "joltcCommit": "2bbcf73b1bec261e0351814662922f1b4784454c",
+    "abi": 5,
+    "binaryHash": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+    "restorePatchHash": "1b538185451e6b6251c820d07e0ac76d494f29e3ca7f563e3e06d041794bcdb3",
+    "workerThreads": {
+      "min": 0,
+      "max": 16
+    },
+    "settings": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "DOUBLE_PRECISION": "OFF",
+      "CROSS_PLATFORM_DETERMINISTIC": "ON"
+    },
+    "threadStart": {
+      "failedStartIndices": [
+        0,
+        1,
+        3
+      ],
+      "candidateFailures": 3,
+      "recoveryWorkers": 2,
+      "liveWorkers": 0,
+      "liveAllocations": 0,
+      "worlds": 0
+    }
+  },
+  "v2": {
+    "processes": 115,
+    "unexpectedExits": 0,
+    "expectedExitCounts": {
+      "0": 98,
+      "1": 1,
+      "2": 13,
+      "3": 3
+    },
+    "corruption": {
+      "scope": "native-internal-state",
+      "truncationOffsets": 1422,
+      "mutationOffsets": 1422,
+      "worlds": 0
+    }
+  },
+  "saves": {
+    "level": "Full",
+    "result": "passed",
+    "seed": 42,
+    "skipped": [
+      "Release platform evidence"
+    ],
+    "releaseReady": false,
+    "samples": {
+      "total": 53,
+      "failed": 0,
+      "sources": {
+        "Gameplay": 1,
+        "Constructed": 36,
+        "Invalid": 16
+      },
+      "fixed": 7,
+      "pairwise": 14,
+      "mutations": 32
+    },
+    "repeatedTests": 30
+  },
+  "arenaWorkerSmoke": {
+    "cleanShutdown": 6,
+    "emptyCsvWithHeader": 2,
+    "rooms": 0
+  },
+  "server": {
+    "rolesReady": 6,
+    "cleanShutdown": 6,
+    "verifiedKeyCases": 9,
+    "repeatedTests": 433,
+    "performanceFiles": [
+      "s5-transport.json",
+      "s5-grid-load.json",
+      "s5-room-turnover.json"
+    ]
+  },
+  "python": {
+    "byStep": {
+      "boundaries": 30,
+      "cleanup": 1,
+      "new-game": 8,
+      "features": 11,
+      "game-tools": 4,
+      "config": 9,
+      "localization": 27,
+      "input-config": 6,
+      "agent-play": 10,
+      "evidence-checks": 19,
+      "screenshot-checks": 8
+    },
+    "passed": 133,
+    "failed": 0,
+    "skipped": 0
+  },
+  "deployments": {
+    "grid": {
+      "managed": {
+        "AiNative.Config": {
+          "identity": "AiNative.Config, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Config.dll",
+          "sha256": "01ecf42539da3ae23fc1516d286c41bf300065e7d498484b9c1e08a6b62194c0"
+        },
+        "AiNative.Core": {
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Core.dll",
+          "sha256": "f7a4ad77d0ebe33c48af8117f7851994273fb79dbf206ce9f3ff005c7feac51c"
+        },
+        "AiNative.GridGame": {
+          "identity": "AiNative.GridGame, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.GridGame.dll",
+          "sha256": "7242bf3cd0bcefde1453e1f1824ae8b438ace42a6fad11e9e8e581f09c81bd38"
+        },
+        "AiNative.GridGame.Hosting": {
+          "identity": "AiNative.GridGame.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.GridGame.Hosting.dll",
+          "sha256": "608341f0502f38886c4c757fa4a299e5091ff2d17f367c8e34c0bed59ada1683"
+        },
+        "AiNative.GridGame.Multiplayer.Protocol": {
+          "identity": "AiNative.GridGame.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.GridGame.Multiplayer.Protocol.dll",
+          "sha256": "62a447effe4056526c8bfc7b053b9825950ec242f8c42eb667311fab41b3767a"
+        },
+        "AiNative.Hosting": {
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Hosting.dll",
+          "sha256": "0df5fc2c58f43b1978f72336899631f444134c25e92a7376874381f44e7e8369"
+        },
+        "AiNative.Input": {
+          "identity": "AiNative.Input, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Input.dll",
+          "sha256": "d751f844e0762820bd7a2f9c1793d069a8730e3303479d2742bea9f7af83c113"
+        },
+        "AiNative.Localization": {
+          "identity": "AiNative.Localization, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Localization.dll",
+          "sha256": "2abc4ee5ba1bfdcae10aec936ebad3b2851af6b979bfb602f63cc03029342b85"
+        },
+        "AiNative.Multiplayer.Protocol": {
+          "identity": "AiNative.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Multiplayer.Protocol.dll",
+          "sha256": "2e4c6220f1b48b770e41a6490287bb913a27b635315e819265ea48779b2c97c0"
+        },
+        "AiNative.Save": {
+          "identity": "AiNative.Save, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Save.dll",
+          "sha256": "7f3f59fc0f01d0e75a52c9266371fc9af412195c1c7baab03538b697e89864c3"
+        },
+        "AiNative.Save.Storage": {
+          "identity": "AiNative.Save.Storage, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Save.Storage.dll",
+          "sha256": "ab0e22b7b37fa8c464a200ed67673316fc391e0dc1cad47ed8a9c4b2e70a385e"
+        },
+        "AiNative.Save.Tools": {
+          "identity": "AiNative.Save.Tools, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/Editor/AiNative.Save.Tools.dll",
+          "sha256": "f3277fa46620ae296fcd04c9f8cfc3e88443c9ad09f9bcb5253602fe6116a893"
+        },
+        "Google.Protobuf": {
+          "identity": "Google.Protobuf, Version=3.36.2.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+          "path": "Assets/Plugins/AiNative/Google.Protobuf.dll",
+          "sha256": "47f3d4534309a33fec7241e995151935628e54511142515a647d67d74710d67a"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/Microsoft.Bcl.AsyncInterfaces.dll",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.IO.Pipelines": {
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.IO.Pipelines.dll",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "path": "Assets/Plugins/AiNative/System.Runtime.CompilerServices.Unsafe.dll",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "System.Text.Encodings.Web": {
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.Text.Encodings.Web.dll",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.Text.Json": {
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.Text.Json.dll",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        }
+      },
+      "unknown": []
+    },
+    "gridOnline": {
+      "managed": {
+        "AiNative.Config": {
+          "identity": "AiNative.Config, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Config.dll",
+          "sha256": "01ecf42539da3ae23fc1516d286c41bf300065e7d498484b9c1e08a6b62194c0"
+        },
+        "AiNative.Core": {
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Core.dll",
+          "sha256": "f7a4ad77d0ebe33c48af8117f7851994273fb79dbf206ce9f3ff005c7feac51c"
+        },
+        "AiNative.GridGame": {
+          "identity": "AiNative.GridGame, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.GridGame.dll",
+          "sha256": "7242bf3cd0bcefde1453e1f1824ae8b438ace42a6fad11e9e8e581f09c81bd38"
+        },
+        "AiNative.GridGame.Hosting": {
+          "identity": "AiNative.GridGame.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.GridGame.Hosting.dll",
+          "sha256": "608341f0502f38886c4c757fa4a299e5091ff2d17f367c8e34c0bed59ada1683"
+        },
+        "AiNative.GridGame.Multiplayer.Protocol": {
+          "identity": "AiNative.GridGame.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.GridGame.Multiplayer.Protocol.dll",
+          "sha256": "62a447effe4056526c8bfc7b053b9825950ec242f8c42eb667311fab41b3767a"
+        },
+        "AiNative.Hosting": {
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Hosting.dll",
+          "sha256": "0df5fc2c58f43b1978f72336899631f444134c25e92a7376874381f44e7e8369"
+        },
+        "AiNative.Input": {
+          "identity": "AiNative.Input, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Input.dll",
+          "sha256": "d751f844e0762820bd7a2f9c1793d069a8730e3303479d2742bea9f7af83c113"
+        },
+        "AiNative.Localization": {
+          "identity": "AiNative.Localization, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Localization.dll",
+          "sha256": "2abc4ee5ba1bfdcae10aec936ebad3b2851af6b979bfb602f63cc03029342b85"
+        },
+        "AiNative.Multiplayer.Protocol": {
+          "identity": "AiNative.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Multiplayer.Protocol.dll",
+          "sha256": "2e4c6220f1b48b770e41a6490287bb913a27b635315e819265ea48779b2c97c0"
+        },
+        "AiNative.Save": {
+          "identity": "AiNative.Save, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Save.dll",
+          "sha256": "7f3f59fc0f01d0e75a52c9266371fc9af412195c1c7baab03538b697e89864c3"
+        },
+        "AiNative.Save.Storage": {
+          "identity": "AiNative.Save.Storage, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Save.Storage.dll",
+          "sha256": "ab0e22b7b37fa8c464a200ed67673316fc391e0dc1cad47ed8a9c4b2e70a385e"
+        },
+        "AiNative.Save.Tools": {
+          "identity": "AiNative.Save.Tools, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/Editor/AiNative.Save.Tools.dll",
+          "sha256": "f3277fa46620ae296fcd04c9f8cfc3e88443c9ad09f9bcb5253602fe6116a893"
+        },
+        "Google.Protobuf": {
+          "identity": "Google.Protobuf, Version=3.36.2.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+          "path": "Assets/Plugins/AiNative/Google.Protobuf.dll",
+          "sha256": "47f3d4534309a33fec7241e995151935628e54511142515a647d67d74710d67a"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/Microsoft.Bcl.AsyncInterfaces.dll",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.IO.Pipelines": {
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.IO.Pipelines.dll",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "path": "Assets/Plugins/AiNative/System.Runtime.CompilerServices.Unsafe.dll",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "System.Text.Encodings.Web": {
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.Text.Encodings.Web.dll",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.Text.Json": {
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.Text.Json.dll",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        }
+      },
+      "unknown": []
+    },
+    "physics": {
+      "managed": {
+        "AiNative.Core": {
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Core.dll",
+          "sha256": "fbb1049a75164ec158cf12b147db24e4f00e079b08867dd00e8b5fe26f15ae0a"
+        },
+        "AiNative.Hosting": {
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Hosting.dll",
+          "sha256": "0ede41fd63fa9e4597356a2aa750797ab6f1ce5838ea9a4d50ab477da68b5b6b"
+        },
+        "AiNative.Input": {
+          "identity": "AiNative.Input, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Input.dll",
+          "sha256": "8341a9bc5a7823c7f3c2d76e30a7efefa6edc585f6e0cd1ace976aeaf78d3029"
+        },
+        "AiNative.Localization": {
+          "identity": "AiNative.Localization, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Localization.dll",
+          "sha256": "7b459a7e31276bb4dda29a87ffe5689f8e3494a6c2969efbb8dc69464cf1d3c6"
+        },
+        "AiNative.Multiplayer.Protocol": {
+          "identity": "AiNative.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Multiplayer.Protocol.dll",
+          "sha256": "fba62b04110cb3ca60ce84a838af5ba697cba0844504d006d5d1e8b94bb7607c"
+        },
+        "AiNative.Physics": {
+          "identity": "AiNative.Physics, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Physics.dll",
+          "sha256": "cd03ef7ce47d72bff7b48b788e7e409982fcd4a7831d91e7f9639930b14b4e50"
+        },
+        "AiNative.Physics.Jolt": {
+          "identity": "AiNative.Physics.Jolt, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Physics.Jolt.dll",
+          "sha256": "5909d793169d0110d66f46c299ffa6354707870222ae4e56b0ea231d7bcaa454"
+        },
+        "AiNative.PhysicsSandbox": {
+          "identity": "AiNative.PhysicsSandbox, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.PhysicsSandbox.dll",
+          "sha256": "bf45d952796d987e23a3b10e39a8ea5703f8e00c6d623a457ae6bd0bcf992f8f"
+        },
+        "AiNative.PhysicsSandbox.Hosting": {
+          "identity": "AiNative.PhysicsSandbox.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.PhysicsSandbox.Hosting.dll",
+          "sha256": "67ca3ccac3b79322118ae23da50b799ad7b4a23cdc1be3becc264b725aa7be2a"
+        },
+        "AiNative.PhysicsSandbox.Multiplayer.Protocol": {
+          "identity": "AiNative.PhysicsSandbox.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.PhysicsSandbox.Multiplayer.Protocol.dll",
+          "sha256": "c798c50fb2b90ed8d8058db9e3824ea9122d854c99632b3d4b0d1b7e12097881"
+        },
+        "AiNative.Save": {
+          "identity": "AiNative.Save, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Save.dll",
+          "sha256": "5dbd0e40ed833e0399f46fe3906faab59de3edcf1636320a79f97457f592accd"
+        },
+        "AiNative.Save.Storage": {
+          "identity": "AiNative.Save.Storage, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/AiNative.Save.Storage.dll",
+          "sha256": "913740b1f137fddcf2440f50c73228caeaf00299f8bbbaba8b4ba0bbb3a78a3e"
+        },
+        "AiNative.Save.Tools": {
+          "identity": "AiNative.Save.Tools, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "path": "Assets/Plugins/AiNative/Editor/AiNative.Save.Tools.dll",
+          "sha256": "1d8f7ba73e94fbf09057f7fb3a0aed08e23f74f83ac6551b785df51ec26d066a"
+        },
+        "Google.Protobuf": {
+          "identity": "Google.Protobuf, Version=3.36.2.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+          "path": "Assets/Plugins/AiNative/Google.Protobuf.dll",
+          "sha256": "47f3d4534309a33fec7241e995151935628e54511142515a647d67d74710d67a"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/Microsoft.Bcl.AsyncInterfaces.dll",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.IO.Pipelines": {
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.IO.Pipelines.dll",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "path": "Assets/Plugins/AiNative/System.Runtime.CompilerServices.Unsafe.dll",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "System.Text.Encodings.Web": {
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.Text.Encodings.Web.dll",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.Text.Json": {
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "path": "Assets/Plugins/AiNative/System.Text.Json.dll",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        }
+      },
+      "native": {
+        "abi": 5,
+        "binaryHash": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+        "frameworkRevision": "478f4fcc2297b5c5fa650525370e6ecf9dae2113",
+        "inputs": {
+          "compileCommandsHash": "f4a00327455e7414286c9dec9ed697386fcaedec05014664a1604448aefa1c32",
+          "extendedJoltcHash": "1618356e07e93cc0450af576b2ce4412dbb9ca4254be3fc706a719808c56693c",
+          "joltcExtensionHash": "49757fa2c4f6e3345caafd129951085b17824bed9bb9c8a953b8ae99b9770dc1",
+          "joltcExtensionHeaderHash": "b58d0e6b728f9e5dd827b655b2e78fc2d35c5ea7c5120700ffa8c598a4a0ed8b",
+          "patchedBodyManagerHash": "3744e017ad2b3b9453d4017e0f9d233e4db23645f3dc536ba9d353929b54c21c",
+          "patchedThreadPoolHash": "af50483ef8e6f59adf8fa8241f4282de1c13162d6894f84798848885731e6a4a",
+          "restorePatchHash": "1b538185451e6b6251c820d07e0ac76d494f29e3ca7f563e3e06d041794bcdb3"
+        },
+        "joltCommit": "e77f175595e64cb44218cc9d9d56fc365ad0e36a",
+        "joltcCommit": "2bbcf73b1bec261e0351814662922f1b4784454c",
+        "path": "Assets/Plugins/macOS/libainative_jolt.dylib",
+        "rid": "osx-arm64"
+      },
+      "unknown": []
+    },
+    "basic-singleplayer": {
+      "managed": {
+        "AiNative.Core": {
+          "path": "Assets/Plugins/Framework/AiNative.Core.dll",
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "fdfe251b51a72f817560b5524b7bab803c6f784121494a595a88b14f25005094"
+        },
+        "AiNative.Hosting": {
+          "path": "Assets/Plugins/Framework/AiNative.Hosting.dll",
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "1bbe03fe4374e179554832675aa3606adea88ee8b9ca15c2988fc66e9d2da294"
+        },
+        "System.Text.Json": {
+          "path": "Assets/Plugins/Framework/System.Text.Json.dll",
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        },
+        "System.Text.Encodings.Web": {
+          "path": "Assets/Plugins/Framework/System.Text.Encodings.Web.dll",
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.IO.Pipelines": {
+          "path": "Assets/Plugins/Framework/System.IO.Pipelines.dll",
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "path": "Assets/Plugins/Framework/Microsoft.Bcl.AsyncInterfaces.dll",
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "path": "Assets/Plugins/Framework/System.Runtime.CompilerServices.Unsafe.dll",
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        }
+      },
+      "unknown": []
+    },
+    "basic-multiplayer": {
+      "managed": {
+        "AiNative.Core": {
+          "path": "Assets/Plugins/Framework/AiNative.Core.dll",
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "16043ed542f8d1b8e12e681f67836c3b112528a4dfead16fff3e1454306263bc"
+        },
+        "AiNative.Hosting": {
+          "path": "Assets/Plugins/Framework/AiNative.Hosting.dll",
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "5290a90deb85f17d14928b2ab7a69d9b9866c4baf5614621d845236a752c7806"
+        },
+        "System.Text.Json": {
+          "path": "Assets/Plugins/Framework/System.Text.Json.dll",
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        },
+        "System.Text.Encodings.Web": {
+          "path": "Assets/Plugins/Framework/System.Text.Encodings.Web.dll",
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.IO.Pipelines": {
+          "path": "Assets/Plugins/Framework/System.IO.Pipelines.dll",
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "path": "Assets/Plugins/Framework/Microsoft.Bcl.AsyncInterfaces.dll",
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "path": "Assets/Plugins/Framework/System.Runtime.CompilerServices.Unsafe.dll",
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "AiNative.Multiplayer.Protocol": {
+          "path": "Assets/Plugins/Framework/AiNative.Multiplayer.Protocol.dll",
+          "identity": "AiNative.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "4ce83dc8959f3355c83825ec5546bdf89c313c11d9ab069eaaf1c214a2b0fcaa"
+        },
+        "Google.Protobuf": {
+          "path": "Assets/Plugins/Framework/Google.Protobuf.dll",
+          "identity": "Google.Protobuf, Version=3.36.2.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+          "sha256": "47f3d4534309a33fec7241e995151935628e54511142515a647d67d74710d67a"
+        }
+      },
+      "unknown": []
+    },
+    "turn-based-singleplayer": {
+      "managed": {
+        "AiNative.Core": {
+          "path": "Assets/Plugins/Framework/AiNative.Core.dll",
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "c5c4a4daf7266cbd4a93e18b847014e566865a59ffbeeaa485492488e319d444"
+        },
+        "AiNative.Hosting": {
+          "path": "Assets/Plugins/Framework/AiNative.Hosting.dll",
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "27c373ffab926b91aae3a0ff03960f63d36ea539113004dbbe8a09b7b4cb2ee2"
+        },
+        "System.Text.Json": {
+          "path": "Assets/Plugins/Framework/System.Text.Json.dll",
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        },
+        "System.Text.Encodings.Web": {
+          "path": "Assets/Plugins/Framework/System.Text.Encodings.Web.dll",
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.IO.Pipelines": {
+          "path": "Assets/Plugins/Framework/System.IO.Pipelines.dll",
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "path": "Assets/Plugins/Framework/Microsoft.Bcl.AsyncInterfaces.dll",
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "path": "Assets/Plugins/Framework/System.Runtime.CompilerServices.Unsafe.dll",
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "AiNative.Save.Tools": {
+          "path": "Assets/Plugins/Framework/Editor/AiNative.Save.Tools.dll",
+          "identity": "AiNative.Save.Tools, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "a44d07fc97e2bfc70b90b9bace50e73a35cca62ee8d3488d4ea52090956f8db9"
+        },
+        "AiNative.Save": {
+          "path": "Assets/Plugins/Framework/AiNative.Save.dll",
+          "identity": "AiNative.Save, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "a6f2172a5a58f5dd2fc753c6e798c64ff26639b0d53e363256c44f003058213a"
+        },
+        "AiNative.Save.Storage": {
+          "path": "Assets/Plugins/Framework/AiNative.Save.Storage.dll",
+          "identity": "AiNative.Save.Storage, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "ac89a3bbc03d79fe97600ab6f8e793ffe38b7965e75e4ddf6f01f3da345acec7"
+        }
+      },
+      "unknown": []
+    },
+    "turn-based-multiplayer": {
+      "managed": {
+        "AiNative.Core": {
+          "path": "Assets/Plugins/Framework/AiNative.Core.dll",
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "7b3f2240bd66fb3519acb69aaa75f412d79d35da8bf93f1289bc92df39236c40"
+        },
+        "AiNative.Hosting": {
+          "path": "Assets/Plugins/Framework/AiNative.Hosting.dll",
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "67d9f177cb2f671d74a68d09ac242ad54b4e2f4425ff20ca00d300ade0c45c31"
+        },
+        "System.Text.Json": {
+          "path": "Assets/Plugins/Framework/System.Text.Json.dll",
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        },
+        "System.Text.Encodings.Web": {
+          "path": "Assets/Plugins/Framework/System.Text.Encodings.Web.dll",
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.IO.Pipelines": {
+          "path": "Assets/Plugins/Framework/System.IO.Pipelines.dll",
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "path": "Assets/Plugins/Framework/Microsoft.Bcl.AsyncInterfaces.dll",
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "path": "Assets/Plugins/Framework/System.Runtime.CompilerServices.Unsafe.dll",
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "AiNative.Multiplayer.Protocol": {
+          "path": "Assets/Plugins/Framework/AiNative.Multiplayer.Protocol.dll",
+          "identity": "AiNative.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "b7ecc4279c2b4c842a44835dff8f82efb8844f7bc78c35920d549c7f623dd495"
+        },
+        "Google.Protobuf": {
+          "path": "Assets/Plugins/Framework/Google.Protobuf.dll",
+          "identity": "Google.Protobuf, Version=3.36.2.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+          "sha256": "47f3d4534309a33fec7241e995151935628e54511142515a647d67d74710d67a"
+        }
+      },
+      "unknown": []
+    },
+    "realtime-singleplayer": {
+      "managed": {
+        "AiNative.Core": {
+          "path": "Assets/Plugins/Framework/AiNative.Core.dll",
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "fb7ac6c42c06ca8d275e83d5e3a65bfd76e3035ac68cca5419438ed0f7326d3a"
+        },
+        "AiNative.Hosting": {
+          "path": "Assets/Plugins/Framework/AiNative.Hosting.dll",
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "4b6998daafcf3f25e0ac36b70c2385655dbb05358b69ec6130570e7762871d12"
+        },
+        "System.Text.Json": {
+          "path": "Assets/Plugins/Framework/System.Text.Json.dll",
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        },
+        "System.Text.Encodings.Web": {
+          "path": "Assets/Plugins/Framework/System.Text.Encodings.Web.dll",
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.IO.Pipelines": {
+          "path": "Assets/Plugins/Framework/System.IO.Pipelines.dll",
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "path": "Assets/Plugins/Framework/Microsoft.Bcl.AsyncInterfaces.dll",
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "path": "Assets/Plugins/Framework/System.Runtime.CompilerServices.Unsafe.dll",
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "AiNative.Save.Tools": {
+          "path": "Assets/Plugins/Framework/Editor/AiNative.Save.Tools.dll",
+          "identity": "AiNative.Save.Tools, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "f8d6d3ae28ec828299c38cf343531d76baf769d2ded7c598892573f1d1822504"
+        },
+        "AiNative.Save": {
+          "path": "Assets/Plugins/Framework/AiNative.Save.dll",
+          "identity": "AiNative.Save, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "7acfb4e461abffe55e2372ad4434cb696269251bda2e049778c60ee20aabfa97"
+        },
+        "AiNative.Save.Storage": {
+          "path": "Assets/Plugins/Framework/AiNative.Save.Storage.dll",
+          "identity": "AiNative.Save.Storage, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "0fe89e753d6db45ecd89bdcd47e876ec841d0d32a6156590ad039a02c093d35e"
+        }
+      },
+      "unknown": []
+    },
+    "realtime-multiplayer": {
+      "managed": {
+        "AiNative.Core": {
+          "path": "Assets/Plugins/Framework/AiNative.Core.dll",
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "efb63397d51464e635b883094c908cc412a6503c944e8066bda6d7ae829a854a"
+        },
+        "AiNative.Hosting": {
+          "path": "Assets/Plugins/Framework/AiNative.Hosting.dll",
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "b604cea3cbd595744476479173bcb0a8118dd5a7d49db96622ad9d5b937b5bc3"
+        },
+        "System.Text.Json": {
+          "path": "Assets/Plugins/Framework/System.Text.Json.dll",
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        },
+        "System.Text.Encodings.Web": {
+          "path": "Assets/Plugins/Framework/System.Text.Encodings.Web.dll",
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.IO.Pipelines": {
+          "path": "Assets/Plugins/Framework/System.IO.Pipelines.dll",
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "path": "Assets/Plugins/Framework/Microsoft.Bcl.AsyncInterfaces.dll",
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "path": "Assets/Plugins/Framework/System.Runtime.CompilerServices.Unsafe.dll",
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "AiNative.Multiplayer.Protocol": {
+          "path": "Assets/Plugins/Framework/AiNative.Multiplayer.Protocol.dll",
+          "identity": "AiNative.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "84a49388fcb520b7cccd39966f56f429f2f78ce2fbbb55948d1cb04531b97d47"
+        },
+        "Google.Protobuf": {
+          "path": "Assets/Plugins/Framework/Google.Protobuf.dll",
+          "identity": "Google.Protobuf, Version=3.36.2.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+          "sha256": "47f3d4534309a33fec7241e995151935628e54511142515a647d67d74710d67a"
+        }
+      },
+      "unknown": []
+    },
+    "realtime-physics-singleplayer": {
+      "managed": {
+        "AiNative.Core": {
+          "path": "Assets/Plugins/Framework/AiNative.Core.dll",
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "cc310fa58a1a9205cea5b5c533367f4b7ebeed40f1fbf62e3fdb00c25a7992cc"
+        },
+        "AiNative.Hosting": {
+          "path": "Assets/Plugins/Framework/AiNative.Hosting.dll",
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "bb37cdaa780b0e0db83bbed80d47546e0de55d9a34c7778d3914db9172b9e5ec"
+        },
+        "System.Text.Json": {
+          "path": "Assets/Plugins/Framework/System.Text.Json.dll",
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        },
+        "System.Text.Encodings.Web": {
+          "path": "Assets/Plugins/Framework/System.Text.Encodings.Web.dll",
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.IO.Pipelines": {
+          "path": "Assets/Plugins/Framework/System.IO.Pipelines.dll",
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "path": "Assets/Plugins/Framework/Microsoft.Bcl.AsyncInterfaces.dll",
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "path": "Assets/Plugins/Framework/System.Runtime.CompilerServices.Unsafe.dll",
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "AiNative.Physics": {
+          "path": "Assets/Plugins/Framework/AiNative.Physics.dll",
+          "identity": "AiNative.Physics, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "53b77191f71f2092237216d810650cfc09fe907c63f8baf96a5de991818ec8a3"
+        },
+        "AiNative.Physics.Jolt": {
+          "path": "Assets/Plugins/Framework/AiNative.Physics.Jolt.dll",
+          "identity": "AiNative.Physics.Jolt, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "0a99dd9b30357f71e715bef88f4c07c4f39440f433578f79f9976ad56b9bfb6e"
+        },
+        "AiNative.Save.Tools": {
+          "path": "Assets/Plugins/Framework/Editor/AiNative.Save.Tools.dll",
+          "identity": "AiNative.Save.Tools, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "eeb07f3c77b06bf56b21c4599d3e820245c8f02f493641cd0c10359186d6c08d"
+        },
+        "AiNative.Save": {
+          "path": "Assets/Plugins/Framework/AiNative.Save.dll",
+          "identity": "AiNative.Save, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "b580650ef5a8f72d67a4cf9dbdbf9cfd37baf741b67f42a4b3befa54f0fb9ad4"
+        },
+        "AiNative.Save.Storage": {
+          "path": "Assets/Plugins/Framework/AiNative.Save.Storage.dll",
+          "identity": "AiNative.Save.Storage, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "247701b8ff40fbdbf51a0497d5f02af937b7f36f2e66820ec2afd04023ca3c1d"
+        }
+      },
+      "unknown": [],
+      "native": {
+        "rid": "osx-arm64",
+        "abi": 5,
+        "joltCommit": "e77f175595e64cb44218cc9d9d56fc365ad0e36a",
+        "joltcCommit": "2bbcf73b1bec261e0351814662922f1b4784454c",
+        "binaryHash": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+        "frameworkRevision": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+        "inputs": {
+          "joltcExtensionHash": "49757fa2c4f6e3345caafd129951085b17824bed9bb9c8a953b8ae99b9770dc1",
+          "joltcExtensionHeaderHash": "b58d0e6b728f9e5dd827b655b2e78fc2d35c5ea7c5120700ffa8c598a4a0ed8b",
+          "extendedJoltcHash": "1618356e07e93cc0450af576b2ce4412dbb9ca4254be3fc706a719808c56693c",
+          "restorePatchHash": "1b538185451e6b6251c820d07e0ac76d494f29e3ca7f563e3e06d041794bcdb3",
+          "patchedBodyManagerHash": "3744e017ad2b3b9453d4017e0f9d233e4db23645f3dc536ba9d353929b54c21c",
+          "patchedThreadPoolHash": "af50483ef8e6f59adf8fa8241f4282de1c13162d6894f84798848885731e6a4a",
+          "compileCommandsHash": "9990c5a4454f22170a546dd2ded9de464c01e6df491f4e9cb978a338bde507ad"
+        },
+        "path": "Assets/Plugins/Framework/macOS/libainative_jolt.dylib"
+      }
+    },
+    "realtime-physics-multiplayer": {
+      "managed": {
+        "AiNative.Core": {
+          "path": "Assets/Plugins/Framework/AiNative.Core.dll",
+          "identity": "AiNative.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "1a44f23572d48afee34dc272a41929bdd9414dc11942817b53fcf5675318fe96"
+        },
+        "AiNative.Hosting": {
+          "path": "Assets/Plugins/Framework/AiNative.Hosting.dll",
+          "identity": "AiNative.Hosting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "fa119b1b2b2a122e982067ce38df15d799aff76d408fbe03f6fb90fee5748b99"
+        },
+        "System.Text.Json": {
+          "path": "Assets/Plugins/Framework/System.Text.Json.dll",
+          "identity": "System.Text.Json, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "0d3a72bdda8b205b8d304607f893f610ee38e283930a05139ed2c3d5a799407b"
+        },
+        "System.Text.Encodings.Web": {
+          "path": "Assets/Plugins/Framework/System.Text.Encodings.Web.dll",
+          "identity": "System.Text.Encodings.Web, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "91d9cafceded3c65d998819105a6b46ca6696ad665cfa54ce7db901950687568"
+        },
+        "System.IO.Pipelines": {
+          "path": "Assets/Plugins/Framework/System.IO.Pipelines.dll",
+          "identity": "System.IO.Pipelines, Version=10.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "103598b3f0fc92a78ae6cf7a876ff9ce00b787222d2312f4c25ad1324796736c"
+        },
+        "Microsoft.Bcl.AsyncInterfaces": {
+          "path": "Assets/Plugins/Framework/Microsoft.Bcl.AsyncInterfaces.dll",
+          "identity": "Microsoft.Bcl.AsyncInterfaces, Version=10.0.0.16, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+          "sha256": "6e94e2df42383aa440637d74cbe76dd607178f3663ffc1ea22a1a2e7d2171a75"
+        },
+        "System.Runtime.CompilerServices.Unsafe": {
+          "path": "Assets/Plugins/Framework/System.Runtime.CompilerServices.Unsafe.dll",
+          "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+          "sha256": "fd67abc4c4af10affbcd42fd68a2a7bc361b26714afe6965d4d0d139459d8297"
+        },
+        "AiNative.Multiplayer.Protocol": {
+          "path": "Assets/Plugins/Framework/AiNative.Multiplayer.Protocol.dll",
+          "identity": "AiNative.Multiplayer.Protocol, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "88325bbe2124dc41c31d8c541a63d15acbea5319742310fb5a82ecc5e8eba16b"
+        },
+        "Google.Protobuf": {
+          "path": "Assets/Plugins/Framework/Google.Protobuf.dll",
+          "identity": "Google.Protobuf, Version=3.36.2.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+          "sha256": "47f3d4534309a33fec7241e995151935628e54511142515a647d67d74710d67a"
+        },
+        "AiNative.Physics": {
+          "path": "Assets/Plugins/Framework/AiNative.Physics.dll",
+          "identity": "AiNative.Physics, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "b3a0afb9bfb5cbc4e6513014b7d9b20dc40a3386dbb69681f245fe83b85ed597"
+        },
+        "AiNative.Physics.Jolt": {
+          "path": "Assets/Plugins/Framework/AiNative.Physics.Jolt.dll",
+          "identity": "AiNative.Physics.Jolt, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+          "sha256": "bacba747c7d25dbbf1967eda032f970d5b4c9f5524448eb46c8230f2da2abc9c"
+        }
+      },
+      "unknown": [],
+      "native": {
+        "rid": "osx-arm64",
+        "abi": 5,
+        "joltCommit": "e77f175595e64cb44218cc9d9d56fc365ad0e36a",
+        "joltcCommit": "2bbcf73b1bec261e0351814662922f1b4784454c",
+        "binaryHash": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+        "frameworkRevision": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+        "inputs": {
+          "joltcExtensionHash": "49757fa2c4f6e3345caafd129951085b17824bed9bb9c8a953b8ae99b9770dc1",
+          "joltcExtensionHeaderHash": "b58d0e6b728f9e5dd827b655b2e78fc2d35c5ea7c5120700ffa8c598a4a0ed8b",
+          "extendedJoltcHash": "1618356e07e93cc0450af576b2ce4412dbb9ca4254be3fc706a719808c56693c",
+          "restorePatchHash": "1b538185451e6b6251c820d07e0ac76d494f29e3ca7f563e3e06d041794bcdb3",
+          "patchedBodyManagerHash": "3744e017ad2b3b9453d4017e0f9d233e4db23645f3dc536ba9d353929b54c21c",
+          "patchedThreadPoolHash": "af50483ef8e6f59adf8fa8241f4282de1c13162d6894f84798848885731e6a4a",
+          "compileCommandsHash": "9990c5a4454f22170a546dd2ded9de464c01e6df491f4e9cb978a338bde507ad"
+        },
+        "path": "Assets/Plugins/Framework/macOS/libainative_jolt.dylib"
+      }
+    }
+  },
+  "gridPlayAdded": [
+    "AiNative.Examples.GridGame.PlayTests.GridMenuTests.MenuStartsWithTheDefaultProfileInstalled",
+    "AiNative.Examples.GridGame.PlayTests.GridMenuTests.ProfileSwitchBlocksNavigationUntilPreferencesAreInstalled",
+    "AiNative.Examples.GridGame.PlayTests.GridMenuTests.SwitchingProfilesRetiresOldPreferenceCallbacks",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.InstalledTurnSurvivesFailedContinuation",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.InvalidTurnAndExpiredRetryPreserveTheCurrentMatch",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.LeavingTurnStillAllowsConfirmationOfTheOriginalCommit",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.LoadingIsExclusiveUntilTheFirstContinuationCompletes",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.RetryingContinuationCannotRaceAnotherTurn",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.TrialCannotOverwriteTurnAfterRecordingStops",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.UnknownContinuationIsConfirmedWithoutReinstalling"
+  ],
+  "grid": {
+    "verification": "grid",
+    "output": "accepted/grid-serial",
+    "nunit": {
+      "grid/reload-on/playmode.xml": {
+        "passed": 34,
+        "skipped": [
+          "TwoClientsFinishAcrossGateways"
+        ]
+      },
+      "grid/reload-off/playmode.xml": {
+        "passed": 34,
+        "skipped": [
+          "TwoClientsFinishAcrossGateways"
+        ]
+      },
+      "grid/play-cycles.xml": {
+        "passed": 2,
+        "skipped": []
+      }
+    },
+    "inputs": {
+      "grid.scenario.json": "a888f7ed5d204d4ffad523a352da11e6a1365d9921d190858810ff19bacba320",
+      "grid.commands.json": "4b1fea6956852402b8a77c95db7922b6b0a1d91de78f106eca03d1a61ba48acd"
+    },
+    "seed": 42,
+    "negativeControl": "CheckpointMismatch",
+    "checkpoints": {
+      "on-fast": 16,
+      "on-slow": 16,
+      "off-fast": 16,
+      "off-slow": 16
+    }
+  },
+  "gridOnlinePlayAdded": [
+    "AiNative.Examples.GridGame.PlayTests.GridMenuTests.MenuStartsWithTheDefaultProfileInstalled",
+    "AiNative.Examples.GridGame.PlayTests.GridMenuTests.ProfileSwitchBlocksNavigationUntilPreferencesAreInstalled",
+    "AiNative.Examples.GridGame.PlayTests.GridMenuTests.SwitchingProfilesRetiresOldPreferenceCallbacks",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.InstalledTurnSurvivesFailedContinuation",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.InvalidTurnAndExpiredRetryPreserveTheCurrentMatch",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.LeavingTurnStillAllowsConfirmationOfTheOriginalCommit",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.LoadingIsExclusiveUntilTheFirstContinuationCompletes",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.RetryingContinuationCannotRaceAnotherTurn",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.TrialCannotOverwriteTurnAfterRecordingStops",
+    "AiNative.Examples.GridGame.PlayTests.GridPlayTests.UnknownContinuationIsConfirmedWithoutReinstalling"
+  ],
+  "gridOnline": {
+    "verification": "grid",
+    "output": "accepted/grid-online",
+    "nunit": {
+      "grid-online/reload-on/playmode.xml": {
+        "passed": 35,
+        "skipped": []
+      },
+      "grid-online/reload-off/playmode.xml": {
+        "passed": 35,
+        "skipped": []
+      },
+      "grid-online/play-cycles.xml": {
+        "passed": 2,
+        "skipped": []
+      }
+    },
+    "cleanShutdown": 6,
+    "comparisons": {
+      "reload-on": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "workerCheckpoints": 13
+      },
+      "reload-off": {
+        "frames": 16,
+        "resumed": [
+          [
+            "A",
+            1
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "workerCheckpoints": 13
+      }
+    }
+  },
+  "physicsPlayAdded": [
+    "AiNative.Examples.PhysicsPlayTests.ArenaPredictionPlayTests.JumpButtonUnlocksWhenPredictionReservesThePreviousStep",
+    "AiNative.Examples.PhysicsPlayTests.ArenaPredictionPlayTests.RemoteJumpUsesTheActualTargetIncludingInputLead",
+    "AiNative.Examples.PhysicsPlayTests.ArenaReplayTests.LocalJumpUsesTheUpcomingStep",
+    "AiNative.Examples.PhysicsPlayTests.ArenaReplayTests.TrialCanRestoreTheOriginalCheckpointForSaving",
+    "AiNative.Examples.PhysicsPlayTests.ArenaReplayTests.TrialCannotExportProgressEvenAfterRecordingStops",
+    "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.ExperimentalMatchNeverWritesThePlayerProfile",
+    "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.PendingJumpCannotCrossAnExperimentalBoundary"
+  ],
+  "physics": {
+    "verification": "final",
+    "output": "accepted/physics-serial",
+    "nunit": {
+      "physics/reload-on/play.xml": {
+        "passed": 103,
+        "skipped": []
+      },
+      "physics/reload-on/exit.xml": {
+        "passed": 28,
+        "skipped": []
+      },
+      "physics/reload-off/play.xml": {
+        "passed": 103,
+        "skipped": []
+      },
+      "physics/reload-off/exit.xml": {
+        "passed": 28,
+        "skipped": []
+      }
+    },
+    "inputs": {
+      "physics.scenario.json": "5fef1ca87a6d2071c6199e313149e6cbb82ccbfc90b0ddb7b113f0a3f1aac975",
+      "physics.commands.json": "92e330b383d0d176033d6dc22757393f8ff8045defa16152183d1d7e8c9b3dd0"
+    },
+    "seed": 42,
+    "workerThreads": 2,
+    "checkpoints": {
+      "on-uniform": 245,
+      "on-catchup": 245,
+      "on-from-90": 153,
+      "on-from-91": 150,
+      "off-uniform": 245,
+      "off-catchup": 245,
+      "off-from-90": 153,
+      "off-from-91": 150
+    }
+  },
+  "template": {
+    "verification": "games",
+    "output": "latest-template",
+    "nunit": {
+      "template/play.xml": {
+        "passed": 5,
+        "skipped": []
+      }
+    }
+  },
+  "generated": {
+    "basic-singleplayer": {
+      "framework": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "action": "verify",
+      "features": [],
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "seed": 0,
+      "passed": true,
+      "unity": {
+        "tests": 2,
+        "compared": 3
+      },
+      "scenario": {
+        "name": "game.scenario.json",
+        "sha256": "23bfdf07ce6b0df8134f096ee6c3209e1f3d66ceea6f41249c9c3640eb4ea078"
+      },
+      "commands": {
+        "name": "click.commands.json",
+        "sha256": "226ffe276713fdd0edb8821e8fda0ec7da1404bc00d580145733d2cb8350cd00"
+      },
+      "accepted": 1,
+      "rejected": 0,
+      "observation": 1,
+      "replay": "ReplayMatched"
+    },
+    "basic-multiplayer": {
+      "framework": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "action": "verify",
+      "features": [
+        "multiplayer"
+      ],
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "seed": 0,
+      "passed": true,
+      "unity": {
+        "tests": 2,
+        "compared": 3
+      },
+      "scenario": {
+        "name": "game.scenario.json",
+        "sha256": "23bfdf07ce6b0df8134f096ee6c3209e1f3d66ceea6f41249c9c3640eb4ea078"
+      },
+      "commands": {
+        "name": "click.commands.json",
+        "sha256": "226ffe276713fdd0edb8821e8fda0ec7da1404bc00d580145733d2cb8350cd00"
+      },
+      "accepted": 1,
+      "rejected": 0,
+      "observation": 1,
+      "replay": "ReplayMatched"
+    },
+    "turn-based-singleplayer": {
+      "framework": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "action": "verify",
+      "features": [
+        "save"
+      ],
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "seed": 0,
+      "passed": true,
+      "unity": {
+        "tests": 2,
+        "compared": 11
+      },
+      "scenario": {
+        "name": "game.scenario.json",
+        "sha256": "17f666f4fb26ce795109519b798706740d14fc2de84d396b4aec54f40af74e3f"
+      },
+      "commands": {
+        "name": "click.commands.json",
+        "sha256": "47f4e17857324802910d48cbb719a0224491bc13f96555b133f994348317fe87"
+      },
+      "accepted": 5,
+      "rejected": 0,
+      "observation": {
+        "position": 9,
+        "goal": 9,
+        "remaining": 0,
+        "turn": 1,
+        "result": "Player 1 wins"
+      },
+      "replay": "ReplayMatched"
+    },
+    "turn-based-multiplayer": {
+      "framework": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "action": "verify",
+      "features": [
+        "multiplayer"
+      ],
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "seed": 0,
+      "passed": true,
+      "unity": {
+        "tests": 2,
+        "compared": 11
+      },
+      "scenario": {
+        "name": "game.scenario.json",
+        "sha256": "17f666f4fb26ce795109519b798706740d14fc2de84d396b4aec54f40af74e3f"
+      },
+      "commands": {
+        "name": "click.commands.json",
+        "sha256": "47f4e17857324802910d48cbb719a0224491bc13f96555b133f994348317fe87"
+      },
+      "accepted": 5,
+      "rejected": 0,
+      "observation": {
+        "position": 9,
+        "goal": 9,
+        "remaining": 0,
+        "turn": 1,
+        "result": "Player 1 wins"
+      },
+      "replay": "ReplayMatched"
+    },
+    "realtime-singleplayer": {
+      "framework": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "action": "verify",
+      "features": [
+        "save"
+      ],
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "seed": 0,
+      "passed": true,
+      "unity": {
+        "tests": 2,
+        "compared": 56
+      },
+      "scenario": {
+        "name": "game.scenario.json",
+        "sha256": "bb15e9b1939bfddf61621b6f53c77fda4443723feda5d07f47dedf1f7ab2cca2"
+      },
+      "commands": {
+        "name": "click.commands.json",
+        "sha256": "f3151521bfe5ad2d3a5128e8c8fe4fe2a36ed8ba7399c0baf4d22013de82817c"
+      },
+      "accepted": 5,
+      "rejected": 0,
+      "observation": {
+        "position": 5,
+        "goal": 5,
+        "remaining": 350,
+        "turn": 1,
+        "result": "All flags collected"
+      },
+      "replay": "ReplayMatched"
+    },
+    "realtime-multiplayer": {
+      "framework": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "action": "verify",
+      "features": [
+        "multiplayer"
+      ],
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "seed": 0,
+      "passed": true,
+      "unity": {
+        "tests": 2,
+        "compared": 56
+      },
+      "scenario": {
+        "name": "game.scenario.json",
+        "sha256": "bb15e9b1939bfddf61621b6f53c77fda4443723feda5d07f47dedf1f7ab2cca2"
+      },
+      "commands": {
+        "name": "click.commands.json",
+        "sha256": "f3151521bfe5ad2d3a5128e8c8fe4fe2a36ed8ba7399c0baf4d22013de82817c"
+      },
+      "accepted": 5,
+      "rejected": 0,
+      "observation": {
+        "position": 5,
+        "goal": 5,
+        "remaining": 350,
+        "turn": 1,
+        "result": "All flags collected"
+      },
+      "replay": "ReplayMatched"
+    },
+    "realtime-physics-singleplayer": {
+      "framework": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "action": "verify",
+      "features": [
+        "physics",
+        "save"
+      ],
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "seed": 0,
+      "passed": true,
+      "unity": {
+        "tests": 2,
+        "compared": 45
+      },
+      "scenario": {
+        "name": "game.scenario.json",
+        "sha256": "88efd71d5ad647bc481e8fcfa59067badda1c05978a2955a0701e7a2f9a690e3"
+      },
+      "commands": {
+        "name": "click.commands.json",
+        "sha256": "d7544d238db7592a91c7fb1ac746a341d134615ca699aebe0875680c869f6f2b"
+      },
+      "accepted": 2,
+      "rejected": 0,
+      "observation": {
+        "position": 305,
+        "goal": 300,
+        "remaining": 1169,
+        "turn": 0,
+        "result": "Gate reached"
+      },
+      "replay": "ReplayMatched"
+    },
+    "realtime-physics-multiplayer": {
+      "framework": "5052221ed0405f71bdaeca7ccfd7e94ee34b1a22",
+      "action": "verify",
+      "features": [
+        "multiplayer",
+        "physics"
+      ],
+      "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+      "seed": 0,
+      "passed": true,
+      "unity": {
+        "tests": 2,
+        "compared": 45
+      },
+      "scenario": {
+        "name": "game.scenario.json",
+        "sha256": "88efd71d5ad647bc481e8fcfa59067badda1c05978a2955a0701e7a2f9a690e3"
+      },
+      "commands": {
+        "name": "click.commands.json",
+        "sha256": "d7544d238db7592a91c7fb1ac746a341d134615ca699aebe0875680c869f6f2b"
+      },
+      "accepted": 2,
+      "rejected": 0,
+      "observation": {
+        "position": 305,
+        "goal": 300,
+        "remaining": 1169,
+        "turn": 0,
+        "result": "Gate reached"
+      },
+      "replay": "ReplayMatched"
+    }
+  },
+  "additionalEditorChecks": {
+    "passed": {
+      "latest-template/save-reload-off.xml": 5,
+      "latest-template/save-reload-on.xml": 5
+    }
+  },
+  "player": {
+    "id": "com.AiNativeBatchSix.GridSixVXJPNG",
+    "scripts": [
+      "AiNative.Config.dll",
+      "AiNative.Core.dll",
+      "AiNative.GridGame.Hosting.dll",
+      "AiNative.GridGame.Multiplayer.Protocol.dll",
+      "AiNative.GridGame.dll",
+      "AiNative.Hosting.dll",
+      "AiNative.Input.dll",
+      "AiNative.Localization.dll",
+      "AiNative.Multiplayer.Protocol.dll",
+      "AiNative.Save.Storage.dll",
+      "AiNative.Save.dll",
+      "AiNative.Unity.Input.dll",
+      "AiNative.Unity.Localization.dll",
+      "AiNative.Unity.Multiplayer.dll",
+      "AiNative.Unity.dll",
+      "AiNative.UnityCore.Assets.dll",
+      "AiNative.UnityCore.Config.dll",
+      "AiNative.UnityCore.Input.UI.dll",
+      "AiNative.UnityCore.Localization.Assets.dll",
+      "AiNative.UnityCore.Network.dll",
+      "AiNative.UnityCore.Save.dll",
+      "AiNative.UnityCore.UI.dll",
+      "AiNative.UnityCore.dll",
+      "Google.Protobuf.dll",
+      "GridGame.Play.dll",
+      "Mono.Security.dll",
+      "System.Configuration.dll",
+      "System.Core.dll",
+      "System.IO.Compression.dll",
+      "System.IO.Pipelines.dll",
+      "System.Numerics.dll",
+      "System.Runtime.CompilerServices.Unsafe.dll",
+      "System.Text.Encodings.Web.dll",
+      "System.Text.Json.dll",
+      "System.Xml.dll",
+      "System.dll",
+      "UniTask.dll",
+      "Unity.Burst.Unsafe.dll",
+      "Unity.Burst.dll",
+      "Unity.Collections.LowLevel.ILSupport.dll",
+      "Unity.Collections.dll",
+      "Unity.InputSystem.ForUI.dll",
+      "Unity.InputSystem.dll",
+      "Unity.Mathematics.dll",
+      "Unity.RenderPipeline.Universal.ShaderLibrary.dll",
+      "Unity.RenderPipelines.Core.Runtime.Shared.dll",
+      "Unity.RenderPipelines.Core.Runtime.dll",
+      "Unity.RenderPipelines.GPUDriven.Runtime.dll",
+      "Unity.RenderPipelines.Universal.Runtime.dll",
+      "Unity.UnifiedRayTracing.Runtime.dll",
+      "UnityEngine.AIModule.dll",
+      "UnityEngine.AccessibilityModule.dll",
+      "UnityEngine.AdaptivePerformanceModule.dll",
+      "UnityEngine.AndroidJNIModule.dll",
+      "UnityEngine.AnimationModule.dll",
+      "UnityEngine.AssetBundleModule.dll",
+      "UnityEngine.AudioModule.dll",
+      "UnityEngine.CoreModule.dll",
+      "UnityEngine.DirectorModule.dll",
+      "UnityEngine.GameCenterModule.dll",
+      "UnityEngine.GridModule.dll",
+      "UnityEngine.HierarchyCoreModule.dll",
+      "UnityEngine.IMGUIModule.dll",
+      "UnityEngine.InputForUIModule.dll",
+      "UnityEngine.InputLegacyModule.dll",
+      "UnityEngine.InputModule.dll",
+      "UnityEngine.JSONSerializeModule.dll",
+      "UnityEngine.MultiplayerModule.dll",
+      "UnityEngine.ParticleSystemModule.dll",
+      "UnityEngine.Physics2DModule.dll",
+      "UnityEngine.PhysicsModule.dll",
+      "UnityEngine.PropertiesModule.dll",
+      "UnityEngine.SharedInternalsModule.dll",
+      "UnityEngine.SubsystemsModule.dll",
+      "UnityEngine.TerrainModule.dll",
+      "UnityEngine.TextCoreFontEngineModule.dll",
+      "UnityEngine.TextCoreTextEngineModule.dll",
+      "UnityEngine.TextRenderingModule.dll",
+      "UnityEngine.TilemapModule.dll",
+      "UnityEngine.UI.dll",
+      "UnityEngine.UIElementsModule.dll",
+      "UnityEngine.UIModule.dll",
+      "UnityEngine.UnityAnalyticsCommonModule.dll",
+      "UnityEngine.UnityAnalyticsModule.dll",
+      "UnityEngine.UnityConsentModule.dll",
+      "UnityEngine.UnityWebRequestModule.dll",
+      "UnityEngine.VFXModule.dll",
+      "UnityEngine.VRModule.dll",
+      "UnityEngine.VideoModule.dll",
+      "UnityEngine.XRModule.dll",
+      "UnityEngine.dll",
+      "mscorlib.dll"
+    ],
+    "executableSha256": "5ecf517e07d2a1bfb13ea8443fabc75e85cec1bef652b1b6a9f5f9b743a638f7",
+    "codegen": {
+      "GridGame.Play.cpp": "f5890283c467ca088a239e9088b754f6cf4b436a86b38704b17a08c83baf36e3",
+      "GridGame.Play__1.cpp": "491a4687b8be83b9075699fc7465d167afc75f565361e5c3e2a9fa4695e6781e"
+    },
+    "cases": [
+      {
+        "name": "regular",
+        "arguments": [],
+        "heads": [
+          "saves/grid-game/profile-default/head-0",
+          "saves/grid-game/profile-default/head-1"
+        ],
+        "exitAfterObservation": 0
+      },
+      {
+        "name": "probe",
+        "arguments": [
+          "-languageProbe",
+          "read"
+        ],
+        "heads": [
+          "saves/grid-game/profile-default/head-0",
+          "saves/grid-game/profile-default/head-1"
+        ],
+        "exitAfterObservation": 0
+      },
+      {
+        "name": "test",
+        "arguments": [
+          "-runTests"
+        ],
+        "heads": [
+          "saves/grid-game/profile-default/head-0",
+          "saves/grid-game/profile-default/head-1"
+        ],
+        "exitAfterObservation": 0
+      },
+      {
+        "name": "both",
+        "arguments": [
+          "-runTests",
+          "-languageProbe",
+          "read"
+        ],
+        "heads": [
+          "saves/grid-game/profile-default/head-0",
+          "saves/grid-game/profile-default/head-1"
+        ],
+        "exitAfterObservation": 0
+      }
+    ],
+    "backend": "IL2CPP",
+    "arch": "arm64",
+    "platform": "StandaloneOSX",
+    "development": false,
+    "productOverride": "AiNativeBatchSix/GridSixVXJPNG (isolated proof only)",
+    "scope": "Headless startup. Separated homes. Stopped after default head files existed. No gameplay or natural exit assertion.",
+    "harnessSha256": "fa001634b2f42f602c249fab83adaf81043d7fa44291f9e2e82b847ffd3cbc7d",
+    "scriptAudit": {
+      "target": "StandaloneOSX",
+      "acceptance": [
+        false,
+        true
+      ],
+      "result": "passed"
+    },
+    "checkedProjectFiles": {
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerAudit.cs": "a02cbefd96b378bbc2c019116cf1588611929fb865f769dced53ad027e7e5de6",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerAudit.cs.meta": "9cf24a12a91b55ad985389d2921f826844002d1961fecc77774a703ab2e30377",
+      "examples/unity/GridGame/Assets/Play/Editor/GridPlayerBuild.cs": "7b0bb90d6685c5eeed01b6e2f76e40d49f4d3452242bf01c4a1f5ff8595a188e",
+      "examples/unity/GridGame/Assets/Play/GridProfiles.cs": "08745c2b138d1ecd3794275675acb6f740bfa3fed7fe928776689bc90f7fa229",
+      "examples/unity/GridGame/Assets/Play/GridTurnSave.cs": "7f3572311bf113c2459c526ac35aeb9978c7d17e343e2749b00b9c131661f5dd",
+      "examples/unity/GridGame/Assets/Play/GridUiApplication.cs": "9aff4b9d9072024d37ee60e80af50d5f2fac4847762a9248b039d958d881bec0",
+      "examples/unity/GridGame/Assets/PlayTests/GridMenuTests.cs": "36e3f204abf7f1e7cc96441336ab4c5bc17a0b83d373cecd44bf3efb64f6d806",
+      "examples/unity/GridGame/Assets/PlayTests/GridPlayTests.cs": "c24ab95bcf9d3a09a9ddc17bc2d6d81cbe1df89b912e8907712f7f360bf37a8a",
+      "packages/com.ainative.unity.multiplayer/Acceptance/AiNative.Unity.Multiplayer.Acceptance.asmdef": "8e1aefef0d5c47d0cc0d6ccb2a84a1fe8017d10a47aab6cd1391decc35c9a873",
+      "packages/com.ainative.unity/Runtime/TrialControls.cs": "c7c3e86199eca3b6381c47e9a822e7660ebbb463f15d052a2a46bf4701d8ebd2"
+    },
+    "assemblySha256": "cad60f3af9a5a56dd1a68781180827b4bbc1894a987df3d4ee2a353cc5feda47",
+    "assemblyAudit": [
+      "No GridPlayerSmoke or GridRemoteSmoke types in GridGame.Play*.cpp",
+      "No test/demo command-line markers in post-link GridGame.Play.dll",
+      "No acceptance/test/support assemblies in Managed"
+    ]
+  },
+  "counterexamples": {
+    "red-grid-all": {
+      "passed": 1,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.GridGame.PlayTests.GridMenuTests.SwitchingProfilesRetiresOldPreferenceCallbacks",
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.InstalledTurnSurvivesFailedContinuation",
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.TrialCannotOverwriteTurnAfterRecordingStops",
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.UnknownContinuationIsConfirmedWithoutReinstalling"
+      ]
+    },
+    "red-arena-all": {
+      "passed": 1,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.PhysicsPlayTests.ArenaPredictionPlayTests.RemoteJumpUsesTheActualTargetIncludingInputLead",
+        "AiNative.Examples.PhysicsPlayTests.ArenaReplayTests.LocalJumpUsesTheUpcomingStep",
+        "AiNative.Examples.PhysicsPlayTests.ArenaReplayTests.TrialCannotExportProgressEvenAfterRecordingStops",
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.ExperimentalMatchNeverWritesThePlayerProfile"
+      ]
+    },
+    "red-target": {
+      "passed": 0,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.PhysicsPlayTests.ArenaPredictionPlayTests.RemoteJumpUsesTheActualTargetIncludingInputLead"
+      ]
+    },
+    "review-red-grid": {
+      "passed": 0,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.LoadingIsExclusiveUntilTheFirstContinuationCompletes",
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch"
+      ]
+    },
+    "review-red-arena": {
+      "passed": 0,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.PhysicsPlayTests.ArenaPredictionPlayTests.JumpButtonUnlocksWhenPredictionReservesThePreviousStep",
+        "AiNative.Examples.PhysicsPlayTests.SandboxMenuTests.PendingJumpCannotCrossAnExperimentalBoundary"
+      ]
+    },
+    "retry-red": {
+      "passed": 0,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.RetryingContinuationCannotRaceAnotherTurn"
+      ]
+    },
+    "departure-red": {
+      "passed": 0,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.LeavingTurnStillAllowsConfirmationOfTheOriginalCommit"
+      ]
+    },
+    "profile-red": {
+      "passed": 0,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.GridGame.PlayTests.GridMenuTests.MenuStartsWithTheDefaultProfileInstalled"
+      ]
+    },
+    "runnerTarget301": "missing in available actions",
+    "playerScripts": "Release contained test and language flags",
+    "releaseAcceptance": "Included multiplayer acceptance helper",
+    "profileStartup": "Closed",
+    "testPatchSha256": "725ff73570ca3988e7c06601e0b7f51a361a3f299745c9316cff52eeb6633ea9",
+    "review-red.patch": "9ceb84ef4ec3987ba1cdabb095c4bd8e8a13c3335a30f1ec98b5787dfe1c4e25",
+    "retry/red.patch": "f527b1140d047b4ca808a310fff22f187ac6f8b7d27943a214fc5186c23a38f0"
+  },
+  "incompleteRuns": {
+    "grid-online/reload-off/playmode.xml": {
+      "passed": 31,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.VirtualPointerRespectsHudAndPresentation",
+        "AiNative.Examples.GridGame.PlayTests.GridRemotePlayTests.TwoClientsFinishAcrossGateways"
+      ],
+      "messages": {
+        "VirtualPointerRespectsHudAndPresentation": "Expected: 1 But was: null",
+        "TwoClientsFinishAcrossGateways": "Reconnected input did not reach both boards A=1 B=1 focus=False"
+      }
+    },
+    "verified/grid-online/reload-off/playmode.xml": {
+      "passed": 32,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.VirtualPointerRespectsHudAndPresentation",
+        "AiNative.Examples.GridGame.PlayTests.GridRemotePlayTests.TwoClientsFinishAcrossGateways"
+      ],
+      "messages": {
+        "VirtualPointerRespectsHudAndPresentation": "Expected: 1 But was: null",
+        "TwoClientsFinishAcrossGateways": "Reconnected input did not reach both boards A=1 B=1 focus=False"
+      }
+    },
+    "accepted/grid/reload-on/playmode.xml": {
+      "passed": 33,
+      "skipped": [
+        "TwoClientsFinishAcrossGateways"
+      ],
+      "failed": [
+        "AiNative.Examples.GridGame.PlayTests.GridPlayTests.VirtualPointerRespectsHudAndPresentation"
+      ],
+      "messages": {
+        "VirtualPointerRespectsHudAndPresentation": "Expected: 1 But was: null"
+      }
+    },
+    "physics/reload-on/play.xml": {
+      "passed": 102,
+      "skipped": [],
+      "failed": [
+        "AiNative.Examples.PhysicsPlayTests.ArenaReplayTests.LocalBotsUseTheSameInputsWhenCatchUpCrossesADecision"
+      ],
+      "messages": {
+        "LocalBotsUseTheSameInputsWhenCatchUpCrossesADecision": "Expected: True But was: False"
+      }
+    }
+  },
+  "botComparison": {
+    "scope": "Diagnostic using actual ArenaBots.cs on the same ArenaSimulation and Jolt binary, independent of Unity. Seat 0 idle, seed 42, 2 worker threads, seat 1 ready at target 481.",
+    "fifth": {
+      "secondJump": 493,
+      "outcomeTick": 10283,
+      "winner": 0
+    },
+    "sixth": {
+      "secondJump": 481,
+      "outcomeTick": 43708,
+      "winner": 0
+    },
+    "testStepLimit": 54000,
+    "driverSha256": "fae9376f0a11c467e156023531da8dc970e6df69576f1aeac3389375f82feee1"
+  },
+  "nativeCopies": {
+    "examples/AiNative.Examples.Runner/bin/Debug/net10.0/libainative_jolt.dylib": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+    "examples/server/GridGame/AiNative.Examples.GameServer/bin/Debug/net10.0/libainative_jolt.dylib": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+    "tests/AiNative.Server.Tests/bin/Debug/net10.0/libainative_jolt.dylib": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384",
+    "tests/AiNative.Tests/bin/Debug/net10.0/libainative_jolt.dylib": "7b193549d734d0262ed06fa8e9be38b89bae9906fea404f2417fe053d7619384"
+  },
+  "commands": {
+    "accepted-architecture": "python3 scripts/check_architecture.py",
+    "accepted-build": "dotnet build --no-restore",
+    "accepted-grid": "python3 scripts/unity_grid.py verify --output $RUN/accepted/grid",
+    "accepted-native": "python3 scripts/build_native.py",
+    "accepted-online": "python3 scripts/server/verify_unity.py --run-id batch06-accepted",
+    "accepted-restore": "dotnet restore --locked-mode",
+    "agent-play": "python3 scripts/test_agent_play.py -v",
+    "architecture": "python3 scripts/check_architecture.py",
+    "arena-green-prepare": "python3 scripts/unity_physics.py prepare",
+    "arena-smoke": "python3 $RUN/arena-smoke.py",
+    "bot-build": "dotnet build -c Release",
+    "bot-drive": "dotnet bin/Release/net10.0/probe.dll 100",
+    "bot-fifth": "dotnet run --no-restore -c Release -- 0",
+    "bot-idle": "dotnet bin/Release/net10.0/probe.dll 0",
+    "bot-sixth": "dotnet run --no-restore -c Release -- 0",
+    "boundaries": "python3 -m unittest -v test_check_architecture test_unity_physics test_unity_packages test_player_baseline test_input_agent",
+    "build": "dotnet build --no-restore",
+    "check-audit": "unity run $TMP/repo/examples/unity/GridGame --timeout 650 --log-file $RUN/check-audit.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridPlayerAudit.Verify",
+    "check-grid": "unity test $TMP/repo/examples/unity/GridGame --mode PlayMode --filter 'InvalidTurnAndExpiredRetryPreserveTheCurrentMatch;UnknownContinuationIsConfirmedWithoutReinstalling;SwitchingProfilesRetiresOldPreferenceCallbacks;TrialCannotOverwriteTurnAfterRecordingStops;InstalledTurnSurvivesFailedContinuation;SaveTurnAndRestoreWithCandidate' --output $RUN/check-grid.xml --timeout 700 --format json -- -logFile $RUN/check-grid.log",
+    "cleanup": "python3 -m unittest -v test_verify_unity_assets.InjectedFailureTests.test_inner_injection_does_not_mask_cleanup_failure",
+    "combos-build": "dotnet build --no-restore",
+    "combos-native": "python3 scripts/build_native.py",
+    "combos-restore": "dotnet restore --locked-mode",
+    "config": "python3 scripts/test_config.py -v",
+    "create-basic-multiplayer": "python3 scripts/game.py create $TMP/basic-multiplayer --non-interactive --mode multiplayer --template basic",
+    "create-basic-singleplayer": "python3 scripts/game.py create $TMP/basic-singleplayer --non-interactive --mode singleplayer --template basic",
+    "create-realtime-multiplayer": "python3 scripts/game.py create $TMP/realtime-multiplayer --non-interactive --mode multiplayer --template realtime",
+    "create-realtime-physics-multiplayer": "python3 scripts/game.py create $TMP/realtime-physics-multiplayer --non-interactive --mode multiplayer --template realtime-physics",
+    "create-realtime-physics-singleplayer": "python3 scripts/game.py create $TMP/realtime-physics-singleplayer --non-interactive --mode singleplayer --template realtime-physics --save",
+    "create-realtime-singleplayer": "python3 scripts/game.py create $TMP/realtime-singleplayer --non-interactive --mode singleplayer --template realtime --save",
+    "create-turn-based-multiplayer": "python3 scripts/game.py create $TMP/turn-based-multiplayer --non-interactive --mode multiplayer --template turn-based",
+    "create-turn-based-singleplayer": "python3 scripts/game.py create $TMP/turn-based-singleplayer --non-interactive --mode singleplayer --template turn-based --save",
+    "demo-basic-multiplayer": "dotnet run --project Server -c Release -- demo",
+    "demo-realtime-multiplayer": "dotnet run --project Server -c Release -- demo",
+    "demo-realtime-physics-multiplayer": "dotnet run --project Server -c Release -- demo",
+    "demo-turn-based-multiplayer": "dotnet run --project Server -c Release -- demo",
+    "departure-green": "unity test $RUN/retry/workspace/examples/unity/GridGame --mode PlayMode --filter 'LeavingTurnStillAllowsConfirmationOfTheOriginalCommit;RetryingContinuationCannotRaceAnotherTurn;InvalidTurnAndExpiredRetryPreserveTheCurrentMatch' --output $RUN/departure-green.xml --timeout 700 --format json -- -logFile $RUN/departure-green.log",
+    "departure-red": "unity test $RUN/retry/workspace/examples/unity/GridGame --mode PlayMode --filter LeavingTurnStillAllowsConfirmationOfTheOriginalCommit --output $RUN/departure-red.xml --timeout 700 --format json -- -logFile $RUN/departure-red.log",
+    "evidence-checks": "python3 -m unittest -v test_verify_arena_contact test_verify_unity_ui",
+    "features": "python3 scripts/test_game_features.py",
+    "final-build": "dotnet build --no-restore",
+    "final-native": "python3 scripts/build_native.py",
+    "final-restore": "dotnet restore --locked-mode",
+    "format": "dotnet format --verify-no-changes --no-restore --verbosity diagnostic --report $RUN/format-report",
+    "game-tools": "python3 scripts/test_game_tools.py",
+    "games-native": "python3 scripts/build_native.py",
+    "green-arena": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'ExperimentalMatchNeverWritesThePlayerProfile;TrialCannotExportProgressEvenAfterRecordingStops;TrialCanRestoreTheOriginalCheckpointForSaving;LocalJumpUsesTheUpcomingStep;RemoteJumpUsesTheActualTargetIncludingInputLead' --output $RUN/green-arena.xml --timeout 700 --format json -- -logFile $RUN/green-arena.log",
+    "green-audit": "unity run $TMP/repo/examples/unity/GridGame --timeout 650 --log-file $RUN/green-audit.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridPlayerAudit.Verify",
+    "green-grid": "unity test $TMP/repo/examples/unity/GridGame --mode PlayMode --filter 'InvalidTurnAndExpiredRetryPreserveTheCurrentMatch;UnknownContinuationIsConfirmedWithoutReinstalling;SwitchingProfilesRetiresOldPreferenceCallbacks;TrialCannotOverwriteTurnAfterRecordingStops;InstalledTurnSurvivesFailedContinuation;SaveTurnAndRestoreWithCandidate' --output $RUN/green-grid.xml --timeout 700 --format json -- -logFile $RUN/green-grid.log",
+    "grid-content": "unity run $TMP/repo/examples/unity/GridGame --timeout 650 --log-file $RUN/grid-content.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridUiBuilder.BuildContent",
+    "grid-online": "python3 scripts/server/verify_unity.py --run-id batch06-online",
+    "grid-serial": "python3 scripts/unity_grid.py verify --output $RUN/accepted/grid-serial",
+    "grid": "python3 scripts/unity_grid.py verify --output $RUN/grid",
+    "guard-arena": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'PendingJumpCannotCrossAnExperimentalBoundary;JumpButtonUnlocksWhenPredictionReservesThePreviousStep;ExperimentalMatchNeverWritesThePlayerProfile;TrialCannotExportProgressEvenAfterRecordingStops;TrialCanRestoreTheOriginalCheckpointForSaving;LocalJumpUsesTheUpcomingStep;RemoteJumpUsesTheActualTargetIncludingInputLead' --output $RUN/guard-arena.xml --timeout 700 --format json -- -logFile $RUN/guard-arena.log",
+    "guard-audit": "unity run $TMP/repo/examples/unity/GridGame --timeout 650 --log-file $RUN/guard-audit.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridPlayerAudit.Verify",
+    "guard-grid": "unity test $TMP/repo/examples/unity/GridGame --mode PlayMode --filter 'PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch;LoadingIsExclusiveUntilTheFirstContinuationCompletes;InvalidTurnAndExpiredRetryPreserveTheCurrentMatch;UnknownContinuationIsConfirmedWithoutReinstalling;SwitchingProfilesRetiresOldPreferenceCallbacks;TrialCannotOverwriteTurnAfterRecordingStops;InstalledTurnSurvivesFailedContinuation;SaveTurnAndRestoreWithCandidate' --output $RUN/guard-grid.xml --timeout 700 --format json -- -logFile $RUN/guard-grid.log",
+    "host-architecture": "python3 scripts/check_architecture.py",
+    "host-build": "dotnet build --no-restore",
+    "input-config": "python3 scripts/test_input_config.py -v",
+    "jump-green": "dotnet test tests/AiNative.Tests --no-restore --filter 'FullyQualifiedName~RunnerOffersJump'",
+    "lab-grid": "python3 scripts/unity_grid.py prepare",
+    "lab-native": "python3 scripts/build_native.py",
+    "lab-physics": "python3 scripts/unity_physics.py prepare",
+    "lab-restore": "dotnet restore --locked-mode",
+    "latest-create-basic-multiplayer": "python3 scripts/game.py create $TMP/latest/basic-multiplayer --non-interactive --mode multiplayer --template basic",
+    "latest-create-basic-singleplayer": "python3 scripts/game.py create $TMP/latest/basic-singleplayer --non-interactive --mode singleplayer --template basic",
+    "latest-create-realtime-multiplayer": "python3 scripts/game.py create $TMP/latest/realtime-multiplayer --non-interactive --mode multiplayer --template realtime",
+    "latest-create-realtime-physics-multiplayer": "python3 scripts/game.py create $TMP/latest/realtime-physics-multiplayer --non-interactive --mode multiplayer --template realtime-physics",
+    "latest-create-realtime-physics-singleplayer": "python3 scripts/game.py create $TMP/latest/realtime-physics-singleplayer --non-interactive --mode singleplayer --template realtime-physics --save",
+    "latest-create-realtime-singleplayer": "python3 scripts/game.py create $TMP/latest/realtime-singleplayer --non-interactive --mode singleplayer --template realtime --save",
+    "latest-create-turn-based-multiplayer": "python3 scripts/game.py create $TMP/latest/turn-based-multiplayer --non-interactive --mode multiplayer --template turn-based",
+    "latest-create-turn-based-singleplayer": "python3 scripts/game.py create $TMP/latest/turn-based-singleplayer --non-interactive --mode singleplayer --template turn-based --save",
+    "latest-demo-basic-multiplayer": "dotnet run --project Server -c Release -- demo",
+    "latest-demo-realtime-multiplayer": "dotnet run --project Server -c Release -- demo",
+    "latest-demo-realtime-physics-multiplayer": "dotnet run --project Server -c Release -- demo",
+    "latest-demo-turn-based-multiplayer": "dotnet run --project Server -c Release -- demo",
+    "latest-template": "python3 scripts/verify_game_editor.py $TMP/latest/newtemplate",
+    "latest-verify-basic-multiplayer": "python3 Framework/scripts/game.py verify --output $RUN/latest-matrix/basic-multiplayer",
+    "latest-verify-basic-singleplayer": "python3 Framework/scripts/game.py verify --output $RUN/latest-matrix/basic-singleplayer",
+    "latest-verify-realtime-multiplayer": "python3 Framework/scripts/game.py verify --output $RUN/latest-matrix/realtime-multiplayer",
+    "latest-verify-realtime-physics-multiplayer": "python3 Framework/scripts/game.py verify --output $RUN/latest-matrix/realtime-physics-multiplayer",
+    "latest-verify-realtime-physics-singleplayer": "python3 Framework/scripts/game.py verify --output $RUN/latest-matrix/realtime-physics-singleplayer",
+    "latest-verify-realtime-singleplayer": "python3 Framework/scripts/game.py verify --output $RUN/latest-matrix/realtime-singleplayer",
+    "latest-verify-turn-based-multiplayer": "python3 Framework/scripts/game.py verify --output $RUN/latest-matrix/turn-based-multiplayer",
+    "latest-verify-turn-based-singleplayer": "python3 Framework/scripts/game.py verify --output $RUN/latest-matrix/turn-based-singleplayer",
+    "localization": "python3 scripts/test_localization.py -v",
+    "native": "python3 scripts/build_native.py",
+    "new-basic-multiplayer": "python3 scripts/game.py create $TMP/basic-multiplayer --non-interactive --mode multiplayer --template basic",
+    "new-basic-singleplayer": "python3 scripts/game.py create $TMP/basic-singleplayer --non-interactive --mode singleplayer --template basic",
+    "new-game": "python3 scripts/test_new_game.py",
+    "new-realtime-multiplayer": "python3 scripts/game.py create $TMP/realtime-multiplayer --non-interactive --mode multiplayer --template realtime",
+    "new-realtime-physics-multiplayer": "python3 scripts/game.py create $TMP/realtime-physics-multiplayer --non-interactive --mode multiplayer --template realtime-physics",
+    "new-realtime-physics-singleplayer": "python3 scripts/game.py create $TMP/realtime-physics-singleplayer --non-interactive --mode singleplayer --template realtime-physics --save",
+    "new-realtime-singleplayer": "python3 scripts/game.py create $TMP/realtime-singleplayer --non-interactive --mode singleplayer --template realtime --save",
+    "new-turn-based-multiplayer": "python3 scripts/game.py create $TMP/turn-based-multiplayer --non-interactive --mode multiplayer --template turn-based",
+    "new-turn-based-singleplayer": "python3 scripts/game.py create $TMP/turn-based-singleplayer --non-interactive --mode singleplayer --template turn-based --save",
+    "observe-checked": "python3 $RUN/player/observe-checked.py",
+    "observe-player": "python3 $RUN/player/observe.py",
+    "physics-content": "unity run $TMP/repo/examples/unity/PhysicsSandbox --timeout 650 --log-file $RUN/physics-content.log --no-tail --format json -- -executeMethod AiNative.Examples.PhysicsPlay.Editor.SandboxContent.BuildContent",
+    "physics-serial": "python3 scripts/unity_physics.py verify --output $RUN/accepted/physics-serial",
+    "physics": "python3 scripts/unity_physics.py verify --output $RUN/physics",
+    "pillow": "python3 -m pip install --disable-pip-version-check --target $TMP/pillow Pillow==13.0.0",
+    "prep-arena": "python3 scripts/unity_physics.py prepare",
+    "prep-grid": "python3 scripts/unity_grid.py prepare",
+    "profile-green": "unity test $RUN/retry/workspace/examples/unity/GridGame --mode PlayMode --filter 'MenuStartsWithTheDefaultProfileInstalled;ProfileSwitchBlocksNavigationUntilPreferencesAreInstalled;SwitchingProfilesRetiresOldPreferenceCallbacks' --output $RUN/profile-green.xml --timeout 700 --format json -- -logFile $RUN/profile-green.log",
+    "profile-player": "python3 $RUN/player/profile-check.py",
+    "profile-red": "unity test $RUN/retry/workspace/examples/unity/GridGame --mode PlayMode --filter MenuStartsWithTheDefaultProfileInstalled --output $RUN/profile-red.xml --timeout 700 --format json -- -logFile $RUN/profile-red.log",
+    "ready-audit": "unity run $TMP/repo/examples/unity/GridGame --timeout 650 --log-file $RUN/ready-audit.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridPlayerAudit.Verify",
+    "ready-grid": "unity test $TMP/repo/examples/unity/GridGame --mode PlayMode --filter 'ProfileSwitchBlocksNavigationUntilPreferencesAreInstalled;PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch;LoadingIsExclusiveUntilTheFirstContinuationCompletes;InvalidTurnAndExpiredRetryPreserveTheCurrentMatch;UnknownContinuationIsConfirmedWithoutReinstalling;SwitchingProfilesRetiresOldPreferenceCallbacks;TrialCannotOverwriteTurnAfterRecordingStops;InstalledTurnSurvivesFailedContinuation;SaveTurnAndRestoreWithCandidate' --output $RUN/ready-grid.xml --timeout 700 --format json -- -logFile $RUN/ready-grid.log",
+    "red-arena-all": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'ExperimentalMatchNeverWritesThePlayerProfile;TrialCannotExportProgressEvenAfterRecordingStops;TrialCanRestoreTheOriginalCheckpointForSaving;LocalJumpUsesTheUpcomingStep;RemoteJumpUsesTheActualTargetIncludingInputLead' --output $RUN/red-arena-all.xml --timeout 700 --format json -- -logFile $RUN/red-arena-all.log",
+    "red-arena": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'TrialCannotExportProgressEvenAfterRecordingStops;TrialCanRestoreTheOriginalCheckpointForSaving;LocalJumpUsesTheUpcomingStep;RemoteJumpUsesTheActualTargetIncludingInputLead' --output $RUN/red-arena.xml --timeout 700 --format json -- -logFile $RUN/red-arena.log",
+    "red-audit": "unity run $TMP/repo/examples/unity/GridGame --timeout 650 --log-file $RUN/red-audit.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridPlayerAudit.Verify",
+    "red-grid-all": "unity test $TMP/repo/examples/unity/GridGame --mode PlayMode --filter 'UnknownContinuationIsConfirmedWithoutReinstalling;SwitchingProfilesRetiresOldPreferenceCallbacks;TrialCannotOverwriteTurnAfterRecordingStops;InstalledTurnSurvivesFailedContinuation;SaveTurnAndRestoreWithCandidate' --output $RUN/red-grid-all.xml --timeout 700 --format json -- -logFile $RUN/red-grid-all.log",
+    "red-grid": "unity test $TMP/repo/examples/unity/GridGame --mode PlayMode --filter 'TrialCannotOverwriteTurnAfterRecordingStops;InstalledTurnSurvivesFailedContinuation;SaveTurnAndRestoreWithCandidate' --output $RUN/red-grid.xml --timeout 700 --format json -- -logFile $RUN/red-grid.log",
+    "red-jump": "dotnet test tests/AiNative.Tests --filter 'FullyQualifiedName~RunnerOffersJump'",
+    "red-target": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter RemoteJumpUsesTheActualTargetIncludingInputLead --output $RUN/red-target.xml --timeout 700 --format json -- -logFile $RUN/red-target.log",
+    "release-checked": "unity run $TMP/repo/examples/unity/GridGame --timeout 1200 --log-file $RUN/player/checked.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridPlayerBuild.MacRelease -playerOutput $TMP/GridChecked.app",
+    "release-mac": "unity run $TMP/repo/examples/unity/GridGame --timeout 1200 --log-file $RUN/player/build.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridPlayerBuild.MacRelease -playerOutput $TMP/GridSix.app",
+    "restore": "dotnet restore --locked-mode",
+    "retry-content": "unity run $RUN/retry/workspace/examples/unity/GridGame --timeout 650 --log-file $RUN/retry-content.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridUiBuilder.BuildContent",
+    "retry-green": "unity test $RUN/retry/workspace/examples/unity/GridGame --mode PlayMode --filter 'RetryingContinuationCannotRaceAnotherTurn;LoadingIsExclusiveUntilTheFirstContinuationCompletes;PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch' --output $RUN/retry-green.xml --timeout 700 --format json -- -logFile $RUN/retry-green.log",
+    "retry-red": "unity test $RUN/retry/workspace/examples/unity/GridGame --mode PlayMode --filter RetryingContinuationCannotRaceAnotherTurn --output $RUN/retry-red.xml --timeout 700 --format json -- -logFile $RUN/retry-red.log",
+    "review-red-arena": "unity test $TMP/repo/examples/unity/PhysicsSandbox --mode PlayMode --filter 'PendingJumpCannotCrossAnExperimentalBoundary;JumpButtonUnlocksWhenPredictionReservesThePreviousStep' --output $RUN/review-red-arena.xml --timeout 700 --format json -- -logFile $RUN/review-red-arena.log",
+    "review-red-audit": "unity run $TMP/repo/examples/unity/GridGame --timeout 650 --log-file $RUN/review-red-audit.log --no-tail --format json -- -executeMethod AiNative.Examples.GridGame.Play.Editor.GridPlayerAudit.Verify",
+    "review-red-grid": "unity test $TMP/repo/examples/unity/GridGame --mode PlayMode --filter 'PublishedTurnWithThrowingStoreStillReturnsAnInstalledMatch;LoadingIsExclusiveUntilTheFirstContinuationCompletes' --output $RUN/review-red-grid.xml --timeout 700 --format json -- -logFile $RUN/review-red-grid.log",
+    "saves": "python3 scripts/verify_saves.py Full --no-build --output $RUN/saves",
+    "screenshot-checks": "python3 -m unittest -v test_verify_unity_ui_native test_verify_unity_ui_players test_verify_unity_ui_shutdown",
+    "server": "python3 scripts/server/verify_server.py --no-build --run-id batch06-check",
+    "template": "python3 scripts/verify_game_editor.py $TMP/newtemplate",
+    "unit": "dotnet test --no-build --no-restore --logger trx --results-directory $RUN/unit",
+    "v2": "python3 scripts/verify_v2.py --output $RUN/v2",
+    "verified-architecture": "python3 scripts/check_architecture.py",
+    "verified-build": "dotnet build --no-restore",
+    "verified-format": "dotnet format --verify-no-changes --no-restore --verbosity diagnostic --report $RUN/verified/format-report",
+    "verified-grid": "python3 scripts/unity_grid.py verify --output $RUN/verified/grid",
+    "verified-native": "python3 scripts/build_native.py",
+    "verified-online": "python3 scripts/server/verify_unity.py --run-id batch06-verified",
+    "verified-restore": "dotnet restore --locked-mode",
+    "verified-unit": "dotnet test --no-build --no-restore --logger trx --results-directory $RUN/verified/unit",
+    "verify-basic-multiplayer": "python3 Framework/scripts/game.py verify --output $RUN/matrix/basic-multiplayer",
+    "verify-basic-singleplayer": "python3 Framework/scripts/game.py verify --output $RUN/matrix/basic-singleplayer",
+    "verify-realtime-multiplayer": "python3 Framework/scripts/game.py verify --output $RUN/matrix/realtime-multiplayer",
+    "verify-realtime-physics-multiplayer": "python3 Framework/scripts/game.py verify --output $RUN/matrix/realtime-physics-multiplayer",
+    "verify-realtime-physics-singleplayer": "python3 Framework/scripts/game.py verify --output $RUN/matrix/realtime-physics-singleplayer",
+    "verify-realtime-singleplayer": "python3 Framework/scripts/game.py verify --output $RUN/matrix/realtime-singleplayer",
+    "verify-turn-based-multiplayer": "python3 Framework/scripts/game.py verify --output $RUN/matrix/turn-based-multiplayer",
+    "verify-turn-based-singleplayer": "python3 Framework/scripts/game.py verify --output $RUN/matrix/turn-based-singleplayer"
+  },
+  "workingDirectories": {
+    "accepted-architecture": "$TMP/accepted",
+    "accepted-build": "$TMP/accepted",
+    "accepted-grid": "$TMP/accepted",
+    "accepted-native": "$TMP/accepted",
+    "accepted-online": "$TMP/accepted",
+    "accepted-restore": "$TMP/accepted",
+    "agent-play": "$TMP/combos",
+    "architecture": "$TMP/final",
+    "arena-green-prepare": "$TMP/lab",
+    "arena-smoke": "$TMP/final",
+    "bot-build": "$TMP/probe",
+    "bot-drive": "$TMP/probe",
+    "bot-fifth": "$TMP/probe",
+    "bot-idle": "$TMP/probe",
+    "bot-sixth": "$TMP/probe",
+    "boundaries": "$TMP/final/scripts",
+    "build": "$TMP/repo",
+    "check-audit": "$TMP/repo",
+    "check-grid": "$TMP/repo",
+    "cleanup": "$TMP/combos/scripts",
+    "combos-build": "$TMP/combos",
+    "combos-native": "$TMP/combos",
+    "combos-restore": "$TMP/combos",
+    "config": "$TMP/combos",
+    "create-basic-multiplayer": "$TMP/games",
+    "create-basic-singleplayer": "$TMP/games",
+    "create-realtime-multiplayer": "$TMP/games",
+    "create-realtime-physics-multiplayer": "$TMP/games",
+    "create-realtime-physics-singleplayer": "$TMP/games",
+    "create-realtime-singleplayer": "$TMP/games",
+    "create-turn-based-multiplayer": "$TMP/games",
+    "create-turn-based-singleplayer": "$TMP/games",
+    "demo-basic-multiplayer": "$TMP/basic-multiplayer",
+    "demo-realtime-multiplayer": "$TMP/realtime-multiplayer",
+    "demo-realtime-physics-multiplayer": "$TMP/realtime-physics-multiplayer",
+    "demo-turn-based-multiplayer": "$TMP/turn-based-multiplayer",
+    "departure-green": "$TMP/repo",
+    "departure-red": "$TMP/repo",
+    "evidence-checks": "$TMP/combos/scripts",
+    "features": "$TMP/combos",
+    "final-build": "$TMP/final",
+    "final-native": "$TMP/final",
+    "final-restore": "$TMP/final",
+    "format": "$TMP/final",
+    "game-tools": "$TMP/combos",
+    "games-native": "$TMP/games",
+    "green-arena": "$TMP/repo",
+    "green-audit": "$TMP/repo",
+    "green-grid": "$TMP/repo",
+    "grid-content": "$TMP/repo",
+    "grid-online": "$TMP/final",
+    "grid-serial": "$TMP/accepted",
+    "grid": "$TMP/final",
+    "guard-arena": "$TMP/repo",
+    "guard-audit": "$TMP/repo",
+    "guard-grid": "$TMP/repo",
+    "host-architecture": "$TMP/accepted",
+    "host-build": "$TMP/accepted",
+    "input-config": "$TMP/combos",
+    "jump-green": "$TMP/lab",
+    "lab-grid": "$TMP/lab",
+    "lab-native": "$TMP/lab",
+    "lab-physics": "$TMP/lab",
+    "lab-restore": "$TMP/lab",
+    "latest-create-basic-multiplayer": "$TMP/combos",
+    "latest-create-basic-singleplayer": "$TMP/combos",
+    "latest-create-realtime-multiplayer": "$TMP/combos",
+    "latest-create-realtime-physics-multiplayer": "$TMP/combos",
+    "latest-create-realtime-physics-singleplayer": "$TMP/combos",
+    "latest-create-realtime-singleplayer": "$TMP/combos",
+    "latest-create-turn-based-multiplayer": "$TMP/combos",
+    "latest-create-turn-based-singleplayer": "$TMP/combos",
+    "latest-demo-basic-multiplayer": "$TMP/latest/basic-multiplayer",
+    "latest-demo-realtime-multiplayer": "$TMP/latest/realtime-multiplayer",
+    "latest-demo-realtime-physics-multiplayer": "$TMP/latest/realtime-physics-multiplayer",
+    "latest-demo-turn-based-multiplayer": "$TMP/latest/turn-based-multiplayer",
+    "latest-template": "$TMP/combos",
+    "latest-verify-basic-multiplayer": "$TMP/latest/basic-multiplayer",
+    "latest-verify-basic-singleplayer": "$TMP/latest/basic-singleplayer",
+    "latest-verify-realtime-multiplayer": "$TMP/latest/realtime-multiplayer",
+    "latest-verify-realtime-physics-multiplayer": "$TMP/latest/realtime-physics-multiplayer",
+    "latest-verify-realtime-physics-singleplayer": "$TMP/latest/realtime-physics-singleplayer",
+    "latest-verify-realtime-singleplayer": "$TMP/latest/realtime-singleplayer",
+    "latest-verify-turn-based-multiplayer": "$TMP/latest/turn-based-multiplayer",
+    "latest-verify-turn-based-singleplayer": "$TMP/latest/turn-based-singleplayer",
+    "localization": "$TMP/combos",
+    "native": "$TMP/repo",
+    "new-basic-multiplayer": "$TMP/games",
+    "new-basic-singleplayer": "$TMP/games",
+    "new-game": "$TMP/combos",
+    "new-realtime-multiplayer": "$TMP/games",
+    "new-realtime-physics-multiplayer": "$TMP/games",
+    "new-realtime-physics-singleplayer": "$TMP/games",
+    "new-realtime-singleplayer": "$TMP/games",
+    "new-turn-based-multiplayer": "$TMP/games",
+    "new-turn-based-singleplayer": "$TMP/games",
+    "observe-checked": "$SRC",
+    "observe-player": "$SRC",
+    "physics-content": "$TMP/repo",
+    "physics-serial": "$TMP/accepted",
+    "physics": "$TMP/final",
+    "pillow": "$TMP/combos/scripts",
+    "prep-arena": "$TMP/repo",
+    "prep-grid": "$TMP/repo",
+    "profile-green": "$TMP/repo",
+    "profile-player": "$SRC",
+    "profile-red": "$TMP/repo",
+    "ready-audit": "$TMP/repo",
+    "ready-grid": "$TMP/repo",
+    "red-arena-all": "$TMP/repo",
+    "red-arena": "$TMP/repo",
+    "red-audit": "$TMP/repo",
+    "red-grid-all": "$TMP/repo",
+    "red-grid": "$TMP/repo",
+    "red-jump": "$TMP/lab",
+    "red-target": "$TMP/repo",
+    "release-checked": "$TMP/repo",
+    "release-mac": "$TMP/repo",
+    "restore": "$TMP/repo",
+    "retry-content": "$TMP/repo",
+    "retry-green": "$TMP/repo",
+    "retry-red": "$TMP/repo",
+    "review-red-arena": "$TMP/repo",
+    "review-red-audit": "$TMP/repo",
+    "review-red-grid": "$TMP/repo",
+    "saves": "$TMP/final",
+    "screenshot-checks": "$TMP/combos/scripts",
+    "server": "$TMP/final",
+    "template": "$TMP/games",
+    "unit": "$TMP/final",
+    "v2": "$TMP/final",
+    "verified-architecture": "$TMP/verified",
+    "verified-build": "$TMP/verified",
+    "verified-format": "$TMP/verified",
+    "verified-grid": "$TMP/verified",
+    "verified-native": "$TMP/verified",
+    "verified-online": "$TMP/verified",
+    "verified-restore": "$TMP/verified",
+    "verified-unit": "$TMP/verified",
+    "verify-basic-multiplayer": "$TMP/basic-multiplayer",
+    "verify-basic-singleplayer": "$TMP/basic-singleplayer",
+    "verify-realtime-multiplayer": "$TMP/realtime-multiplayer",
+    "verify-realtime-physics-multiplayer": "$TMP/realtime-physics-multiplayer",
+    "verify-realtime-physics-singleplayer": "$TMP/realtime-physics-singleplayer",
+    "verify-realtime-singleplayer": "$TMP/realtime-singleplayer",
+    "verify-turn-based-multiplayer": "$TMP/turn-based-multiplayer",
+    "verify-turn-based-singleplayer": "$TMP/turn-based-singleplayer"
+  },
+  "nonzeroCommandExits": {
+    "accepted-grid": 1,
+    "create-basic-multiplayer": 1,
+    "create-basic-singleplayer": 1,
+    "create-realtime-multiplayer": 1,
+    "create-realtime-physics-multiplayer": 1,
+    "create-realtime-physics-singleplayer": 1,
+    "create-realtime-singleplayer": 1,
+    "create-turn-based-multiplayer": 1,
+    "create-turn-based-singleplayer": 1,
+    "departure-red": 8,
+    "format": 2,
+    "green-audit": 6,
+    "green-grid": 6,
+    "grid-online": 1,
+    "guard-audit": 6,
+    "observe-checked": 1,
+    "observe-player": 1,
+    "physics": 1,
+    "profile-red": 8,
+    "red-arena-all": 8,
+    "red-arena": 8,
+    "red-audit": 6,
+    "red-grid-all": 8,
+    "red-grid": 8,
+    "red-jump": 1,
+    "red-target": 8,
+    "retry-red": 8,
+    "review-red-arena": 8,
+    "review-red-audit": 6,
+    "review-red-grid": 8,
+    "verified-online": 1
+  },
+  "unverified": [
+    "Windows and Linux, device builds and mobile targets",
+    "GridGame Player graphics and interactive matches, acceptance Player runtime, PhysicsSandbox Player",
+    "Generated game live multiplayer and ROOM_UI_SMOKE Player",
+    "Unrelated demos including the outstanding AssetsDemo EditMode failures",
+    "Release qualification and external CI"
+  ]
+}

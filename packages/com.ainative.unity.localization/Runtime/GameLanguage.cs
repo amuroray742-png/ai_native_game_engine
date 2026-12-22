@@ -20,8 +20,8 @@ namespace AiNative.Unity.Localization
         public IReadOnlyList<string> Languages => _catalog.Languages;
         public event Action? Changed;
 
-        public GameLanguage(string game, string resource = "AiNativeLocalization")
-            : this(game, ReadResource(resource)) { }
+        public GameLanguage(string game, string resource = "AiNativeLocalization", string? profileId = null)
+            : this(game, ReadResource(resource), profileId: profileId) { }
 
         private static TranslationTable ReadResource(string resource)
         {
@@ -30,9 +30,16 @@ namespace AiNative.Unity.Localization
             return JsonUtility.FromJson<TranslationTable>(source.text);
         }
 
-        public GameLanguage(string game, TranslationTable table, StartupLanguage? policy = null, TextOptions? options = null)
+        /// <summary>省略档案标识使用原有游戏偏好。切换档案时释放旧实例并为新档案重新创建。</summary>
+        public GameLanguage(string game, TranslationTable table, StartupLanguage? policy = null, TextOptions? options = null,
+            string? profileId = null)
         {
-            _preference = "AiNative.Language." + game;
+            if (profileId != null && string.IsNullOrWhiteSpace(profileId))
+            {
+                throw new ArgumentException("Profile ID cannot be empty.", nameof(profileId));
+            }
+            _preference = profileId == null ? "AiNative.Language." + game :
+                $"AiNative.Language.Profile.{game.Length}.{game}.{profileId}";
             _builtIn = _catalog = new TextCatalog(table, options);
             string initial = (policy ?? new StartupLanguage()).Choose(_catalog, PlayerPrefs.GetString(_preference, ""));
             _index = IndexOf(initial);
@@ -130,6 +137,7 @@ namespace AiNative.Unity.Localization
             _trial = null;
 #endif
             Changed = null;
+            RememberLanguage = null;
             ReturnToStartup();
             if (_systemFont != null) { UnityEngine.Object.Destroy(_systemFont); }
         }

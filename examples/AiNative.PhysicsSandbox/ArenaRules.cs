@@ -14,6 +14,9 @@ namespace AiNative.PhysicsSandbox
         internal const float PlayerRadius = .55f;
         internal const float FallHeight = -1f;
 
+        /// <summary>只比较冷却与将消费输入的目标步。存活、退赛和终局由调用方判断。</summary>
+        public static bool JumpReady(long targetTick, long nextJumpTick) => targetTick >= nextJumpTick;
+
         public ArenaRules(int dropIntervalSteps = 300, int maxDropBatch = 12, int neutralLimit = 60)
         {
             if (dropIntervalSteps <= 0)

@@ -1,8 +1,7 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using AiNative.Core;
-using AiNative.Hosting;
 
 namespace Challenge
 {
@@ -10,8 +9,6 @@ namespace Challenge
     {
         public const string Id = "last-stone", Objective = "Take the last stone", Left = "Take 1", Right = "Take 2";
         public const int Hz = 0;
-        public static IReadOnlyList<Type> Types => new[] { typeof(Round) };
-        public static IReadOnlyList<string> Libraries => Array.Empty<string>();
         private readonly int _goal;
         private int _taken, _turns;
 
@@ -44,25 +41,5 @@ namespace Challenge
     public struct RoundState
     {
         public int Taken, Turns;
-    }
-
-    internal static class RoundCodec
-    {
-        public static RoundState Read(JsonElement state, int goal, long processed)
-        {
-            ProtocolJson.Object(state, "$.state", "taken", "turns");
-            int taken = ChallengeModule.Number(state, "taken", 0, goal);
-            int turns = ChallengeModule.Number(state, "turns", (taken + 1) / 2, taken);
-            JsonData.Require(turns <= processed, "InvalidState", "$.state.turns");
-            return new RoundState { Taken = taken, Turns = turns };
-        }
-
-        public static JsonElement Write(RoundState state) => JsonData.Write(w =>
-        {
-            w.WriteStartObject();
-            w.WriteNumber("taken", state.Taken);
-            w.WriteNumber("turns", state.Turns);
-            w.WriteEndObject();
-        });
     }
 }

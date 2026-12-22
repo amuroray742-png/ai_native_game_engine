@@ -1,0 +1,503 @@
+{
+  "startUnixMs": 1797844161477,
+  "elapsedMs": 3600140,
+  "writtenBytes": 4907338426,
+  "maxSampleGapMs": 1020,
+  "overall": {
+    "all": {
+      "samples": 16370,
+      "p50Ms": 140.8197,
+      "p95Ms": 205.7379,
+      "p99Ms": 209.2456,
+      "maxMs": 589.412,
+      "over250Ms": 7
+    },
+    "maintenance": {
+      "samples": 1637,
+      "p50Ms": 205.7062,
+      "p95Ms": 210.2897,
+      "p99Ms": 212.3464,
+      "maxMs": 589.412,
+      "over250Ms": 1
+    },
+    "ordinary": {
+      "samples": 14733,
+      "p50Ms": 140.6209,
+      "p95Ms": 144.1241,
+      "p99Ms": 145.8778,
+      "maxMs": 531.8995,
+      "over250Ms": 6
+    },
+    "memorySamples": 3582,
+    "managedBytes": {
+      "min": 52944896,
+      "median": 54276096.0,
+      "p95": 54689792,
+      "max": 71917568
+    },
+    "heapBytes": {
+      "min": 54657024,
+      "median": 56590336.0,
+      "p95": 59785216,
+      "max": 87703552
+    },
+    "unityBytes": {
+      "min": 47868031,
+      "median": 47868191.0,
+      "p95": 47868191,
+      "max": 47868191
+    },
+    "rssBytes": {
+      "min": 169803776,
+      "median": 179879936.0,
+      "p95": 193675264,
+      "max": 200572928
+    },
+    "footprintBytes": {
+      "min": 117310424,
+      "median": 123356144.0,
+      "p95": 137135088,
+      "max": 143999984
+    }
+  },
+  "tenMinuteWindows": [
+    {
+      "all": {
+        "samples": 2751,
+        "p50Ms": 140.0406,
+        "p95Ms": 204.3305,
+        "p99Ms": 209.3148,
+        "maxMs": 515.5784,
+        "over250Ms": 1
+      },
+      "maintenance": {
+        "samples": 275,
+        "p50Ms": 204.1377,
+        "p95Ms": 211.858,
+        "p99Ms": 215.5993,
+        "maxMs": 219.9804,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 2476,
+        "p50Ms": 139.4953,
+        "p95Ms": 145.1142,
+        "p99Ms": 148.6046,
+        "maxMs": 515.5784,
+        "over250Ms": 1
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 52948992,
+        "median": 54280192,
+        "p95": 54726656,
+        "max": 55410688
+      },
+      "heapBytes": {
+        "min": 54722560,
+        "median": 59260928,
+        "p95": 59834368,
+        "max": 72138752
+      },
+      "unityBytes": {
+        "min": 47868031,
+        "median": 47868191,
+        "p95": 47868191,
+        "max": 47868191
+      },
+      "rssBytes": {
+        "min": 169803776,
+        "median": 177586176,
+        "p95": 190447616,
+        "max": 193921024
+      },
+      "footprintBytes": {
+        "min": 117310424,
+        "median": 122012632,
+        "p95": 134824920,
+        "max": 139871192
+      }
+    },
+    {
+      "all": {
+        "samples": 2718,
+        "p50Ms": 141.1046,
+        "p95Ms": 206.1928,
+        "p99Ms": 209.7999,
+        "maxMs": 589.412,
+        "over250Ms": 1
+      },
+      "maintenance": {
+        "samples": 271,
+        "p50Ms": 206.1928,
+        "p95Ms": 210.8458,
+        "p99Ms": 213.5952,
+        "maxMs": 589.412,
+        "over250Ms": 1
+      },
+      "ordinary": {
+        "samples": 2447,
+        "p50Ms": 140.8876,
+        "p95Ms": 144.393,
+        "p99Ms": 145.6257,
+        "maxMs": 175.6094,
+        "over250Ms": 0
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 52944896,
+        "median": 54276096.0,
+        "p95": 54652928,
+        "max": 71729152
+      },
+      "heapBytes": {
+        "min": 54657024,
+        "median": 56139776.0,
+        "p95": 59916288,
+        "max": 87703552
+      },
+      "unityBytes": {
+        "min": 47868191,
+        "median": 47868191.0,
+        "p95": 47868191,
+        "max": 47868191
+      },
+      "rssBytes": {
+        "min": 175177728,
+        "median": 177487872,
+        "p95": 192315392,
+        "max": 197607424
+      },
+      "footprintBytes": {
+        "min": 118522840,
+        "median": 120849368,
+        "p95": 135709680,
+        "max": 141001712
+      }
+    },
+    {
+      "all": {
+        "samples": 2715,
+        "p50Ms": 141.2055,
+        "p95Ms": 206.1832,
+        "p99Ms": 209.9462,
+        "maxMs": 531.8995,
+        "over250Ms": 1
+      },
+      "maintenance": {
+        "samples": 272,
+        "p50Ms": 206.1774,
+        "p95Ms": 210.8159,
+        "p99Ms": 211.8763,
+        "maxMs": 216.0497,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 2443,
+        "p50Ms": 140.9994,
+        "p95Ms": 144.5541,
+        "p99Ms": 145.6689,
+        "maxMs": 531.8995,
+        "over250Ms": 1
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 52944896,
+        "median": 54276096,
+        "p95": 54734848,
+        "max": 71720960
+      },
+      "heapBytes": {
+        "min": 54935552,
+        "median": 56786944,
+        "p95": 59293696,
+        "max": 76775424
+      },
+      "unityBytes": {
+        "min": 47868191,
+        "median": 47868191,
+        "p95": 47868191,
+        "max": 47868191
+      },
+      "rssBytes": {
+        "min": 175456256,
+        "median": 177799168,
+        "p95": 192200704,
+        "max": 197066752
+      },
+      "footprintBytes": {
+        "min": 118801368,
+        "median": 121160688,
+        "p95": 135562224,
+        "max": 140428272
+      }
+    },
+    {
+      "all": {
+        "samples": 2721,
+        "p50Ms": 141.018,
+        "p95Ms": 205.9559,
+        "p99Ms": 209.4121,
+        "maxMs": 524.721,
+        "over250Ms": 2
+      },
+      "maintenance": {
+        "samples": 272,
+        "p50Ms": 205.9171,
+        "p95Ms": 210.8873,
+        "p99Ms": 212.2807,
+        "maxMs": 215.6279,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 2449,
+        "p50Ms": 140.8125,
+        "p95Ms": 144.1343,
+        "p99Ms": 145.4353,
+        "maxMs": 524.721,
+        "over250Ms": 2
+      },
+      "memorySamples": 597,
+      "managedBytes": {
+        "min": 52944896,
+        "median": 54276096,
+        "p95": 54730752,
+        "max": 71782400
+      },
+      "heapBytes": {
+        "min": 54984704,
+        "median": 56016896,
+        "p95": 59654144,
+        "max": 76480512
+      },
+      "unityBytes": {
+        "min": 47868191,
+        "median": 47868191,
+        "p95": 47868191,
+        "max": 47868191
+      },
+      "rssBytes": {
+        "min": 175390720,
+        "median": 177733632,
+        "p95": 191905792,
+        "max": 195346432
+      },
+      "footprintBytes": {
+        "min": 118817776,
+        "median": 121160688,
+        "p95": 135332848,
+        "max": 138773488
+      }
+    },
+    {
+      "all": {
+        "samples": 2728,
+        "p50Ms": 140.7924,
+        "p95Ms": 205.6928,
+        "p99Ms": 208.279,
+        "maxMs": 522.0623,
+        "over250Ms": 1
+      },
+      "maintenance": {
+        "samples": 273,
+        "p50Ms": 205.5692,
+        "p95Ms": 208.7916,
+        "p99Ms": 211.4028,
+        "maxMs": 232.6805,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 2455,
+        "p50Ms": 140.5951,
+        "p95Ms": 142.9302,
+        "p99Ms": 144.1488,
+        "maxMs": 522.0623,
+        "over250Ms": 1
+      },
+      "memorySamples": 598,
+      "managedBytes": {
+        "min": 52948992,
+        "median": 54276096.0,
+        "p95": 54734848,
+        "max": 71917568
+      },
+      "heapBytes": {
+        "min": 55099392,
+        "median": 56279040.0,
+        "p95": 59932672,
+        "max": 82411520
+      },
+      "unityBytes": {
+        "min": 47868191,
+        "median": 47868191.0,
+        "p95": 47868191,
+        "max": 47868191
+      },
+      "rssBytes": {
+        "min": 175669248,
+        "median": 180707328.0,
+        "p95": 194789376,
+        "max": 198967296
+      },
+      "footprintBytes": {
+        "min": 119096304,
+        "median": 124134384.0,
+        "p95": 138216432,
+        "max": 142394352
+      }
+    },
+    {
+      "all": {
+        "samples": 2737,
+        "p50Ms": 140.4186,
+        "p95Ms": 205.1087,
+        "p99Ms": 207.5467,
+        "maxMs": 526.8118,
+        "over250Ms": 1
+      },
+      "maintenance": {
+        "samples": 274,
+        "p50Ms": 205.0709,
+        "p95Ms": 208.2709,
+        "p99Ms": 210.8825,
+        "maxMs": 213.0347,
+        "over250Ms": 0
+      },
+      "ordinary": {
+        "samples": 2463,
+        "p50Ms": 140.2359,
+        "p95Ms": 142.8579,
+        "p99Ms": 144.3702,
+        "maxMs": 526.8118,
+        "over250Ms": 1
+      },
+      "memorySamples": 596,
+      "managedBytes": {
+        "min": 52948992,
+        "median": 54276096,
+        "p95": 54657024,
+        "max": 55410688
+      },
+      "heapBytes": {
+        "min": 55099392,
+        "median": 56573952,
+        "p95": 57933824,
+        "max": 58900480
+      },
+      "unityBytes": {
+        "min": 47868191,
+        "median": 47868191,
+        "p95": 47868191,
+        "max": 47868191
+      },
+      "rssBytes": {
+        "min": 178634752,
+        "median": 181387264.0,
+        "p95": 196067328,
+        "max": 200572928
+      },
+      "footprintBytes": {
+        "min": 122061808,
+        "median": 124797936.0,
+        "p95": 139428848,
+        "max": 143999984
+      }
+    }
+  ],
+  "build": {
+    "kind": "acceptance",
+    "target": "macos-arm64",
+    "probe": true,
+    "revision": "faf2d67bf587e634b655ce3cfe40dc25eda0709d",
+    "product": "SaveProbe-9db310ba9a794897a1c221f529376462",
+    "inputs": "73f15df8e68f10174f3249cd0eccafd8e70ede791a9c4d86d5cdf82ac156c567",
+    "settings": "72ad7cb1beb32c6e34ad1bec7e2e3a4123494f3f0eccabd2d99476e45660d64f",
+    "assembly": "f9c3ef96cfcdadf728af69914e7843bea5c6aca4edfc7c5319dbfa7eceeef2ea",
+    "executable": "fcca7572f3165fe3c859fda24ad31588d0e5eeab0c07bccc62a4b203415293bb",
+    "inventory": "85e34427244ad16138d5fe259a5fcd2ffe3b43a25d178d2e5fe15a5cdf3fb2f7"
+  },
+  "inputs": "438297fb1316f64ab1c9f1a689fe129aa100610fb3e1b8474e9c3d527ea3c786",
+  "pid": 48392,
+  "exit": 0,
+  "logSha256": "0ca709b74901d42b3150d3590c8404c8231504b11a0f3d3d9143868c05838685",
+  "processSha256": "a865508b1182e6179da8ae748905455df699622ca30608f0a549113f9d461f8a",
+  "profileFolder": "c2f85a7cea7f4940bfc4002420521254",
+  "commitsSha256": "438c35d16dd9ae5c6a733b0ab6329d9ff31ecc2b5a88ebb744097e7d622bd87a",
+  "endCheck": {
+    "generations": [
+      {
+        "revision": 16381,
+        "id": "7a88f5fb-da22-4796-95c4-ac289a4e0306",
+        "sha256": "74A622840A1F678E5F100D82E518BD20810617B100E165DC54719534DCD95052"
+      },
+      {
+        "revision": 16380,
+        "id": "d438d740-f20b-4817-821f-0adfe8c463a8",
+        "sha256": "7F5C453A06358F16F6FF74CE1BEC34D3F6A470C915B7C09559EBB72326C6E543"
+      },
+      {
+        "revision": 16379,
+        "id": "825bb3fc-3efe-4d34-9ddf-ff2e03969670",
+        "sha256": "6888EE53E95F548E530BE0FB4F95DD1912EB8FB2B058834A6534ED36D1BDC28F"
+      }
+    ],
+    "distinctBlobs": 66,
+    "objects": 89,
+    "unreferenced": 0,
+    "pointChecks": 1047680
+  },
+  "host": {
+    "chip": "Apple M4 Pro",
+    "macOS": "26.7.3",
+    "unity": "6000.3.31f1"
+  },
+  "over250": [
+    {
+      "revision": 2384,
+      "elapsedMs": 516387,
+      "publishMs": 515.5784,
+      "maintenance": false
+    },
+    {
+      "revision": 5101,
+      "elapsedMs": 1116385,
+      "publishMs": 589.412,
+      "maintenance": true
+    },
+    {
+      "revision": 7817,
+      "elapsedMs": 1716473,
+      "publishMs": 531.8995,
+      "maintenance": false
+    },
+    {
+      "revision": 9174,
+      "elapsedMs": 2016438,
+      "publishMs": 523.7319,
+      "maintenance": false
+    },
+    {
+      "revision": 10536,
+      "elapsedMs": 2316428,
+      "publishMs": 524.721,
+      "maintenance": false
+    },
+    {
+      "revision": 13263,
+      "elapsedMs": 2916418,
+      "publishMs": 522.0623,
+      "maintenance": false
+    },
+    {
+      "revision": 16000,
+      "elapsedMs": 3516389,
+      "publishMs": 526.8118,
+      "maintenance": false
+    }
+  ],
+  "firstAttempt": {
+    "startLocal": "2026-12-21T16:25:44+08:00",
+    "excluded": true,
+    "reason": "Clamshell sleep, 773214 ms between adjacent process measurements. Stopped after wake. No samples pooled."
+  }
+}

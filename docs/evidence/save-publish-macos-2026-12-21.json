@@ -1,0 +1,982 @@
+{
+  "date": "2026-12-21",
+  "platform": "macOS 26.7.3 / Apple M4 Pro / arm64 IL2CPP",
+  "unity": "6000.3.31f1 (52445af23368)",
+  "probeSha256": "5a4ae8c441eda9511725ec520174ab153135f030ea4c47b9cdd11685ba9683d7",
+  "measurement": "publishMs and captureMs are [P50,P95,P99] in ms. 3 warmups then 40 commits; first point changed. Each commit reopened and verified outside publishMs.",
+  "before": {
+    "kind": "acceptance",
+    "target": "macos-arm64",
+    "probe": true,
+    "revision": "19e8ec6eb3222a9130f11282fdfc94e42ef1a46e",
+    "product": "SaveProbe-741e32ca850c4ba4bb2ce93677ca14ca",
+    "inputs": "caaae0d5477c974c1fbe3e1b6c236ca6a37dd0a89dba006008214e24476fdd99",
+    "settings": "a8c22b61f53ba505b0c46620c5cf9510cc4e4272b2d03f6b56859df3b6dd100b",
+    "assembly": "d8f6f5dd52efa071aefe558f53bfec924e7ba93c73eba1d4681a5eb2d59da014",
+    "executable": "a9779f9587272b6c5e0612a52fbb7822855f472b571d761c7b87dab746b05fb4",
+    "inventory": "85e34427244ad16138d5fe259a5fcd2ffe3b43a25d178d2e5fe15a5cdf3fb2f7"
+  },
+  "after": {
+    "kind": "acceptance",
+    "target": "macos-arm64",
+    "probe": true,
+    "revision": "2df5726769b55a35fd88b9514992af7e94b1df4a",
+    "product": "SaveProbe-fa3fae06ea5e4cfc996e7c0b3cfd640f",
+    "inputs": "c73a098ecf8d61d42f8b206139856869546bcd64032d1eec7bf42acc4863521a",
+    "settings": "cf10d800124ec908e2ee14df4ca58945557c4961fa8493204e225051be92ad9f",
+    "assembly": "e2f652533bc270819526f3bfb4ff62fac25f354be59012e181c009fa814edae0",
+    "executable": "31d2ea09c73009418e4d5f10915b88818f5c0214559a04eb556f41bec6cca09c",
+    "inventory": "85e34427244ad16138d5fe259a5fcd2ffe3b43a25d178d2e5fe15a5cdf3fb2f7"
+  },
+  "macPlayer": {
+    "assemblyHashes": {
+      "ordinary": "f3d41d5fe882d5da4e35f8d5ce43f2c5b10657e3f2083bae67b43f79b5a4bcbb",
+      "acceptance": "e2f652533bc270819526f3bfb4ff62fac25f354be59012e181c009fa814edae0"
+    },
+    "modes": [
+      "reload-on",
+      "reload-off"
+    ],
+    "phases": [
+      "upgrade",
+      "restart",
+      "locked",
+      "timing"
+    ],
+    "archiveSha256": "2e5920842a79cb1e882e94f9ab66296bcd6e3a79df343420425f22d6ee1760f6"
+  },
+  "tests": {
+    "saveUnit": 130,
+    "samples": {
+      "total": 53,
+      "failed": 0,
+      "sources": {
+        "Gameplay": 1,
+        "Constructed": 36,
+        "Invalid": 16
+      },
+      "fixed": 7,
+      "pairwise": 14,
+      "valuePairs": 22,
+      "mutations": 32
+    },
+    "history": {
+      "archive": "7b36508135721eebddabe56667178f7440d21dbdaa2f3ba67028a60dca8a3068",
+      "updates": 2,
+      "kills": 3,
+      "roundtrips": 2,
+      "events": 27
+    },
+    "apfsDotnet": {
+      "before": "92da4c55-1367-4e52-8269-4d4dec97cbc1",
+      "status": "InsufficientSpace",
+      "reopened": "92da4c55-1367-4e52-8269-4d4dec97cbc1",
+      "injected": false,
+      "retry": "1d59bb6e-ea07-4af1-8067-95dc3f37f3a9"
+    }
+  },
+  "releaseReady": false,
+  "runs": [
+    {
+      "label": "baseline1",
+      "sha256": "ae0f4afa64b295f5d29110405b7bc01fd1254fe38b7dc372ceb0b440de526da6",
+      "measurements": [
+        {
+          "points": 1,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0813,
+            0.0937,
+            0.1746
+          ],
+          "publishMs": [
+            5.0829,
+            5.516,
+            5.6527
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10536195,
+          "sampledManagedPeakBytes": 3567616
+        },
+        {
+          "points": 8,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0908,
+            0.134,
+            0.139
+          ],
+          "publishMs": [
+            33.3752,
+            34.6266,
+            36.5916
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10696635,
+          "sampledManagedPeakBytes": 9404416
+        },
+        {
+          "points": 32,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.1173,
+            0.1574,
+            0.2852
+          ],
+          "publishMs": [
+            129.4313,
+            133.0921,
+            159.3083
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11251115,
+          "sampledManagedPeakBytes": 30998528
+        },
+        {
+          "points": 64,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0293,
+            0.2417,
+            0.25
+          ],
+          "publishMs": [
+            256.7163,
+            265.2265,
+            286.3396
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11990955,
+          "sampledManagedPeakBytes": 75468800
+        }
+      ],
+      "oneMiB": [
+        {
+          "mode": "full",
+          "samples": 200,
+          "captureMs": [
+            0.2768,
+            0.3459,
+            0.3947
+          ],
+          "endToEndMs": [
+            17.7985,
+            43.5091,
+            46.2311
+          ],
+          "applyMs": [
+            0.2438,
+            0.3363,
+            0.4298
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 210175312,
+          "sampledManagedPeakBytes": 6729728,
+          "withinObservationTargets": true
+        },
+        {
+          "mode": "incremental",
+          "samples": 200,
+          "captureMs": [
+            0.0552,
+            0.067,
+            0.0737
+          ],
+          "endToEndMs": [
+            17.4553,
+            33.2705,
+            35.6717
+          ],
+          "applyMs": [
+            0.2259,
+            0.2977,
+            0.3506
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 21430912,
+          "sampledManagedPeakBytes": 4956160,
+          "withinObservationTargets": true
+        }
+      ]
+    },
+    {
+      "label": "after1",
+      "sha256": "9f6897721308216acaf6949acbc098da899d6a6e996b8984d95c35a836bee218",
+      "measurements": [
+        {
+          "points": 1,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0855,
+            0.1433,
+            0.161
+          ],
+          "publishMs": [
+            5.4682,
+            5.8391,
+            5.9642
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10536195,
+          "sampledManagedPeakBytes": 3538944
+        },
+        {
+          "points": 8,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.1159,
+            0.1778,
+            0.1903
+          ],
+          "publishMs": [
+            20.9816,
+            21.8406,
+            22.4732
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10696635,
+          "sampledManagedPeakBytes": 9461760
+        },
+        {
+          "points": 32,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0584,
+            0.2159,
+            0.2915
+          ],
+          "publishMs": [
+            73.2531,
+            75.3302,
+            76.8691
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11251115,
+          "sampledManagedPeakBytes": 30322688
+        },
+        {
+          "points": 64,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0293,
+            0.0548,
+            0.2177
+          ],
+          "publishMs": [
+            141.3982,
+            144.7901,
+            146.0202
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11990955,
+          "sampledManagedPeakBytes": 58867712
+        }
+      ],
+      "oneMiB": [
+        {
+          "mode": "full",
+          "samples": 200,
+          "captureMs": [
+            0.2975,
+            0.3483,
+            0.3861
+          ],
+          "endToEndMs": [
+            17.587,
+            43.3321,
+            44.7558
+          ],
+          "applyMs": [
+            0.2112,
+            0.3043,
+            0.3281
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 210175312,
+          "sampledManagedPeakBytes": 6520832,
+          "withinObservationTargets": true
+        },
+        {
+          "mode": "incremental",
+          "samples": 200,
+          "captureMs": [
+            0.0589,
+            0.0713,
+            0.0769
+          ],
+          "endToEndMs": [
+            11.4173,
+            27.9241,
+            28.588
+          ],
+          "applyMs": [
+            0.2124,
+            0.3036,
+            0.3225
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 21430912,
+          "sampledManagedPeakBytes": 5165056,
+          "withinObservationTargets": true
+        }
+      ]
+    },
+    {
+      "label": "baseline2",
+      "sha256": "5380d719613de4733363f589ea4ae5f16b5ceb52b9ab26b30b67b80e7f010e22",
+      "measurements": [
+        {
+          "points": 1,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.09,
+            0.1557,
+            0.1843
+          ],
+          "publishMs": [
+            5.5224,
+            5.8502,
+            6.2305
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10536195,
+          "sampledManagedPeakBytes": 3588096
+        },
+        {
+          "points": 8,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.1078,
+            0.1678,
+            0.171
+          ],
+          "publishMs": [
+            34.409,
+            35.3245,
+            35.4418
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10696635,
+          "sampledManagedPeakBytes": 11505664
+        },
+        {
+          "points": 32,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.1361,
+            0.1991,
+            0.2122
+          ],
+          "publishMs": [
+            133.0991,
+            135.0082,
+            135.7063
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11251115,
+          "sampledManagedPeakBytes": 38453248
+        },
+        {
+          "points": 64,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0283,
+            0.2058,
+            0.3251
+          ],
+          "publishMs": [
+            260.2237,
+            266.4844,
+            285.0695
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11990955,
+          "sampledManagedPeakBytes": 74301440
+        }
+      ],
+      "oneMiB": [
+        {
+          "mode": "full",
+          "samples": 200,
+          "captureMs": [
+            0.3005,
+            0.3661,
+            0.4385
+          ],
+          "endToEndMs": [
+            17.7576,
+            42.8755,
+            44.5425
+          ],
+          "applyMs": [
+            0.2621,
+            0.3261,
+            0.3549
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 210175312,
+          "sampledManagedPeakBytes": 6709248,
+          "withinObservationTargets": true
+        },
+        {
+          "mode": "incremental",
+          "samples": 200,
+          "captureMs": [
+            0.0646,
+            0.0749,
+            0.085
+          ],
+          "endToEndMs": [
+            18.6066,
+            36.1288,
+            38.4036
+          ],
+          "applyMs": [
+            0.2407,
+            0.3559,
+            0.4289
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 21430912,
+          "sampledManagedPeakBytes": 4493312,
+          "withinObservationTargets": true
+        }
+      ]
+    },
+    {
+      "label": "after2",
+      "sha256": "a2148bcbc4e6236380fafb392c80389c5cfdbfa992c5ee1148affd7e7e6ab09d",
+      "measurements": [
+        {
+          "points": 1,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0839,
+            0.1274,
+            0.1441
+          ],
+          "publishMs": [
+            5.082,
+            5.562,
+            5.7612
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10536195,
+          "sampledManagedPeakBytes": 3444736
+        },
+        {
+          "points": 8,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.1434,
+            0.2086,
+            0.243
+          ],
+          "publishMs": [
+            20.84,
+            22.3069,
+            28.8091
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10696635,
+          "sampledManagedPeakBytes": 9461760
+        },
+        {
+          "points": 32,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.1218,
+            0.2129,
+            0.258
+          ],
+          "publishMs": [
+            72.9916,
+            75.8775,
+            76.856
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11251115,
+          "sampledManagedPeakBytes": 39272448
+        },
+        {
+          "points": 64,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0258,
+            0.044,
+            0.2637
+          ],
+          "publishMs": [
+            140.4467,
+            143.4195,
+            152.969
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11990955,
+          "sampledManagedPeakBytes": 59162624
+        }
+      ],
+      "oneMiB": [
+        {
+          "mode": "full",
+          "samples": 200,
+          "captureMs": [
+            0.3055,
+            0.37,
+            0.4098
+          ],
+          "endToEndMs": [
+            17.5043,
+            42.8227,
+            46.4635
+          ],
+          "applyMs": [
+            0.2201,
+            0.3152,
+            0.3607
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 210175312,
+          "sampledManagedPeakBytes": 6725632,
+          "withinObservationTargets": true
+        },
+        {
+          "mode": "incremental",
+          "samples": 200,
+          "captureMs": [
+            0.0573,
+            0.069,
+            0.0736
+          ],
+          "endToEndMs": [
+            11.2286,
+            27.941,
+            28.7287
+          ],
+          "applyMs": [
+            0.2158,
+            0.3073,
+            0.3412
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 21430912,
+          "sampledManagedPeakBytes": 4947968,
+          "withinObservationTargets": true
+        }
+      ]
+    },
+    {
+      "label": "baseline3",
+      "sha256": "e610718d92b33f55f68c6c08e950d51132d368640290a4eb139df18cd906486e",
+      "measurements": [
+        {
+          "points": 1,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0847,
+            0.1421,
+            0.1442
+          ],
+          "publishMs": [
+            5.2957,
+            5.8981,
+            6.1178
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10536195,
+          "sampledManagedPeakBytes": 3579904
+        },
+        {
+          "points": 8,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.099,
+            0.1534,
+            0.1848
+          ],
+          "publishMs": [
+            33.6034,
+            34.5911,
+            34.9492
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10696635,
+          "sampledManagedPeakBytes": 9674752
+        },
+        {
+          "points": 32,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.13,
+            0.1991,
+            0.2099
+          ],
+          "publishMs": [
+            132.2116,
+            134.9285,
+            135.4961
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11251115,
+          "sampledManagedPeakBytes": 39034880
+        },
+        {
+          "points": 64,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0277,
+            0.1809,
+            0.2333
+          ],
+          "publishMs": [
+            259.2603,
+            263.1511,
+            263.8901
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11990955,
+          "sampledManagedPeakBytes": 75169792
+        }
+      ],
+      "oneMiB": [
+        {
+          "mode": "full",
+          "samples": 200,
+          "captureMs": [
+            0.2848,
+            0.3526,
+            0.3741
+          ],
+          "endToEndMs": [
+            17.745,
+            42.9065,
+            45.1365
+          ],
+          "applyMs": [
+            0.2424,
+            0.3322,
+            0.3742
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 210175312,
+          "sampledManagedPeakBytes": 6701056,
+          "withinObservationTargets": true
+        },
+        {
+          "mode": "incremental",
+          "samples": 200,
+          "captureMs": [
+            0.0594,
+            0.0705,
+            0.0816
+          ],
+          "endToEndMs": [
+            17.9017,
+            33.9524,
+            35.5266
+          ],
+          "applyMs": [
+            0.2142,
+            0.3028,
+            0.3701
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 21430912,
+          "sampledManagedPeakBytes": 4595712,
+          "withinObservationTargets": true
+        }
+      ]
+    },
+    {
+      "label": "after3",
+      "sha256": "7fa9143a3092c890f28b054150ff573e244934cf62345defb05af5377bb04c08",
+      "measurements": [
+        {
+          "points": 1,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.083,
+            0.137,
+            0.1562
+          ],
+          "publishMs": [
+            5.171,
+            5.5909,
+            5.7037
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10536195,
+          "sampledManagedPeakBytes": 3547136
+        },
+        {
+          "points": 8,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.1217,
+            0.1594,
+            0.1752
+          ],
+          "publishMs": [
+            20.902,
+            21.8055,
+            27.205
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 10696635,
+          "sampledManagedPeakBytes": 9461760
+        },
+        {
+          "points": 32,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.1174,
+            0.1989,
+            0.1999
+          ],
+          "publishMs": [
+            72.9528,
+            74.0014,
+            74.9123
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11251115,
+          "sampledManagedPeakBytes": 30339072
+        },
+        {
+          "points": 64,
+          "samples": 40,
+          "bytesPerPoint": 262144,
+          "captureMs": [
+            0.0261,
+            0.0413,
+            0.0679
+          ],
+          "publishMs": [
+            140.5149,
+            143.3229,
+            144.4789
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 11990955,
+          "sampledManagedPeakBytes": 59060224
+        }
+      ],
+      "oneMiB": [
+        {
+          "mode": "full",
+          "samples": 200,
+          "captureMs": [
+            0.2962,
+            0.3721,
+            0.4336
+          ],
+          "endToEndMs": [
+            17.5583,
+            42.4732,
+            44.7863
+          ],
+          "applyMs": [
+            0.225,
+            0.3541,
+            0.4041
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 210175312,
+          "sampledManagedPeakBytes": 6610944,
+          "withinObservationTargets": true
+        },
+        {
+          "mode": "incremental",
+          "samples": 200,
+          "captureMs": [
+            0.0542,
+            0.0686,
+            0.0723
+          ],
+          "endToEndMs": [
+            11.3089,
+            27.7578,
+            28.8146
+          ],
+          "applyMs": [
+            0.2561,
+            0.3183,
+            0.359
+          ],
+          "captureAllocationBytes": null,
+          "queueDepth": 1,
+          "writeBytes": 21430912,
+          "sampledManagedPeakBytes": 5050368,
+          "withinObservationTargets": true
+        }
+      ]
+    }
+  ],
+  "medianOfP95Ms": {
+    "points": [
+      1,
+      8,
+      32,
+      64
+    ],
+    "before": [
+      5.8502,
+      34.6266,
+      134.9285,
+      265.2265
+    ],
+    "after": [
+      5.5909,
+      21.8406,
+      75.3302,
+      143.4195
+    ],
+    "improvementAt64Percent": 45.93
+  },
+  "instrumented": {
+    "blocks": 321,
+    "warmup": 3,
+    "samples": 40,
+    "stageMs": {
+      "precheck": {
+        "p50": 1.8275,
+        "p95": 2.2164
+      },
+      "parentVerification": {
+        "p50": 65.0693,
+        "p95": 67.1068
+      },
+      "estimate": {
+        "p50": 5.0719,
+        "p95": 5.3737
+      },
+      "spaceAndBackup": {
+        "p50": 0.0498,
+        "p95": 0.0595
+      },
+      "encodingExcludingWrites": {
+        "p50": 54.3052,
+        "p95": 56.0152
+      },
+      "writeObject": {
+        "p50": 65.1499,
+        "p95": 73.4826
+      },
+      "manifestAndFinalValidation": {
+        "p50": 65.1979,
+        "p95": 70.1229
+      },
+      "publishHeads": {
+        "p50": 1.4344,
+        "p95": 14.1904
+      },
+      "total": {
+        "p50": 259.2791,
+        "p95": 277.5907
+      }
+    },
+    "csvSha256": "a32882d2cceb149426117cb68c71f9504dc3e66a9455000e789d16d40a49b40a"
+  },
+  "instrumented-new": {
+    "blocks": 321,
+    "warmup": 3,
+    "samples": 40,
+    "stageMs": {
+      "precheck": {
+        "p50": 1.8504,
+        "p95": 2.2737
+      },
+      "parentVerification": {
+        "p50": 73.0433,
+        "p95": 75.3675
+      },
+      "estimate": {
+        "p50": 0.0193,
+        "p95": 0.0234
+      },
+      "spaceAndBackup": {
+        "p50": 0.0479,
+        "p95": 0.07
+      },
+      "encodingExcludingWrites": {
+        "p50": 1.0528,
+        "p95": 1.233
+      },
+      "writeObject": {
+        "p50": 1.202,
+        "p95": 1.3499
+      },
+      "manifestAndFinalValidation": {
+        "p50": 67.0719,
+        "p95": 68.6636
+      },
+      "publishHeads": {
+        "p50": 1.4593,
+        "p95": 1.5679
+      },
+      "total": {
+        "p50": 145.6204,
+        "p95": 150.5923
+      }
+    },
+    "csvSha256": "995a91f14a74b201e4fabfc795d747fa567c4c60dd7a7c84167d60a3c7e80c3a"
+  }
+}

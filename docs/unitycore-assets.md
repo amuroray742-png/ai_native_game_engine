@@ -8,7 +8,7 @@
 
 PhysicsSandbox 的 Android 联机客户端使用 Android 目标构建的资源目录。运行时按照 APK 内的 StreamingAssets 路径读取同一份目录和资源包，校验尺寸及 CRC。桌面仍从普通文件加载。构建命令见[Android 球赛](../examples/unity/PhysicsSandbox/README.md#android-球赛)。
 
-`com.ainative.unitycore.assets` 是依赖 UnityCore 的 Unity 应用资源包，版本 0.1.0，Unity 6000.3.23f1。Windows x64 保留原有资源目录兼容性，GridGame 在 macOS 上使用独立的 `StandaloneOSX` 资源目录。资源构建、Player 打包和运行时加载都核对目标平台，详见 [Mac 复验](../examples/unity/GridGame/README.md#在-mac-上打包和测试)。沿用 UniTask，使用 Unity 官方 SBP 2.6.2 为默认构建后端，保留原生后端；不引入 Addressables 或 YooAsset。具体使用见[包文档](../packages/com.ainative.unitycore.assets/README.md)。
+`com.ainative.unitycore.assets` 是依赖 UnityCore 的 Unity 应用资源包，版本 0.1.0，Unity 6000.3.31f1。Windows x64 保留原有资源目录兼容性，GridGame 在 macOS 上使用独立的 `StandaloneOSX` 资源目录。资源构建、Player 打包和运行时加载都核对目标平台，详见 [Mac 复验](../examples/unity/GridGame/README.md#在-mac-上打包和测试)。沿用 UniTask，使用 Unity 官方 SBP 2.6.2 为默认构建后端，保留原生后端；不引入 Addressables 或 YooAsset。具体使用见[包文档](../packages/com.ainative.unitycore.assets/README.md)。
 
 资源包不依赖模拟内核、Hosting、Jolt 或 Example，不持有权威游戏状态。资源异步操作、实例与场景的生命周期独立于 PlayHost 的模拟 Tick。目标是本地资源、自动共享依赖、可追踪所有权和真实 Player 闭环；远端更新、加密、跨平台及完整场景切换系统不在本轮。
 
@@ -28,7 +28,7 @@ PhysicsSandbox 的 Android 联机客户端使用 Android 目标构建的资源�
 
 每轮模块持有固定目录及独立运行状态。每个消费者持有独立句柄，共享底层请求。资源、在途操作、实例、场景和池内对象共同持有 Bundle 依赖；先释放依赖使用者，后释放其依赖。不使用 Unload(false)、全局卸载或隐式缓存。
 
-作用域等待已取消但不能中断的底层请求收尾。句柄释放立即解除所有者登记；Unity 实例在实际销毁后才释放资源。未激活对象通过额外销毁观察补足 Unity 不发送 OnDestroy 的情况。池按实际销毁移除活跃/闲置对象，租约绑定一次借用身份，回调与激活后重新检查有效性。
+作用域等待已取消但不能中断的底层请求收尾。句柄释放立即解除所有者登记。Unity 实例在实际销毁后才释放资源。未激活对象通过额外销毁观察补足 Unity 不发送 OnDestroy 的情况。池按实际销毁移除活跃或闲置对象，租约绑定一次借用身份。每个 `OnRent` 返回后和激活后均检查池、取消令牌和实例。`OnReturn` 期间关闭池或销毁实例会停止后续组件回调，失效实例仍须释放。见[租用与归还反例](architecture-batch-03.md#关闭中的回调)。
 
 场景句柄从 sceneLoaded 获取实际身份，拒绝已加载或在途的同路径请求；外部卸载同步释放登记。不得在受管加载期间另外用 SceneManager 并发加载同一路径。取消已发起的加载时，调用者取消等待，内部接收迟到场景并卸载。
 
@@ -61,7 +61,7 @@ Player 验证 A/B 的材质与贴图对象身份、释放 A 后 B 的依赖存�
 python scripts/verify_unity_assets.py TestResults/assets-verification-new --players
 ```
 
-需要 Unity CLI、Unity 6000.3.23f1、Windows IL2CPP 模块和兼容 Visual C++ 工具链。脚本会保留隔离工程、构建与失败现场；不会覆盖已有产物。示例启动步骤见 [AssetsDemo](../examples/unity/AssetsDemo/README.md)。
+需要 Unity CLI、Unity 6000.3.31f1、Windows IL2CPP 模块和兼容 Visual C++ 工具链。脚本会保留隔离工程、构建与失败现场；不会覆盖已有产物。示例启动步骤见 [AssetsDemo](../examples/unity/AssetsDemo/README.md)。
 
 证据：[机器摘要](evidence/unitycore-assets/summary.json)、[源码指纹](evidence/unitycore-assets/sources.json)、[Player 文件指纹](evidence/unitycore-assets/player-files.json)、[原始证据包](evidence/unitycore-assets/assets-evidence.zip)、[Mono 截图](evidence/unitycore-assets/Mono-smoke.png)、[IL2CPP 截图](evidence/unitycore-assets/Il2Cpp-smoke.png)。证据包包含原始 BuildReport、产物与归属表、负例报告、四份 NUnit XML、日志、构建设置及复现脚本。Player 可执行文件保留在本机 `TestResults/assets-final-20261109-r3/workspace/TestResults/assets-players`，不将大体积二进制纳入源码仓库。
 

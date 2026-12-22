@@ -28,8 +28,16 @@ namespace AiNative.Unity.Input
         public Func<InputControl, bool>? IsUiSubmit { get; set; }
         internal bool Focused { get; private set; } = true;
         private double _time;
-        // Editor 退出 Play 时可能先重置计时器，再触发 OnDisable。
-        public double Now => _time = Math.Max(_time, Time.realtimeSinceStartupAsDouble);
+        /// <summary>最近一次采样的设备时间（秒），首次采样前为零。读取不会访问引擎时钟。</summary>
+        public double Now => _time;
+
+        /// <summary>显式采样。退出 Play 时引擎时钟可能先重置，迟到的取消操作仍沿用本会话的单调时间。</summary>
+        public double SampleTime()
+        {
+            _time = Math.Max(_time, Time.realtimeSinceStartupAsDouble);
+            return _time;
+        }
+
         public static string ControlPath(BindingDefinition binding) => DeviceRoute.Path(binding);
         public string ExportActions() => _map.ToJson();
 
@@ -79,14 +87,16 @@ namespace AiNative.Unity.Input
         }
 
         public InputBinding Source(InputActionKey key, InputSource source) => _sources[(key, source)];
-        public bool Button(string control, bool held) =>
-            !_disposed && _virtual.TryGetValue(control, out var pair) && pair.Binding.Set(held, Now);
+        public bool Button(string control, bool held)
+        {
+            return !_disposed && _virtual.TryGetValue(control, out var pair) && pair.Binding.Set(held, SampleTime());
+        }
 
         public bool Stick(string control, Vector2 value)
         {
             if (_disposed || !_virtual.TryGetValue(control, out var pair)) { return false; }
             return pair.Binding.Poll(value.magnitude <= pair.Tuning.DeadZone ? Vec.Zero :
-                new Vec(value.x, value.y) * pair.Tuning.Sensitivity, Now);
+                new Vec(value.x, value.y) * pair.Tuning.Sensitivity, SampleTime());
         }
 
         private void OnGesture(GestureSample gesture)
@@ -106,7 +116,7 @@ namespace AiNative.Unity.Input
             {
                 // 进入文本框统一撤销所有键盘绑定。焦点期间不按键名生成取消记录。
                 foreach (DeviceRoute route in _routes) { route.SuspendKeyboard(); }
-                Player.History?.Add(new InputRecord { Stage = InputStage.Redacted, Time = Now });
+                Player.History?.Add(new InputRecord { Stage = InputStage.Redacted, Time = SampleTime() });
             }
             _typing = focused;
             return focused;
@@ -115,7 +125,7 @@ namespace AiNative.Unity.Input
         public InputFrame Sample()
         {
             TextFocused();
-            Pointers.Advance(Now);
+            Pointers.Advance(SampleTime());
             return Player.Sample(Now);
         }
 
@@ -178,14 +188,14 @@ namespace AiNative.Unity.Input
             if (changed.Count > 0)
             {
                 foreach (PointerRoute route in _points) { route.Reset(); }
-                Pointers.CancelAll(Now);
+                Pointers.CancelAll(SampleTime());
             }
         }
 
         public void Interrupt(string reason)
         {
             foreach (PointerRoute route in _points) { route.Reset(); }
-            Pointers.CancelAll(Now);
+            Pointers.CancelAll(SampleTime());
             Player.Interrupt(reason);
         }
 

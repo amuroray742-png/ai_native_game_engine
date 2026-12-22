@@ -21,14 +21,21 @@ namespace AiNative.Examples.PhysicsPlay
 
     public sealed class SandboxApplication : MonoBehaviour
     {
+#if AINATIVE_ACCEPTANCE
+        private const string PreferenceId = "PhysicsSandbox.Acceptance";
+        private const string SaveDirectory = "physics-sandbox-acceptance";
+#else
+        private const string PreferenceId = "PhysicsSandbox";
+        private const string SaveDirectory = "physics-sandbox";
+#endif
         internal readonly AiNative.UnityCore.Save.SaveService Saves = new AiNative.UnityCore.Save.SaveService(StoreName());
 
         internal static string StoreName()
         {
-#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
+#if UNITY_EDITOR
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-runTests") >= 0) { return "physics-sandbox-tests"; }
 #endif
-            return "physics-sandbox";
+            return SaveDirectory;
         }
 
         internal Task<AiNative.Save.SaveStatus> RetryOpenAsync() =>
@@ -79,13 +86,13 @@ namespace AiNative.Examples.PhysicsPlay
         private void Initialize()
         {
             var input = gameObject.AddComponent<EventSystem>();
-            Controls = new GameInput(input, GameActions.All, "PhysicsSandbox");
+            Controls = new GameInput(input, GameActions.All, PreferenceId);
             // The 492-unit lobby needs the full reference height even in an ultrawide Game view.
             _ui = new UIModule(new UIOptions(closedCacheCapacity: 0, referenceResolution: new Vector2(1000, 510),
                 matchWidthOrHeight: 1f), input);
             _ui.Register(new UIWindowDefinition<SandboxFrontView>("Assets/Presentation/SandboxFrontView", UIRole.Page,
                 (view, _) => new SandboxFrontPresenter(view, _owner!, this)));
-            Language = new GameLanguage("PhysicsSandbox");
+            Language = new GameLanguage(PreferenceId);
             var network = NetworkModule.TcpOnly(MultiplayerCodec.MaximumBytes);
             Messages = network;
             var core = AppCore.Inst;

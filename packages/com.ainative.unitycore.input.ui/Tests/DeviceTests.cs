@@ -41,6 +41,20 @@ namespace InputAcceptance
 
         private DeviceInput Create() => new(new InputProfiles(Defaults()).Effective, new InputActionKey[] { _jump, _move, _point });
 
+        [UnityTest]
+        public IEnumerator ReadingLastDeviceTimeDoesNotResample()
+        {
+            using var devices = Create();
+            devices.Sample();
+            double time = devices.Now;
+            yield return null;
+            Assert.AreEqual(time, devices.Now, "Reading the last timestamp must not sample the engine.");
+            devices.Sample();
+            Assert.Greater(devices.Now, time);
+            devices.Interrupt("Exit");
+            Assert.GreaterOrEqual(devices.Now, time);
+        }
+
         [Test]
         public void TrialRetunesAnalogAndVirtualSticksAndReverts()
         {
@@ -193,6 +207,32 @@ namespace InputAcceptance
             InputSystem.RemoveDevice(pad);
             Assert.That(input.Sample().Read(_move).X, Is.Zero);
             Assert.That(input.ExportActions(), Does.Contain("jump.key"));
+        }
+
+        [Test]
+        public void PointerCallbackCanAdvanceDeviceTimeBeforeThePointerIsEnqueued()
+        {
+            Touchscreen screen = InputSystem.AddDevice<Touchscreen>();
+            using var input = Create();
+            input.Pointers.Pointer += _ => input.Stick("MoveStick", Vector2.up);
+            BeginTouch(1, new Vector2(30, 40), screen: screen);
+            InputFrame frame = input.Sample();
+            Assert.AreEqual(1, frame.Read(_move).Y);
+            Assert.AreEqual(1, frame.Read(_point)?.Id);
+        }
+
+        [Test]
+        public void LateExitCannotMoveTheDeviceClockBackwards()
+        {
+            using var input = Create();
+            double previous = input.SampleTime() + 60;
+            // 模拟 Play 退出重置时钟前的末次采样，无需修改全局引擎时间。
+            var time = typeof(DeviceInput).GetField("_time",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            time.SetValue(input, previous);
+            input.Interrupt("Exit");
+            Assert.AreEqual(previous, input.Now);
+            Assert.AreEqual(previous, input.SampleTime());
         }
 
         [Test]

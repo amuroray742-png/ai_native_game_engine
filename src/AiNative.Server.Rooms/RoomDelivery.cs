@@ -27,7 +27,7 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
     private readonly Dictionary<Guid, Recipient> _recipients = new(2);
 
     private Task _publishing = Task.CompletedTask;
-    private readonly Dictionary<Guid, Task> _scheduledReplies = new();
+    private readonly Dictionary<Guid, Task> _pendingReplies = new();
     private ChannelWriter<bool>? _frames;
 
     internal void StartPublishing(Channel<bool> frames)
@@ -109,36 +109,41 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
 
     internal async Task DispatchAsync(ServerMessage message, Guid player, ConnectionRoute connection, CancellationToken token)
     {
-        if (message.Envelope.RelayCommand is { ScheduledInput: true })
+        if (message.Envelope.RelayCommand is { } command && (command.ScheduledInput || room is HostedRoom))
         {
             RoomInput input;
             try
-            { input = readCommand(message); }
-            catch (ProtocolException) { WorkerWire.SendError(send, message, route, connection, "InvalidMessage"); return; }
-            if (!input.SupportsScheduledInput)
-            { WorkerWire.SendError(send, message, route, connection, "InvalidMessage"); return; }
+            {
+                input = readCommand(message);
+            }
+            catch (ProtocolException)
+            {
+                WorkerWire.SendError(send, message, route, connection, "InvalidMessage");
+                return;
+            }
+            if (command.ScheduledInput && !input.SupportsScheduledInput)
+            {
+                WorkerWire.SendError(send, message, route, connection, "InvalidMessage");
+                return;
+            }
+
+            // 入队和登记在同一临界区。关闭先等待这些回复，但等待结算时须允许另一席投递。
+            Task delivery;
             await _order.WaitAsync(token);
             try
             {
-                // 先向房间的 FIFO 投递，再释放链路接收队列。只有最终回复需要另行等待。
-                Task previous = _scheduledReplies.GetValueOrDefault(player, Task.CompletedTask);
-                _scheduledReplies[player] = DeliverScheduledAsync(previous, room.SubmitAsync(input), message, input);
+                Task previous = _pendingReplies.GetValueOrDefault(player, Task.CompletedTask);
+                delivery = DeliverPendingAsync(previous, room.SubmitAsync(input), message, input);
+                _pendingReplies[player] = delivery;
             }
-            finally { _order.Release(); }
-            return;
-        }
-        // 固定步房间必须先接纳双方的输入，再各自等待下一步结算。
-        if (room is HostedRoom && message.Envelope.RelayCommand != null)
-        {
-            RoomInput input;
-            try
-            { input = readCommand(message); }
-            catch (ProtocolException) { WorkerWire.SendError(send, message, route, connection, "InvalidMessage"); return; }
-            var reply = await room.SubmitAsync(input);
-            await _order.WaitAsync(token);
-            try
-            { await DeliverResultAsync(message, input, reply); }
-            finally { _order.Release(); }
+            finally
+            {
+                _order.Release();
+            }
+            if (!command.ScheduledInput)
+            {
+                await delivery;
+            }
             return;
         }
         await _order.WaitAsync(token);
@@ -282,7 +287,7 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
         { await DropIfCurrentAsync(recipient.Player, recipient.Connection); }
     }
 
-    private async Task DeliverScheduledAsync(Task previous, Task<RoomCommandReply> settlement, ServerMessage message, RoomInput input)
+    private async Task DeliverPendingAsync(Task previous, Task<RoomCommandReply> settlement, ServerMessage message, RoomInput input)
     {
         try
         {
@@ -425,7 +430,7 @@ internal sealed class RoomDelivery(RoomRoute route, WorkerRoom room, SendWorkerM
         await _order.WaitAsync();
         Task replies;
         try
-        { replies = Task.WhenAll(_scheduledReplies.Values); }
+        { replies = Task.WhenAll(_pendingReplies.Values); }
         finally { _order.Release(); }
         await replies;
         await _order.WaitAsync();

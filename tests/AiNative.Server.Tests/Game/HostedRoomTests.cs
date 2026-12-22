@@ -19,7 +19,7 @@ using Xunit;
 
 namespace AiNative.Server.Tests.Game;
 
-public sealed class HostedRoomTests
+public sealed partial class HostedRoomTests
 {
     private readonly GridRoomFixture _fixture = new();
 
@@ -364,18 +364,19 @@ public sealed class HostedRoomTests
     private RoomDirectory Directory(HostedRoom room) => new(_fixture.Route.ControlEpoch, _fixture.Route.WorkerId,
         _fixture.Route.WorkerBootId, "cards", "1", new string('a', 64), 1, _ => room);
 
-    private RoomDelivery Delivery(HostedRoom room, RoomDirectory directory, Action<Guid, ClientEnvelope> receive)
+    private RoomDelivery Delivery(HostedRoom room, RoomDirectory directory, Action<Guid, ClientEnvelope> receive,
+        Func<ClientEnvelope, bool>? accepted = null)
     {
         bool Send(ServerPeer peer, Guid operation, ServerEnvelope envelope)
         {
             var body = envelope.RoomEnvelope;
             Assert.True(MultiplayerCodec.TryDecode(body.Message.Memory, MessageDirection.ServerToClient, out var message, out _));
             receive(ServerUuid.Read(body.Connection.ConnectionId), message!);
-            return true;
+            return accepted?.Invoke(message!) ?? true;
         }
         var lobby = new ServerPeer("lobby", Guid.NewGuid(), ServerRole.Lobby);
         return new RoomDelivery(_fixture.Route, room, Send, directory, new DepartureOutbox(lobby, Send),
-            _ => throw new InvalidOperationException());
+            message => RoomInput.FromPayload(message, message.Envelope.RelayCommand.Command));
     }
 
     private async Task JoinDelivery(HostedRoom room, RoomDelivery delivery)
@@ -497,7 +498,7 @@ public sealed class HostedRoomTests
             return Submitted;
         }
         public long Submit(JsonElement input) => throw new InvalidOperationException("必须提供房间认证的席位");
-        public JsonElement Advance()
+        public virtual JsonElement Advance()
         {
             Tick++;
             foreach (var input in _pending)

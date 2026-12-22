@@ -1,3 +1,4 @@
+#if UNITY_EDITOR || AINATIVE_ACCEPTANCE
 using System;
 using System.IO;
 using System.Linq;
@@ -97,3 +98,4 @@ public static class ShaderProbeVerification
         finally { RenderTexture.active = previous; }
     }
 }
+#endif

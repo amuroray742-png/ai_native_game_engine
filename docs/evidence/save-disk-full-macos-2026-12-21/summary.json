@@ -1,0 +1,114 @@
+{
+  "level": "Release",
+  "replayOnly": false,
+  "commit": "af37ef2f28e2c7e6e260a4a518551be9b7d19ae9",
+  "host": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+  "seed": 42,
+  "skipped": [
+    "Strong durability and controlled power loss are outside this normal-save claim",
+    "Not targeted: windows-x64",
+    "Not targeted: linux-x64",
+    "Not targeted: android",
+    "Not targeted: ios"
+  ],
+  "unverified": [
+    "Windows Editor and Windows IL2CPP baseline require --player-project",
+    "macos-arm64/suspend",
+    "macos-arm64/terminate"
+  ],
+  "failures": [],
+  "releaseReady": false,
+  "result": "incomplete",
+  "inputs": "84a8b2ec919f127f5d950b5ddad174c0ff1bf482f1fca35d3cccc56030ea526e",
+  "targets": [
+    "macos-arm64"
+  ],
+  "durability": "normal",
+  "deviceEvidence": {
+    "macos-arm64": {
+      "disk-full": {
+        "target": "macos-arm64",
+        "check": "disk-full",
+        "revision": "af37ef2f28e2c7e6e260a4a518551be9b7d19ae9",
+        "assembly": "ac913b3956397967cb8cafcc14d24701e8c9a09047ea3ed9d9b1f0253b7f9646",
+        "device": "Apple M4 Pro macOS 26.7.3",
+        "logSha256": "ad979ab2b2900ac3687136b2beacf08d17c7fd0b4f7d7c49e306e93154ba80f1",
+        "observed": {
+          "injected": false,
+          "status": "InsufficientSpace",
+          "before": "ad2555d7-1ca1-4f92-8136-af4c8da36c39",
+          "reopened": "ad2555d7-1ca1-4f92-8136-af4c8da36c39",
+          "retry": "92138d78-dc80-4701-be0b-842f6f78ba1b"
+        },
+        "recordSha256": "dd539e3ab4c3b484deace6d4ed3e69e4b2ec5fbe7b548d505e9412de531ae385"
+      },
+      "player": {
+        "target": "macos-arm64",
+        "check": "player",
+        "revision": "af37ef2f28e2c7e6e260a4a518551be9b7d19ae9",
+        "assembly": "ac913b3956397967cb8cafcc14d24701e8c9a09047ea3ed9d9b1f0253b7f9646",
+        "device": "Apple M4 Pro macOS 26.7.3",
+        "logSha256": "cb42c49e6302fa3c012a77b985c749cf766585f8d0ad77221f375e37c0c84d4d",
+        "observed": {
+          "ordinaryStarted": true,
+          "toolsPresent": false,
+          "probePresent": false,
+          "restart": {
+            "a": 8,
+            "b": 12,
+            "best": 12,
+            "continue": "story/a"
+          }
+        },
+        "recordSha256": "7c4cb5ee4247d8063d6830a311c9fe4d5e9095408b37d90f3af89b09596f1646"
+      }
+    }
+  },
+  "testResults": {
+    "editor": 5,
+    "unit": 133,
+    "samples": {
+      "total": 53,
+      "failed": 0,
+      "sources": {
+        "Gameplay": 1,
+        "Constructed": 36,
+        "Invalid": 16
+      },
+      "fixed": 7,
+      "pairwise": 14,
+      "valuePairs": 22,
+      "mutations": 32
+    },
+    "history": {
+      "archive": "7b36508135721eebddabe56667178f7440d21dbdaa2f3ba67028a60dca8a3068",
+      "updates": 2,
+      "kills": 3,
+      "roundtrips": 2,
+      "events": 27
+    }
+  },
+  "exitCode": 2,
+  "reportSha256": "a65f6bae452a87b1cd8fe43721d657f2e2b0e15bc9519f1ba97909e5a1010ad5",
+  "unity": "6000.3.31f1 (52445af23368)",
+  "backend": "IL2CPP",
+  "finalPayloads": {
+    "points/story/a/points": "7",
+    "points/story/b/points": "12",
+    "shared/best": "12",
+    "@continue": "points/story/b/"
+  },
+  "deltaSha256": "186b10238567c15263d384a199356ba9ab7a7005e36039041ef8fe866b42f329",
+  "restartRetry": {
+    "exitCode": 2,
+    "reportSha256": "cd70e354d5a2b66a57fc88c1b46f8311b4218d61a21e5d382734f022cd71e754",
+    "recordSha256": "2937937ed82d57d61f57ea8bf21731439821829f82b550ee3cb9cd47bc3665ad",
+    "observed": {
+      "injected": false,
+      "status": "InsufficientSpace",
+      "before": "ad2555d7-1ca1-4f92-8136-af4c8da36c39",
+      "reopened": "ad2555d7-1ca1-4f92-8136-af4c8da36c39",
+      "retry": "fbe78a21-b74d-4b20-81c4-949680c1c388"
+    }
+  }
+}

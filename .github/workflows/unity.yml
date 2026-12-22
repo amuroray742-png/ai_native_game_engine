@@ -34,7 +34,7 @@ jobs:
   desktop:
     # Only trusted main builds on an opted-in, licensed interactive runner.
     if: github.ref == 'refs/heads/main' && vars.UNITY_CI_ENABLED == 'true'
-    runs-on: [self-hosted, Windows, X64, unity-6000.3.23f1]
+    runs-on: [self-hosted, Windows, X64, unity-6000.3.31f1]
     timeout-minutes: 240
     env:
       RUN_SUFFIX: ${{ github.run_id }}-${{ github.run_attempt }}
@@ -81,9 +81,12 @@ jobs:
           } finally { Pop-Location }
       - run: python scripts/server/verify_unity.py --run-id "editor-$env:RUN_SUFFIX"
       - run: python scripts/unity_physics.py verify --output TestResults/unity-ci/physics
+      - run: python scripts/verify_demo_players.py TestResults/unity-ci/demo-scripts
       - run: python scripts/verify_unity_ui.py TestResults/unity-ci/ui
       - run: python scripts/verify_unity_network.py TestResults/unity-ci/network
       - run: python scripts/verify_unity_assets.py TestResults/unity-ci/assets --baseline-fixture
+      - name: Verify recorded shader collections and bundle lifetimes
+        run: python scripts/verify_shader_collection.py TestResults/unity-ci/shader-collection
       - name: Verify player saves in Editor, ordinary and acceptance IL2CPP builds
         if: env.PLAYERS == 'true'
         run: |

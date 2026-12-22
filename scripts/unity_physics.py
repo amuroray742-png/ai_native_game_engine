@@ -9,6 +9,7 @@ import tempfile
 
 from game_native import compatible_native
 from input_config import prepare_input
+from unity_plugins import managed_layout, publish_example
 from localization import prepare_localization
 from unity_grid import ROOT
 from unity_packages import copy_verification_project, local_packages, verification_workspace
@@ -59,30 +60,46 @@ def prepare(*, desktop=True):
         validate_desktop_bridge(native, library.name)
 
     plugins = PROJECT / "Assets/Plugins"
-    allowed = {name + ".dll" for name in (*MANAGED, *NETWORK, *SAVE)} | {"ainative_jolt.dll", "AiNative.Input.dll", "AiNative.Localization.dll"}
-    tool = plugins / "AiNative/Editor/AiNative.Save.Tools.dll"
-    extra = {p.name for p in plugins.rglob("*.dll") if p != tool} - allowed
-    if extra:
-        raise ValueError(f"Unexpected PhysicsSandbox plugins: {sorted(extra)}")
-    with tempfile.TemporaryDirectory() as staging:
-        published = Path(staging)
-        for project in ("examples/AiNative.PhysicsSandbox.Hosting", "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol",
-                        "src/AiNative.Physics.Jolt", "src/AiNative.Save.Storage", "src/AiNative.Save.Tools"):
-            subprocess.run(["dotnet", "restore", project, "--locked-mode"], cwd=ROOT, check=True)
-            subprocess.run(["dotnet", "publish", project, "-c", "Release", "--no-restore", "-o", published],
-                           cwd=ROOT, check=True)
-        copy(published / tool.name, tool)
-        for name in (*MANAGED, *NETWORK, *SAVE):
-            copy(published / (name + ".dll"), plugins / "AiNative" / (name + ".dll"))
-    prepare_input(PROJECT)
-    prepare_localization(PROJECT, strict=True)
+    layout = managed_layout(plugins / "AiNative", (*MANAGED, *NETWORK, *SAVE, "AiNative.Input",
+                                                  "AiNative.Localization", "AiNative.Save.Tools"))
+    tool = layout["AiNative.Save.Tools"]
+    destination = plugins / ("macOS" if mac else "x86_64") / library.name
+    bridge = None
+    if desktop:
+        bridge = (destination, native, native.name)
+    elif destination.exists():
+        bridge = (destination, None, native.name)
+    with publish_example(PROJECT, layout, bridge, player=None if desktop else "android"):
+        with tempfile.TemporaryDirectory() as staging:
+            published = Path(staging)
+            for project in ("examples/AiNative.PhysicsSandbox.Hosting", "examples/AiNative.PhysicsSandbox.Multiplayer.Protocol",
+                            "src/AiNative.Physics.Jolt", "src/AiNative.Save.Storage", "src/AiNative.Save.Tools"):
+                subprocess.run(["dotnet", "restore", project, "--locked-mode"], cwd=ROOT, check=True)
+                subprocess.run(["dotnet", "publish", project, "-c", "Release", "--no-restore", "-o", published],
+                               cwd=ROOT, check=True)
+            copy(published / tool.name, tool)
+            for name in (*MANAGED, *NETWORK, *SAVE):
+                copy(published / (name + ".dll"), plugins / "AiNative" / (name + ".dll"))
+        prepare_input(PROJECT)
+        prepare_localization(PROJECT, strict=True)
+        if desktop:
+            copy(library, destination)
     if not desktop:
         return
-    copy(library, plugins / ("macOS" if mac else "x86_64") / library.name)
     assets = PROJECT / "Assets/StreamingAssets"
     copy(manifest, assets / manifest.name)
     for name in ("physics.scenario.json", "physics.commands.json"):
         copy(DATA / name, assets / name)
+
+
+def remove_desktop_bridge(project):
+    if project.resolve() == PROJECT.resolve():
+        raise ValueError("Expected a disposable Android project")
+    for relative in ("macOS/libainative_jolt.dylib", "x86_64/ainative_jolt.dll"):
+        plugin = project / "Assets/Plugins" / relative
+        if plugin.is_file():
+            plugin.unlink()
+            plugin.with_name(plugin.name + ".meta").unlink(missing_ok=True)
 
 
 def main():
@@ -97,6 +114,8 @@ def main():
         report = args.output.resolve()
         report.mkdir(parents=True, exist_ok=False)
         project = copy_verification_project(PROJECT, verification_workspace(report))
+        # 桌面桥仅从本次 Android 隔离副本移除，保留开发工程的桌面部署。
+        remove_desktop_bridge(project)
         apk = report / "PhysicsSandbox.apk"
         subprocess.run(["unity", "run", str(project), "--timeout", "1800", "--format", "json",
                         "--log-file", str(report / "build.log"), "--no-tail", "--", "-buildTarget", "Android",

@@ -14,6 +14,7 @@ namespace AiNative.UnityCore.Input.UI
     public sealed partial class GameInput : IDisposable
     {
         private readonly string _preferenceKey;
+        private bool _disposed;
         public IReadOnlyList<InputActionKey> Keys { get; }
         private InputProfiles _profiles;
         public event Action? BindingsChanged;
@@ -21,10 +22,16 @@ namespace AiNative.UnityCore.Input.UI
         public DeviceInput Devices { get; private set; }
         public InputUiBridge UI { get; }
 
-        public GameInput(EventSystem events, IReadOnlyList<InputActionKey> keys, string gameId)
+        /// <summary>档案标识由游戏提供。省略时继续使用本机游戏偏好，切换档案须释放旧实例。</summary>
+        public GameInput(EventSystem events, IReadOnlyList<InputActionKey> keys, string gameId, string? profileId = null)
         {
             Keys = keys;
-            _preferenceKey = gameId + ".input.v1";
+            if (profileId != null && string.IsNullOrWhiteSpace(profileId))
+            {
+                throw new ArgumentException("Profile ID cannot be empty.", nameof(profileId));
+            }
+            _preferenceKey = profileId == null ? gameId + ".input.v1" :
+                $"AiNative.Input.Profile.{gameId.Length}.{gameId}.{profileId}.v1";
             var resource = Resources.Load<TextAsset>("AiNativeInput");
             if (resource == null) { throw new InvalidOperationException("Run the game's input preparation first."); }
             _profiles = new InputProfiles(JsonUtility.FromJson<InputDocument>(resource.text));
@@ -104,6 +111,7 @@ namespace AiNative.UnityCore.Input.UI
         // Profile changes occur at an idle menu. Prepare device paths before releasing the previous layout.
         public void InstallProfile(InputProfiles candidate)
         {
+            if (_disposed) { throw new ObjectDisposedException(nameof(GameInput)); }
             if (!RequiresRebuild(candidate)) { ApplyEdit(candidate); return; }
             var next = candidate.Copy();
             var replacement = new DeviceInput(LayoutFor(next), Keys);
@@ -121,6 +129,7 @@ namespace AiNative.UnityCore.Input.UI
 
         public void ApplyEdit(InputProfiles candidate)
         {
+            if (_disposed) { throw new ObjectDisposedException(nameof(GameInput)); }
             ValidateEdit(candidate);
             InputProfiles next = candidate.Copy();
             InputDocument effective = next.Effective;
@@ -142,6 +151,7 @@ namespace AiNative.UnityCore.Input.UI
             if (BindingsChanged == null) { return; }
             foreach (Action callback in BindingsChanged.GetInvocationList())
             {
+                if (_disposed) { break; }
                 try { callback(); }
                 catch (Exception error) { Debug.LogException(error); }
             }
@@ -157,6 +167,7 @@ namespace AiNative.UnityCore.Input.UI
 
         public Task<bool> SavePreferences()
         {
+            if (_disposed) { throw new ObjectDisposedException(nameof(GameInput)); }
             if (RememberBindings != null)
             {
                 return RememberBindings(_profiles.Save());
@@ -168,6 +179,9 @@ namespace AiNative.UnityCore.Input.UI
 
         public void Dispose()
         {
+            if (_disposed) { return; }
+            _disposed = true;
+            RememberBindings = null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             StopInspecting();
 #endif

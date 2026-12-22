@@ -143,6 +143,7 @@ public static class ShaderVariantDemoSetup
             string output = Argument("-variantPlayerOutput");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var result = AssetPlayerBuildSupport.BuildDeployedPlayer(new BuildPlayerOptions {
+                extraScriptingDefines = new[] { "AINATIVE_ACCEPTANCE" },
                 scenes = new[] { ScenePath }, locationPathName = output, target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.Development });
             if (result.summary.result != BuildResult.Succeeded) { throw new InvalidOperationException("Shader demo Player build failed."); }

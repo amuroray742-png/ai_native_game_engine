@@ -2,11 +2,11 @@
 
 ## 发布结构与迁移预检
 
-计分模板的 [V1](../examples/data/save-contracts/score-v1.json) 和 [V2](../examples/data/save-contracts/score-v2.json) 记录已支持的存档结构。发行时用 `recipe.Schema.Snapshot()` 生成新文件，沿用旧文件作为兼容输入。手写标量通过 `SaveCode.Scalar` 描述，特性声明类型用 `SaveCode.Describe<T>()`。两者共用字段和模块格式。
+计分模板的 [V1](../examples/data/save-contracts/score-v1.json)、[V2](../examples/data/save-contracts/score-v2.json) 和 [V3](../examples/data/save-contracts/score-v3.json) 记录已支持的存档结构。发行时用 `recipe.Schema.Snapshot()` 生成新文件，沿用旧文件作为兼容输入。手写标量通过 `SaveCode.Scalar` 描述，特性声明类型用 `SaveCode.Describe<T>()`。两者共用字段和模块格式。
 
 用 `SaveSchema.Capture(registry, descriptions)` 核对模块 ID、版本、归属与注册表，再对每份已发布文件调用 `schema.Compare(json, registry, migration)`。Changes 列出增删、移动、字段类型或约束变化及可能的重命名。Errors 列出缺失的版本提升和未注册的中间步骤。移动归属或增删模块要提升整体结构版本，字段结构变化要提升模块版本。对照来源和目标的归属逐版检查档案和点步骤。结构变动的层不能全程只声明不变。权限变化单列在 Changes，纯权限调整无需提升数据版本。改名提示由游戏作者确认，预检不执行转换。历史档案仍须显式加载并核对业务结果。
 
-运行 `dotnet test tests/AiNative.Save.Tests --filter FullyQualifiedName~SchemaTests`。测试核对当前计分模板与 V2 快照逐字一致，检查 V1 的迁移注册，并用生成类型验证负例。正式 Player 无需加载结构描述。
+运行 `dotnet test tests/AiNative.Save.Tests --filter FullyQualifiedName~SchemaTests`。测试核对当前计分模板与 V3 快照逐字一致，检查 V1 和 V2 的迁移注册，并用生成类型验证负例。正式 Player 无需加载结构描述。
 
 ## 隔离计划、业务操作和差异
 
@@ -50,6 +50,14 @@ python scripts/verify_save_player.py C:/temp/SaveCheckUnique --archive TestResul
 python scripts/verify_saves.py Release --player-project TestResults/save-player --target windows-x64 --durability normal --device-evidence TestResults/save-devices --output TestResults/save-release
 ```
 
+Apple Silicon 可在干净检出运行以下命令，项目目录应尚不存在。脚本生成普通版和验收版 arm64 应用，重读构建产物并将检查结果写入新项目的 `TestResults/player-report.json`。归档可用 `save_release.player_report(path, target="macos-arm64")` 复查，path 是归档目录的 Path 对象。
+
+```sh
+python3 scripts/verify_save_player.py /private/tmp/SaveCheckMacUnique --archive TestResults/save-player-mac
+```
+
+按下表核对普通版和验收版的原始日志，另行登记目标目录下的 player.json 和 player.log。Release 的 `--player-project` 专用于 Windows 基线，Mac 记录通过 `--target macos-arm64 --device-evidence TestResults/save-devices` 提交。见[本机复验](p2-07-macos.md)、[普通包真实满盘验收](save-disk-full-macos.md)和[强退与挂起后发奖核对](save-awards-macos.md)。
+
 采集和 Release 要求从干净检出开始，输出目录放在已忽略的 `TestResults` 下或仓库外。Release 重新构建当前提交，拒绝 `--no-build`，并在完成时复核框架提交和输入摘要。`inputs.json` 记录框架、模板、建项和验收脚本、历史样本、探针，以及生成项目中的脚本、场景、程序集、包清单和依赖锁。两份 `build.json` 都绑定这份清单和各自构建结束时的项目设置。归档对照清单和原始日志，完整项目还复核磁盘上的构建输入。Quick 和 Full 仍可使用该参数进行本地复查。
 
 普通包和验收包使用各自随机的 `SaveSmoke-` 和 `SaveProbe-` 产品名。验收包仅在本轮新建的产品目录访问 `saves/acceptance`，升级、重启、锁档、计时共用一次运行身份。脚本在该目录的 `saves/game` 放置只读哨兵，每个阶段核对内容、时间和只读状态，结果记入 `isolation.json`。设备记录按非空 UUID 比较，换大小写或去掉连字符无法证明产生了新提交。
@@ -84,6 +92,46 @@ python scripts/verify_saves.py Release --player-project TestResults/save-player 
 | 64 | 0.30 | 488.68 / 506.36 | 292.7 | 89.17 |
 
 32 点及以上的发布 P95 超过 250 毫秒观察值。写入量增幅小，父代读取与全量校验仍随档案增长。已存在对象和发布前候选改用流式 SHA-256 核对，保留每块校验。堆峰值是按帧观察到的整个 Player 托管内存，无法由它推算每笔分配。该环境的线程分配计数返回全零，仍需独立跟踪。此负载没有模拟球赛双世界、多个并发请求、满盘或设备挂起。
+
+后续 [Mac 增量发布复验](save-publish-macos.md)在独占租约内复用已核验的同键、同版本、同内容块摘要。父代和发布前的候选正文仍逐块校验。Windows 历史数据保留原口径，待相同平台重新构建验证。
+
+## 周期维护复验
+
+在 Apple Silicon 上完成上方的 [Player 采集](#分平台发布判定)后，保留生成的完整项目、两版应用和随机产品目录。停止其他构建，用新的输出目录运行[维护脚本](../scripts/verify_save_maintenance.py)。
+
+```sh
+caffeinate -di python3 scripts/verify_save_maintenance.py /private/tmp/SaveCheckMacUnique --output TestResults/save-maintenance-mac
+```
+
+脚本复核完整工程、应用摘要和只读哨兵，单独启动三次验收版。每轮在默认策略下预热 10 次并测量 400 次，逐笔检查修订号、重开内容及回收时点。输出 `run-1.log` 至 `run-3.log` 和 `summary.json`。脚本成功表示采集和一致性检查完成，250 毫秒仍为观察目标。[实测结果](save-maintenance-macos.md)分别报告普通提交、触发回收的提交和全部提交。独立专项不改变 Release 的验收阶段和判定规则。
+
+## 一小时连续存档复验
+
+在 Apple Silicon 上使用[完整生成项目](#分平台发布判定)，保留验收应用及只读哨兵，接电并保持开盖。停止其他构建后，指定一个全新的输出目录。
+
+```sh
+caffeinate -is python3 scripts/verify_save_soak.py /private/tmp/SaveCheckMacUnique --output TestResults/save-soak-mac
+```
+
+[长测脚本](../scripts/verify_save_soak.py)复核构建、程序集和哨兵，启动一个验收进程，按默认周期运行至少 60 分钟，结束于完整维护周期。保留 soak.log、process.csv、run.json、commits.csv 和 summary.json。检查进程退出、采样连续性、修订序列和回收时点，按每 10 分钟和全程分别计算耗时与内存统计。进程采样间隔超过 3 秒或时钟偏差超限时，该轮不能作为连续运行证据。成功退出仅表示采集与一致性检查通过，内存趋势和延迟目标需要对照[首轮长测](save-soak-macos.md)和[周期尖峰对照](save-spikes-macos.md)判断。核对尖峰还需分别统计超过 250 毫秒的发布笔数和相邻 elapsedMs 之差减去当笔 publishMs 后超过 250 毫秒的次数。脚本测试可运行 `python3 -m unittest discover -s scripts -p test_save_soak.py`。
+
+## Mac 存档压力复验
+
+用含 pressure 探针的[完整生成项目](#分平台发布判定)测试。仅在接电、允许短时占用多核 CPU 与内存带宽时运行。下面各组串行执行，各用全新的输出目录。可先试 `--mode idle`，然后用 `--mode cpu --workers 48` 只做计算。
+
+```sh
+project=/private/tmp/SaveCheckMacUnique
+for qos in inherit utility
+do
+    caffeinate -is python3 scripts/verify_save_pressure.py "$project" --mode copy --workers 48 --qos "$qos" --output "TestResults/copy-48-$qos" || exit 1
+done
+```
+
+[控制脚本](../scripts/verify_save_pressure.py)每次启动一个验收进程，默认运行 3 轮，每轮预热 10 笔、测量 400 笔，每 10 笔维护。每笔重开核对 64 个点。[负载进程](../scripts/save_pressure_worker.py)默认在预热后间隔 1,500 毫秒发起 12 次 500 毫秒的计算或内存复制。inherit 沿用启动时的 QoS，utility 仅将各负载子进程自己的线程设为 Utility。运行时可有短暂卡顿，脚本不调整 Player 或其他应用的优先级。
+
+- `--workers` 最多 48，`--runs` 为 1～10。用 `--burst-ms`、`--period-ms` 和 `--bursts` 设置时长、起点间隔和次数。每次最长 1 秒，间隔至少为时长的两倍，首末负载总跨度最多 18 秒。
+- copy 模式每次复制 2 MiB。指定正数 `--copies-per-worker` 后，每个进程每个窗口达到指定次数即停，时间上限内未完成则该组失败。进程执行区间没有公共交集，或某个交集没覆盖存储调用，也判定覆盖不足，保留现场。
+- 成功输出每轮日志、逐笔 CSV、工作进程原始计数和 summary.json。检查 `all.over250Ms`、`overlapping` 与 `over250Revisions`，另核对相邻 endNs 之差减去发布耗时。idle 的 overlapping 是同等时段的空载参照。成功退出表示采集和一致性检查通过，不能单凭退出码判定每笔低于 250 毫秒。[本机对照报告](save-pressure-macos.md)给出判定范围。用 `python3 -m unittest discover -s scripts -p test_save_pressure.py` 复验脚本反例。
 
 ## 待核对的工具写入
 

@@ -44,8 +44,7 @@ namespace AiNative.Examples.PhysicsPlay
         internal double CaptureMilliseconds { get; private set; }
         internal int SnapshotBytes { get; private set; }
 
-        private bool CanCapture => !OnlineMode && Local != null && !_jumpQueued &&
-            Devices.Player.Buffer.Pending(GameActions.Jump) == 0 && Local.CanCapture;
+        private bool CanCapture => !OnlineMode && Local != null && !HasPendingJump && Local.CanCapture;
 
         private void ResetSaveState()
         {
@@ -95,6 +94,17 @@ namespace AiNative.Examples.PhysicsPlay
         private void PumpSaveRequests()
         {
             if (_request == Intent.None || _writing || Loading || Local == null || OnlineMode) { return; }
+#if UNITY_EDITOR
+            if (!Local.Trials.CanSaveProgress)
+            {
+                bool leave = _request == Intent.Leave;
+                _request = Intent.None;
+                LastSaveStatus = SaveStatus.Busy;
+                if (leave && !HasFailedPoint && !HasPendingPosition && _app.Saves.Current?.UnresolvedCommit == null)
+                { Menu(); }
+                return;
+            }
+#endif
             if (!CanCapture)
             {
                 if (_request == Intent.Leave && Time.realtimeSinceStartupAsDouble >= _leaveDeadline)
@@ -141,6 +151,10 @@ namespace AiNative.Examples.PhysicsPlay
         {
             await _writer;
             if (this == null || OnlineMode || Local == null) { return SaveStatus.Success; }
+#if UNITY_EDITOR
+            if (!Local.Trials.CanSaveProgress && !HasFailedPoint && !HasPendingPosition &&
+                _app.Saves.Current?.UnresolvedCommit == null) { return SaveStatus.Success; }
+#endif
             if (Loading || !CanCapture) { return SaveStatus.Busy; }
             if (_savedTick == Local.State.Tick && !HasPendingPosition && !HasFailedPoint && _request == Intent.None)
             { return LastSaveStatus; }

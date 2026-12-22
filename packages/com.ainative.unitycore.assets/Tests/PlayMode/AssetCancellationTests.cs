@@ -254,6 +254,51 @@ namespace AiNative.UnityCore.Assets.Tests
             finally { AssetReentryProbe.Enabled = null; UnityEngine.Object.Destroy(source); }
         });
         [UnityTest]
+        public IEnumerator CancelDuringFirstRentSkipsRemainingComponents() => InterruptPoolCallbacks(true);
+
+        [UnityTest]
+        public IEnumerator CloseDuringFirstReturnSkipsRemainingComponents() => InterruptPoolCallbacks(false);
+
+        private static IEnumerator InterruptPoolCallbacks(bool rent) => UniTask.ToCoroutine(async () =>
+        {
+            var backend = new ControlledBackend();
+            var scope = Scope(backend);
+            var source = new GameObject("two-components");
+            source.AddComponent<AssetReentryProbe>();
+            source.AddComponent<AssetReentryProbe>();
+            backend.Asset.TrySetResult(source);
+            var pool = scope.CreatePool("asset", new AssetPoolOptions(1));
+            using var cancellation = new CancellationTokenSource();
+            int calls = 0;
+            try
+            {
+                if (rent)
+                {
+                    AssetReentryProbe.Rented = () => { calls++; cancellation.Cancel(); };
+                    try { await pool.RentAsync(cancellationToken: cancellation.Token); Assert.Fail("Canceled rental published"); }
+                    catch (OperationCanceledException) { }
+                }
+                else
+                {
+                    var lease = await pool.RentAsync();
+                    AssetReentryProbe.Returned = () => { calls++; pool.CloseAsync().Forget(); };
+                    lease.Dispose();
+                }
+            }
+            finally
+            {
+                AssetReentryProbe.Rented = null;
+                AssetReentryProbe.Returned = null;
+                await scope.CloseAsync();
+                UnityEngine.Object.Destroy(source);
+            }
+            Assert.Zero(pool.ActiveCount);
+            Assert.Zero(pool.InactiveCount);
+            Assert.Zero(scope.GetDiagnostics().Bundles.Count);
+            Assert.AreEqual(1, calls);
+        });
+
+        [UnityTest]
         public IEnumerator ReturningCanClosePoolFromOnDisable() => UniTask.ToCoroutine(async () =>
         {
             var backend = new ControlledBackend();

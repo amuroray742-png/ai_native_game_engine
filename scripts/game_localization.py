@@ -43,7 +43,8 @@ def wire(changes):
         dlls = asm.setdefault('precompiledReferences', [])
         if 'AiNative.Localization.dll' not in dlls:
             dlls.append('AiNative.Localization.dll')
-    changes.json(ASSEMBLY, asm)
+    if asm != read_json(changes.root, ASSEMBLY):
+        changes.json(ASSEMBLY, asm)
 
 
 def stage_localization(changes, installing):

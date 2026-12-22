@@ -1,6 +1,24 @@
 # 工程路线图
 
-[玩家存档与数据持久化](save-proposal.md)的[十二批交付](save-review.md#q84-交付顺序)已提供存储、迁移、模板与两款示例、工具及回归入口。后续 13～28 批补齐跨进程核对、切局和历史档案测试，见[存档复验](save.md)及[各平台发布条件](save-tools.md#分平台发布判定)。下一步优先验证移动端生命周期、真实低空间及持久化能力，并分析增量提交延迟。
+## 当前优先级
+
+2026-12-16 已确认[七轮架构决策](architecture-review.md)，以 `dc46c19` 建立[整改前构建与测试基线](architecture-baseline.md)。已完成[第 02 批房间、隔离与恢复](architecture-batch-02.md)、[第 03 批固定步、关闭与异步任务](architecture-batch-03.md)、[第 04 批服务依赖与应用装配](architecture-batch-04.md)、[第 05 批模板规则、程序集与插件部署](architecture-batch-05.md)及[第 06 批两款游戏和存档宿主](architecture-batch-06.md)。[第 07 批公共库、FSM 和存量代码](architecture-batch-07.md)已完成。[第 08 批与最终验收](architecture-batch-08.md)完成架构与代码整改，P2-07 保留发布证据缺口。任务编号见[八批整改计划](architecture-remediation.md#八批实施顺序)。
+
+[第三轮 macOS Player 预验收](assets-metal-player.md)已完成 AssetsDemo 普通及专项 IL2CPP 验证。[第四轮资源回收专项](assets-metal-reclamation.md)已复现 Editor 异步请求终结前扫描导致的残留，增加集合与 Shader 实例核验。[第五轮原生内存专项](assets-metal-native.md)已让双渲染器合并包通过本机严格匹配，定位到工作线程自动释放池中的 Metal 相关对象增长。[第六轮补丁对照](assets-metal-reuse.md)完成同机连续长测。持有首批次时原生数组数量稳定，31f1 反复重载仍有增长。工程已统一到 [Unity 6000.3.31f1](unity-6000.3.31f1.md)，保留按功能预热并持有至功能结束的做法。
+
+[主线存档合入后的 Mac 复验](p2-07-macos.md)已覆盖两款游戏、模板迁移、真实网关、独立满盘卷和进程恢复。GridGame 双 Player 和球赛四人渲染压测通过。[存档增量发布复验](save-publish-macos.md)在同机 64 点负载下，三轮发布 P95 的中位数降到 143.42 毫秒，该组未触发维护。[默认周期复验](save-maintenance-macos.md)中，120 次触发维护的提交全部超过 250 毫秒。[周期维护优化](save-maintenance-optimized-macos.md)后，同机三轮整体发布 P95 的中位数从 343.70 降至 201.92 毫秒。[一小时存档长测](save-soak-macos.md)完成 16,370 笔，整体 P95 为 205.74 毫秒。[周期尖峰复验](save-spikes-macos.md)中，优化后整体 P95 降至 42.78 毫秒，原有后台负载下仍有 11 笔超过 250 毫秒。退出相关后台应用后同包一小时 73,300 笔均低于 250 毫秒。[可控后台压力对照](save-pressure-macos.md)中，固定每轮复制量后，后台任务使用 Utility 时最慢发布为 91.87 毫秒。继承启动优先级时仍有慢发布。下一步在真实宿主中评估可控批处理的调度与完成耗时，用系统跟踪拆分外部争用下的等待时间，并延长同包空闲对照核对进程内存上移。
+
+[Mac 普通包满盘验收](save-disk-full-macos.md)已验证真实 APFS 满盘返回 InsufficientSpace、原档保护和释放空间后按钮重试。[计分模板 V3 的普通包复验](save-awards-macos.md)已核对强退重启和系统睡眠唤醒，恢复后再读另一旧点仍为 10 枚金币、1 次入账。Mac 的四项普通存档设备记录已齐，同提交 Windows 基线仍缺。P2-07 仍部分完成，接下来补齐以下证据。
+
+1. 在已授权的 Windows 图形执行机安装 31f1 和 Windows IL2CPP，配置 [CI](../.github/workflows/unity.yml) 的版本标签。用同一提交重建资源与普通、验收 Player，复验双域重载、D3D11 严格匹配、单机存读档与双网关重连。
+2. 按发行目标明确帧时间和内存预算。在另一台 Metal 设备上复验批次持有与重复重载，记录连续运行时长、原生对象趋势和峰值，核对退出与重启。设备到位前保留缺口。
+3. 在其他发行目标复验普通包满盘行为，在各目标记录奖励发放次数，补断电、设备挂起恢复和持续性能验证，复验实体手柄、移动输入、安全区和多语言排版。按目标平台分别登记失败、跳过与未测项。
+
+新功能优先复用已验证能力。可选状态机和 Unity 包的示例见[公共能力接入索引](public-capabilities.md)。发布前仍须补齐相应平台证据。
+
+## 已有能力与待补证据
+
+[玩家存档与数据持久化](save-proposal.md)的[十二批交付](save-review.md#q84-交付顺序)已提供存储、迁移、模板与两款示例、工具及回归入口。后续 13～43 批补齐跨进程核对、切局、历史档案测试、写入回执和恢复时的退出保护，见[存档复验](save.md)及[各平台发布条件](save-tools.md#分平台发布判定)。下一步优先验证移动端生命周期、真实低空间及持久化能力，并在目标设备复验大档案提交和周期维护延迟。
 
 第四阶段的[客户端本地化](localization.md)复用 Excel 配置工具，已接入 GridGame 和 PhysicsSandbox。开发工具支持同局试调及[翻译审核](localization-agent.md)，新项目可选装。新增语言时随目标平台复验字体与排版，见[验收记录](localization-acceptance.md)。
 

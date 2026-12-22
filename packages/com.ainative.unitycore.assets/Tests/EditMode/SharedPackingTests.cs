@@ -42,13 +42,13 @@ namespace AiNative.UnityCore.Assets.Tests
                 AssetDatabase.SaveAssets();
                 var plan = AssetBuildPlan.Create(settings);
                 Assert.AreEqual(3, new[] { plan.Owners[root + "/ab.asset"], plan.Owners[root + "/ac.asset"], plan.Owners[root + "/abc.asset"] }.Distinct().Count());
-                AssetBuilder.Build(settings, Path.GetFullPath("BuildArtifacts/SharedSets-" + Guid.NewGuid().ToString("N")));
+                AssetBuilder.Build(settings, Path.GetFullPath("BuildArtifacts/SharedSets-" + Guid.NewGuid().ToString("N")), TestBuild.ActiveTarget());
                 settings.Groups = settings.Groups.Concat(new[] { new ResourceGroup { Id = "Explicit", Assets = new[] { new ResourceAddress { Asset = abc } } } }).ToArray();
                 var explicitPlan = AssetBuildPlan.Create(settings);
                 StringAssert.StartsWith("group_", explicitPlan.Owners[root + "/abc.asset"]);
                 Array.Reverse(settings.Groups);
                 CollectionAssert.AreEqual(explicitPlan.Owners, AssetBuildPlan.Create(settings).Owners);
-                AssetBuilder.Build(settings, Path.GetFullPath("BuildArtifacts/ExplicitOwner-" + Guid.NewGuid().ToString("N")));
+                AssetBuilder.Build(settings, Path.GetFullPath("BuildArtifacts/ExplicitOwner-" + Guid.NewGuid().ToString("N")), TestBuild.ActiveTarget());
             }
             finally { UnityEngine.Object.DestroyImmediate(settings); AssetDatabase.DeleteAsset(root); }
         }
@@ -84,7 +84,7 @@ namespace AiNative.UnityCore.Assets.Tests
             string output = Path.GetFullPath("BuildArtifacts/IncompleteProbe-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(output);
             Assert.NotNull(BuildPipeline.BuildAssetBundles(output, plan.Definitions,
-                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle, BuildTarget.StandaloneWindows64));
+                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle, EditorUserBuildSettings.activeBuildTarget));
             plan.Owners.Add("Assets/ExpectedButMissing.asset", plan.Definitions[0].assetBundleName);
             var failure = Assert.Throws<AssetException>(() => AssetBuilder.ValidateReport(plan, BuildReport.GetLatestReport(), output));
             Assert.AreEqual("OwnershipVerificationFailed", failure.Code);
@@ -126,7 +126,7 @@ namespace AiNative.UnityCore.Assets.Tests
             Directory.CreateDirectory(output);
             var definitions = plan.Definitions.Where(x => x.assetNames.Contains("Assets/Probe/A.prefab") || x.assetNames.Contains("Assets/Probe/B.prefab"))
                 .Select(x => new AssetBundleBuild { assetBundleName = x.assetBundleName, assetNames = x.assetNames.Where(p => p.EndsWith(".prefab")).ToArray() }).ToArray();
-            Assert.NotNull(BuildPipeline.BuildAssetBundles(output, definitions, BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle, BuildTarget.StandaloneWindows64));
+            Assert.NotNull(BuildPipeline.BuildAssetBundles(output, definitions, BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle, EditorUserBuildSettings.activeBuildTarget));
             var error = Assert.Throws<AssetException>(() => AssetBuilder.ValidateReport(plan, BuildReport.GetLatestReport(), output));
             Assert.AreEqual("OwnershipVerificationFailed", error.Code);
             StringAssert.Contains("SharedMaterial.mat", File.ReadAllText(Path.Combine(output, "ownership-errors.txt")));
@@ -137,7 +137,7 @@ namespace AiNative.UnityCore.Assets.Tests
             string output = Path.GetFullPath("Library/ExistingAssets-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(output);
             File.WriteAllText(Path.Combine(output, "marker"), "original");
-            Assert.Throws<IOException>(() => AssetBuilder.Build(AssetDatabase.LoadAssetAtPath<AssetGroups>("Assets/ResourceGroups.asset"), output));
+            Assert.Throws<IOException>(() => AssetBuilder.Build(AssetDatabase.LoadAssetAtPath<AssetGroups>("Assets/ResourceGroups.asset"), output, TestBuild.ActiveTarget()));
             Assert.AreEqual("original", File.ReadAllText(Path.Combine(output, "marker")));
         }
     }

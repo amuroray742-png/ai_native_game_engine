@@ -62,7 +62,8 @@ namespace AiNative.Core
             return new SimulationRuntime<TCommand, TObservation, TState>(factory(snapshot.Game), snapshot.Runtime);
         }
 
-        /// <summary>按提交顺序分配输入序号并入队。调用方须保持命令不变，直到它被下一次推进消费。</summary>
+        /// <summary>分配序号并将命令入队。不可变命令可共享。可变命令及其引用的数据须独占转交，
+        /// 调用方若仍需修改原数据，必须在提交前生成独立命令。运行时不复制任意玩法对象。</summary>
         public long Submit(TCommand command)
         {
             EnsureAvailable();
