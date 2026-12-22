@@ -38,7 +38,7 @@ namespace AiNative.Examples.PhysicsPlay
 #endif
         private Command? _collected;
         private long _collectedLocalStep, _collectedSequence;
-        private long _next, _processed;
+        private long _next, _processed, _jumpRequest;
         internal SnapshotClock Clock { get; private set; }
         private bool _hasMotion;
         internal SandboxRemoteSession(IMessageClient client, int resendIntervalSteps = ButtonInputSender.DefaultResendIntervalSteps,
@@ -200,6 +200,7 @@ namespace AiNative.Examples.PhysicsPlay
                 _prediction.Predict(sequence, frame.Clone(), frame.TargetTick);
             }
             _next = sequence;
+            if ((buttons & SandboxInputFrame.JumpMask) != 0) { _jumpRequest = sequence; }
             _lastTarget = frame.TargetTick;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || AINATIVE_ACCEPTANCE
             var history = History?.Invoke();
@@ -249,7 +250,7 @@ namespace AiNative.Examples.PhysicsPlay
             _inputClock.Reset();
             _lastTarget = 0;
             _collected = null;
-            _next = _processed = 0;
+            _next = _processed = _jumpRequest = 0;
         }
 
         protected override void ResetView()
@@ -295,6 +296,7 @@ namespace AiNative.Examples.PhysicsPlay
             // 权威端冻结决胜步期间，保留待处理输入及其回执。
             if (ArenaStopped) { _prediction.SetEnabled(false); }
             Paused = world.Paused;
+            var previousBodies = Bodies;
             Bodies = bodies;
             Clock = new SnapshotClock(snapshot.Tick, UnityEngine.Time.unscaledTimeAsDouble, ArenaRules.TicksPerSecond);
             if (Paused || snapshot.Status != "Running") { return; }
@@ -319,11 +321,22 @@ namespace AiNative.Examples.PhysicsPlay
             var players = world.Players;
             int seat = snapshot.Seat;
             bool keep = CanSteer && PredictionEnabled && _prediction.World?.Matches(tick, bodies, players) == true;
+            // 快照可能早于服务端对本机迟到跳跃的补算。沿用已起跳的预测，等待修订后的快照。
+            // 物体增减时照常校正，画面按相同下标配对预测与快照。
+            if (!keep && CanSteer && _jumpRequest > _processed && SameBodies(previousBodies, bodies) &&
+                _prediction.HoldUnrevisedFrame(tick, _jumpRequest)) { return; }
             if (keep) { MatchedSnapshots++; }
             else if (CanSteer && PredictionEnabled) { RebasedSnapshots++; }
             _prediction.Reconcile(tick, _processed, () => new SandboxPredictedBodies(_factory, bodies, players, seat, tick),
                 cmd => cmd.TargetTick, predictFromBaseline: CanSteer, matchesAtTick: keep);
             _prediction.SetEnabled(PredictionEnabled && !ArenaStopped);
+        }
+
+        private static bool SameBodies(IReadOnlyList<ObservedBody> previous, IReadOnlyList<ObservedBody> current)
+        {
+            if (previous.Count != current.Count) { return false; }
+            for (int i = 0; i < current.Count; i++) { if (previous[i].Id != current[i].Id) { return false; } }
+            return true;
         }
 
         protected override void AfterSnapshot() => Frame?.Invoke();

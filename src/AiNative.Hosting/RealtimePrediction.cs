@@ -150,13 +150,16 @@ namespace AiNative.Hosting
             { AdvanceAutomatically(step); }
         }
 
-        // 部分回执可能推进时钟，但对应位姿尚未包含另一条本机输入。
-        // 重叠时只额外保留一个窗口，限制重建或处理拒绝的成本。
-        public bool HoldUnrevisedFrame(long tick)
+        /// <summary>目标步模式下，权威帧可能在补算迟到输入之前发出。request 是该帧尚未处理的一笔输入，
+        /// 若其目标步已被该帧越过，保留更早的基线和这笔输入并返回 true，调用方应跳过这次校正。
+        /// 基线停留不超过一个前瞻窗口，限制等待时间和被拒绝后的重演成本。</summary>
+        public bool HoldUnrevisedFrame(long tick, long request)
         {
-            long overlapLimit = AddLead(_baseline);
-            _observedTick = Math.Max(_observedTick, Math.Min(tick, overlapLimit));
-            return tick <= AddLead(overlapLimit);
+            if (!_useTargetSteps || !Enabled || tick > AddLead(_baseline) ||
+                !_pending.Exists(input => input.Sequence == request && input.Step > _baseline && input.Step <= tick))
+            { return false; }
+            _observedTick = Math.Max(_observedTick, tick);
+            return true;
         }
 
         private long AddLead(long tick) => tick + Math.Min(long.MaxValue - tick, _maximumLead);
