@@ -1,0 +1,1095 @@
+{
+  "date": "2026-12-22",
+  "device": "Intel Core i7-13700K, 64 GB, NVIDIA GeForce RTX 3070 (621.24)",
+  "system": "Windows 10 Enterprise LTSC 2021 10.0.19044 x64",
+  "unity": "6000.3.31f1 (52445af23368)",
+  "unityCli": "1.4.0",
+  "dotnetSdk": "10.0.202",
+  "frameworkHead": "18355111b2ddbb3e19041d00e78cb351dd8337a1",
+  "tree": "652a65d6a5f114321aa1b28d9df81b0871ce5225",
+  "releaseReady": false,
+  "dotnet": {
+    "engine": {
+      "total": 324,
+      "passed": 324,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "Fsm": {
+      "total": 12,
+      "passed": 12,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "Input": {
+      "total": 56,
+      "passed": 56,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "Localization": {
+      "total": 39,
+      "passed": 39,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "save": {
+      "total": 144,
+      "passed": 144,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "server": {
+      "total": 437,
+      "passed": 437,
+      "failed": 0,
+      "notExecuted": 0
+    }
+  },
+  "editor": {
+    "duel": {
+      "play-cycles.xml": {
+        "passed": 2,
+        "sha256": "5255ec48e8634636b67c929ea6afae69d29e528cb269108e6ad672062a395335"
+      },
+      "reload-off/playmode.xml": {
+        "passed": 43,
+        "sha256": "c9408b0dc6008891064f119cc222ee85bd498037de26cffeb8c4f77966507fc7"
+      },
+      "reload-on/playmode.xml": {
+        "passed": 43,
+        "sha256": "218315e212ecf40095c5bf1a61fc0cbe35e23bc624a460a5ba2deb41ddd36b3e"
+      }
+    },
+    "grid": {
+      "play-cycles.xml": {
+        "passed": 2,
+        "sha256": "1de4326561d911d2d533b178edbf3916043ec84e631488ad9164e0925e2ba2f9"
+      },
+      "reload-off/playmode.xml": {
+        "passed": 42,
+        "sha256": "a9ae40a90186cc30b67b3252aac36c50d7de5fdb7d406b9cee64d429e4a69588",
+        "other": [
+          {
+            "name": "AiNative.Examples.GridGame.PlayTests.GridRemotePlayTests.TwoClientsFinishAcrossGateways",
+            "outcome": "Skipped"
+          }
+        ]
+      },
+      "reload-on/playmode.xml": {
+        "passed": 42,
+        "sha256": "7cadf957af9ef81a8ec7a339986ced63fe872c784f14652ec69a3726c961c8a3",
+        "other": [
+          {
+            "name": "AiNative.Examples.GridGame.PlayTests.GridRemotePlayTests.TwoClientsFinishAcrossGateways",
+            "outcome": "Skipped"
+          }
+        ]
+      }
+    },
+    "physics": {
+      "reload-off/exit.xml": {
+        "passed": 30,
+        "sha256": "10deba5b78c8735dd654819e4f6748b255a99331b401acee69a7cad5c3d22a7b"
+      },
+      "reload-off/play.xml": {
+        "passed": 113,
+        "sha256": "aa4d6d7a2b5c7d65077b7554a0ab8a7d12d0aa44bd06a1c68fd0203431647c49"
+      },
+      "reload-on/exit.xml": {
+        "passed": 30,
+        "sha256": "6cdd666d4b52577fbf00edf76c33193e13546c432df0a9581e5eb57da76fdb58"
+      },
+      "reload-on/play.xml": {
+        "passed": 113,
+        "sha256": "5bff10e2b93501ac57772db4e60d85c21f59ae11ee6f691dcf15b0a17f57ea26"
+      }
+    }
+  },
+  "assets": {
+    "assets-forward": {
+      "suites": {
+        "builtin-EditMode-reload-Off.xml": {
+          "passed": 117,
+          "sha256": "d9b40305e49980b4f91e13408985fbb4639b9922bedd0a037a7d82def360cb38"
+        },
+        "builtin-EditMode-reload-On.xml": {
+          "passed": 117,
+          "sha256": "28c07834d3bb9e924be34641a1cc0ce678e0e6de0c98b497792e60d0bc334521"
+        },
+        "builtin-PlayMode-reload-Off.xml": {
+          "passed": 71,
+          "sha256": "e0349f38362ecc21a07847ca935b76847ec94b05cf53ccf8a1ff9591a6c99d78"
+        },
+        "builtin-PlayMode-reload-On.xml": {
+          "passed": 71,
+          "sha256": "4707df3416811d7f49a1d441c5949f5b444576f23b45a404e8ee1bf363395bb5"
+        },
+        "sbp-EditMode-reload-Off.xml": {
+          "passed": 117,
+          "sha256": "682f2ae3026a8e37213d00b657e58755320d05ebe07dc4ce101c8a5469d06371"
+        },
+        "sbp-EditMode-reload-On.xml": {
+          "passed": 117,
+          "sha256": "57453cda687deeedd80343364690ab374f6cc9f56f9d86d90a3659c8153cb4eb"
+        },
+        "sbp-PlayMode-reload-Off.xml": {
+          "passed": 71,
+          "sha256": "af3464f4a2feed19072dbb6e97ea42e8fa6309b28ecce7e6a8820d6006a893f8"
+        },
+        "sbp-PlayMode-reload-On.xml": {
+          "passed": 71,
+          "sha256": "a95ffbe8340bf8d82a25333b975054b69570740639b0f92054c315a73020b5d5"
+        }
+      },
+      "players": {
+        "builtin-Mono": {
+          "success": true
+        },
+        "builtin-Mono-failure-after-start": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-start"
+        },
+        "builtin-Mono-failure-after-first-load": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-first-load"
+        },
+        "builtin-Mono-destroy": {
+          "success": true
+        },
+        "builtin-Il2Cpp": {
+          "success": true
+        },
+        "builtin-Il2Cpp-failure-after-start": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-start"
+        },
+        "builtin-Il2Cpp-failure-after-first-load": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-first-load"
+        },
+        "builtin-Il2Cpp-destroy": {
+          "success": true
+        },
+        "sbp-Mono": {
+          "success": true
+        },
+        "sbp-Mono-failure-after-start": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-start"
+        },
+        "sbp-Mono-failure-after-first-load": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-first-load"
+        },
+        "sbp-Mono-destroy": {
+          "success": true
+        },
+        "sbp-Il2Cpp": {
+          "success": true
+        },
+        "sbp-Il2Cpp-failure-after-start": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-start"
+        },
+        "sbp-Il2Cpp-failure-after-first-load": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-first-load"
+        },
+        "sbp-Il2Cpp-destroy": {
+          "success": true
+        }
+      }
+    },
+    "assets-forwardplus": {
+      "suites": {
+        "builtin-EditMode-reload-Off.xml": {
+          "passed": 117,
+          "sha256": "8508c1fee5c498fbc1e3c6d94e531937fc727d41fab636ab319c684024faa5eb"
+        },
+        "builtin-EditMode-reload-On.xml": {
+          "passed": 117,
+          "sha256": "838c27bc324a598c36284a216f2103377f845b77b16802a831e03b55b771581e"
+        },
+        "builtin-PlayMode-reload-Off.xml": {
+          "passed": 71,
+          "sha256": "aee86280d146f6845fde8b8a4112e94b345c8b7db266860a36b97856407a9745"
+        },
+        "builtin-PlayMode-reload-On.xml": {
+          "passed": 71,
+          "sha256": "88a131f648edd7d2a2423e196fc177e5ab2ff5bb3bf8498e37654344ccafe9d7"
+        },
+        "sbp-EditMode-reload-Off.xml": {
+          "passed": 117,
+          "sha256": "ff5ca8863dd5605deab171ad7882baa6e39ddf56bfa6ff930550fa027466d330"
+        },
+        "sbp-EditMode-reload-On.xml": {
+          "passed": 117,
+          "sha256": "e7260e2d918e99d171207b4253ccea03879f968daaf36bd857eee51229865744"
+        },
+        "sbp-PlayMode-reload-Off.xml": {
+          "passed": 71,
+          "sha256": "af2007ff05e356177afdeea4ef66a6cf470ffdc95ccd946334aaa258d8da5f29"
+        },
+        "sbp-PlayMode-reload-On.xml": {
+          "passed": 71,
+          "sha256": "b96a2fb0ed5b084abfe29a3729ccd103d3810e901c41408ef5e186ffff3cc5ae"
+        }
+      },
+      "players": {
+        "builtin-Mono": {
+          "success": true
+        },
+        "builtin-Mono-failure-after-start": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-start"
+        },
+        "builtin-Mono-failure-after-first-load": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-first-load"
+        },
+        "builtin-Mono-destroy": {
+          "success": true
+        },
+        "builtin-Il2Cpp": {
+          "success": true
+        },
+        "builtin-Il2Cpp-failure-after-start": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-start"
+        },
+        "builtin-Il2Cpp-failure-after-first-load": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-first-load"
+        },
+        "builtin-Il2Cpp-destroy": {
+          "success": true
+        },
+        "sbp-Mono": {
+          "success": true
+        },
+        "sbp-Mono-failure-after-start": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-start"
+        },
+        "sbp-Mono-failure-after-first-load": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-first-load"
+        },
+        "sbp-Mono-destroy": {
+          "success": true
+        },
+        "sbp-Il2Cpp": {
+          "success": true
+        },
+        "sbp-Il2Cpp-failure-after-start": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-start"
+        },
+        "sbp-Il2Cpp-failure-after-first-load": {
+          "exitCode": 1,
+          "injected": "System.InvalidOperationException: Injected AssetsDemo failure at after-first-load"
+        },
+        "sbp-Il2Cpp-destroy": {
+          "success": true
+        }
+      }
+    },
+    "shader-collection": {
+      "suites": {
+        "collection-reload-Off.xml": {
+          "passed": 9,
+          "sha256": "09b835f7fae82da7828ff322f5e53a275ffb38ea616ae67c235ad8cdc1a38552"
+        },
+        "collection-reload-On.xml": {
+          "passed": 9,
+          "sha256": "04ca07074e0e5fa71cbd5b58588bd1df1e437b6a05880648199ab415fcf5b6ea"
+        },
+        "lifetime-Builtin-reload-Off.xml": {
+          "passed": 9,
+          "sha256": "bf1c759903faf99f58e60c84c4f8ac3c0225651ba12cd19338dd959b15e6e24c"
+        },
+        "lifetime-Builtin-reload-On.xml": {
+          "passed": 9,
+          "sha256": "32b6afe44c52e6731e8ed6c53b1518741b99402e5f67a38e286ca4130fd1c1b5"
+        },
+        "lifetime-ScriptableBuildPipeline-reload-Off.xml": {
+          "passed": 9,
+          "sha256": "cc642bb6c86fda2b48e60ae8f601b24d0bce17c9edf6665fd496b9a6726b9ff2"
+        },
+        "lifetime-ScriptableBuildPipeline-reload-On.xml": {
+          "passed": 9,
+          "sha256": "0c7f92ee513749541b9a24c06809483d1d1e08f7e13b8c4430241fd9698ac679"
+        }
+      },
+      "players": {}
+    },
+    "shader-variants": {
+      "suites": {
+        "builtin-restored/MonoBleedingEdge/etc/mono/mconfig/config.xml": {
+          "passed": 0,
+          "sha256": "0c56e34c69124510fa8c19e7b4c2ca6c1c4ff460ae19f798dd0ca035809e396d"
+        },
+        "builtin-retained/MonoBleedingEdge/etc/mono/mconfig/config.xml": {
+          "passed": 0,
+          "sha256": "0c56e34c69124510fa8c19e7b4c2ca6c1c4ff460ae19f798dd0ca035809e396d"
+        },
+        "builtin-stripped/MonoBleedingEdge/etc/mono/mconfig/config.xml": {
+          "passed": 0,
+          "sha256": "0c56e34c69124510fa8c19e7b4c2ca6c1c4ff460ae19f798dd0ca035809e396d"
+        },
+        "editor-Off.xml": {
+          "passed": 3,
+          "sha256": "063aebe5db73f2fb6d844752946fbbd3ed9eed119c183d8c6db3f6192316371d"
+        },
+        "editor-On.xml": {
+          "passed": 3,
+          "sha256": "0eaf16321083ca982f156d1ca0e1c2faf142d502cf8dd09168cc375acfe76a39"
+        },
+        "sbp-restored/MonoBleedingEdge/etc/mono/mconfig/config.xml": {
+          "passed": 0,
+          "sha256": "0c56e34c69124510fa8c19e7b4c2ca6c1c4ff460ae19f798dd0ca035809e396d"
+        },
+        "sbp-retained/MonoBleedingEdge/etc/mono/mconfig/config.xml": {
+          "passed": 0,
+          "sha256": "0c56e34c69124510fa8c19e7b4c2ca6c1c4ff460ae19f798dd0ca035809e396d"
+        },
+        "sbp-stripped/MonoBleedingEdge/etc/mono/mconfig/config.xml": {
+          "passed": 0,
+          "sha256": "0c56e34c69124510fa8c19e7b4c2ca6c1c4ff460ae19f798dd0ca035809e396d"
+        }
+      },
+      "players": {
+        "builtin-retained": {
+          "success": true,
+          "expectedMissingErrors": 0
+        },
+        "builtin-stripped": {
+          "success": true,
+          "expectedMissingErrors": 2
+        },
+        "builtin-restored": {
+          "success": true,
+          "expectedMissingErrors": 0
+        },
+        "sbp-retained": {
+          "success": true,
+          "expectedMissingErrors": 0
+        },
+        "sbp-stripped": {
+          "success": true,
+          "expectedMissingErrors": 2
+        },
+        "sbp-restored": {
+          "success": true,
+          "expectedMissingErrors": 0
+        }
+      }
+    },
+    "shader-variants-il2cpp": {
+      "suites": {
+        "editor-Off.xml": {
+          "passed": 3,
+          "sha256": "b4e42038dd9731054090348633aa2e54c88f9f20b810cfbdd4bd2a5afb007cb9"
+        },
+        "editor-On.xml": {
+          "passed": 3,
+          "sha256": "89b0ac8e3b6ed2219257257d08915640f9efcccf3e5bcf79e6fb6a5527ebe255"
+        }
+      },
+      "players": {
+        "builtin-retained": {
+          "success": true,
+          "expectedMissingErrors": 0
+        },
+        "builtin-stripped": {
+          "success": true,
+          "expectedMissingErrors": 2
+        },
+        "builtin-restored": {
+          "success": true,
+          "expectedMissingErrors": 0
+        },
+        "sbp-retained": {
+          "success": true,
+          "expectedMissingErrors": 0
+        },
+        "sbp-stripped": {
+          "success": true,
+          "expectedMissingErrors": 2
+        },
+        "sbp-restored": {
+          "success": true,
+          "expectedMissingErrors": 0
+        }
+      }
+    }
+  },
+  "players": {
+    "grid": {
+      "result": {
+        "success": true,
+        "message": "Single-player win, automatic menu return, new match, restart and cleanup passed.",
+        "completedTick": 6,
+        "returnedToMenuAfterWin": true,
+        "bundlesAfterDisconnect": 0,
+        "scopesAfterClose": 0
+      },
+      "screenshotSha256": "f5c3b10c36e368505fd07693c375037b28136f82a138f3ab642574c1e0bb41f5"
+    },
+    "physics": {
+      "result": {
+        "success": true,
+        "message": "Offline match, computer seats, jump, neutral drop, framing, save, restore and re-entry passed.",
+        "tick": 300,
+        "players": 4,
+        "neutrals": 5,
+        "worldsAfterDisconnect": 0,
+        "snapshotBytes": 10019,
+        "captureMilliseconds": 454.49690000000004,
+        "restoreMilliseconds": 576.4415
+      },
+      "screenshotSha256": "17810786908749c27a6ba5a94e656bc3563dff637090576fc8a134b9568e211d",
+      "nativeBinaryHash": "47878ead408abf7b7db2af424cfe50a59d59965c1a8877ebcf3335792662e0a5",
+      "nativeRelativePath": "PhysicsSandbox_Data/Plugins/x86_64/ainative_jolt.dll"
+    }
+  },
+  "online": {
+    "duel": {
+      "frames": 16,
+      "resumed": [
+        [
+          "A",
+          1
+        ],
+        [
+          "B",
+          1
+        ]
+      ],
+      "winner": "A",
+      "workerCheckpoints": 13,
+      "reconnectToOperableMs": 83.6094,
+      "sha256": {
+        "GridGame.exe": "ea9d74f282859d084d1dc60f8f5d6f104e037cf002bf34e8a9ff7a6bb1d971bd",
+        "GameAssembly.dll": "bf3899af99235effb436ba44a01dff15816851545e5ca0149a7e2e4fc2486a71"
+      }
+    },
+    "arena": {
+      "backend": "IL2CPP",
+      "graphics": "Direct3D11",
+      "architecture": "x64",
+      "sha256": {
+        "PhysicsSandbox.exe": "ea9d74f282859d084d1dc60f8f5d6f104e037cf002bf34e8a9ff7a6bb1d971bd",
+        "GameAssembly.dll": "f84feed9c136f70fdb9d3689a288861a1b471d765d1d9eae56b897702b2d2bb3",
+        "ainative_jolt.dll": "47878ead408abf7b7db2af424cfe50a59d59965c1a8877ebcf3335792662e0a5"
+      },
+      "single": {
+        "success": true,
+        "message": "Offline match, computer seats, jump, neutral drop, framing, save, restore and re-entry passed.",
+        "tick": 300,
+        "players": 4,
+        "neutrals": 2,
+        "worldsAfterDisconnect": 0,
+        "snapshotBytes": 10658,
+        "captureMilliseconds": 353.7899,
+        "restoreMilliseconds": 432.9909
+      },
+      "arena": {
+        "seats": [
+          0,
+          3,
+          1,
+          2
+        ],
+        "commonFrames": 41,
+        "firstTick": 300,
+        "lastTick": 420,
+        "lastWorldSha256": "e7caed4906857c4ebdd3b71be81d249ba8a81d278305f8b6d30e7f9211fc3628",
+        "winnerSeat": 0,
+        "reconnectedClient": 3
+      }
+    },
+    "benchmark": {
+      "backend": "IL2CPP",
+      "graphics": "Direct3D11",
+      "architecture": "x64",
+      "sha256": {
+        "PhysicsSandbox.exe": "ea9d74f282859d084d1dc60f8f5d6f104e037cf002bf34e8a9ff7a6bb1d971bd",
+        "GameAssembly.dll": "f84feed9c136f70fdb9d3689a288861a1b471d765d1d9eae56b897702b2d2bb3",
+        "ainative_jolt.dll": "47878ead408abf7b7db2af424cfe50a59d59965c1a8877ebcf3335792662e0a5"
+      },
+      "single": {
+        "success": true,
+        "message": "Offline match, computer seats, jump, neutral drop, framing, save, restore and re-entry passed.",
+        "tick": 300,
+        "players": 4,
+        "neutrals": 1,
+        "worldsAfterDisconnect": 0,
+        "snapshotBytes": 10046,
+        "captureMilliseconds": 345.5942,
+        "restoreMilliseconds": 431.8847
+      },
+      "arena": {
+        "seats": [
+          0,
+          2,
+          1,
+          3
+        ],
+        "commonFrames": 41,
+        "firstTick": 300,
+        "lastTick": 420,
+        "lastWorldSha256": "b592e6084af1db4a3d9a8fd6d020c8edd782faec19c50c7b39bc3a505f4076d0",
+        "winnerSeat": 0,
+        "reconnectedClient": 3
+      },
+      "replayedSteps": 25,
+      "profiles": {
+        "LAN": {
+          "jumpMs": {
+            "n": 40,
+            "median": 1.0485,
+            "p95": 2.0667,
+            "p99": 3.8592
+          },
+          "firstPoseErrorMm": {
+            "n": 40,
+            "median": 0.0,
+            "p95": 2.0000000544584395e-06,
+            "p99": 2.0000000544584395e-06
+          },
+          "peakPoseErrorMm": {
+            "n": 40,
+            "median": 5.000000014021566e-05,
+            "p95": 0.00015000000008758008,
+            "p99": 0.0026520000000473942
+          },
+          "predictionMsPerFrame": {
+            "n": 13815,
+            "median": 0.0831,
+            "p95": 0.1693,
+            "p99": 0.6565
+          },
+          "predictionMsAt60Neutrals": {
+            "n": 8476,
+            "median": 0.0868,
+            "p95": 0.1597,
+            "p99": 0.5795
+          },
+          "firstForecastAtTarget": 40,
+          "executedAtTarget": 40,
+          "predictionWork": {
+            "maxStepsPerFrame": 11,
+            "maxReplayStepsPerFrame": 7,
+            "forwardSteps": 14082,
+            "replayedSteps": 405,
+            "forwardMs": 1229.879,
+            "replayMs": 94.4189,
+            "matchedSnapshots": 4420,
+            "rebasedSnapshots": 378,
+            "observedLocalJumps": 40,
+            "localJumpsAtTarget": 40
+          }
+        },
+        "up60_down80": {
+          "jumpMs": {
+            "n": 20,
+            "median": 1.2238,
+            "p95": 19.1034,
+            "p99": 20.3569
+          },
+          "firstPoseErrorMm": {
+            "n": 20,
+            "median": 0.0,
+            "p95": 3.999999997894577e-06,
+            "p99": 3.999999997894577e-06
+          },
+          "peakPoseErrorMm": {
+            "n": 20,
+            "median": 5.000000014021566e-05,
+            "p95": 0.00014400000003522706,
+            "p99": 0.0002700000000244174
+          },
+          "predictionMsPerFrame": {
+            "n": 6959,
+            "median": 0.0801,
+            "p95": 0.149,
+            "p99": 0.7611
+          },
+          "predictionMsAt60Neutrals": {
+            "n": 4231,
+            "median": 0.0841,
+            "p95": 0.1489,
+            "p99": 0.4966
+          },
+          "firstForecastAtTarget": 16,
+          "executedAtTarget": 20,
+          "predictionWork": {
+            "maxStepsPerFrame": 15,
+            "maxReplayStepsPerFrame": 14,
+            "forwardSteps": 7204,
+            "replayedSteps": 874,
+            "forwardMs": 580.5332,
+            "replayMs": 64.259,
+            "matchedSnapshots": 2316,
+            "rebasedSnapshots": 82,
+            "observedLocalJumps": 20,
+            "localJumpsAtTarget": 20
+          }
+        },
+        "down350_jitter30": {
+          "jumpMs": {
+            "n": 20,
+            "median": 1.08365,
+            "p95": 17.8661,
+            "p99": 18.1054
+          },
+          "firstPoseErrorMm": {
+            "n": 20,
+            "median": 0.0,
+            "p95": 3.000000026176508e-06,
+            "p99": 3.000000026176508e-06
+          },
+          "peakPoseErrorMm": {
+            "n": 20,
+            "median": 5.000000014021566e-05,
+            "p95": 1563.5352469999998,
+            "p99": 1646.9291
+          },
+          "predictionMsPerFrame": {
+            "n": 6997,
+            "median": 0.0802,
+            "p95": 0.1477,
+            "p99": 1.1436
+          },
+          "predictionMsAt60Neutrals": {
+            "n": 4259,
+            "median": 0.0846,
+            "p95": 0.1501,
+            "p99": 1.2818
+          },
+          "firstForecastAtTarget": 18,
+          "executedAtTarget": 20,
+          "predictionWork": {
+            "maxStepsPerFrame": 28,
+            "maxReplayStepsPerFrame": 28,
+            "forwardSteps": 7204,
+            "replayedSteps": 2028,
+            "forwardMs": 591.3835,
+            "replayMs": 104.4333,
+            "matchedSnapshots": 2308,
+            "rebasedSnapshots": 90,
+            "observedLocalJumps": 20,
+            "localJumpsAtTarget": 20
+          }
+        }
+      },
+      "players": [
+        {
+          "seat": 0,
+          "menuMs": 2829.870705328798,
+          "lobbyMs": 9.837399999999885,
+          "connectMs": 98.67559999999997,
+          "roomMs": 135.13270000000023,
+          "syncToControlMs": 165.08340000000032,
+          "menuAllocatedBytes": 95996031,
+          "timeToControlMs": 3238.5998053287985,
+          "collections": 77,
+          "intervalMs": {
+            "n": 7080,
+            "median": 16.70030000000189,
+            "p95": 18.131199999999126,
+            "p99": 34.77420000000109,
+            "max": 215.61159999999902
+          },
+          "cpuMs": {
+            "n": 7080,
+            "median": 16.6897,
+            "p95": 17.5332,
+            "p99": 34.6437,
+            "max": 215.4096
+          },
+          "gpuMs": {
+            "n": 7077,
+            "median": 16.08192,
+            "p95": 18.911232,
+            "p99": 29.258752,
+            "max": 220.217344
+          },
+          "gcAllocBytes": null,
+          "gcPauseNs": {
+            "n": 7080,
+            "median": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "max": 0.0
+          },
+          "worlds": {
+            "n": 7080,
+            "median": 1.0,
+            "p95": 1.0,
+            "p99": 1.0,
+            "max": 1.0
+          },
+          "managedBytes": {
+            "first": 11837440,
+            "peak": 27070464,
+            "last": 23789568
+          },
+          "unityBytes": {
+            "first": 102217374,
+            "peak": 103149690,
+            "last": 103021646
+          }
+        },
+        {
+          "seat": 1,
+          "menuMs": 2803.572702494331,
+          "lobbyMs": 10.441300000000098,
+          "connectMs": 81.31740000000009,
+          "roomMs": 100.41199999999995,
+          "syncToControlMs": 99.62300000000069,
+          "menuAllocatedBytes": 95995999,
+          "timeToControlMs": 3095.366402494332,
+          "collections": 83,
+          "intervalMs": {
+            "n": 7142,
+            "median": 16.69790000000404,
+            "p95": 18.214299999996797,
+            "p99": 33.46960000000365,
+            "max": 150.15520000000038
+          },
+          "cpuMs": {
+            "n": 7142,
+            "median": 16.68855,
+            "p95": 17.6014,
+            "p99": 33.3853,
+            "max": 149.8634
+          },
+          "gpuMs": {
+            "n": 7139,
+            "median": 15.746048,
+            "p95": 18.738176,
+            "p99": 25.792512,
+            "max": 149.082112
+          },
+          "gcAllocBytes": null,
+          "gcPauseNs": {
+            "n": 7142,
+            "median": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "max": 0.0
+          },
+          "worlds": {
+            "n": 7142,
+            "median": 1.0,
+            "p95": 1.0,
+            "p99": 1.0,
+            "max": 1.0
+          },
+          "managedBytes": {
+            "first": 11595776,
+            "peak": 28975104,
+            "last": 23416832
+          },
+          "unityBytes": {
+            "first": 102261358,
+            "peak": 103170434,
+            "last": 103070709
+          }
+        },
+        {
+          "seat": 2,
+          "menuMs": 2801.668706632653,
+          "lobbyMs": 9.865500000000083,
+          "connectMs": 98.51999999999973,
+          "roomMs": 167.1697000000001,
+          "syncToControlMs": 99.71520000000034,
+          "menuAllocatedBytes": 96569023,
+          "timeToControlMs": 3176.9391066326534,
+          "collections": 87,
+          "intervalMs": {
+            "n": 7188,
+            "median": 16.70069999999768,
+            "p95": 18.121499999999457,
+            "p99": 33.2074000000091,
+            "max": 181.37720000000002
+          },
+          "cpuMs": {
+            "n": 7188,
+            "median": 16.6892,
+            "p95": 17.6165,
+            "p99": 33.198,
+            "max": 182.7243
+          },
+          "gpuMs": {
+            "n": 7186,
+            "median": 15.612928,
+            "p95": 18.384896,
+            "p99": 23.989248,
+            "max": 160.78848
+          },
+          "gcAllocBytes": null,
+          "gcPauseNs": {
+            "n": 7188,
+            "median": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "max": 0.0
+          },
+          "worlds": {
+            "n": 7188,
+            "median": 1.0,
+            "p95": 1.0,
+            "p99": 1.0,
+            "max": 1.0
+          },
+          "managedBytes": {
+            "first": 11603968,
+            "peak": 27619328,
+            "last": 23461888
+          },
+          "unityBytes": {
+            "first": 102834646,
+            "peak": 103679098,
+            "last": 103616797
+          }
+        },
+        {
+          "seat": 3,
+          "menuMs": 2811.9880031179136,
+          "lobbyMs": 10.246399999999767,
+          "connectMs": 81.38800000000002,
+          "roomMs": 117.20910000000018,
+          "syncToControlMs": 99.72090000000034,
+          "menuAllocatedBytes": 96557535,
+          "timeToControlMs": 3120.552403117914,
+          "collections": 76,
+          "intervalMs": {
+            "n": 7072,
+            "median": 16.699999999996606,
+            "p95": 18.133100000000013,
+            "p99": 48.539599999999794,
+            "max": 163.13699999999898
+          },
+          "cpuMs": {
+            "n": 7072,
+            "median": 16.691049999999997,
+            "p95": 17.6142,
+            "p99": 48.5439,
+            "max": 167.5961
+          },
+          "gpuMs": {
+            "n": 7071,
+            "median": 16.094208,
+            "p95": 18.64704,
+            "p99": 29.108224,
+            "max": 125.805568
+          },
+          "gcAllocBytes": null,
+          "gcPauseNs": {
+            "n": 7072,
+            "median": 0.0,
+            "p95": 0.0,
+            "p99": 0.0,
+            "max": 0.0
+          },
+          "worlds": {
+            "n": 7072,
+            "median": 1.0,
+            "p95": 1.0,
+            "p99": 1.0,
+            "max": 1.0
+          },
+          "managedBytes": {
+            "first": 11599872,
+            "peak": 28209152,
+            "last": 23420928
+          },
+          "unityBytes": {
+            "first": 102823134,
+            "peak": 103705403,
+            "last": 103593301
+          }
+        }
+      ]
+    }
+  },
+  "save": {
+    "editor": {
+      "passed": 5,
+      "total": 5,
+      "sha256": "c21c225d31a884bd08c97629a708e4fee79b18f8e504cb1547238f9745cbd3f1"
+    },
+    "assemblies": {
+      "ordinary": "f3601c538f02aa474aa5459bf5a61bbea4cbc08a943a088a08f3ff7c54d6549e",
+      "acceptance": "28afa02ba9600ef536561a6eb230dbd532cc4e3533239acd481228294fb8ef91"
+    },
+    "protectedPhases": [
+      "upgrade",
+      "restart",
+      "locked",
+      "timing"
+    ],
+    "timing": [
+      {
+        "mode": "full",
+        "samples": 200,
+        "captureMs": [
+          0.6184,
+          0.8024,
+          1.0182
+        ],
+        "endToEndMs": [
+          57.1159,
+          113.1608,
+          115.3628
+        ],
+        "applyMs": [
+          0.5144,
+          0.7158,
+          1.142
+        ],
+        "captureAllocationBytes": null,
+        "queueDepth": 1,
+        "writeBytes": 210175312,
+        "sampledManagedPeakBytes": 7008256,
+        "withinObservationTargets": true
+      },
+      {
+        "mode": "incremental",
+        "samples": 200,
+        "captureMs": [
+          0.1153,
+          0.1555,
+          0.2326
+        ],
+        "endToEndMs": [
+          37.0826,
+          59.2189,
+          60.347
+        ],
+        "applyMs": [
+          0.4562,
+          0.6979,
+          1.1133
+        ],
+        "captureAllocationBytes": null,
+        "queueDepth": 1,
+        "writeBytes": 21430912,
+        "sampledManagedPeakBytes": 6369280,
+        "withinObservationTargets": true
+      }
+    ],
+    "scale": [
+      {
+        "points": 1,
+        "samples": 40,
+        "bytesPerPoint": 262144,
+        "captureMs": [
+          0.1803,
+          0.2367,
+          0.4042
+        ],
+        "publishMs": [
+          21.6111,
+          23.5018,
+          27.7169
+        ],
+        "captureAllocationBytes": null,
+        "queueDepth": 1,
+        "writeBytes": 10536195,
+        "sampledManagedPeakBytes": 5902336
+      },
+      {
+        "points": 8,
+        "samples": 40,
+        "bytesPerPoint": 262144,
+        "captureMs": [
+          0.0376,
+          0.4131,
+          0.566
+        ],
+        "publishMs": [
+          48.9593,
+          52.1286,
+          54.0257
+        ],
+        "captureAllocationBytes": null,
+        "queueDepth": 1,
+        "writeBytes": 10696635,
+        "sampledManagedPeakBytes": 13795328
+      },
+      {
+        "points": 32,
+        "samples": 40,
+        "bytesPerPoint": 262144,
+        "captureMs": [
+          0.0515,
+          0.4059,
+          0.4198
+        ],
+        "publishMs": [
+          139.6767,
+          142.9428,
+          143.5493
+        ],
+        "captureAllocationBytes": null,
+        "queueDepth": 1,
+        "writeBytes": 11251115,
+        "sampledManagedPeakBytes": 40411136
+      },
+      {
+        "points": 64,
+        "samples": 40,
+        "bytesPerPoint": 262144,
+        "captureMs": [
+          0.1138,
+          0.2578,
+          0.3141
+        ],
+        "publishMs": [
+          267.1344,
+          273.4921,
+          274.616
+        ],
+        "captureAllocationBytes": null,
+        "queueDepth": 1,
+        "writeBytes": 11990955,
+        "sampledManagedPeakBytes": 93044736
+      }
+    ],
+    "release": {
+      "level": "Release",
+      "seed": 42,
+      "targets": [
+        "windows-x64"
+      ],
+      "durability": "normal",
+      "result": "incomplete",
+      "releaseReady": false,
+      "failures": [],
+      "unverified": [
+        "windows-x64/allocation",
+        "windows-x64/disk-full",
+        "windows-x64/suspend",
+        "windows-x64/terminate"
+      ],
+      "skipped": [
+        "Strong durability and controlled power loss are outside this normal-save claim",
+        "Not targeted: macos-arm64",
+        "Not targeted: linux-x64",
+        "Not targeted: android",
+        "Not targeted: ios"
+      ],
+      "performanceWarnings": [
+        "Windows P95 observation target exceeded at 64 points"
+      ],
+      "inputs": "91cf9cdc9907a064f34c25085d7aa447fd83df4ab2fa41ffba713df46f76f545"
+    },
+    "reportSha256": "cbe073e78e1e5343cbd1502aa4497272098c573551e167e5896d7123d02d687c",
+    "archiveSha256": "485c23888986789565030691af9091a89f3e9cc62b9491016a33e3283a11d97e"
+  }
+}

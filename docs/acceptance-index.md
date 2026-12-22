@@ -30,6 +30,8 @@
 
 [主线存档合入后的 P2-07 Mac 复验](p2-07-macos.md)覆盖双域重载、真实网关、原生 Player、满盘与进程恢复。发布证据仍不完整。[机器记录](evidence/p2-07-macos-2026-12-21.json)
 
+[P2-07 同提交 Windows 图形验收](p2-07-windows.md)在主线 `1835511` 上覆盖双域重载、D3D11 严格匹配、两款游戏的 IL2CPP Player、双网关重连、四人压测和存档 Player。64 点发布 P95 为 273.49 毫秒，超出观察目标。仍缺 Windows 四项存档设备记录。[机器记录](evidence/p2-07-windows-2026-12-22.json)
+
 [Mac 存档增量发布优化](save-publish-macos.md)覆盖同机三轮对照、发布阶段计时和完整性回归。[机器记录](evidence/save-publish-macos-2026-12-21.json)
 
 [Mac 存档周期维护复验](save-maintenance-macos.md)覆盖 64 点、默认每十次更新维护一次的三轮实测。总体发布 P95 为 343.70 毫秒，超过观察目标。[机器记录](evidence/save-maintenance-macos-2026-12-21.json) · [逐笔数据](evidence/save-maintenance-macos-2026-12-21.csv)
