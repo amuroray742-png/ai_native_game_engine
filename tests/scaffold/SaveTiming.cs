@@ -4,6 +4,8 @@ using System.Collections;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using AiNative.Save;
 using AiNative.Save.Storage;
@@ -18,6 +20,59 @@ internal static class SaveTiming
     private const int Count = 200;
     private const int Size = 104858;
     private static readonly SavePoint Point = new SavePoint("story", "sample");
+
+    // Acceptance only. macOS CLOCK_UPTIME_RAW shares the controller's mach_absolute_time epoch.
+    private sealed class PressureTrace : ISaveStore
+    {
+        private const int UptimeRaw = 8;
+        private const int ThreadCpu = 16;
+
+        [DllImport("/usr/lib/libSystem.B.dylib")]
+        private static extern ulong clock_gettime_nsec_np(int clock);
+
+        internal static ulong Now() => clock_gettime_nsec_np(UptimeRaw);
+
+        internal readonly FileSaveStore Store;
+        private ulong entered, blocks, before, published, exit, cpu;
+        private int collections;
+
+        internal PressureTrace(string root, StoragePolicy policy)
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+            { throw new PlatformNotSupportedException(); }
+            Store = new FileSaveStore(root, Checkpoint, policy: policy);
+        }
+
+        private void Checkpoint(PublishStage stage)
+        {
+            switch (stage)
+            {
+                case PublishStage.BlocksWritten: blocks = Now(); break;
+                case PublishStage.BeforePublish: before = Now(); break;
+                case PublishStage.Published: published = Now(); break;
+            }
+        }
+
+        public SaveResult Read(string profileId) => Store.Read(profileId);
+
+        public SaveResult Publish(ProfileImage image, Durability durability, CancellationToken cancellation)
+        {
+            int gc = GC.CollectionCount(0);
+            entered = Now();
+            ulong start = clock_gettime_nsec_np(ThreadCpu);
+            SaveResult result = Store.Publish(image, durability, cancellation);
+            cpu = clock_gettime_nsec_np(ThreadCpu) - start;
+            exit = Now();
+            collections = GC.CollectionCount(0) - gc;
+            return result;
+        }
+
+        internal void Record(long revision, ulong begin)
+        {
+            ulong end = Now();
+            Debug.Log(FormattableString.Invariant($"SAVE_PRESSURE {revision} {begin} {entered} {blocks} {before} {published} {exit} {end} {cpu} {collections}"));
+        }
+    }
 
     private static async Task<double> Publish(ProfileSession session, SaveChange change, Stopwatch clock)
     {
@@ -42,9 +97,9 @@ internal static class SaveTiming
             samples[(int)Math.Ceiling(samples.Length * 0.99) - 1]);
     }
 
-    public static IEnumerator MeasurePoints(int count, bool maintenance = false, bool soak = false)
+    public static IEnumerator MeasurePoints(int count, bool maintenance = false, bool soak = false, bool pressure = false)
     {
-        if (soak && !maintenance) { throw new ArgumentException(nameof(maintenance)); }
+        if ((soak || pressure) && !maintenance || soak && pressure) { throw new ArgumentException(nameof(maintenance)); }
         const int size = 256 * 1024;
         var policy = maintenance ? new StoragePolicy() : new StoragePolicy(maintenanceInterval: 100);
         int warmup = maintenance ? policy.MaintenanceInterval : 3;
@@ -63,10 +118,11 @@ internal static class SaveTiming
             if (!saved.GetAwaiter().GetResult().Succeeded) { throw new IOException("Seed failed"); }
         }
         string root = Path.Combine(Application.dataPath, "..", "timing-data", Guid.NewGuid().ToString("N"));
-        var store = new FileSaveStore(root, policy: policy);
+        var trace = pressure ? new PressureTrace(root, policy) : null;
+        var store = trace?.Store ?? new FileSaveStore(root, policy: policy);
         var start = new ProfileImage("test", Guid.NewGuid(), Guid.Empty, 1, seed.Image.Blocks);
         if (!store.Publish(start, Durability.Normal, default).Succeeded) { throw new IOException("Initial write failed"); }
-        var session = ProfileSession.OpenProfileAsync(store, registry, "test").GetAwaiter().GetResult().Session;
+        var session = ProfileSession.OpenProfileAsync((ISaveStore)trace ?? store, registry, "test").GetAwaiter().GetResult().Session;
         var capture = new double[samples];
         var publish = new double[samples];
         var allocations = new double[samples];
@@ -93,6 +149,7 @@ internal static class SaveTiming
             SaveChange change = session.Begin(points[0]).Set(module, data);
             double elapsed = clock.Elapsed.TotalMilliseconds;
             long end = Allocation();
+            ulong publishStart = pressure ? PressureTrace.Now() : 0;
             clock.Restart();
             var pending = Publish(session, change, clock);
             queue = Math.Max(queue, session.QueueDepth);
@@ -133,6 +190,7 @@ internal static class SaveTiming
                 if (!loaded.Image.Blocks[key].SameContent(expected.Blocks[key]))
                 { throw new InvalidDataException("Point readback mismatch"); }
             }
+            trace?.Record(session.Image.Revision, publishStart);
             if (soak)
             {
                 // Observe at the same point after every verified reopen, outside the publish timer.
