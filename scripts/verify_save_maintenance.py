@@ -17,10 +17,11 @@ def stats(durations):
     return dict(samples=len(ordered), **result, maxMs=ordered[-1], over250Ms=sum(t > 250 for t in ordered))
 
 
-def measurements(lines, product):
+def measurements(lines, product, *, pressure=False):
     markers = [line for line in lines if line.startswith("SAVE_")]
+    phase = "pressure" if pressure else "maintenance"
     if (markers[:2] != ["SAVE_CODEC_OK", f"SAVE_ROOT {product} saves/acceptance"] or
-            markers[-2:] != ["SAVE_MAINTENANCE 64 262144 10 400", "SAVE_OK maintenance"] or
+            markers[-2:] != ["SAVE_MAINTENANCE 64 262144 10 400", "SAVE_OK " + phase] or
             len(markers) != 405):
         raise ValueError("Incomplete or unexpected maintenance run")
     ordinary, maintenance = [], []
