@@ -60,7 +60,7 @@ python Framework/scripts/game.py server stop <清单路径>
 
 当前模板的 `ScoreScreen` 和 `ChallengeScreen` 显式调用 [GameApplication.Open](../templates/singleplayer/Unity/Assets/Game/GameApplication.cs)。`Game.Play` 只在增装后引用对应的 `Game.Rooms` 或 `Game.PlayerSave`。可选装配文件补入同一个 `GameApplication`，按存档、联机顺序注册。未安装联机时直接进入本地局。安装后由持久房间入口接收场景视图，复用一个菜单。双客户端验收代码位于独立的 `Game.Rooms.Acceptance`，仅面向显式启用 `ROOM_UI_SMOKE` 的 macOS 测试构建。
 
-Unity 的 `Assets/Game/Rules` 保存规则、命令、观察和规则状态。`Assets/Game/Hosting` 保存模块、协议编解码及运行时创建和恢复。Runner 和 Server 都引用 `Hosting/Game.Hosting.csproj`，再引用 `Rules/Game.Rules.csproj`。两个工程分别链接 Unity 中的同一份源码。规则程序集限制预编译引用，实时物理模板只增加 `AiNative.Physics`，具体 Jolt 工厂由宿主注入。配置生成代码归 Unity 和 Server 的使用方。框架交付前允许调整源码接口，现有玩家数据和精确快照仍按各自契约验证。
+Unity 的 `Assets/Game/Rules` 保存规则、命令、观察和规则状态。`Assets/Game/Hosting` 保存模块、协议编解码及运行时创建和恢复。Runner 和 Server 都引用 `Hosting/Game.Hosting.csproj`，再引用 `Rules/Game.Rules.csproj`。两个工程分别链接 Unity 中的同一份源码。规则程序集限制预编译引用，安装物理时只为其增加 `AiNative.Physics`，具体 Jolt 工厂由 Hosting 注入。升级未分层的旧计分游戏时，已启用的物理会在规则层保留 Jolt 引用，兼容原有写法。配置生成代码归 Unity 和 Server 的使用方。框架交付前允许调整源码接口，现有玩家数据和精确快照仍按各自契约验证。
 
 ### 插件验证
 

@@ -169,6 +169,39 @@ def install_physics_runner(changes):
     changes.write(path, xml[:close] + b'  <Import Project="AiNative.Physics.targets" />' + newline + xml[close:])
 
 
+def wire_physics_layers(changes, *, direct=False):
+    """Rules 只引用物理接口，由 Hosting 注入 Jolt。direct 供已在 Rules 中直接创建世界的旧游戏升级使用。"""
+    def content(path):
+        entry = changes.edits.get(changes.root / path)
+        if entry:
+            return entry[1]
+        return (changes.root / path).read_bytes() if (changes.root / path).is_file() else None
+
+    if content("Hosting/Game.Hosting.csproj") is None:
+        return  # 未分层的旧规则工程自带条件引用。
+    both = ("AiNative.Physics", "AiNative.Physics.Jolt")
+    for layer, dependencies in (("Rules", both if direct else both[:1]), ("Hosting", both)):
+        path = f"{layer}/Game.{layer}.csproj"
+        xml = content(path)
+        existing = {re.split(r"[\\/]", item.get("Include", ""))[-1] for item in ET.fromstring(xml).iter("ProjectReference")}
+        missing = [name for name in dependencies if name + ".csproj" not in existing]
+        if missing:
+            newline = "\r\n" if b"\r\n" in xml else "\n"
+            lines = ["  <ItemGroup>", *(f'    <ProjectReference Include="../Framework/src/{name}/{name}.csproj" />'
+                                       for name in missing), "  </ItemGroup>", ""]
+            close = xml.rfind(b"</Project>")
+            changes.write(path, xml[:close] + newline.join(lines).encode() + xml[close:])
+        path = f"Unity/Assets/Game/{layer}/Game.{layer}.asmdef"
+        if content(path) is None:
+            continue
+        settings = staged(changes, path)
+        dlls = settings.setdefault("precompiledReferences", [])
+        missing = [name + ".dll" for name in dependencies if name + ".dll" not in dlls]
+        if settings.get("overrideReferences") and missing:
+            dlls.extend(missing)
+            changes.json(path, settings)
+
+
 def install_features(changes, features):
     root = changes.root
     server = root / "Server"
@@ -185,6 +218,7 @@ def install_features(changes, features):
                 changes.write(name, content, new=True)
     if "physics" in features:
         install_physics_runner(changes)
+        wire_physics_layers(changes)
 
 
 def assembly_guid(meta):

@@ -160,6 +160,48 @@ class DeploymentTests(unittest.TestCase):
             self.assertEqual(core.read_bytes(), b"previous")
             self.assertFalse((target / "Editor/AiNative.Save.Tools.dll").exists())
 
+    def test_standalone_localization_updates_the_manifest_and_keeps_manual_edits(self):
+        import localization
+        import unity_plugins
+        name = "AiNative.Localization"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            project = root / "Game"
+            layout = unity_plugins.managed_layout(project / "Assets/Plugins/AiNative", [name])
+            dll = layout[name]
+            dll.parent.mkdir(parents=True)
+            dll.write_bytes(b"old")
+            built = root / f"src/{name}/bin/Release/netstandard2.1/{name}.dll"
+            built.parent.mkdir(parents=True)
+            built.write_bytes(b"new")
+
+            def run(cmd, **kwargs):
+                if "--out" in cmd:
+                    output = Path(cmd[cmd.index("--out") + 1])
+                    output.mkdir()
+                    (output / "Localization.json").write_text("{}")
+                    (output / "TextKeys.json").write_text("{}")
+
+            with (patch.object(localization, "ROOT", root), patch("subprocess.run", side_effect=run),
+                  patch("localization_boot.install_bootstrap"),
+                  patch.object(unity_plugins, "_identities", side_effect=lambda paths: {str(p): p.stem for p in paths})):
+                unity_plugins.record_plugins(project, layout)
+                localization.prepare_localization(project)
+                self.assertEqual(dll.read_bytes(), b"new")
+                unity_plugins.scan(project, layout)
+                manifest = unity_plugins.manifest_path(project)
+                recorded = manifest.read_bytes()
+                built.write_bytes(b"next")
+                with self.assertRaisesRegex(ValueError, "stop"):
+                    with unity_plugins.publish_example(project, layout):
+                        localization.prepare_localization(project)
+                        raise ValueError("stop")
+                self.assertEqual((dll.read_bytes(), manifest.read_bytes()), (b"new", recorded))
+                dll.write_bytes(b"mine")
+                with self.assertRaisesRegex(ValueError, "Modified installed assembly"):
+                    localization.prepare_localization(project)
+                self.assertEqual((dll.read_bytes(), manifest.read_bytes()), (b"mine", recorded))
+
     def test_shared_scan_rejects_linked_destination_before_a_first_write(self):
         from unity_plugins import managed_layout, scan
         with tempfile.TemporaryDirectory() as tmp:
