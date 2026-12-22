@@ -57,8 +57,11 @@ def prepare_localization(project, *, strict=False, source=None):
     edits.write(code.relative_to(project), keys)
     from localization_boot import install_bootstrap
     install_bootstrap(root, data, edits)
-    edits.write('Assets/Plugins/AiNative/AiNative.Localization.dll',
-                (ROOT / 'src/AiNative.Localization/bin/Release/netstandard2.1/AiNative.Localization.dll').read_bytes())
+    built = ROOT / 'src/AiNative.Localization/bin/Release/netstandard2.1/AiNative.Localization.dll'
+    installed = 'Assets/Plugins/AiNative/AiNative.Localization.dll'
+    edits.write(installed, built.read_bytes())
+    from unity_plugins import stage_managed_plugin
+    stage_managed_plugin(edits, project, installed, built)
     edits.apply()
 
 

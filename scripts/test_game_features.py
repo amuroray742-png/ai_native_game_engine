@@ -18,6 +18,7 @@ from game_native import host_library, native_files, valid_native
 from new_game import ROOT
 from server import local_run
 from test_new_game import cli, run
+from verify_game_editor import install_physics_guide
 
 SCENE = "Unity/Assets/StreamingAssets/game.scenario.json"
 GAME = "Framework/scripts/game.py"
@@ -197,6 +198,26 @@ class FeatureTests(unittest.TestCase):
             upgrade_physics_runner(edits)
             self.assertFalse(edits.edits)
 
+    def test_physics_references_follow_the_rule_and_hosting_layers(self):
+        from game_features import wire_physics_layers
+        for direct in (False, True):
+            with self.subTest(direct=direct), tempfile.TemporaryDirectory() as tmp:
+                game = Path(tmp).resolve()
+                shutil.copytree(ROOT / "templates/singleplayer", game, dirs_exist_ok=True)
+                edits = Changes(game)
+                wire_physics_layers(edits, direct=direct)
+                edits.apply()
+                for layer, jolt in (("Rules", direct), ("Hosting", True)):
+                    project = (game / f"{layer}/Game.{layer}.csproj").read_text()
+                    dlls = json.loads((game / f"Unity/Assets/Game/{layer}/Game.{layer}.asmdef").read_bytes())["precompiledReferences"]
+                    self.assertIn("/AiNative.Physics.csproj", project)
+                    self.assertIn("AiNative.Physics.dll", dlls)
+                    self.assertEqual("/AiNative.Physics.Jolt.csproj" in project, jolt)
+                    self.assertEqual("AiNative.Physics.Jolt.dll" in dlls, jolt)
+                again = Changes(game)
+                wire_physics_layers(again, direct=direct)
+                self.assertFalse(again.edits)
+
     def test_platform_mapping(self):
         self.assertEqual(desktop_library("Darwin", "arm64"), ("osx-arm64", "libainative_jolt.dylib"))
         self.assertEqual(desktop_library("Linux", "x86_64"), ("linux-x64", "libainative_jolt.so"))
@@ -345,6 +366,7 @@ class FeatureTests(unittest.TestCase):
         state = run(game, "git", "diff")
         run(game, sys.executable, GAME, "add", "physics", "multiplayer")
         self.assertEqual(state, run(game, "git", "diff"))
+        install_physics_guide(game)
         roundtrip(game, 2, "custom")
         self.assertEqual(run(game / "Framework", "git", "status", "--porcelain"), "")
 

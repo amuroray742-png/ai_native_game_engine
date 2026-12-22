@@ -2,15 +2,29 @@
 
 安装时会准备 Unity 和 Runner。首次构建需要 Windows x64 上的 Visual Studio C++ x64 工具、CMake 和 Ninja，Linux x64 上的 C++ 编译器、CMake 和 Ninja，或 Apple Silicon 上的 arm64 .NET、Xcode 命令行工具、CMake 和 Ninja。Git 会获取框架锁定的 Jolt 和 joltc 源码。相同框架提交在同一平台可复用校验过的本机缓存。
 
-下面的代码可放入 Unity 与 Runner 共用的规则中：
+Unity 与 Runner 共用两层源码。`Assets/Game/Rules` 只引用 `AiNative.Physics` 接口，接收工厂并持有世界：
 
 ```csharp
+using System;
 using AiNative.Physics;
+
+public sealed class PhysicsRound : IDisposable
+{
+    private readonly IPhysicsWorld _world;
+    public PhysicsRound(IPhysicsWorldFactory factory) { _world = factory.Create(); }
+    public void Step() => _world.Step(1f / 60f);
+    public void Dispose() => _world.Dispose();
+}
+```
+
+`Assets/Game/Hosting` 引用 `AiNative.Physics.Jolt`，创建对局时注入具体实现：
+
+```csharp
 using AiNative.Physics.Jolt;
 
-using (IPhysicsWorld world = new JoltWorldFactory().Create())
+public static class PhysicsRounds
 {
-    world.Step(1f / 60f);
+    public static PhysicsRound Create() => new PhysicsRound(new JoltWorldFactory());
 }
 ```
 

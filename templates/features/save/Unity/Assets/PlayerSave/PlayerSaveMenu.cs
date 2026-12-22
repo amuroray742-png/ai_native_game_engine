@@ -283,7 +283,8 @@ namespace GameClient
             skipPosition.gameObject.SetActive(!busy && pendingPosition != null && !pendingId.HasValue);
             if (!game.IsLocal) { return; }
             if (generation != game.LocalGeneration) { BeginAdventure(); }
-            if (requested && !busy && !game.HasPendingLocalInput && pendingPosition == null && retryPoint == null && slot != null)
+            // 故障局不会恢复到可保存状态。等待新局，避免每帧重试并收起退出按钮。
+            if (requested && !busy && game.CanCaptureLocal && pendingPosition == null && retryPoint == null && slot != null)
             {
                 requested = false;
                 if (Dirty) { Run(() => Save(slot.NextAuto(), true)).Forget(Debug.LogException); }
